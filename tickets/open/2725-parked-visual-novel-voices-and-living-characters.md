@@ -14,6 +14,8 @@ completed:
 
 # 2725 — Voices, moving mouths and blinking eyes
 
+> **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.7): the visual novel is in this release, beside the match-3 and the card battle.
+
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
@@ -171,10 +173,11 @@ None.
   for a moment, then counted as ended); if not, nothing to do (3252
   builds it for this ticket to use).
 
-- **Either order with 4637** (the voice files' language while the game
-  runs): if 4637 is done, a line's clip is found in the folder and manifest
-  it read, and this ticket reads no folder of its own; if not, nothing to
-  do (4637 leaves this story player alone).
+- **From 4637 (done):** the voice files' language changes while the game
+  runs (`GameData::voice_lang`): a line's clip is found in the folder and
+  manifest the backend read for it, and this ticket reads no folder of its
+  own. A language with no folder is silent, never spoken in the source
+  language.
 
 **Out (do not do):**
 - follow-ups written on 2026-12-20 for what the lines below leave out

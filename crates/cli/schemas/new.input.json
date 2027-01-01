@@ -53,7 +53,7 @@
       "default": null
     },
     "questions": {
-      "description": "Make nothing, and answer the wizard's questions instead, for the\nanswers given so far (`new --questions`; `new.questions.json` in\nthe schemas): each with who asks it, its answers, its default, its\nflag and why it is skipped.",
+      "description": "Make nothing, and answer the wizard's questions instead, for the\nanswers given so far: each with who asks it, its answers, its default, its\nflag and why it is skipped.",
       "type": "boolean",
       "default": false
     },

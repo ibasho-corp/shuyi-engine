@@ -349,11 +349,8 @@ The gaps with no ticket got these:
 
 | Ticket | What |
 | ------ | ---- |
-| 4064 | `patch` answers with the errors it brought to the game's other files |
-| 4065 | `shuyi monkey` reports dead actions and silent cues |
 | 4066 | Notes pinned on a paused frame, handed to the agent |
 | 4067 | `compare --reference`: a frame against a reference picture |
-| 4068 | The MCP server loads tools by group on request |
 | 4069 | `perf --against`: what a change made slower |
 | 4314 | `replay` names the parts of the state that differ |
 | 3388 | `verify --complete` boots the native export |
@@ -557,7 +554,8 @@ game#0865 now waits on it. The game's own tickets from the retro are its
 ### From the retro of PRs #379–#484
 
 A retro of PRs #379–#484 (2026-11-17) found these, besides the MVP
-tickets above and 2267 and 3220 under *Asset memory*:
+tickets above, 2267 under *Asset memory* and 3220 under *After the
+releases lined up so far*:
 - the local gates and CI spend most of their time on builds the change
   can't affect;
 - the engine's own bench didn't catch a slowdown the game measured;
@@ -751,8 +749,6 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 | 2197 (done) | TileSet works word by word: union by OR, iterate by trailing_zeros, strike rows as bit spans |
 | 2198 | The grid Dijkstra runs on a bucket queue, and flow fields keep no predecessor grid |
 | 2199 | A small reach costs little on a big map, with no new API |
-| 3383 | A new game compiles the engine once, not once for `cargo run` and again for `cargo shuyi`, and the first `cargo shuyi` shows that it is compiling |
-| 3384 | Measure what a game's dev profile should optimize: the game's own crates, the crates only the build runs, and the engine's |
 | 3842 (done) | A pack read whole opens by its index and checks each file on its first read |
 | 3845 | A packed start reads no picture and no sound: the pack's index holds each picture's size, and the audio manifest is baked |
 | 4015 | The MCP server answers one-off game calls from a warm host instead of a `cargo run` per call |
@@ -981,11 +977,11 @@ Research 3236 gained a question on anti-aliasing in the smooth tier.
 | Grid arcade in real time (snake) | Made today on `TickSim` (2137, 2739) | 2776 | done; the maze chase open |
 | Cellular simulations (falling sand, Life) | Possible today: `TickSim` and painted pictures (2399) | none needed | possible |
 | Arcade physics-lite: brick breakers, shooters, bullet hell, pool | No fixed-point numbers or collision yet | 2139, 1122, 2124, 2738, 2158 (round and convex bodies) | 2139 in the MVP (2026-12-01); the rest tier 2 |
-| Platformers, top-down adventures, twin-stick and action RPGs | No | 1119–1125, 1127, 2756–2764, 2157 (poses and parents) | after 0.1.0 |
+| Platformers, top-down adventures, twin-stick and action RPGs | No | 1119–1125, 1127, 3618, 2756–2764, 2157 (poses and parents) | platformers in 0.3.0; the rest after 0.1.0 |
 | Fighting games | No | 2756, 2123, 2406, 1147, 2793 (moves, motion inputs) | parked |
 | Racing | No | 2795 (a top-down racer), on 1119, 1122, 2335, 2122, 2124, 2158 | parked |
 | Tower defense | No | 2796 (on the grid), on 2776's flow fields | parked |
-| Idle and incremental games | No | 2794 (big numbers, time away) | parked |
+| Idle and incremental games | No | 2794 (time away, done), 2798 (big numbers, an example) | 2798 in 0.2.0 (D-2026-12-31.3) |
 | ECS simulations, colony games, rules that react | No ECS yet (chosen: ADR-0189) | 2107, 2108, 2221, 2153 (relations), 2154 (observers), 2155 (states), 2294 (prefabs); 2166 (an event queue) and 2167 (states with enter and exit hooks), for any stage; 2168 (transforms) | 0.2.0 (D-2026-12-21.8) |
 | Moddable, data-driven games | Scripts (2101) | 2145, 2156 (script systems), 2146 | after MVP; 2146 parked |
 | Skeletal 2D characters that blend, layer and deform | No | 2105, 2134, 2159 (layers, blend spaces), 2160 (mesh deform), 3262 (textured triangles) | parked; 3262 after MVP |
@@ -995,7 +991,7 @@ Research 3236 gained a question on anti-aliasing in the smooth tier.
 | Sound toys and rhythm practice | Cues, streamed music, made sounds | 2295 (generated sound), 2296 (seek and rate), 2365 | after MVP; 2365 parked |
 | Desktop toys and games across windows | No | 3355 | parked: in-house platform |
 | Split screen and mobile touch games | No | 2385, 2386, 2406, 3015, 2407 | parked |
-| 3D in first and third person, HD-2D | No 3D code | 3101–3112 | parked: 3D |
+| 3D in first and third person, HD-2D | No 3D code | 3101–3112 | 0.4.0: a first small 3D game; HD-2D parked |
 | Realistic 3D, open worlds, 3D strategy and shooters | No 3D code | 3115–3123 (levels, materials, lights, baked light, large places, views, output, picking) | parked: 3D |
 
 Tools every game gets from it: 3271 (screenshots the player takes),
@@ -1036,8 +1032,7 @@ is done.
 | 2333 (done) | Scale modes: integer or fit, one placement for the window and `check --target`, fit drawn sharp |
 | 3240 (done) | The player's pick of the picture: sharp pixels or fill the screen, and a short-path game chooses its first scale (after 2333) |
 | 3241 | The capture mode compares a filled frame with the raster, in the render jobs (after 2333) |
-| 3242 | `check --target` compares each target's scale with the game's `DEFAULT_SCALE` (after 2333) |
-| 2335 | Rotated sprites: an angle around a pivot and `flip_y`, with an integer `Angle` in `shuyi-core` |
+| 3242 (done) | `check --target` compares each target's scale with the game's `DEFAULT_SCALE` (after 2333) |
 | 2336 | Drawn shapes for every game: lines, circles and polygons |
 | 2337 (done) | Tints and blend modes on sprites and overlays |
 | 2338 (done) | Nine-slice and tiled pictures, and a picture frame for the engine's panels and text boxes |
@@ -1107,7 +1102,8 @@ is done.
 | Ticket | What |
 | ------ | ---- |
 | 3045 (done) | Saves that survive a power cut: flushed writes and the last good copy kept |
-| 2110 | Save migrations: an opt-in chain of steps from older versions, and the engine's own records on it (after 4316) |
+| 2110 (done) | Save migrations: an opt-in chain of typed steps from older versions (after 4316) |
+| 4344 | The engine's own records read their older versions, and one it can't read is kept aside (after 2110) |
 | 2111 (done) | Stamped records: the engine, the game and the content that made a record or a save |
 | 2228 (done) | `Bundle::versions`: every layer's copy of a file, for loaders that merge layers |
 | 2229 (done) | Import settings beside any file and per folder |
@@ -1163,7 +1159,8 @@ is done.
 | ------ | ---- |
 | 3042 (done) | Focus on the desktop and the web: held input let go on focus loss, and pads ignored without focus |
 | 3093 (done) | A background policy the game sets: paused or muted while its window has no focus (after 3042) |
-| 3043 | The web lifecycle: a hidden tab suspends and saves, and a closing page saves |
+| 3043 (done) | The web lifecycle: a hidden tab suspends and saves, and a closing page saves |
+| 4645 | The player's Mute in background: a row in Options (split from 3043) |
 | 3044 (done) | The window opens as it was left: its size and mode kept per computer, and a start size in whole multiples |
 | 3314 (done) | The cursor hides when the mouse is still and in fullscreen (split from 3044) |
 | 2405 (done) | Mouse and touch for menus and grid maps, split out of parked 1121, never required |
@@ -1194,7 +1191,8 @@ stays first):
 1. What lets the rest be checked: 2514, 2116, 2020, 2524, 2111
    and 2518 (which waits for 2111).
 2. What keeps players' data safe, before the game ships on Steam
-   (game#0903): 3045, 3042, 3093, 3043, 3041, 3046 and 2110.
+   (game#0903): 3045, 3042, 3093, 3043, 3041, 3046, 2110
+   and 4344.
 3. The rest, a group at a time, each in the order of its table. The
    shipping group goes with 3004 (done), and 2112 (done) came before 3009.
 
@@ -1210,7 +1208,7 @@ real-time step:
 | Game | The chain |
 | ---- | --------- |
 | Snake | 2511 and 2115 (done), 2114, then 2137 (1119's tick part), then 2739 (the arcade template and a snake example). Unparked on 2026-10-30. The web build works today; the Playdate build needs 3010 |
-| A platformer | 2137, then 1119, 1120, 1122, 1123 and 2231, 1124 and 2360 (after 0.1.0, but for 2137, which is done), then 1127 (the platformer and its template) |
+| A platformer | 2137, then 1119, 1120, 1122, 1123 and 2231, 1124 and 2360 (after 0.1.0, but for 2137, which is done), then 3618 (the controller and its template) and 1127 (the platformer) |
 
 Until then, the agent eval (2524, 2525) measures the end goal on
 turn-based games, and 2511 and 2512 keep the lines a game's author owns
@@ -1284,7 +1282,7 @@ Of these, the release waits for 4247 to 4250, split out of 2005, and
 | 4160 | A player who closes the window, quits from the menu or runs low on battery keeps their progress, because the screen that holds it is told to save |
 | 4161 (done) | A game that adds one setting saves only that one, and never forgets a player's volume, language or other engine setting |
 | 4162 | A small game adds a setting, a font or a color theme without rewriting how it starts (after 4161) |
-| 4163 | A game made with `shuyi new` gets a second language by adding a folder of text, with no Rust changed |
+| 4163 (done) | A game made with `shuyi new` gets a second language by adding a folder of text, with no Rust changed |
 | 4083 | A new game opens on a menu that the mouse and the keys both work, with pause, options, key bindings, credits and the end of a run already wired; Snake, Trails and the box pusher too |
 | 4080 | A player of a new game can rebind its six default moves: the Key bindings screen lists them, where today it opens empty |
 | 4317 | Real-time games move evenly on a 60 Hz screen: each steady frame runs exactly one step |
@@ -1305,8 +1303,10 @@ Of these, the release waits for 4247 to 4250, split out of 2005, and
 | Ticket | What |
 | ------ | ---- |
 | 4070 | When a game crashes while an agent plays it with a tool, the tool says what broke, where and on which frame, instead of printing nothing |
-| 4071 | Asking `shuyi docs` in plain words (a health bar, gravity, an inventory) finds the right guide, module or skill, or says the engine can't do it yet |
-| 4072 | `shuyi docs --read` opens the page, the section or the example's code that a search found, so nobody digs in the engine's source |
+| 4071 (done) | Asking `shuyi docs` in plain words (a health bar, gravity, an inventory) finds the right guide, module or skill, or says the engine can't do it yet |
+| 4072 (done) | `shuyi docs --read` opens the page, the section or the example's code that a search found, so nobody digs in the engine's source |
+| 4413 (done) | An agent starts from a docs index of about 2,500 tokens and fetches one topic at a time, and a topic that grows too big is split |
+| 4414 | A new game's agent searches the docs first and is never sent to one file of 100,000 tokens, and the eval counts what it read before its first edit |
 | 4073 | `check` draws every screen a game lists and names all its missing words at once, before a player opens the screen and it crashes |
 | 4074 | An agent's tool call can't start a program from a downloaded folder the person never opened |
 | 4075 | A failed tool call names the wrong field, or the broken file and its line, instead of blaming another format or the folder's permissions |
@@ -1335,7 +1335,6 @@ Of these, the release waits for 4247 to 4250, split out of 2005, and
 | 2899 | A maker who asks for a small moving game gets one built from what already ships, by a worked example in the stage-field skill that CI runs |
 | 4255 | The pages a maker reads before picking the engine give today's rebuild times, linker and Macs, and a check tells when they go stale |
 | 3615 | The first example people see has sprites, animation, music, sounds and a screen effect, made only with engine calls |
-| 2935 | Nine fresh agents make the same small game with Shuyi, with Bevy and with no engine named, and a report says how each did. Nick said yes to this one round, right after 0.1.0 |
 | 4257 | A game an agent made gets a score for how it looks, from one picture of all its screens, by a judge that doesn't know who made it |
 
 **The repository's own work, made smaller:**
@@ -1542,7 +1541,6 @@ already. In each table the tickets the audit valued most come first.
 | 4332 | A forgotten second copy of a running game never writes its old state over newer saves, on the desktop or in another browser tab |
 | 4333 | A debug build's session is on the disk as it is played, so a killed, hung or crashed run leaves a record that plays |
 | 4334 | Playing a session record back draws only the frames something reads, if a measurement shows drawing is half the time |
-| 4335 | One cursor in shuyi-assets plays a dialogue scene without changing it, for the player on screen and for tools with no screen |
 | 4336 | A tick game's record ends with the step that panicked, and Snake and Trails put theirs in a crash report |
 | 4337 | A grid game's rules stop on an integer overflow in a release build as they do in a debug one |
 | 4338 | `TurnPlay` holds a turn game's play in one field: its state, commands, undo, events and a record that names the command being applied |
@@ -1564,7 +1562,7 @@ already. In each table the tickets the audit valued most come first.
 | 4171 | A game paused without focus still takes the files changed on disk, so a hot reload shows beside the editor |
 | 4172 | run --watch reloads a short-path game's sounds: a saved .sfx.ron, sound file or audio.ron is heard at its next play |
 | 4173 (done) | A web game's screen never goes black while its sounds load: the browser is asked about all of them together, and never about a WAV the engine made |
-| 4174 | A sound whose bytes arrive after a web game has started plays from then on, in place of staying silent for the whole run |
+| 4174 (done) | A sound whose bytes arrive after a web game has started plays from then on, in place of staying silent for the whole run |
 | 4175 | A web game's music starts without the browser decoding the whole track first: the release build proves each track and voice clip, and the page compares a checksum |
 | 4176 | A voice clip a screen keeps is loaded once: one that fails isn't loaded again each frame, and one that is stopped or said again stays loaded |
 | 4177 | However many sound effects play, music and voice lines find a mixer voice, and the least important effect is dropped, not the newest |
@@ -1575,9 +1573,8 @@ already. In each table the tickets the audit valued most come first.
 | 4182 | A looped sound has a place: a waterfall or an engine's hum fades and pans as it or the listener moves |
 | 4183 | A painted picture keeps the pixels its screen painted, through a fade and when it is removed and put in again |
 | 4184 | A picture or a scene many sprites share is compared, hashed and copied once a call, not once a sprite |
-| 4185 | Neighbouring sprites of one picture, blend and mask share a draw call and a texture lookup |
+| 4185 (done) | Neighbouring sprites of one picture, blend and mask share a draw call and a texture lookup |
 | 4186 | The software raster visits only the pixels that land in the picture, fills by rows, and reads an atlas sprite from its page in place |
-| 4187 | The one-bit partial redraw is right after a language change, and a frame that changed all over is drawn as one region, not fifteen |
 | 4188 | A picture of a whole map has every tile under any skin, and point_px lands on the tile it names |
 | 4189 | A plain range tint gets stronger as its percent rises, a tile about to change gets no outline in either skin, and a slab casts no shadow on itself |
 | 4190 | A corner layer with a sheet of its own plays only that sheet's clips and counts its cells in its own picture size |
@@ -1612,7 +1609,6 @@ already. In each table the tickets the audit valued most come first.
 | 4620 | Uploading a painted picture costs what changed in it, not the whole picture and a copy of it |
 | 4621 | A drop over the limits on the Windows window is refused before its files are read, and each refusal is logged with its reason |
 | 4622 | Where the frame, a map's tiles and a game's storage are is said by one public type each: `console::Layout`, `glyph::Layout` and `storage::platform` go |
-| 4623 | Every one-bit pixel test checks the fast renderer and the reference, through one shared drawing helper |
 | 4624 | The mixer's golden script is written once, and action_set!'s test drops the hand-written set it was compared with |
 | 4625 | A picture not drawn for a while gives its texture back when textures pass a budget, instead of every picture ever drawn staying on the GPU |
 | 4626 | A sprite joins an earlier batch of its texture and blend when nothing drawn between them overlaps it |
@@ -1638,13 +1634,11 @@ already. In each table the tickets the audit valued most come first.
 | 3871 | The manifest check accepts a WAV exactly when the player can play it: 24-bit and float files with an extensible header load, and a 64-bit one is refused by name |
 | 3872 | Cutting or renaming a source text never stops a game's languages from loading, and lang-status and the written-out-name check stop giving wrong answers |
 | 3873 | A player whose region has no pack starts in the nearest pack of their own language, not in English |
-| 3874 | A .dlg story can branch: @goto plays another scene, and a reply can show only when a test holds |
 | 3875 | A game links only the formats of the asset kinds it loads, if a measurement shows it is worth it |
 | 3876 | Every loader's error is ContentErrors, so `?` and `{e}` work on a failed load |
 | 3877 | One file over 16 MiB, or one that can't be read, no longer turns off hot reload for the whole game |
 | 3878 | A part set's, a sound effect's and a corner recipe's problems name the right line however the file is spelled or laid out |
 | 3879 | The RON text tools read every form ron reads, and a merge never cuts a comment or changes a string |
-| 3880 | A keymap gives a Playdate's buttons one way, in `targets`: the file's top-level `playdate` table and `KeymapDef::playdate` go |
 | 3881 | One scanner knows RON's white space, comments, strings and characters: the save bundle's layout and the map writer use `ron_text`'s |
 | 3882 | shuyi-assets' tests say each thing once: one set of sample types, one line a format, and tables for the keymap's errors |
 
@@ -1654,21 +1648,18 @@ already. In each table the tickets the audit valued most come first.
 | ------ | ---- |
 | 3390 (done) | A short-path game's web release waits for its streamed pack before it loads, instead of failing for good when the pack is late |
 | 3391 | After a panic on the web nothing calls into the dead program again: the crash report kept is the game's own, and the music stops |
-| 3392 | The Playdate loads a game's sounds a slice a callback, as it loads the game, and its run report counts them |
-| 3393 | The Playdate export reads sounds with shuyi-sound, so a short Ogg file ends where it says and an 8- or 24-bit WAV exports |
-| 3394 | shuyi bench on the Playdate counts the draw the device does: only what changed, and nothing on a still frame |
+| 3393 (done) | The Playdate export reads sounds with shuyi-sound, so a short Ogg file ends where it says and an 8- or 24-bit WAV exports |
 | 3395 | A web build that can't replace web.dist leaves the last build whole, and the tools' file moves wait out a short Windows hold |
 | 3396 | CI fails a PR that grows Hello, Grid's .wasm past a cap in the repository, and the growth since November is accounted for |
 | 3397 | Research: which opt-level, LTO and wasm-opt settings give a web release the smallest download at the same frame time |
 | 3398 | shuyi web and shuyi export package the program cargo just built, wherever cargo's configuration puts its target folder |
 | 3399 | shuyi export says everything that will stop it before it bakes or compiles: the wrong system, every missing tool, a stale file beside the package, a bad web.dist |
-| 4801 | The Playdate export works with cargo's target folder on another drive, and a stopped audio bake never leaves a cut track for the next export |
 | 4802 | One shuyi export makes the copies of several recipients, and CI's export check builds Hello, Grid twice instead of four times |
 | 4803 | A security fix reaches every game on the current minor version, even when `main` already holds a break: it ships from a branch at the last release's tag |
 | 4804 | A player whose copy of a game is incomplete reads what to do, whole, in the window and in the package's note |
 | 4805 | A changed icon, name or publisher always reaches the exported Windows program, and an unchanged icon is never called out of date |
 | 4806 | shuyi-cli's export has one way to list a build's crates, one zip reader and one walk for the features it refuses |
-| 4807 | The Playdate's system menu follows the language the player picks |
+| 4904 | `check` refuses `baked` with a target instead of answering ok with no pack looked at, and says which commands prove a target's pack |
 | 4808 (done) | An exported desktop game can start without a window: it loads its pack, plays some frames, writes a report and exits |
 
 **Online play:**
@@ -1818,10 +1809,8 @@ juice presets (4104).
 | 4305 | 2D ragdolls |
 | 4306 | 2D destruction |
 | 4307 | 2D vehicles on shuyi-physics |
-| 4308 | Particles with state |
 | 4309 | Effects as a stack of modules |
 | 4310 | 2D fluids on a grid |
-| 4141 | Particles on the GPU |
 
 **Light, sky, water and screen effects in 2D.** The 2D side of Lighting,
 Atmosphere, Water and Post-Processing. Already planned: 2D lights and
@@ -1831,7 +1820,6 @@ normal maps (2328), screen effects (2326, 3237), weather ambiences
 
 | Ticket | What |
 | ------ | ---- |
-| 4137 | 2D shadows and more 2D lights |
 | 4138 | A 2D sky that follows the clock |
 | 4139 | 2D water and warped air |
 | 4140 | More 2D screen effects |
@@ -1931,18 +1919,19 @@ the engine's words. None changes what the game gets.
 | 2431 (done) | A held pointer press repeats, a double click is reported, and the sideways wheel is read |
 | 2432 | A game may be played with the pointer alone: it says so, its actions need no key, and `check --target` asks the target for a pointer |
 | 2894 (done) | A game played on panels, with no stage or map, gets a direction: a `kind` answer and a guide |
-| 3386 | A running game is told the wall time it did not step: a suspend, and a frame too late to catch up |
-| 3387 | Web saves that last: the page asks to keep its storage, reports its use, and moves to IndexedDB past `localStorage` |
+| 3386 (done) | A running game is told the wall time it did not step: a suspend, and a frame too late to catch up |
+| 3387 (done) | Web saves that last: the page asks to keep its storage, reports its use, and moves to IndexedDB past `localStorage` |
 | 3612 (done) | `RandomSource` draws binomial and multinomial counts, in integers, with a frozen bound on its draws |
-| 3613 | A turn game's `History` is bounded by a checkpoint, and `TimedTurns` drives time as one advance command a frame, with hours at once spread over frames |
+| 3613 (done) | A turn game keeps a bounded history: `BoundedHistory` drops the oldest commands behind a checkpoint of the live state |
+| 3616 | `TimedTurns` drives a turn game's time as one advance command a frame, with hours at once spread over frames (split off 3613) |
 | 3614 | `shuyi new --kind idle` writes a game played on panels: a frame with a side menu, a page of cards, a growing big number and time away |
 | 3847 | Decimal text in a game's data reads exactly into a scaled integer, `Dec` or the game's own unit type |
-| 3848 | Tables of rows keyed by id: a row names a row of another table, checked with file and line, and the rules get dense ids |
+| 3848 (done) | Tables of rows keyed by id: a row names a row of another table, checked with file and line, and the rules get dense ids |
 | 3849 | A game on the short path bakes its own data kinds into its pack, measured first |
 | 3850 | A sheet of equal cells is cut into named pictures by a `sheet.ron` beside it |
 | 3851 | A picture's smaller sizes are made with an integer box filter, and drawing picks the closest |
-| 3852 | A game reads one sheet of a spreadsheet workbook (XLSX or ODS) as its table, behind a feature |
-| 3853 | A RON data file writes a row once over a list, its strings filled per entry, with problems on the template's line |
+| 3852 (done) | A game reads one sheet of a spreadsheet workbook (XLSX or ODS) as its table, behind a feature |
+| 3853 (done) | A RON data file writes a row once over a list, its strings filled per entry, with problems on the template's line |
 | 4050 (done) | A playtest reports a measure's p10, p50 and p90 and checks a quantile, and a try may keep no commands |
 | 4051 | A play guide says which ship-bar parts its game has none of (a win, a loss, levels, key bindings), with a reason, and its menus may be clicked |
 | 4052 (done) | `check-leaks` searches private language packs and tables, and fails a public file byte-equal to a private one |
@@ -1952,9 +1941,9 @@ the engine's words. None changes what the game gets.
 | 4056 | A new game's `engine-changes` workflow takes the engine's `notify-dependents` dispatch |
 | 4057 | A new game gets the supply-chain checks and one `ci-result` check to require |
 | 4129 | Messages format numbers and durations by the language pack |
-| 4130 | A button widget, a pressable card widget, and a menu item that shows a picture |
+| 4130 (done) | A button widget, a pressable card widget, and a menu item that shows a picture |
 | 4131 | A slot grid widget for long lists of one-cell entries |
-| 4132 | `PageHost`: pages swap inside a screen whose side menu and header stay |
+| 4132 (done) | `PageHost`: pages swap inside a screen whose side menu and header stay |
 | 4133 (done) | A pop-up menu opens beside a hit or the pointer |
 | 4134 | Every engine screen can be used and left with the pointer alone |
 | 4135 | A scroll bar widget: a track, a thumb to drag, arrows that step and a click on the track that pages |
@@ -1966,17 +1955,40 @@ What the same game, now Tarrowby Idle
 
 | Ticket | What |
 | --- | --- |
-| 2436 | The pointer reports a right click on a hit area as data, with no action bound |
+| 2436 (done) | The pointer reports a right click on a hit area as data, with no action bound |
 | 3885 | A game's text may be split over several files, each replaced alone |
-| 4627 | A game shows fewer frames while its window hasn't the focus (split from 3043) |
-| 4628 | The console's background is cleared, not painted as a rectangle over a cleared window |
+| 4627 (done) | A game shows fewer frames while its window hasn't the focus (split from 3043) |
+| 4628 (done) | The console's background is cleared, not painted as a rectangle over a cleared window |
 | 4629 | A frame equal to the last one is shown from a kept texture, as one quad (after 3345) |
-| 4630 | The player can turn on a line with the frame rate, in any build |
+| 4630 (done) | The player can turn on a line with the frame rate, in any build |
 | 4631 | The frame-rate line shows how long the graphics chip took |
-| 4632 | The log of every build says how the run ended, and the next start says when one didn't |
+| 4632 (done) | The log of every build says how the run ended, and the next start says when one didn't |
 | 4633 | Signing out or shutting the computer down lets a game save, as closing its window does |
+| 4598 | A page to translate a game's text line by line, for a person who is not a programmer (after 3885) |
+| 4599 | The translation page shows a picture of where a line is used, and sends the work as pull requests (after 4598) |
+| 4641 | Text runs draw Chinese: a language names its text fonts, and `text-font` bakes only the characters its text uses (after 4195) |
 | 4811 | A web export ships music kept in another folder once, matched by the name it ships under |
 | 4812 | A game's export says whether a laptop runs it on the fast graphics chip |
+
+And on 2026-12-30, from a play session:
+
+| Ticket | What |
+| --- | --- |
+| 4647 | On Windows, a game in full screen never shows an old frame when an overlay opens over it |
+
+What the same game asked on 2026-12-30, to ship on iPhone and then on
+Android after its first release. They split 3015, which stays parked, and
+nothing else waits for them:
+
+| Ticket | What |
+| --- | --- |
+| 4817 | Parked: Shuyi export ios puts the web build in a native iPhone app: a web view of our own, the game's files inside it, its icons, launch screen and privacy manifest |
+| 4818 | Parked: A phone's shell keeps saves in the app's own files, saves when the player leaves, moves a save in and out as a file, and tells the game its safe area |
+| 4819 | A game has a console for tall screens beside its wide one, and check says where a phone's text or touch areas are too small |
+| 4820 | A list follows the finger that drags it and runs on after a flick, and a long press shows what a mouse sees by resting |
+| 4821 | Parked: Shuyi export ios signs the app and sends it to TestFlight, from a run started by hand or by a tag |
+| 4822 | Parked: Shuyi export android puts the web build in a native Android app, signed and ready for Google Play |
+| 4823 | Parked: A game asks the system for a notification at a later time and for a light tap of the phone's motor, and permission is asked at the first use |
 
 ### Requests from the game
 
@@ -2064,7 +2076,7 @@ deletes that code once the engine has the piece.
 | 2310 (done) | A player profiles screen and a name entry widget | game#1164 |
 | 2308 (done) | Menu items carry a value; labels are text keys | game#1162 |
 | 2313 (done) | The kit's grid skin: zoom, a held walk speed, a per-frame painter, glyph-skin styles | game#1167 |
-| 2314 | Option rows for an enum setting | game#1168 |
+| 2314 (done) | Option rows for an enum setting | game#1168 |
 | 2209 (done) | Word wrap in the assets crate, and a fits-its-box check | game#1169 |
 | 3028 (done) | The Playdate backend runs the game on a stack of its own | game#1170 |
 | 3029 (done) | The audio player for every backend, and Playdate audio | game#1170 |
@@ -2081,7 +2093,7 @@ notes to 2021 (a push's changed files and a lever script) and 3010
 | Ticket | What | For |
 | ------ | ---- | --- |
 | 2233 (done) | The bundle's folder loader file by file, as the registry's is, and one all-or-nothing helper | game#1186 |
-| 2371 | A one-bit look for the engine's screens and widgets | game#1184 |
+| 2371 (done) | A one-bit look for the engine's screens and widgets | game#1184 |
 
 The game's boundary audit (2026-11-03) looked for game code that
 belongs here, copies what is here, or was left behind by the carve.
@@ -2096,21 +2108,39 @@ pin moves past its engine ticket:
 | 3202 | A sprite-test debug screen | game#1212 |
 | 3203 | The grid kit's skins paint edge arrows and a range outline | game#1213 |
 | 3204 | Tests read a frame's text; a game's own Harness keeps the scripts | game#1214 |
-| 3205 | A how-many question widget | game#1215 |
+| 3205 (done) | A how-many question widget | game#1215 |
 | 3206 | A grid viewport, reading-order cycling and walk progress | game#1217 |
-| 3207 | The dialogue player's tests cover what the game's copy tests | game#1218 |
+| 3207 (done) | The dialogue player's tests cover what the game's copy tests | game#1218 |
 | 2243 (done) | Terrain tiles for a tileset as a format | game#1219 |
 | 2244 (done) | A public comment-keeping RON editor (from 2517) | game#1220 |
 | 2245 | The one-bit bake takes styles, scale, a lift and a rim | game#1221 |
 | 2246 (done) | A picture set: named pictures per id | game#1222 |
-| 2247 | Loader errors in one call each, across all of shuyi-assets | game#1223 |
-| 2578 | `shuyi skills`: write and check a game's copy of the skill pack, and a new game's CI runs the check | game#1224 |
+| 2247 (done) | Loader errors in one call each, across all of shuyi-assets | game#1223 |
+| 2578 (done) | `shuyi skills`: write and check a game's copy of the skill pack, and a new game's CI runs the check | game#1224 |
 | 2579 | A lint that a screen's draw only paints its view | game#1225 |
-| 2580 | Glyph stamping onto a picture, public | game#1226 |
-| 3091 | Built-in target profiles readable from a no_std crate | game#1227 |
+| 2580 (done) | Glyph stamping onto a picture, public | game#1226 |
+| 4905 | A game's own rule trims a RON file by its entries, and asks a cut list which entries it keeps | game#1401 |
 
 It also added notes to 2109 (game#1228), 2371, 2517, 2544
-(game#1240), 3011 and 3049 (game#1229).
+(game#1240), 3011 and 3049 (game#1229). 3091 (game#1227) is under *After
+the releases lined up so far*, and 4905 joined the table on 2026-12-31.
+
+And on 2026-12-31, from an audit of what the game still writes for itself
+because the engine lacks it (Nick asked for it that day). 4649 and 4651 save
+the most lines and wait for nothing. 3840 and 3876 were widened by the same
+audit.
+
+| Ticket | What |
+| --- | --- |
+| 4649 | A test drives one screen with a rig, and `until` runs frames up to a condition |
+| 4650 | A snapshot of part of a frame, and one of its sprites alone |
+| 4651 | A game paints a panel once for a color screen and a black and white one, with a pen that takes roles |
+| 4652 | A list of rows with aligned columns and a heading, measured in cells (after 4651) |
+| 4653 | A page is built in Rust from live values, with the nodes and the painter of a `.ui.ron` (after 2330 and 4652) |
+| 3891 | A game's content loads as parts that name what they read: order, skipped checks, steps and reload come from that |
+| 3892 | A data row's translatable text is declared once, for the source text and for the lookup |
+| 4901 | A game declares its own commands, and `cargo shuyi` parses, documents and runs them |
+| 4902 | One command moves a game to another engine release or commit, checks the move, and builds it on a local checkout |
 
 ### A frame cap
 
@@ -2199,21 +2229,17 @@ The tickets, in order:
 | 3008 (done) | Performance budgets: `shuyi bench`, gated in CI |
 | 3006 (done) | 1-bit output: patterns per palette role, a check that sides stay distinct |
 | 3007 (done) | 1-bit sprites at bake time, hand-drawn overrides per target (after 2204 and 2229) |
-| 3073 | `frame-png` on a one-bit target paints sprites from the target's one-bit pictures |
-| 3074 | `check --baked --target` proves a target's pack equal to its sources |
 | 3009 | Bots think in slices: the frame rate holds, the decision never changes (first user: the game's enemy AI on the Playdate, game#1051) |
 | 3012 | Steam Deck target |
 | 3013 | Steam Deck on the device: frame times and battery |
 | 3010 (done) | The Playdate backend and `shuyi export playdate` |
 | 3090 (done) | The Playdate backend's opt-in run report a shipped game keeps (split out of 3011; game#1170 waits on it) |
-| 3076 | A crash report on the Playdate (after 3046) |
 | 3077 | The Simulator's crash files out of the repository |
-| 3078 | Voice clips baked for the Playdate |
-| 3011 | Playdate on the device: frame times and memory, budgets calibrated |
 
 3001, 3003 and 3005 are the cheapest early, because each one gets
 dearer as code piles up. The game's own Playdate port is still its
-ticket 1025, parked until after launch.
+ticket 1025, parked until after launch. The other Playdate tickets are
+under *After the releases lined up so far*.
 
 ### Asset memory: a pack read file by file, and the web's first frame
 
@@ -2230,8 +2256,6 @@ one break, is in the MVP above. In order:
 | 2263 (done) | The pack read file by file: its index alone, a check per file, a layer over a source (after 2262) |
 | 2265 (done) | The pack lays folders in the order the bake names, and `Bundle::arrived` says when a folder can be read (after 2263) |
 | 2267 | A file read from a pack file by file is copied once, a source that holds the pack can lend it, and a folder's files are found by search |
-| 3220 | A one-bit game over a pack read file by file draws its pictures, and the frame never reads a file only to throw it away |
-| 3315 | The Playdate reads its pack file by file through the SDK's seek and read (after 2263 and 3220) |
 | 3316 (done) | A load in steps counts its units and waits for the platform; the card shows the count |
 | 3317 (done) | `shuyi-app` makes a picture's texture when it is first drawn |
 | 3318 (done) | The web page fetches the `.wasm` beside the pack and streams the pack in, keeping no copy in JS (after 2265, 3316 and 3317) |
@@ -2277,7 +2301,7 @@ what its tools and short path promise.
 | ------ | ---- |
 | 2556 | One list of a script's step flags: frame-png takes --script, and run, scene and clip take --crank |
 | 2557 | `playtest`'s report prints a measure named `turns` once |
-| 2558 | import and patch read a short-path game's keymap, English and palette as the game loads them, and the game's own kinds too |
+| 2558 (done) | import and patch read a short-path game's keymap, English and palette as the game loads them, and the game's own kinds too |
 | 2237 | Problem codes on `.dlg` and cinematic errors, and a line on a cinematic's time and shot errors |
 | 2773 | Every error of a stage's files names the file with its folder and its code in check: the grid template, Snake and Trails |
 | 2383 | A ready-made talk screen: a `.dlg` scene over the screen below, in the engine's text box, with replies |
@@ -2450,6 +2474,215 @@ every post in his own words. Nobody is pitched or contacted.
 | 2867 | After the launch: the cadence with a stop rule per channel, and the material for Nick's technical post |
 | 2868 | Parked: enter 7DRL 2027 with a small original roguelike (if Nick says yes in 2859) |
 
+### What 0.3.0 and 0.4.0 hold
+
+Nick, 2026-12-31 ([`decisions.md`](decisions.md), D-2026-12-31.4 to .8):
+more kinds of game in each release and 3D sooner, a side-view exploration
+game as 0.3.0's demo, a small 3D game on the Examples page by 0.4.0, and what
+an outside review found, at the back. Their rows moved out of the tables
+above. The order between the two releases and the Playdate is the session's
+reading: the Playdate comes after both.
+
+**0.3.0, in order.** First the new renderer:
+
+| Ticket | What |
+| ------ | ---- |
+| 3325 | `shuyi-gpu`: our 2D renderer over wgpu, tested with no window |
+| 3326 | The window on winit, painted through the new renderer |
+| 3327 | Keys, mouse and touch over winit |
+| 3328 | The window facts the old backend lacks, on winit |
+| 3329 | Typing Chinese, Japanese and Korean on the new backend |
+| 3330 | The web build on the new backend: WebGPU, then WebGL 2 |
+| 3331 | The web plugins moved to the new web build |
+| 3332 | The new backend is the default |
+| 3333 | macroquad is removed |
+
+Then the phones, 4817 to 4823, in the table of Wurmvor Idle's requests
+above. Then movement, collision and the camera:
+
+| Ticket | What |
+| ------ | ---- |
+| 1122 | Tile collision, boxes, movers and triggers |
+| 1120 | World layers: cameras that follow, and parallax |
+| 2124 | Collision queries: casts, overlaps and probes |
+| 2362 | The camera's feel: look-ahead, rooms and blends |
+
+Then turned sprites, and Aseprite's and Tiled's files:
+
+| Ticket | What |
+| ------ | ---- |
+| 2335 | Sprites drawn at any angle |
+| 1123 | Aseprite and TexturePacker sheets become clips |
+| 1124 | Tiled maps, read and reloaded as the game runs (after 3807) |
+| 2232 | A map's objects as the game's own types, from Tiled and LDtk |
+| 2274 | A Tiled or LDtk map as a grid game's map |
+| 2360 | A tile-layer painter, culled to the camera |
+
+Then lights and particles:
+
+| Ticket | What |
+| ------ | ---- |
+| 3237 | Screen effect passes as an asset |
+| 2328 | 2D lights and normal maps |
+| 2103 | Particles as data |
+
+Then this release's demo, a small side-view exploration game, each ticket
+as soon as what it needs is in:
+
+| Ticket | What |
+| ------ | ---- |
+| 2787 | The arcade template part, with `shuyi new`'s question on time |
+| 3618 | The platformer controller and its template part |
+| 1127 | A two-level platformer, small enough to read whole |
+| 2185 | Hits and hurts for tick games |
+| 2186 | Shots and their patterns as data |
+| 2143 | Foes as state machines |
+| 2187 | Waves, encounters and bosses in phases |
+| 3619 | cavern: the design, with Nick's sign-off |
+| 3620 | cavern: the rooms, walked in plain tiles |
+| 3621 | cavern: three abilities, the map and saves (after 3276) |
+| 3622 | cavern: foes, hits and health |
+| 3623 | cavern: the boss and the end |
+| 3624 | cavern: its pictures and sounds |
+| 3625 | cavern: light and particles |
+| 3626 | cavern: finished, on the website's Examples page |
+| 2407 | On-screen controls and phones' browsers (Nick answers first) |
+| 3627 | cavern: on a phone |
+
+Then the visual novel, and beside it the kinds of game that are placed here
+and still held until Nick says yes (2736, 2737 and 2738):
+
+| Ticket | What |
+| ------ | ---- |
+| 4335 | One cursor plays a dialogue scene, for the screen and for tools |
+| 3874 | A story that branches |
+| 2721 | The visual novel module: a story as turn rules |
+| 2722 | Its scene and skin |
+| 2723 | Text speed, auto, skip, the backlog and going back |
+| 2724 | Saves at any line, the gallery and story checks (after 3276) |
+| 2725 | Voices and living characters |
+| 2726 | A short visual novel with three endings, and its template |
+| 2736 | Held: a match-3 |
+| 2737 | Held: a card battle |
+| 2738 | Held: a brick-breaker, and the ticket for a vertical shooter |
+
+Last, what an outside review found in the tools (3763, 4071, 4072, 4413 and
+4414, which help an agent find them, keep their places above):
+
+| Ticket | What |
+| ------ | ---- |
+| 2935 | One blind round: nine agents make a game with Shuyi, with Bevy and with no engine named |
+| 3745 | A new game's agent asks the docs before it reads the engine's source |
+| 3383 | A new game compiles the engine once, not twice |
+| 3384 | What a game's dev build should optimize, measured on two cores too |
+| 3789 | The MCP tool list's budgets count what a model reads |
+| 3788 | A session's answers carry only what is new |
+| 4068 | Each group of tools has a published cost |
+| 3581 | The prebuilt `shuyi` as the MCP server of a game on a release |
+| 4064 | `patch` answers with the errors it brought to the game's other files |
+| 3479 | `shuyi monkey`: random actions through every screen |
+| 4065 | `shuyi monkey` reports dead actions and silent cues |
+| 3481 | A playtest judged against a baseline |
+| 3482 | What no playtest try reached, and where tries stalled |
+| 3485 | The playtest agent skill |
+| 2936 | Research: what agents get from other engines today, and the gaps |
+
+**0.4.0, in order.** First 3D, up to a small 3D game on the website's
+Examples page:
+
+| Ticket | What |
+| ------ | ---- |
+| 1121 | Analog sticks as axes, and the pointer in a tick game |
+| 3101 | The 3D space in fixed point |
+| 3102 | Meshes, materials and skeletons, from glTF |
+| 3103 | The 3D view and its software picture |
+| 3104 | The 3D painter on the graphics chip |
+| 3105 | 3D collision |
+| 3106 | 3D cameras: first person and third person |
+| 3108 | A small 3D place to walk in, and two templates |
+| 3169 | high-tide: a small 3D game with a goal, a win and a loss, on the Examples page |
+
+Then more kinds of game, placed here and still held until Nick says yes
+(2735, 2795 and 2796), with what each needs:
+
+| Ticket | What |
+| ------ | ---- |
+| 2120 | Field of view on a grid |
+| 4345 | Caves and other generators from a seed |
+| 4346 | Weighted tables as data |
+| 2735 | Held: a small roguelike and its template |
+| 2122 | Curves in fixed point |
+| 2158 | Circles, capsules and polygons as bodies |
+| 2795 | Held: a top-down racer |
+| 2776 | A maze chase |
+| 2796 | Held: a tower defense |
+
+Then the rest. Matchmaking is last: 1148, 3036 and 3054 are still parked, and
+it waits for Nick's answers in 3527.
+
+| Ticket | What |
+| ------ | ---- |
+| 4308 | Particles that bounce, are pulled, and make others |
+| 4141 | Particles on the graphics chip |
+| 4137 | 2D shadows and more lights |
+| 2326 | 3237's effects on the new renderer |
+| 2327 | A game's own shaders |
+| 1128 | Rigid-body physics, optional |
+| 2604 | Rollback shown to be cheap before any socket |
+| 1147 | Rollback and snapshots online |
+| 1141 | Friend rooms by an invite code |
+| 1145 | Sessions and lobbies |
+| 1146 | A referee server for hidden information |
+| 3527 | Nick decides platform and service scope |
+| 3036 | Parked: achievements and stats |
+| 3054 | Parked: leaderboards |
+| 1148 | Parked: accounts, matchmaking and ratings |
+
+### After the releases lined up so far: the Playdate
+
+Nick, 2026-12-30 ([`decisions.md`](decisions.md)): the Playdate ships later
+than the releases lined up so far, unless a game asks for a piece of it,
+and even then the request is questioned. Those releases are:
+
+- **0.2.0:** the tickets that say *For 0.2.0*, black and white art (2245),
+  the large number for idle games (2798), what a game's own rule needs of a
+  cut list (4905), the ECS (2108) and
+  translation (4598, 4599 and 4641);
+- **0.3.0:** the new renderer (3325 to 3333), then phones (4817 to 4823)
+  ([`decisions.md`](decisions.md), D-2026-12-30.8), and after them what
+  *What 0.3.0 and 0.4.0 hold* lists, above.
+
+These Playdate and one-bit tickets, which no game asked for, moved out of
+the tables above to the milestone `Engine: Playdate`. In order:
+
+| Ticket | What |
+| ------ | ---- |
+| 3220 | A one-bit game over a pack read file by file draws its pictures, and the frame never reads a file only to throw it away |
+| 3315 | The Playdate reads its pack file by file through the SDK's seek and read (after 2263 and 3220) |
+| 3073 | `frame-png` on a one-bit target paints sprites from the target's one-bit pictures |
+| 3394 | shuyi bench on the Playdate counts the draw the device does: only what changed, and nothing on a still frame |
+| 3011 | Playdate on the device: frame times and memory, budgets calibrated |
+| 3074 | The Playdate export proves the pack it ships equal to its sources |
+| 4801 | The Playdate export works with cargo's target folder on another drive, and a stopped audio bake never leaves a cut track for the next export |
+| 3392 | The Playdate loads a game's sounds a slice a callback, as it loads the game, and its run report counts them |
+| 3076 | A crash report on the Playdate (after 3046) |
+| 3353 | A game on the short path runs on the Playdate, and Snake's Playdate build |
+| 4187 | The one-bit partial redraw is right after a language change, and a frame that changed all over is drawn as one region, not fifteen |
+| 4623 | Every one-bit pixel test checks the fast renderer and the reference, through one shared drawing helper |
+| 3880 | A keymap gives a Playdate's buttons one way, in `targets`: the file's top-level `playdate` table and `KeymapDef::playdate` go |
+
+Six more moved here on 2026-12-31 (D-2026-12-31.2), after the games'
+requests for them were questioned:
+
+| Ticket | What | For |
+| ------ | ---- | --- |
+| 4807 | The Playdate's system menu follows the language the player picks | before game#1170 |
+| 3091 | Built-in target profiles readable from a no_std crate | game#1227 |
+| 4646 | The one-bit look of Key bindings, Profiles, name entry and the layout picker, each fitting a 50 × 15 console | game#1184 |
+| 3290 | The one-bit renderer draws a half-size backdrop at half size, its shades kept | game#1461 |
+| 4816 | A Playdate export ships the game's launch image, beside its card and icon | game#1052 |
+| 3078 | Voice clips baked for the Playdate | |
+
 ## Parked
 
 **On 2026-11-28 Nick unparked 181 of these to tier 2**, parity with the
@@ -2485,7 +2718,7 @@ features ([`decisions.md`](decisions.md)). Nothing in the game needs
 them, so they are parked like the rest. The order inside each, when
 unparked:
 
-- **3D:** 3101, then 3102 and 3105, then 3103, 3104 and 3106, then
+- **3D** (3101 to 3106 and 3108 are in 0.4.0 since 2026-12-31): 3101, then 3102 and 3105, then 3103, 3104 and 3106, then
   3107, then the examples 3108 and 3109.
 - **The GBA and the DS:** 3017 and 3018 first, then 3019, 3020 and
   3023, then the GBA (3021, then 3027 and 3022), then the DS (3024,
@@ -2521,7 +2754,7 @@ inside each, when unparked:
   2707, then 2708, 2709 and 2713, then 2710, 2711 and 2712, then the
   economy (2733), the AI (2714, 2715) and the view (2716, then 2734),
   then 2717, 2718 and the example (2719). Multiplayer (2720) needs 2706 and the networking ticket 1140.
-- **Visual novels** (ADR-0016): 2721, 2722, then 2723 and 2725, then
+- **Visual novels** (ADR-0016; in 0.3.0 since 2026-12-31): 2721, 2722, then 2723 and 2725, then
   2724, then the example (2726).
 - **Detective games** (ADR-0016): after 2722, 2727, then 2728, 2729 and
   2730, then the fair-play check (2731, after 2724), then the example

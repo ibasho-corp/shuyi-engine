@@ -235,3 +235,46 @@ fn a_bold_face_counts_no_extra_column_and_plain_names_keep_the_regular_ink() {
     assert_eq!(plain.frame, Rect::new(2, 0, 12, 16));
     assert_eq!(plain.style, GlyphStyle::new(4, 1, false));
 }
+
+#[test]
+fn a_cap_at_a_bigger_glyph_scale_is_the_same_cap_bigger() {
+    let widths = terminus();
+    // Cells higher than the cap, which is centred in the line.
+    let spec = ConsoleSpec {
+        cell_h: 24,
+        ..ConsoleSpec::text(1, 1)
+    };
+    let made = |by: u16| {
+        let spec = ConsoleSpec {
+            cell_w: spec.cell_w * by,
+            cell_h: spec.cell_h * by,
+            ..spec
+        };
+        let style = KeyCapStyle::new().with_arrows(arrows_page(), Rect::new(0, 0, 30, 20));
+        KeyCaps::with_colors(style, (None, None), &widths, spec)
+    };
+    let one = made(1);
+    assert_eq!(one.clone().with_glyph_scale(0), one);
+    for scale in 1..=3_u8 {
+        let by = i32::from(scale);
+        let caps = made(scale.into()).with_glyph_scale(scale);
+        assert_eq!(caps.scale(), by);
+        assert_eq!(caps.extra_cells(), one.extra_cells());
+        assert_eq!(caps.arrows_cells(), one.arrows_cells());
+        for name in ["F", "Enter"] {
+            let (big, small) = (caps.layout(name, &widths), one.layout(name, &widths));
+            let f = small.frame;
+            assert!(f.y > 0);
+            assert_eq!(big.frame, Rect::new(f.x * by, f.y * by, f.w * by, f.h * by));
+            let nudge = |v: i8| i32::from(v);
+            assert_eq!(nudge(big.style.dx), nudge(small.style.dx) * by);
+            assert_eq!(nudge(big.style.dy), nudge(small.style.dy) * by);
+        }
+    }
+}
+
+/// An image for the arrow cluster.
+fn arrows_page() -> ImageId {
+    use crate::frame::text::test_font::{PAGE, images};
+    images().id(PAGE).unwrap()
+}

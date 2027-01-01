@@ -921,6 +921,12 @@ pub fn import(importers: &Importers, root: &Path, input: &ImportInput) -> Answer
             "the importers of Tiled, LDtk and Aseprite files come with tickets 1123 and 1124"
                 .to_owned(),
         );
+    } else if errors.is_empty() {
+        // Claimed, yet no kind says why: each reads files of one name alone.
+        let message = "no format of these kinds reads a file of this name";
+        let error = ContentError::new(input.file.clone(), message)
+            .with_code(shuyi_assets::error::codes::NO_FORMAT);
+        errors.push(Problem::from(&error));
     }
     let ok = !read_as.is_empty();
     let output = ImportOutput {

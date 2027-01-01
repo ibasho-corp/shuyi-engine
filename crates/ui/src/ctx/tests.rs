@@ -343,6 +343,43 @@ fn preload_lists_the_playable_clips_in_script_order() {
     assert!(c.audio.pending().is_empty(), "nothing playable: no request");
 }
 
+/// Another language's manifest in place of the one there is: the voice
+/// stops and what was loaded ahead is let go; with none, nothing had to.
+#[test]
+fn a_replaced_manifest_lets_the_old_languages_voices_go() {
+    let mut c = ctx();
+    let lines = c.game.lines();
+    let first = c.game.manifest(&[(0, "Only")]);
+    let second = c.game.manifest(&[(1, "Only")]);
+    c.replace_voice_manifest(Some(&first));
+    assert!(c.has_voice(&lines[0]));
+    assert!(c.audio.pending().is_empty(), "there were none");
+    let let_go = [
+        AudioRequest::StopVoice,
+        AudioRequest::PreloadVoices { lines: vec![] },
+        AudioRequest::KeepVoices { lines: vec![] },
+    ];
+    c.replace_voice_manifest(Some(&second));
+    assert_eq!(c.audio.take(), let_go);
+    assert!(!c.has_voice(&lines[0]) && c.has_voice(&lines[1]));
+    c.replace_voice_manifest(None);
+    assert_eq!(c.audio.take(), let_go);
+    assert!(!c.has_voices());
+    let found = c.take_warnings();
+    assert!(found.is_empty(), "{found:?}");
+}
+
+/// The game answers from the settings and the language text is shown in.
+#[test]
+fn the_voices_language_is_the_games_answer() {
+    let mut c = ctx();
+    assert_eq!(c.voice_lang(), None);
+    c.game.voice_lang = |settings, shown| (settings.game.speed == 7).then(|| shown.clone());
+    assert_eq!(c.voice_lang(), None);
+    c.preview_settings(|s| s.game.speed = 7);
+    assert_eq!(c.voice_lang().as_ref(), Some(c.effective_lang()));
+}
+
 /// Acceptance (3213): the kept set leaves out unplayable lines, is sent
 /// even empty (it lets the clips go), and isn't sent with voices off.
 #[test]
@@ -661,6 +698,40 @@ fn change_settings_cant_change_the_layout() {
     assert!(!c.preview_settings(|s| *s = Settings::default().with_layout(RIGHT_HANDED)));
 }
 
+/// A launch over `storage` whose window opened filling the screen.
+fn launch_fullscreen(storage: impl Storage + 'static) -> ToyCtx {
+    let mut ctx = first_launch();
+    ctx.platform = PlatformFacts::default().with_window_mode(crate::WindowMode::Fullscreen);
+    ctx.with_storage(Box::new(storage))
+}
+
+#[test]
+fn the_fullscreen_setting_starts_as_the_window_opened_and_one_toggle_turns_it_off() {
+    let mut c = launch_fullscreen(MemoryStorage::new());
+    assert!(c.settings().fullscreen);
+    c.change_settings(|s| s.fullscreen = !s.fullscreen).unwrap();
+    assert!(!c.settings().fullscreen);
+    assert!(!launch(MemoryStorage::new()).settings().fullscreen);
+    assert!(launch_fullscreen(failing()).settings().fullscreen);
+}
+
+#[test]
+fn a_saved_fullscreen_setting_wins_over_the_mode_the_window_opened_in() {
+    for (saved, fullscreen) in [
+        ("(fullscreen:false)", false),
+        ("(fullscreen:true)", true),
+        ("(voices:false)", true),
+        ("nonsense", true),
+    ] {
+        let mut storage = MemoryStorage::new();
+        storage
+            .write(&ProfileId::FIRST.key(SETTINGS_KEY), saved)
+            .unwrap();
+        let c = launch_fullscreen(storage);
+        assert_eq!(c.settings().fullscreen, fullscreen, "{saved}");
+    }
+}
+
 #[test]
 fn unreadable_settings_give_the_defaults_and_a_warning() {
     let mut storage = MemoryStorage::new();
@@ -966,12 +1037,14 @@ fn a_game_that_leaves_the_defaults_has_no_debug_language_voices_or_old_keys() {
     let found = bare.keys_before_profiles();
     assert!(found.is_empty(), "{found:?}");
     assert_eq!(bare.old_layout_key(), None);
-    // It takes a controller: a game says when it doesn't.
+    // It takes a controller and a pointer: a game says when it doesn't.
     assert!(bare.takes_controller());
+    assert!(bare.takes_pointer());
     // No fonts, and the same empty table every time: nothing is made.
     assert_eq!(bare.fonts(), &FontTable::new());
     assert!(core::ptr::eq(bare.fonts(), bare.fonts()));
     let mut c = Ctx::new(bare).unwrap();
+    assert_eq!(c.voice_lang(), None, "the game's own one folder");
     c.lang = code(DEBUG_LANG);
     c.debug_tools = false;
     assert_eq!(
@@ -1309,4 +1382,22 @@ fn idle_motion_shows_only_with_the_switch_on_and_the_players_motion_full() {
         }
     }
     assert_eq!(seen, [false, false, true, false]);
+}
+
+#[test]
+fn the_time_away_runs_from_the_saves_time_to_the_systems() {
+    let mut c = ctx();
+    let written = Some(WallTime(1_000_000));
+    assert_eq!(c.wall_time(), None);
+    assert_eq!(c.away_since(written, 600), AwayFor(0), "no clock");
+
+    let now = Some(WallTime(1_090_000));
+    c.set_wall_time(now);
+    assert_eq!(c.wall_time(), now);
+    assert_eq!(c.away_since(written, 600), AwayFor(90));
+    assert_eq!(c.away_since(written, 60), AwayFor(60), "the limit");
+    assert_eq!(c.away_since(None, 600), AwayFor(0), "no time in the save");
+
+    c.set_wall_time(None);
+    assert_eq!(c.wall_time(), None);
 }

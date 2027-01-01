@@ -1,0 +1,52 @@
+---
+source: crates/ui/src/game/text_size_tests.rs
+expression: profiles
+---
+                                        
+                                        
+                                        
+                                        
+                                        
+┌─ Profile ────────────────────────────┐
+│                                      │
+│   Player 1            in use         │
+│                                      │
+│   Add a profile                      │
+│                                      │
+└──────────────────────────────────────┘
+                                        
+                                        
+                                        
+                                        
+                                        
+  Saves: …/odo/Documents/My Games/farm  
+                                        
+arrows move · f choose · d back · q fol…
+--- colours ---
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+bbcccccccccbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bddddddddddddddddddddddddddddddddddddddb
+bddeeeeeeeeeedddddddddddccccccdddddddddb
+bddddddddddddddddddddddddddddddddddddddb
+bddddddddddddddddddddddddddddddddddddddb
+bddddddddddddddddddddddddddddddddddddddb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaffffffffffffffffffffffffffffffffffffaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+ffffffffffffffffffffffffffffffffffffffff
+--- legend ---
+a = fg:text bg:background
+b = fg:border bg:panel
+c = fg:highlight bg:panel
+d = fg:text bg:panel
+e = fg:panel bg:focus
+f = fg:text_dim bg:background

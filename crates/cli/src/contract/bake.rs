@@ -93,14 +93,14 @@ pub struct BakeInput {
     pub content: Option<String>,
     /// A folder to write the target's sounds and music into, from the
     /// project's root: each sound file and music track the game ships on
-    /// `target` (`GameTools::audio`), baked as the target plays them, under
+    /// `target`, baked as the target plays them, under
     /// `audio/` and `music/`. It is emptied first, and not made when the
     /// game's tools offer no audio. Needs a target. With `content`, the tool
     /// program built with that folder writes it.
     #[serde(default)]
     pub audio: Option<String>,
     /// Bake nothing: read the pack at `out` (its default file without one)
-    /// and prove it equal to the sources, as `Bake::check` does. Every
+    /// and prove it equal to the sources. Every
     /// difference is an error of the answer, naming its file, and no pack is
     /// made. With `content`, the sources are that folder's.
     #[serde(default)]

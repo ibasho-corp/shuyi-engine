@@ -256,7 +256,10 @@ Refuses:
 Whether the game's frame at its scale fits a target's display inside its
 safe area, and its smallest text is as tall as the target asks (ADR-0008
 §1; a `fit` scale placed as the window places it, ADR-0140). With the
-game's tools, that each screen's required actions fit the target's inputs
+game's tools, that its `scale` is the one the game draws until the player
+picks (`GameTools::scale`; a problem of `targets."<id>".scale`), unless
+both give the frame the same scale on every size of a display of fixed
+sizes; that each screen's required actions fit the target's inputs
 (ADR-0025; for a game that takes no controller, only that the target has
 a keyboard,
 [ADR-0246](adr/0246-a-game-may-take-no-controller.md)), and on a one-bit target that every palette role has patterns
@@ -687,6 +690,7 @@ Refuses:
 
 ```text
 shuyi playtest [--stage <id> | --every-stage] [--entrant <name>]... [--tries N] [--seed N] [--turns N] [--threads N] [--time <seconds>] [--report <file>] [--history <dir> | --no-history] [--brief] [options]
+shuyi playtest --merge <report>... [--report <file>] [--history <dir> | --no-history] [--brief]
 ```
 
 Each of the game's named bots (its entrants) plays N tries from the same
@@ -729,8 +733,19 @@ to turn 200, unless it says):
 - `--history <dir>`: the history's folder.
 - `--no-history`: keeps none.
 - `--brief`: leaves out the line per try.
+- `--merge <report>...`: plays nothing. It reads the `--report` files of
+  one stage's run split into seed ranges (`--seed 0 --tries 50`, then
+  `--seed 50 --tries 50`) and judges their tries once, in seed order, by
+  the first file's checks, so the checks, counts and `blocked` are those
+  of one run. The summary items come from the game's plan, a try's time
+  is weighted by each part's tries, `seconds` is summed, and `asked`
+  has the first seed, all the tries and the first file's date and
+  commit. It is one history record, its `--report` merges again, and
+  only the last part may be one `--time` cut: a limit says what it lacks.
+  Give it no flag that says how to play.
 
-Answers: every entrant's seconds per try, to the microsecond, and each
+Answers: `asked`, how the run was asked for (`turns`, `seed`, `tries`,
+the game's `start` options, `date` and `commit`); every entrant's seconds per try, to the microsecond, and each
 stage's wall time (`seconds`, to the millisecond) and `tries_played`:
 the times change with the machine, and are never part of the report.
 Each entrant's line carries the
@@ -756,7 +771,14 @@ and no record.
 
 Refuses:
 
-- `SH3004`: a history folder that can't be written.
+- `SH0001`, for `--merge`, naming the part (its number and file): a file
+  that isn't a playtest report, has no result, no `asked` (an older
+  `shuyi`: run it again), several stages (`--every-stage`) or tries other
+  than it says it ran; parts that differ in the contract's version, the
+  stage, the entrants, the turn cap, the start options, the checks or the
+  commit; a seed in two parts; seeds no part has.
+- `SH3004`: a history folder that can't be written, or a report `--merge`
+  can't read.
 
 ### `autobalance`
 
@@ -829,7 +851,10 @@ root, inside it. The ops are applied in order through
 `shuyi_assets::ron_text::apply`; the new text is read as every kind that
 read the old one, through the importers `import` uses, and a kind that
 read it and doesn't now refuses the patch. A file no kind reads is only
-checked to parse as RON, and `limits` says so. The file is written to a
+checked to parse as RON, and `limits` says so. A kind reads a file on its
+own, so what needs more stays `check`'s job: an `en.ron` placeholder that
+names no action, the glyphs the font atlas must have, and rules across
+files. The file is written to a
 new temporary file beside it (made with `create_new`, never through a
 link already there) that takes the file's permissions (its mode or
 read-only flag; not its owner or its own access lists, which a new file
@@ -1451,7 +1476,8 @@ Refuses: nothing.
 ### `docs`
 
 ```text
-shuyi docs <words…> [--limit N] [--kind learn|skill|example|code]
+shuyi docs <words…> [--limit N] [--kind learn|skill|example|code|guide|module]
+shuyi docs --read <path>[#anchor]
 ```
 
 Searches the engine's docs as this `shuyi` embeds them
@@ -1460,16 +1486,23 @@ Searches the engine's docs as this `shuyi` embeds them
 Flags:
 
 - `--limit N`: the best N hits (8; at least 1, at most 50).
-- `--kind learn|skill|example|code`: only hits of those kinds.
+- `--kind learn|skill|example|code|guide|module`: only hits of those kinds.
+- `--read <path>[#anchor]` (`read`): instead of a query, the file at a
+  hit's `path`, or with `#anchor` its section, from its heading to the
+  next of its level or higher ([below](#searching-the-docs)).
 
 Answers: each hit with its `kind`, `title`, `path` in the engine's
 repository, `anchor`, the Learn page's twin `url`, an integer `score` and
 an `excerpt`, and the rows of the "how do I" table the query asks
-(`how`). No hit passes, with a limit line.
+(`how`), three at most. With `read`, `text` alone holds the file or
+section; without it `text` is null. No hit passes, with a limit line; so does a weak
+match, with one that names the words it lacks.
 
 Refuses:
 
-- `SH0001`: an empty query, or one of common words alone.
+- `SH0001`: an empty query, or one of common words alone; `read` with a
+  query, `limit` or `kinds`; a `read` of no path or anchor, naming the
+  nearest three.
 
 ### `changes`
 
@@ -1723,7 +1756,7 @@ Each line of a trace is one object, tagged by `kind`: a `frame`, a heap
 Most lines are frames:
 
 ```json
-{"kind":"frame","frame":12,"times":{"update_us":310,"draw_us":420,"paint_us":610,"present_us":15800,"frame_us":17200},"spans":[{"name":"ai","start_us":40,"us":250,"depth":0}],"spans_dropped":0,"heap":{"live_bytes":4194304,"peak_bytes":4521984,"allocs":12}}
+{"kind":"frame","frame":12,"times":{"update_us":310,"draw_us":420,"paint_us":610,"present_us":15800,"frame_us":17200},"spans":[{"name":"ai","start_us":40,"us":250,"depth":0}],"spans_dropped":0,"heap":{"live_bytes":4194304,"peak_bytes":4521984,"allocs":12},"input_us":16900}
 ```
 
 - `frame` is the frame's number: frames count from 1.
@@ -1744,6 +1777,11 @@ Most lines are frames:
   within 64 KiB for each thread that does, ADR-0263),
   and `allocs` the allocations and reallocations in this frame. It is
   left out where the heap isn't counted.
+- `input_us` is the input latency of the frame before, left out unless
+  that frame read input: from its start, when it read the input, to the
+  start of this one, when the swap that showed it was over. What the input
+  waited before a frame read it isn't in it: at most the time between two
+  frames.
 
 **The heap is counted in every debug build** of a game and of its tool
 program, by a counting allocator the engine turns on, and in no release
@@ -1772,14 +1810,15 @@ plays the same with perf on and off.
 **`run --perf`** answers `perf`, a summary of the kept frames: `frames`,
 `dropped` (older frames no longer kept), a spread each (`p50`, `p99`,
 `worst` and `mean`, in microseconds) for `frame`, `update`, `draw`,
-`paint` and `present`, and the five `spans` with the most time (`name`,
+`paint` and `present`, and for `input` (the frames' `input_us`; null where
+no frame read input), the five `spans` with the most time (`name`,
 `count`, `total_us`, `mean_us`, `worst_us`), and `heap`, where it was
 counted: `peak_bytes` (the most over the kept frames), `live_bytes` (at
 the last frame's end) and `allocs`, a spread of the allocations per
 frame. With `--perf-out perf.jsonl` it writes every kept frame as a
 line, oldest first, and `file` is the file's absolute path. For people
 it prints one line: `perf: 600 frames, frame p50 1.2 ms p99 3.4 ms worst
-8.0 ms; span ai 0.8 ms mean; heap peak 4.1 MB`.
+8.0 ms; input p50 16.9 ms worst 51.2 ms; span ai 0.8 ms mean; heap peak 4.1 MB`.
 
 **A session, as a stream.** MCP's `start` measures every session. After
 each `step`, `perf` with the last answer's `next` as `since` answers the
@@ -2000,7 +2039,8 @@ source uses.
 
 ## Searching the docs
 
-`shuyi docs <query>` ([ADR-0154](adr/0154-the-docs-search-bm25-over-an-embedded-corpus-at-the-pinned-revision.md))
+`shuyi docs <query>` ([ADR-0154](adr/0154-the-docs-search-bm25-over-an-embedded-corpus-at-the-pinned-revision.md),
+[ADR-0293](adr/0293-the-docs-search-answers-a-plain-question.md))
 searches the text this `shuyi` embeds, at the engine's revision it was
 built from, so a game's own `cargo shuyi docs` answers for the engine
 the game pins. Nothing goes over the network. The corpus is cut into
@@ -2010,30 +2050,54 @@ chunks:
   headings, read as its [Markdown twin](../site/content/learn/book/tools-for-agents.md)
   is: a `snippet` is the code it shows, the bodies of `newcomer`,
   `check` and `exercise` are kept, a `shot` is its picture's alt text
-  and caption, `try_it` is left out;
+  and caption, `try_it` is left out. Each row of the glossary's tables
+  and of *Coming from another engine*'s is a chunk of its own;
+- each direction guide (`docs/guides/`), cut the same way, titled with its
+  status: `Isometric (planned)`;
+- each module that is built, from [`docs/modules.ron`](modules.ron): what
+  it answers, and the `cargo shuyi add` that turns it on;
 - each skill's `SKILL.md`, cut the same way, its description at its
   start, and each of its other Markdown files whole;
 - each example's `.rs` file, as its `//!` comment and the names after
-  `pub fn`, `pub struct`, `pub enum` and `impl`, and each `.md` file
-  whole;
+  `pub fn`, `pub struct`, `pub enum` and `impl` (`shuyi` embeds the file
+  whole, for `read`), and each `.md` file whole;
 - each problem code's page (`crates/cli/errors/`).
 
 A query and a chunk are read as words: lowercased, split at anything but
 a letter, a digit or `_`, a `snake_case` or `CamelCase` word kept whole
-and split too (`add_sprite` is `add_sprite`, `add` and `sprite`), and
-`the`, `a`, `of`, `to`, `is`, `and`, `in` and `it` left out. A chunk is
+and split too (`add_sprite` is `add_sprite`, `add` and `sprite`), a
+plural as its singular, and `the`, `a`, `of`, `to`, `is`, `and`, `in` and
+`it` left out, with the words a question is asked with (`how`, `do`, `my`,
+`what`…, `QUESTION` in `contract/docs/index.rs`). A chunk is
 scored by BM25 (k1 = 1.2, b = 0.75), its title's words counted twice; a
 hit's `score` is that in thousandths, and ties go by path, then
-position, so the same query answers the same JSON on every machine. An
+position, so the same query answers the same JSON on every machine. A
+problem code's page comes first when the query names the code, ranks with
+the rest when it quotes the error, and comes after them otherwise. An
 `excerpt` is 400 bytes of the chunk, from the line where it first holds
 the query's rarest word when that is further in, with `…` where it was
 cut.
 
+`read` opens what a hit names, from the embedded text alone, never a
+file on disk: a Learn page or a guide as `# <title>`, then its text as
+it is searched; a skill's or an example's file as it is in the repository
+(LF line ends); a problem code's page; `docs/modules.ron`, or with
+`#<crate>` that module's chunk. Each hit's text for people ends with the
+command that opens it.
+
 `how` lists the rows of the "how do I" table,
 [`site/data/how-do-i.toml`](../site/data/how-do-i.toml), whose task the
 query asks: a row matches when the query holds every word of one of its
-phrases (`play a sound`). Its test fails a row whose place the corpus
-doesn't hold.
+phrases (`play a sound`). The row with the most words asked is first, then
+the table's order, and three are answered at most. A row's `note` says
+what of the job the engine can't do yet. Its test fails a row whose place
+the corpus doesn't hold.
+
+When no row is asked and the best hit lacks more of the query than it
+holds, by the words' rarity, a `limits` line says it is a weak match and
+names what it lacks. The questions the search is held to are
+[`evals/discovery.ron`](../evals/discovery.ron): a test fails one whose
+page isn't in the first three hits, nor a row's.
 
 ## Session records
 
@@ -2337,7 +2401,9 @@ the engine's revision it was built from
 - **Resources**, on both protocols (`initialize` declares
   `resources: {}`): `resources/list` lists each Learn page as
   `shuyi://learn/<path>`, its path under `site/content/learn/` (its
-  `title`, its front matter's), in path order, then each schema as
+  `title`, its front matter's), in path order, then each direction guide
+  as `shuyi://guides/<file>` (its `title` with its status), then each
+  schema as
   `shuyi://schema/<name>`, the names `shuyi schema` lists. On the old
   protocol it lists each skill's `SKILL.md` first, for a client without
   the extension. `resources/read` (`{ uri }`) answers `contents: [{ uri,
@@ -2345,6 +2411,8 @@ the engine's revision it was built from
   digest was taken of (`text/markdown` for `.md`, `text/plain` for the
   rest); a page as `# <title>`, a blank line, then the page as its
   Markdown twin reads it, its shortcodes read (`text/markdown`); a
+  guide as its file is written (`text/markdown`); a page's or a guide's
+  URI with `#<anchor>` as that section, as `docs`'s `read` answers it; a
   schema as `shuyi schema <name>` prints it (`application/json`).
 - **Errors**: a read with no `uri` is `-32602`; an unknown URI is
   `-32602` on 2026-07-28 and `-32002` on the old protocol, with the URI
@@ -2610,7 +2678,7 @@ doesn't offer it:
 | `made` | `replay`, `playtest` | this build's stamp, `shuyi_core::Made::new(its word for its build, bundle.fingerprint())`: `replay` refuses a record stamped otherwise, and `playtest` keeps it in each line of its history. The records its playtest's tries keep carry it |
 | `playtest_plan`, `playtest_stages`, `playtest_defaults` | `playtest` | a `PlaytestPlan` for a stage: a title, its entrants by name (each with a label, a mode, if it has one), named groups of them (`"all"`), the default ones, its checks over the entrants that play (a data file of `shuyi_core::bots::playtest::Check`s, or a `playtest::Targets` file by tier whose `checks` gives a stage's, keeping those whose `Check::entrants` all play), a `Sync` function playing one try of one entrant from one seed and giving a `PlayedTry` (the try, the commands applied and its record for `replay`, if it keeps one), most simply `playtest::play_try`, whose entrant gives the record from the try's seed and commands (`Entrant::record`); a tick game's plan is `PlaytestPlan::ticks`, its tries played by `playtest::play_tick_try` from `TickEntrant`s, each record a `TickRecord` in RON; and each entrant's `summary` items (`Sum`, `Spread`, `Most`, `Median`, `Max` over its measures, serde so they may live in a data file); its stages' ids, if it has several; and its own default tries, seed and turn limit, if not the engine's. A game's bot run is a plan with one entrant and no checks |
 | `autobalance_plan` | `autobalance` | an `AutobalancePlan` for a stage: a title, its entrants, groups, default entrants and checks as its `PlaytestPlan` has them, and the stage it may change, a boxed `Tunable` over the game's own stage type `S`: the stage as authored, its knobs (`shuyi_core::Knob<S>`, in the order the search tries them), a `Sync` function playing one try of one entrant from one seed on a given stage (most simply `playtest::play_try`), and one writing a changed stage to the game's files, giving the files it wrote. Its stages and tries are `playtest`'s |
-| `importers` | `import` | `Importers::standard()` and its own formats and kinds |
+| `importers` | `import`, `patch` | `Importers::standard()` and its own formats and kinds (on the short path, `BasicTools::with_importers`) |
 | `bake` | `bake`, `check --baked` | a `GameBake`: its `Bake` (the assets it bakes and its stamp), the bundle of its sources for the target, and its formats |
 
 A game on the short path (a `shuyi_platform::BasicGame`) gives
@@ -2618,8 +2686,15 @@ A game on the short path (a `shuyi_platform::BasicGame`) gives
 `check` (its files' errors), `font_atlas` (its loaded atlas), `session` (`Headless` over its Harness, with
 no scene), `session_edited` (the changed file in a layer laid over its
 files, in place of any layer `BasicGame::over` laid there), `controls` (its keymap and every screen it can show) and `bake`
-(`BasicGame::bake`: its English, palette and font atlas baked, every other
-file as its own bytes, stamped with its id and version). A stage adds to it,
+(`BasicGame::bake`: its English, language packs, palette and font atlas baked, every other
+file as its own bytes, stamped with its id and version). Its `importers`,
+which `import` and `patch` use, are `Importers::standard()`'s kinds and,
+read as the game loads them, its keymap, the English of `en.ron` alone and
+`palette.ron` with the engine's colours required (a palette of another name
+needs none). The formats of `BasicGame::formats` are read too, with no second
+registration. `BasicTools::with_importers` adds the game's own kinds, and
+other formats, on top: `importers.formats.register(format)`, then
+`importers.kind::<K>(summary)`. A stage adds to it,
 each optional and a function of the game's types (ticket 3465):
 `with_scene` (the scene of a stage screen `S`: its map's text and its data,
 the error "no run is open" while no `S` is on the stack), `with_events` (the
@@ -2640,7 +2715,8 @@ new --template grid` writes every one but `autobalance_plan`, which needs
 knobs of its own stage: its stage's `Tools`
 (`crates/game/src/stages/top_down_grid/tools.rs`) adds a scene, records,
 a playtest plan that is a plain bot run (one bot, no checks) and the
-map's importer, and calls `BasicTools` for the rest, `bake` among them.
+map's importer on top of `BasicTools`' own, and calls `BasicTools` for the
+rest, `bake` among them.
 
 A state hash is `shuyi_core::state_hash`, over any `Serialize` state: the
 same on every platform and every run, if the state's maps are ordered.
@@ -2705,6 +2781,49 @@ above cancels a pull request's earlier runs, and never a push's, whose
 levers would otherwise go unplayed when the next push lands. The
 history `playtest` keeps is per checkout: CI starts each run without
 one.
+
+## Mutation testing in CI
+
+A game's CI mutates a pull request's diff with the engine's reusable
+workflow, `.github/workflows/mutants.yml` (ticket 3547). It counts the
+diff's mutants, runs the tests unmutated once, then tries the mutants in
+shards, and fails when a mutant is missed. The game pins the call by the
+engine's commit, as it does [the playtest](#the-playtest-in-ci), and the
+workflow reads its own scripts from that commit. The templates' games
+don't run it; a game adds a workflow:
+
+```yaml
+name: Mutants
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  mutants:
+    uses: ibasho-corp/shuyi-engine/.github/workflows/mutants.yml@<engine commit> # the engine's commit
+    with:
+      test-exclude: game-app
+      outcome-cache: true
+      save-outcomes: true
+```
+
+| Input | Default | Means |
+| ----- | ------- | ----- |
+| `code` | empty | `'false'` skips the run, for a caller that classifies its changed files first |
+| `packages` | the workspace's, as `.cargo/mutants.toml` says | The packages to mutate and test, space-separated |
+| `features` | none | The features to build them with |
+| `test-exclude` | `shuyi-app` | The crates the unmutated run leaves out |
+| `system-packages` | `scripts/setup-linux.sh`, when the game has it | The apt packages to install instead, space-separated |
+| `proptest-seed` | unset | `PROPTEST_RNG_SEED` for every test run |
+| `outcome-cache` | `false` | Leave out the mutants an earlier push of the pull request caught or found unviable. A mutant stays caught when lines above it move, and comes back when its function changes. The `gate` and `baseline` jobs are skipped once none is left |
+| `save-outcomes` | `false` | With `outcome-cache`, save what this run caught for the next push |
+| `gate` | none | A command, such as `cargo fmt --all --check && cargo clippy --workspace`, that a `gate` job runs and the shards wait for |
+| `before-mutants` | none | A command each shard runs before its mutants; `MUTANTS_LEFT` names a file of the mutants left |
+| `timeout-minutes` | 90 | A shard's timeout |
+| `adapters` | `false` | The engine's own sound adapters' jobs; no game sets it |
+
+A game with private files passes `PRIVATE_ASSETS_KEY` by name, and has
+the action `.github/actions/private-files`, as for the playtest. Its jobs
+then cache no build and upload no `mutants.out`.
 
 ## The templates
 

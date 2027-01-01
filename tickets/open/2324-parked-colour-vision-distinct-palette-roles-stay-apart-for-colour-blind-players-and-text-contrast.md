@@ -87,8 +87,8 @@ None.
   can look.
 - **Fixtures:** a palette that fails deuteranopia, and a theme that
   fixes it.
-- **The guide**, `docs/accessibility.md` (created here, or by 2322 or
-  2323 if one is done first): one theme per vision, and never colour
+- **The guide**, `docs/accessibility.md` (2323 made it; this adds a
+  section): one theme per vision, and never colour
   alone: a side also gets a shape or a glyph.
 
 **Out (do not do):**

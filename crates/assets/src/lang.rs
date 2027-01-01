@@ -28,7 +28,8 @@
 //! The game names its folder and says what else its text must keep to
 //! ([`PackRules`]); the source text of its data is the [`SourceText`] it
 //! builds. As a format (ADR-0007), one pack is read from its `lang.ron`
-//! ([`LangPackRon`]). [`Lang::texts`] lists every text of every language,
+//! ([`LangPackRon`]); a whole game's languages are read from its bundle by
+//! [`from_bundle`]. [`Lang::texts`] lists every text of every language,
 //! each with its part, key and file ([`TextAt`]). The source's screen text
 //! can say where each key's text is drawn ([`Place`]: its width in cells
 //! and a note for translators), and [`Lang::overflow`] lists a pack's
@@ -42,6 +43,7 @@ use crate::prelude::*;
 
 mod formats;
 mod forms;
+mod game;
 mod grid;
 mod lines;
 mod matching;
@@ -58,16 +60,18 @@ use serde::de::{Deserializer, MapAccess, Visitor};
 use serde::{Deserialize, Serialize};
 
 use crate::dialogue::{DialogueLimits, Tokens};
-use crate::error::{ContentError, codes};
+use crate::error::{ContentError, all_ok, codes};
 use crate::font::CellWidths;
 use crate::format::AssetKind;
 use crate::import_settings::is_settings_file;
 use crate::message::plural::Category;
 use crate::names::Names;
+use crate::palette::line_of_key;
 use crate::ron::{TextPlace, parse_ron, parse_ron_repeats_implicit_some};
 use places::UiValue;
 
-pub use formats::LangPackRon;
+pub use formats::{EnglishRon, LangPackRon};
+pub use game::{from_bundle, is_text_file, pack_files};
 pub use grid::{GridPage, MAX_PAGES, MAX_ROW_CELLS, MAX_ROW_CHARS, MAX_ROWS};
 pub use lines::{LineEntry, LineText, Orphan};
 pub use matching::best_match;
@@ -87,6 +91,9 @@ const DATA_FILE: &str = "data.ron";
 
 /// Directory of a pack's dialogue text, one file per `.dlg` file.
 const DIALOGUE_DIR: &str = "dialogue/";
+
+/// What a file a language doesn't have is told.
+const NOT_A_LANGUAGE_FILE: &str = "not a file a language has";
 
 /// Extension of a pack's dialogue files.
 const DIALOGUE_EXTENSION: &str = ".ron";
@@ -301,8 +308,9 @@ pub struct MissingForms {
 }
 
 /// A game's English screen text by key, as one file (`en.ron`) holds it:
-/// a kind ([`AssetKind`]) read with `Ron::<English>::new()`
-/// ([`Ron`](crate::ron::Ron)). [`Lang::new`] takes its map.
+/// a kind ([`AssetKind`]) read with [`EnglishRon`], which checks each text
+/// as a message, or `Ron::<English>::new()` ([`Ron`](crate::ron::Ron)),
+/// which doesn't. [`Lang::new`] takes its map.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct English(pub BTreeMap<String, String>);
@@ -582,18 +590,15 @@ pub fn english_and_places_from_source(
             errors.push(at("a note must not be empty"));
         }
         for problem in messages::source_problems(&text) {
-            errors.push(at(&problem));
+            let line = line_of_key(source, &key);
+            errors.push(at_line(at(&problem), line));
         }
         if place != Place::default() {
             places.insert(key.clone(), place);
         }
         english.insert(key, text);
     }
-    if errors.is_empty() {
-        Ok((english, places))
-    } else {
-        Err(errors)
-    }
+    all_ok((english, places), errors)
 }
 
 /// What a game's packs keep to besides matching English: the rules of its
@@ -725,6 +730,31 @@ impl<'a> PackSources<'a> {
     }
 }
 
+/// `error` at `line`, if the line is known.
+fn at_line(error: ContentError, line: Option<u32>) -> ContentError {
+    match line {
+        Some(line) => error.at(line, None),
+        None => error,
+    }
+}
+
+/// The line, 1-based, where the `nth` entry (from 0) of key `key` in a
+/// pack's file `source` names its key; `None` if it is written another way
+/// than `key: "<key>"`.
+fn line_of_entry(source: &str, key: &str, nth: usize) -> Option<u32> {
+    let quoted = format!("\"{key}\"");
+    let (at, _) = source
+        .match_indices(&quoted)
+        .filter(|&(at, _)| {
+            let before = source.get(..at).unwrap_or_default().trim_end();
+            before
+                .strip_suffix(':')
+                .is_some_and(|b| b.trim_end().ends_with("key"))
+        })
+        .nth(nth)?;
+    Some(TextPlace::of(source, at).line)
+}
+
 /// Parses the entries of the pack file `file` (`source`) and checks each
 /// against `english` (key to today's English), adding every problem to
 /// `errors`. `no_key` is what an entry English has no key for is told.
@@ -748,7 +778,12 @@ fn entries(
         .unwrap_or_default();
     let mut by_key = BTreeMap::new();
     for entry in entries {
-        let at = |message: &str| ContentError::new(file, format!("\"{}\": {message}", entry.key));
+        // Which of the entries of this key it is, for its line.
+        let nth = usize::from(by_key.contains_key(&entry.key));
+        let at = |message: &str| {
+            let error = ContentError::new(file, format!("\"{}\": {message}", entry.key));
+            at_line(error, line_of_entry(source, &entry.key, nth))
+        };
         if !english.contains_key(&entry.key) {
             errors.push(at(no_key));
         }
@@ -1006,10 +1041,7 @@ pub fn from_files_in(
             None => false,
         };
         if !known {
-            errors.push(ContentError::new(
-                display(file.path),
-                "not a file a language has",
-            ));
+            errors.push(ContentError::new(display(file.path), NOT_A_LANGUAGE_FILE));
         }
     }
     let english_path = format!("{}/{UI_FILE}", source.code);
@@ -1080,11 +1112,14 @@ mod chain_tests;
 #[cfg(test)]
 mod copies_tests;
 #[cfg(test)]
+mod game_tests;
+#[cfg(test)]
 mod pack_tests;
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::messages;
 
     #[test]
     fn english_is_read_through_the_registry() {
@@ -1133,7 +1168,7 @@ mod tests {
 
     fn pack(ui: &str) -> Result<LangPack, Vec<String>> {
         pack_from_sources(("xx/lang.ron", INFO), ("xx/ui.ron", ui), &english(), &RULES)
-            .map_err(|errors| errors.iter().map(ToString::to_string).collect())
+            .map_err(|errors| messages(&errors))
     }
 
     fn code(code: &str) -> LangCode {
@@ -1183,7 +1218,7 @@ mod tests {
     fn bad_english_keys_are_reported_with_file_and_key() {
         let source = r#"{"A.b": "x", "": "y", "a b": "z", "ok_1.x": "fine", "ok_1.x": "again"}"#;
         let errors = english_from_source("en/ui.ron", source).unwrap_err();
-        let errors: Vec<String> = errors.iter().map(ToString::to_string).collect();
+        let errors: Vec<String> = messages(&errors);
         let must = "a key must be lowercase letters, digits, `_` and `.`";
         assert_eq!(
             errors,
@@ -1241,7 +1276,7 @@ mod tests {
         let errors = pack(r#"[(key: "a.nope", source: "x", text: "y")]"#).unwrap_err();
         assert_eq!(
             errors,
-            ["xx/ui.ron: \"a.nope\": no such key in the source language (en)"]
+            ["xx/ui.ron:1: \"a.nope\": no such key in the source language (en)"]
         );
     }
 
@@ -1252,7 +1287,7 @@ mod tests {
             let ui = format!(r#"[(key: "a.two", source: "Two {{count}}", text: "{text}")]"#);
             assert_eq!(
                 pack(&ui).unwrap_err(),
-                [format!("xx/ui.ron: \"a.two\": {message}")],
+                [format!("xx/ui.ron:1: \"a.two\": {message}")],
                 "{text}"
             );
         }
@@ -1276,7 +1311,7 @@ mod tests {
         ]"#;
         assert_eq!(
             pack(ui).unwrap_err(),
-            ["xx/ui.ron: \"a.one\": the key is used twice"]
+            ["xx/ui.ron:3: \"a.one\": the key is used twice"]
         );
         let errors =
             pack_from_sources(("xx/lang.ron", INFO), ("xx/ui.ron", ui), &english(), &RULES)
@@ -1296,7 +1331,7 @@ mod tests {
             &RULES,
         )
         .unwrap_err();
-        let errors: Vec<String> = errors.iter().map(ToString::to_string).collect();
+        let errors: Vec<String> = messages(&errors);
         assert_eq!(errors.len(), 3, "{errors:?}");
         assert_eq!(errors[0], "xx/lang.ron: the name must not be empty");
         // A file that doesn't parse is one error, attributed to that file.
@@ -1353,7 +1388,7 @@ mod tests {
             })
             .collect();
         from_files(&files, None, |path| format!("lang/{path}"), &RULES)
-            .map_err(|errors| errors.iter().map(ToString::to_string).collect())
+            .map_err(|errors| messages(&errors))
     }
 
     const UI: &str = r#"[(key: "a.one", source: "One", text: "Un")]"#;
@@ -1439,7 +1474,7 @@ mod tests {
             text("xx/files", ""),
         ];
         let errors = from_files(&stray, None, str::to_owned, &RULES).unwrap_err();
-        let errors: Vec<String> = errors.iter().map(ToString::to_string).collect();
+        let errors: Vec<String> = messages(&errors);
         assert_eq!(
             errors,
             [
@@ -1508,8 +1543,8 @@ mod tests {
             ])
             .unwrap_err(),
             [
-                "lang/xx/ui.ron: \"a.nope\": no such key in the source language (en)",
-                "lang/yy/ui.ron: \"a.nope\": no such key in the source language (en)",
+                "lang/xx/ui.ron:1: \"a.nope\": no such key in the source language (en)",
+                "lang/yy/ui.ron:1: \"a.nope\": no such key in the source language (en)",
             ]
         );
     }
@@ -1524,7 +1559,7 @@ mod tests {
         assert_eq!(
             files(&[("en/ui.ron", english)]).unwrap_err(),
             [
-                "lang/en/ui.ron: \"a.bad\": the text isn't a message: at character 11: expected \
+                "lang/en/ui.ron:4: \"a.bad\": the text isn't a message: at character 11: expected \
               `}` or `,` after the argument's name"
             ]
         );
@@ -1551,12 +1586,12 @@ mod tests {
             ])
             .unwrap_err(),
             [
-                "lang/fr/ui.ron: \"a.keys\": fr has no plural category \"few\": its categories \
+                "lang/fr/ui.ron:2: \"a.keys\": fr has no plural category \"few\": its categories \
                  are one, many, other",
-                "lang/fr/ui.ron: \"a.turn\": a select on {device} has \"playdat\", which no \
+                "lang/fr/ui.ron:4: \"a.turn\": a select on {device} has \"playdat\", which no \
                  device is: the devices are keyboard, xbox, playstation, playstation4, \
                  nintendo, playdate, generic",
-                "lang/ru/ui.ron: \"a.turn\": its source's select on {device} has a branch \
+                "lang/ru/ui.ron:2: \"a.turn\": its source's select on {device} has a branch \
                  \"playdate\", which the text drops",
             ]
         );

@@ -26,6 +26,9 @@ use shuyi_core::text::{Part, split_tokens};
 use crate::frame::color::EngineColor;
 use crate::input::help_keys::{HelpKeys, cursor_keys_name, cursor_keys_styled, key_name};
 
+mod wrap;
+pub use wrap::wrap_styled;
+
 /// The placeholder for the keys that move the cursor (`{Cursor}`).
 pub const CURSOR: &str = "Cursor";
 
@@ -465,6 +468,34 @@ impl StyledText {
         }
         out
     }
+}
+
+/// `text` split at its line breaks, each line's spans in their roles. A
+/// text with no break is one line, and two breaks in a row have an empty
+/// line between them.
+///
+/// ```
+/// use shuyi_ui::text::{StyledText, styled_lines};
+/// let mut text = StyledText::new();
+/// text.push_key("f").push_plain(" yes\n").push_key("d").push_plain(" no");
+/// let lines = styled_lines(&text);
+/// assert_eq!(lines.len(), 2);
+/// assert_eq!(lines[1].plain(), "d no");
+/// assert_eq!(lines[1].spans()[0], text.spans()[2]);
+/// ```
+pub fn styled_lines(text: &StyledText) -> Vec<StyledText> {
+    let mut lines = vec![StyledText::new()];
+    for span in text.spans() {
+        for (i, part) in span.text.split('\n').enumerate() {
+            if i > 0 {
+                lines.push(StyledText::new());
+            }
+            if let Some(line) = lines.last_mut() {
+                line.push(part, span.role);
+            }
+        }
+    }
+    lines
 }
 
 /// Whether `span` is drawn as a key cap with `widths`: a key, or the

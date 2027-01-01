@@ -316,3 +316,11 @@ path = "shuyi_assets::image::Image"
 [[guess]]
 name = "Camera2D"
 path = "shuyi_ui::grid::camera::Camera"
+
+[[guess]]
+name = "TabContainer"
+path = "shuyi_ui::screens::pages::PageHost"
+
+[[guess]]
+name = "Router"
+path = "shuyi_ui::screens::pages::PageHost"

@@ -41,6 +41,16 @@ look can change, or be another device's, without touching the logic.
 3. **Give it its text** in `files/en.ron`, by key. Never write player
    text in the code: `cargo shuyi check-text` and `lint` (`SH2102`) find
    it there, once `shuyi.ron` has a `check_text` part.
+
+   **Another language** is a folder in `files/lang/` named by its tag,
+   with no code: `lang/ja/lang.ron` (`(name: "日本語", made_by: Machine)`)
+   and `lang/ja/ui.ron`, a list of `(key: "title.name", source: "Moon",
+   text: "月")`, `source` the English it was made from. `cargo shuyi
+   lang-status ja` lists what is missing or stale, which shows in
+   English, and `check` fails on a broken file.
+   `OptionRow::language()` lets the player pick. The font's characters
+   and a language's own picture: `shuyi-import-art`, its table's *a font
+   atlas* and *a language's own picture* rows.
 4. **Open it** from another screen: `Transition::Push(Box::new(MyScreen))`.
 5. **Run it and look at it:**
 
@@ -282,9 +292,24 @@ For several saves in one file, use a save bundle
 (`shuyi::ui::storage::bundle`), not a format of your own: `write_bundle`
 packs the keys the game picks, `plan_import` gives each entry a
 `Verdict` from the game's `FormatCheck`s before anything is written, and
-`apply` writes the `Ready` ones the player takes, all or nothing. Show
+`apply` writes the `Ready` and `Migratable` ones the player takes, all or
+nothing. Show
 the plan's verdicts, `replaces` and `mismatch` before applying it, and
-call `bundle::recover` at start.
+call `bundle::recover` at start. `bundle::engine_checks(keymap)` checks
+the engine's own keys (settings, key bindings, layout, tips seen); chain
+it after the game's own check with `Checks::new().with(...)`.
+
+`ProfilesScreen` does this for a profile, each part opt-in:
+`.exporting("my-game")` (a file `my-game-<name>-<n>.ron`; `.stamped_by`
+for the game's `Made`), `.importing(open)` (pushes the game's own import
+screen, which names the new profile with `storage::export::name_in` and
+`unique_name`) and `.with_place()` (the saves' folder, and opening it).
+Map actions of your `ActionSet` to `UiAction::Export`, `Import` and
+`OpenFolder` (by hand: `action_set!` gives your own actions no `ui`), add
+the `profile.help.export`, `.import`, `.open_folder`, `profile.place` and
+`profile.message.{downloaded,written,export_failed}` texts, and in the
+system hook hand `SystemEvent::FileOffered`'s answer to
+`game.screen_mut::<ProfilesScreen<_>>()`'s `heard`.
 
 ## The engine's own screens and widgets
 
@@ -302,6 +327,15 @@ Before writing one, look for it in the engine:
   `GameSettings`. That type holds only the settings the game adds (derive
   `Serialize`, `Deserialize` and `#[serde(default)]`): the engine saves
   its own beside them, so never write its fields by hand.
+  `OptionRow::show_frame_rate()` (text key `options.row.show_frame_rate`)
+  puts `60 fps` in the top-right corner in any build: draw no frame rate of
+  your own. `OptionRow::text_size()` (text key `options.row.text_size`)
+  lets the player pick bigger text once `GameData::text_sizes` offers two
+  `TextSize`s: a bigger one leaves fewer cells, so lay every screen out
+  from `buf.width()` and `buf.height()`, never from a constant.
+  A `BasicGame` offers one size.
+  A game's own setting with a few values is
+  `OptionRow::<MyGame>::choice(key, &[(value, "text.key")], get, set)`.
 - **Over a run** (`shuyi::ui::screens::run`, in `shuyi::prelude`, and
   `Label` in `shuyi::prelude::text`): `PauseMenu` (Resume, back
   to the title; Cancel resumes) and `RunOver` (a title and the game's
@@ -325,10 +359,30 @@ Before writing one, look for it in the engine:
   hand. Its text keys go in `files/en.ron`: `levels.title`,
   `levels.level` (`{n}`, from 1), `levels.options`, `levels.help` (the
   help names the keys by action, `{Cursor}`, `{Confirm}`, `{Cancel}`).
+- **Pages in a frame that stays** (`shuyi::ui::screens::pages`):
+  `PageHost::new(layout, "key", page)`, `.with_page("key", page)`: a side
+  menu of pages, each an ordinary `Screen` drawn in the `PageLayout`'s
+  region, sized by its buffer. `.with_header(..)` paints what stays, and
+  `.every_frame(..)` runs the simulation whatever page is shown. A page's
+  `Pop` goes back to the page before. Declare each page's `actions`, or
+  the host counts as undeclared.
+- **The player's messages** (`MessageLog`): don't keep your
+  own list of strings. `MessageLog::push` takes a `LogLine` (a text key,
+  `with_arg` for numbers and names, `with_key` for a name that is a text
+  key, `with_color`); repeats fold, `set_cap` bounds it, `set_turn` says
+  which lines are new, and it serializes with your save. `LogBox`
+  shows the last lines and scrolls; push `LogHistory`
+  with a clone for all of them. Text keys: `log.title`, `log.help`,
+  `log.empty`, `log.repeat` (`×{n}`).
 - **Widgets** (`shuyi::ui::widgets`): `Menu` and its `MenuItem`s,
-  `ListCursor` (a list's focus) and `GridCursor` (a grid's: rows of
+  `Button` and `Card`
+  (pressable: don't hit-test by hand), `ListCursor` (a list's focus) and `GridCursor` (a grid's: rows of
   different lengths, `UiAction::dir` gives its direction; don't write
   the wrap and clamp by hand), `Ask` (a question over the screen),
+  `Count` ("Sell how many turnips?": a number from 1 to a most, by keys
+  or pointer; hand it each action and `point` the pointer, and add its
+  text keys `count.done` and `count.cancel` to `files/en.ron`; don't
+  step a count by hand),
   `NameEntry` (a name typed or spelled on a letter grid: any letter the
   font draws, the grid's pages from the language's `lang.ron`,
   `name_grid`) and
@@ -340,13 +394,25 @@ Before writing one, look for it in the engine:
   `pad_cells_left` (left- or right-aligned; never `format!("{name:<w$}")`,
   which counts characters) and `clip_cells` (the start that fits, no
   `…`; `frame::draw::cut` adds one). Each says what it shows as a view,
-  and a skin paints it.
+  and a skin paints it in `ctx.widget_look()`: another look on a black
+  and white screen. `menu::glyph::paint_in` with a `MenuFrame` paints
+  your own menu so, with a title, a footer and a most rows.
+- **A bar** (health, progress, a timer) is no widget: a skin draws it in
+  cells with `buf.meter(rect, filled, of, full, empty)`, `full` and
+  `empty` being the two `Cell`s. From two cells
+  wide, it never shows a bar as empty or full that isn't.
 - **A widget of your own** implements `Widget` (`measure`, `handle`,
   `keeps`, `paint`), as the engine's do, so a screen holds both as
   `Box<dyn Widget<G>>`. Give the one with the focus its frame with
   `update`, and act on the `Handled` it answers (`Unused`: the input is
   the screen's). `GameData::widget_kinds` names a game's own. The book's
   *Writing a widget* (*The frame and skins*) has a whole one.
+- **Where they go** (`shuyi::ui::layout`): don't add up columns and rows
+  by hand. Build a tree of `Node`s (`Style::row()`, `Style::column()`,
+  `with_gap`, `with_padding`, `Length::Fill` for what is left), and
+  `layout_widgets(ctx, &tree, room, &[(KEY, &menu)])` gives each key's
+  `Rect` to paint in, in cells (or all in pixels, for `TextLabel`s). A
+  test checks `overflows()` is empty: nothing shrinks to fit.
 - The engine's screens react to `UiAction`s. A game with its own actions
   declares them for an engine screen with `ui_actions`
   (`shuyi::ui::input`).

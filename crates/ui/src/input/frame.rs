@@ -11,6 +11,7 @@
 use super::pointer::PointerInput;
 use crate::prelude::*;
 use shuyi_assets::keymap::{ActionSet, Button, Chord, Key};
+use shuyi_core::Away;
 
 /// `dt` as seconds that can pass: itself when finite and at least 0, else
 /// 0 (a NaN, an infinity or a negative frame time is a platform's
@@ -50,6 +51,8 @@ pub struct FrameInput<A: ActionSet> {
     released: Vec<A>,
     /// Whether the game came back from a suspend just before this frame.
     resumed: bool,
+    /// The time missed that the screen is told in this frame.
+    away: Option<Away>,
     /// The pointer this frame, while it is over the frame.
     pointer: Option<PointerInput>,
     /// The screen this input was [filtered](Self::declared) for, and the
@@ -86,6 +89,7 @@ impl<A: ActionSet> FrameInput<A> {
             buttons_up: Vec::new(),
             ticks: 0,
             resumed: false,
+            away: None,
             pointer: None,
             declared: None,
         }
@@ -116,6 +120,23 @@ impl<A: ActionSet> FrameInput<A> {
             ..self.clone()
         };
         (input, missed)
+    }
+
+    /// Whether it was [filtered](Self::declared) for a screen: a test's
+    /// guard is on.
+    pub(crate) fn is_guarded(&self) -> bool {
+        self.declared.is_some()
+    }
+
+    /// The frame without the player's keys, buttons and text: its time,
+    /// its fixed steps, whether the game was resumed, the time it missed
+    /// and the pointer.
+    pub(crate) fn without_keys(&self) -> Self {
+        Self::new(Vec::new(), self.dt, Vec::new())
+            .with_ticks(self.ticks)
+            .with_resumed(self.resumed)
+            .with_away(self.away)
+            .with_pointer(self.pointer)
     }
 
     /// The same input with the actions `presses`, pressed this frame in
@@ -191,6 +212,29 @@ impl<A: ActionSet> FrameInput<A> {
     /// does).
     pub fn resumed(&self) -> bool {
         self.resumed
+    }
+
+    /// The same input with the time the game missed before this frame.
+    #[must_use]
+    pub fn with_away(mut self, away: Option<Away>) -> Self {
+        self.away = away;
+        self
+    }
+
+    /// The real time the game missed, which no fixed step ran for: the
+    /// computer slept, the page was hidden, the window had no focus in a
+    /// game that pauses then, or a frame came too late to catch up
+    /// ([`AwayCause`](shuyi_core::AwayCause)). Each stretch is told once,
+    /// in the first frame after it; a screen that was covered then is told
+    /// it in its first update on top again, with all it missed under cover
+    /// as one. `None` in every other frame.
+    ///
+    /// A game that credits real time (crops, an idle game's income) hands
+    /// its rules [`Away::limited_to`]'s seconds in a command, from one
+    /// screen: two screens that each credit it count it twice. Any other
+    /// game leaves it.
+    pub fn away(&self) -> Option<Away> {
+        self.away
     }
 
     /// The same input with the controller buttons that went `down` and

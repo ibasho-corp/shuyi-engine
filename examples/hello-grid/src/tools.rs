@@ -35,8 +35,11 @@ use shuyi::prelude::test::{
 };
 use shuyi::prelude::text::{Font, FontAtlasDef};
 use shuyi::prelude::{Bundle, ContentError, Game, GameData, GameHooks};
+use shuyi::ui::frame::console::ScaleMode;
 use shuyi::ui::frame::onebit::{PatternMap, to_one_bit};
 use shuyi::ui::input::fit::{Controls, GameControls, ScreenActions};
+use shuyi::ui::platform_facts::ScreenColor;
+use shuyi::ui::settings::GameSettings;
 use shuyi_cli::frame_png;
 use shuyi_cli::prelude::{
     AutobalanceInput, AutobalancePlan, GameArg, GameAudio, GameBake, GameLang, GameOption,
@@ -107,9 +110,15 @@ impl Start {
         self.harness_of(crate::ctx(self.seed))
     }
 
-    /// The game in the Harness on target `target`, started so.
+    /// The game in the Harness on target `target`, started so. On a black
+    /// and white screen the engine's screens and widgets are in their
+    /// one-bit look.
     pub fn harness_on(self, target: &str) -> Harness<Hello> {
-        self.harness_of(crate::ctx_on(target, self.seed))
+        let mut ctx = crate::ctx_on(target, self.seed);
+        if is_one_bit(target) {
+            ctx.platform.screen = ScreenColor::OneBit;
+        }
+        self.harness_of(ctx)
     }
 
     fn harness_of(self, mut ctx: shuyi::prelude::Ctx<Hello>) -> Harness<Hello> {
@@ -347,6 +356,11 @@ impl GameTools for HelloTools {
     /// Its keymap and every screen it can show ([`crate::screens::all`]).
     fn controls(&self) -> Option<Result<Box<dyn Controls>, String>> {
         Some(controls().map(|c| Box::new(c) as Box<dyn Controls>))
+    }
+
+    /// The scale its settings say, which each target's is compared with.
+    fn scale(&self) -> Option<ScaleMode> {
+        Some(<crate::Prefs as GameSettings>::DEFAULT_SCALE)
     }
 
     /// The font atlas it loads, which `check` checks its text against.

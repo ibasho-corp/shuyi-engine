@@ -18,8 +18,8 @@ use shuyi::prelude::{Cell, GlyphBuffer, Layer, Rgb, Screen};
 use shuyi::ui::frame::GizmoShape;
 use shuyi::ui::frame::color::KEY;
 use shuyi_cli::prelude::{
-    CheckInput, GameTools, ImportInput, PlaytestInput, Project, ReplayInput, RunInput, check,
-    engine_profiles, import, keys, playtest, replay, run, scene, targets,
+    CheckInput, GameTools, ImportInput, PatchInput, PatchOp, PlaytestInput, Project, ReplayInput,
+    RunInput, check, engine_profiles, import, keys, patch, playtest, replay, run, scene, targets,
 };
 
 /// The game's tools.
@@ -440,6 +440,23 @@ fn import_reads_the_stages_map() {
     assert!(answer.ok, "{answer:?}");
     let read = &answer.result.unwrap().read_as;
     assert_eq!(read[0].summary, "map: 12 tiles by 8, 2 piece(s)");
+}
+
+/// The stage's `import` and `patch` read the game's files as it loads them.
+#[test]
+fn patch_refuses_a_keymap_with_an_unknown_action() {
+    let dir = std::env::temp_dir().join(format!("game-patch-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).expect("a scratch folder");
+    let keymap = Path::new(env!("CARGO_MANIFEST_DIR")).join("files/keymap.ron");
+    let copy = dir.join("keymap.ron");
+    fs::copy(&keymap, &copy).expect("a copy of the keymap");
+    let typo = PatchOp::move_to("/layouts/0/keys/Cancel", "/layouts/0/keys/Cancle");
+    let input = PatchInput::new("keymap.ron", vec![typo]);
+    let answer = patch(&tools().importers(), &dir, &input);
+    assert!(!answer.ok, "{answer:?}");
+    assert_eq!(fs::read(&copy).ok(), fs::read(&keymap).ok());
+    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]

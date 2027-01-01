@@ -6,7 +6,9 @@ use std::rc::Rc;
 
 use macroquad::miniquad::{EventHandler, MouseButton, TouchPhase};
 use shuyi_ui::frame::GlyphBuffer;
-use shuyi_ui::input::{Key, PointerInput};
+use shuyi_ui::frame::glyph_buffer::Rect;
+use shuyi_ui::frame::hit::{Hit, WidgetKey};
+use shuyi_ui::input::{Key, Pointer, PointerInput};
 use shuyi_ui::toy::{self, Action, Toy, ToyCtx};
 use shuyi_ui::{FrameInput, Game, GameHooks, Screen, Transition};
 
@@ -544,7 +546,7 @@ fn a_focus_loss_lets_go_of_the_buttons_held() {
             DRAWN,
             &lost
         ),
-        [PointerUp, Up(Key::MouseRight)]
+        [PointerUp, PointerLeft, Up(Key::MouseRight)]
     );
 }
 
@@ -684,9 +686,39 @@ fn a_click_finished_before_a_focus_loss_keeps_the_other_buttons_held() {
             down(Key::MouseRight),
             PointerDown,
             PointerUp,
+            PointerLeft,
             Up(Key::MouseRight)
         ]
     );
+}
+
+/// A right press and a focus loss in one poll: the key is still let go,
+/// and the pointer makes no secondary click of it (ADR-0274).
+#[test]
+fn a_right_press_the_focus_loss_cut_short_is_no_secondary_click() {
+    let mut pointer = PointerReader::new(120.0);
+    let frame = Reading {
+        other_pressed: 1,
+        other_released: 1,
+        ..inside()
+    };
+    let replayed = [
+        Replayed::ButtonDown(MouseButton::Right),
+        Replayed::FocusLost,
+    ];
+    let events = merge(&replayed, &KeySets::default(), &mut pointer, DRAWN, &frame);
+    assert_eq!(
+        events,
+        [
+            moved(),
+            down(Key::MouseRight),
+            PointerLeft,
+            Up(Key::MouseRight)
+        ]
+    );
+    let entry = |_, _| Some(Hit::new(Rect::new(0, 0, 80, 16), WidgetKey(0), 0));
+    let folded = Pointer::default().frame(&events, entry);
+    assert_eq!(folded.and_then(|p| p.secondary_clicked), None);
 }
 
 #[test]

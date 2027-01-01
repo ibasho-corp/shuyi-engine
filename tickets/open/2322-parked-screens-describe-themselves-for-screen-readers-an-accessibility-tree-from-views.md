@@ -43,7 +43,7 @@ built inside `Game::frame`, which has no `Platform` in reach, so `App`
 asks the platform whether it wants a tree and tells the game before the
 frame, as it does the music playing and the pacing.
 
-**From 2323 (open):** Parked: the guide `docs/accessibility.md` is created here when this ticket lands first, and 2323 adds its section on text sizes; if 2323 lands first it creates the guide.
+**From 2323 (done):** the guide `docs/accessibility.md` exists, with a section on text sizes; this ticket adds its own section.
 
 Amended 2026-12-22 (audit): the tree is built only when the platform
 wants one, and the mapping of a reader's requests lives here, so 3058

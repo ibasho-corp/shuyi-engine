@@ -14,6 +14,21 @@
 //! name typed and not kept asks whether to keep it, throw it away or go
 //! back, focus on going back.
 //!
+//! **Saves as files** (opt in; off by default).
+//! [`exporting`](ProfilesScreen::exporting) adds the
+//! [`Export`](UiAction::Export) action on a profile: a file the player
+//! keeps, holding the profile's saves and options as a save bundle
+//! ([`crate::storage::export`]). [`importing`](ProfilesScreen::importing)
+//! adds [`Import`](UiAction::Import): the game's own import screen opens.
+//! [`with_place`](ProfilesScreen::with_place) shows where the saves are,
+//! and adds [`OpenFolder`](UiAction::OpenFolder). Each is declared only
+//! where the platform says where it keeps the saves
+//! ([`PlatformFacts::storage_place`](crate::PlatformFacts::storage_place));
+//! the place line and the folder only where that is a folder. A game maps
+//! its own actions to the three, and hands the screen the platform's
+//! answer to an export ([`heard`](ProfilesScreen::heard)) from its system
+//! hook.
+//!
 //! **The look is a skin.** This module says what the screen shows as a
 //! [`ProfilesView`] ([`ProfilesScreen::view`]); [`glyph::paint`] draws it,
 //! unless the game gives another painter ([`ProfilesScreen::painted_by`]).
@@ -35,9 +50,10 @@ pub mod view;
 use crate::prelude::*;
 use crate::text::StyledText;
 use core::fmt;
-pub use view::{ActionsView, ProfilesView, RowView};
+pub use view::{ActionsView, PlaceView, ProfilesView, RowView};
 
 use shuyi_assets::keymap::{ActionSet, UiAction};
+use shuyi_core::made::{ContentHash, Made};
 
 use super::options::LeaveChoice;
 use super::text_keys_help;
@@ -45,9 +61,14 @@ use crate::audio::MenuSound;
 use crate::ctx::{Ctx, GameData};
 use crate::frame::glyph_buffer::GlyphBuffer;
 use crate::frame::hit::{Hit, WidgetKey};
+use crate::input::help_keys::{SEPARATOR, help_line_styled, key_name};
 use crate::input::pointer::PointerInput;
-use crate::profiles::{MAX_NAME_CHARS, MAX_PROFILES, ProfileError, ProfileId};
+use crate::platform_facts::StoragePlace;
+use crate::player_files::{Folder, Offered};
+use crate::profiles::{MAX_NAME_CHARS, MAX_PROFILES, ProfileError, ProfileId, ProfileStore};
 use crate::screen::{FrameInput, Screen, Transition};
+use crate::storage::bundle::SaveBundle;
+use crate::storage::export::{ExportNotice, Exported, export_name};
 use crate::widgets::name_entry::{self, NameBox, NameEntry, NameEvent, NameRules, finished};
 use crate::widgets::{Ask, ListCursor, Menu, MenuEvent, MenuItem};
 
@@ -81,6 +102,22 @@ pub const HELP_NONE: &str = "profile.help.none";
 pub const HELP_ACTIONS: &str = "profile.help.actions";
 /// Text key of the help line while a question is open.
 pub const HELP_QUESTION: &str = "profile.help.question";
+
+/// Text key of the words before the folder of the saves, in the place line.
+pub const PLACE: &str = "profile.place";
+/// Text key of the word naming the export action in the help line.
+pub const HELP_EXPORT: &str = "profile.help.export";
+/// Text key of the word naming the import action in the help line.
+pub const HELP_IMPORT: &str = "profile.help.import";
+/// Text key of the word naming the open-folder action in the help line.
+pub const HELP_OPEN_FOLDER: &str = "profile.help.open_folder";
+/// Text key of the message once a file downloaded, with `{file}`.
+pub const DOWNLOADED_MESSAGE: &str = "profile.message.downloaded";
+/// Text key of the message once a file is written in the exports folder,
+/// with `{file}`.
+pub const WRITTEN_MESSAGE: &str = "profile.message.written";
+/// Text key of the message if a profile couldn't be exported.
+pub const EXPORT_FAILED_MESSAGE: &str = "profile.message.export_failed";
 
 /// The widget key of the rows' hit areas: the default one.
 const ROWS_WIDGET: WidgetKey = WidgetKey(0);
@@ -230,6 +267,71 @@ pub type Paint<G> = fn(&Ctx<G>, &ProfilesView, &mut GlyphBuffer);
 /// ([`ProfilesScreen::opening_after_add`]).
 pub type AfterAdd<G> = fn(&mut Ctx<G>) -> Box<dyn Screen<G>>;
 
+/// Makes the screen that opens to import a file
+/// ([`ProfilesScreen::importing`]).
+pub type OpenImport<G> = fn(&mut Ctx<G>) -> Box<dyn Screen<G>>;
+
+/// Makes the stamp of an exported file ([`ProfilesScreen::stamped_by`]).
+pub type Stamp<G> = fn(&Ctx<G>) -> Made;
+
+/// What a screen offers of the saves as files, and what the platform has
+/// for it.
+struct Files<G: GameData> {
+    /// The start of an exported file's name, once exporting is on.
+    prefix: Option<String>,
+    stamp: Option<Stamp<G>>,
+    import: Option<OpenImport<G>>,
+    place: bool,
+    /// Whether the platform has files a player reaches.
+    reachable: bool,
+    /// The folder of the saves, where the platform has one.
+    folder: Option<String>,
+    notice: ExportNotice,
+}
+
+impl<G: GameData> Files<G> {
+    fn new(ctx: &Ctx<G>) -> Self {
+        let place = &ctx.platform.storage_place;
+        Self {
+            prefix: None,
+            stamp: None,
+            import: None,
+            place: false,
+            reachable: !place.is_unknown(),
+            folder: match place {
+                StoragePlace::Folder(path) => Some(path.clone()),
+                _ => None,
+            },
+            notice: ExportNotice::new(),
+        }
+    }
+
+    fn exports(&self) -> bool {
+        self.reachable && self.prefix.is_some()
+    }
+
+    fn imports(&self) -> bool {
+        self.reachable && self.import.is_some()
+    }
+
+    /// The folder to show and open, if the screen is asked to.
+    fn shown_folder(&self) -> Option<&str> {
+        self.folder.as_deref().filter(|_| self.place)
+    }
+
+    /// The actions of the three that are on.
+    fn actions(&self) -> Vec<UiAction> {
+        let on = [
+            (self.exports(), UiAction::Export),
+            (self.imports(), UiAction::Import),
+            (self.shown_folder().is_some(), UiAction::OpenFolder),
+        ];
+        on.into_iter()
+            .filter_map(|(on, action)| on.then_some(action))
+            .collect()
+    }
+}
+
 /// The profiles, the one in use marked, and a row to add one. Cancel
 /// closes it.
 pub struct ProfilesScreen<G: GameData> {
@@ -249,6 +351,8 @@ pub struct ProfilesScreen<G: GameData> {
     deleting: Option<(ProfileId, Ask<DeleteChoice>)>,
     /// The text key of the message under the panel, if any.
     message: Option<&'static str>,
+    /// The saves as files.
+    files: Files<G>,
 }
 
 impl<G: GameData> fmt::Debug for ProfilesScreen<G> {
@@ -260,6 +364,7 @@ impl<G: GameData> fmt::Debug for ProfilesScreen<G> {
             .field("naming", &self.naming)
             .field("deleting", &self.deleting)
             .field("message", &self.message)
+            .field("notice", &self.files.notice)
             .finish_non_exhaustive()
     }
 }
@@ -283,7 +388,58 @@ impl<G: GameData> ProfilesScreen<G> {
             naming: None,
             deleting: None,
             message: None,
+            files: Files::new(ctx),
         }
+    }
+
+    /// The same screen with the [`Export`](UiAction::Export) action on a
+    /// profile: it offers the player a file holding the profile's saves,
+    /// named `<prefix>-<name>-<n>.ron` ([`export_name`]).
+    /// The file is stamped `prefix` with no content fingerprint unless
+    /// [`stamped_by`](Self::stamped_by) says otherwise.
+    #[must_use]
+    pub fn exporting(mut self, prefix: impl Into<String>) -> Self {
+        self.files.prefix = Some(prefix.into());
+        self
+    }
+
+    /// The same screen stamping what it exports with `stamp`: the game's
+    /// version and its content's fingerprint, which an import compares
+    /// with its own build's.
+    #[must_use]
+    pub fn stamped_by(mut self, stamp: Stamp<G>) -> Self {
+        self.files.stamp = Some(stamp);
+        self
+    }
+
+    /// The same screen with the [`Import`](UiAction::Import) action, on a
+    /// profile and on the row that adds one: it pushes the screen `open`
+    /// makes, the game's own import screen.
+    #[must_use]
+    pub fn importing(mut self, open: OpenImport<G>) -> Self {
+        self.files.import = Some(open);
+        self
+    }
+
+    /// The same screen with a line saying where the saves are, and the
+    /// [`OpenFolder`](UiAction::OpenFolder) action, where the platform
+    /// keeps them in a folder.
+    #[must_use]
+    pub fn with_place(mut self) -> Self {
+        self.files.place = true;
+        self
+    }
+
+    /// The platform's answer to an export, from the game's system hook
+    /// (`SystemEvent::FileOffered`): the screen says where the file went
+    /// until the cursor moves.
+    pub fn heard(&mut self, offered: &Offered) {
+        self.files.notice.heard(offered);
+    }
+
+    /// What the last export said, while the screen shows it.
+    pub fn exported(&self) -> Option<&Exported> {
+        self.files.notice.shown()
     }
 
     /// The same screen with its view painted by `paint` instead of
@@ -408,12 +564,29 @@ impl<G: GameData> ProfilesScreen<G> {
                 let name = profile_name(ctx, *id);
                 ask.view_with_keys(ctx, ctx.help_keys(), &[("name", &name)])
             }),
-            message: self.message.map(|key| match key {
+            message: self.said(ctx),
+            help: self.help(ctx),
+            place: self.files.shown_folder().map(|path| PlaceView {
+                label: ctx.text(PLACE).to_owned(),
+                path: path.to_owned(),
+            }),
+        }
+    }
+
+    /// The message under the panel: the screen's own, else where the last
+    /// export went.
+    fn said(&self, ctx: &Ctx<G>) -> Option<String> {
+        if let Some(key) = self.message {
+            return Some(match key {
                 TOO_MANY_MESSAGE => ctx.text_with(key, &[("n", &MAX_PROFILES)]),
                 key => ctx.text(key).to_owned(),
-            }),
-            help: self.help(ctx),
+            });
         }
+        self.files.notice.shown().map(|exported| match exported {
+            Exported::Downloaded(file) => ctx.text_with(DOWNLOADED_MESSAGE, &[("file", file)]),
+            Exported::Written(file) => ctx.text_with(WRITTEN_MESSAGE, &[("file", file)]),
+            Exported::Failed => ctx.text(EXPORT_FAILED_MESSAGE).to_owned(),
+        })
     }
 
     /// The bottom help line, naming the keys of the active keymap (or the
@@ -434,7 +607,89 @@ impl<G: GameData> ProfilesScreen<G> {
                 RowKind::Profile(_) => HELP_LIST,
             },
         };
-        ctx.text_styled(key, &[])
+        let mut line = ctx.text_styled(key, &[]);
+        if self.naming.is_none() && self.deleting.is_none() && self.actions.is_none() {
+            let files = self.file_hints(ctx);
+            if !files.is_empty() {
+                line.push_plain(SEPARATOR).append(&help_line_styled(&files));
+            }
+        }
+        line
+    }
+
+    /// The help hints of the file actions that do something on the focused
+    /// row, each with its key.
+    fn file_hints<'a>(&self, ctx: &'a Ctx<G>) -> Vec<(Option<String>, &'a str)> {
+        let on_profile = self.focused_profile(ctx).is_some();
+        let actions = self.files.actions().into_iter();
+        actions
+            .filter_map(|ui| {
+                let text = match ui {
+                    UiAction::Export if on_profile => HELP_EXPORT,
+                    UiAction::Import => HELP_IMPORT,
+                    UiAction::OpenFolder => HELP_OPEN_FOLDER,
+                    _ => return None,
+                };
+                let action = G::Action::for_ui(ui)?;
+                Some((Some(key_name(ctx.help_keys(), action)), ctx.text(text)))
+            })
+            .collect()
+    }
+
+    /// Exports the focused profile, if the screen does that.
+    fn export(&mut self, ctx: &mut Ctx<G>) {
+        let Some(id) = self.focused_profile(ctx) else {
+            return;
+        };
+        let Some(prefix) = self
+            .files
+            .prefix
+            .as_deref()
+            .filter(|_| self.files.exports())
+        else {
+            return;
+        };
+        let file = export_name(prefix, &profile_name(ctx, id), id, "");
+        let made = match self.files.stamp {
+            Some(stamp) => stamp(ctx),
+            None => Made::new(prefix, ContentHash::default()),
+        };
+        self.message = None;
+        let entries = ProfileStore::of(ctx.storage.computer_mut(), id).entries(|_| true);
+        if let Ok(entries) = entries {
+            ctx.offer_file(&file, SaveBundle::new(made, entries).to_text());
+            self.files.notice.offered(file);
+            ctx.audio.menu(MenuSound::Select);
+        } else {
+            self.files.notice.failed();
+            ctx.audio.menu(MenuSound::Denied);
+        }
+    }
+
+    /// A file action with the list on its own. `Some` when it opened the
+    /// import screen.
+    fn file_action(&mut self, ctx: &mut Ctx<G>, ui: UiAction) -> Option<Transition<G>> {
+        match ui {
+            UiAction::Export => self.export(ctx),
+            UiAction::Import => {
+                let open = self.files.import.filter(|_| self.files.imports())?;
+                self.message = None;
+                self.files.notice.clear();
+                ctx.audio.menu(MenuSound::Select);
+                return Some(Transition::Push(open(ctx)));
+            }
+            UiAction::OpenFolder if self.files.shown_folder().is_some() => {
+                // The exports folder once a file was written there.
+                let folder = match self.files.notice.shown() {
+                    Some(Exported::Written(_)) => Folder::Exports,
+                    _ => Folder::Storage,
+                };
+                ctx.open_storage_folder(folder);
+                ctx.audio.menu(MenuSound::Select);
+            }
+            _ => {}
+        }
+        None
     }
 
     /// Opens the name box for `purpose`, starting from `name`: the letter
@@ -676,7 +931,11 @@ impl<G: GameData> ProfilesScreen<G> {
             return;
         }
         match ctx.delete_profile(id) {
-            Ok(()) => ctx.audio.menu(MenuSound::Select),
+            Ok(()) => {
+                // Another profile is under the cursor now.
+                self.files.notice.clear();
+                ctx.audio.menu(MenuSound::Select);
+            }
             Err(e) => self.refused(ctx, &e),
         }
         // A row fewer: the focus stays in the list. (The cursor learns the
@@ -719,6 +978,10 @@ impl<G: GameData> ProfilesScreen<G> {
             (i < n).then_some(i)
         };
         if let Some(i) = row(pointer.clicked) {
+            // Another row than the focused one moves the cursor.
+            if i != self.rows.focus() {
+                self.files.notice.clear();
+            }
             self.rows.set_len(n);
             self.rows = core::mem::take(&mut self.rows).at(i);
             self.confirm(ctx, false);
@@ -732,6 +995,7 @@ impl<G: GameData> ProfilesScreen<G> {
             self.rows.set_len(n);
             self.rows = core::mem::take(&mut self.rows).at(i);
             self.message = None;
+            self.files.notice.clear();
             ctx.audio.menu(MenuSound::Move);
         }
         None
@@ -744,6 +1008,7 @@ impl<G: GameData> ProfilesScreen<G> {
             ctx.audio.menu(MenuSound::Move);
         }
         self.message = None;
+        self.files.notice.clear();
     }
 }
 
@@ -759,9 +1024,12 @@ impl<G: GameData> Screen<G> for ProfilesScreen<G> {
         Self::NAME
     }
 
-    /// Its rows, its menus and questions, and the name grid.
+    /// Its rows, its menus and questions, the name grid, and the file
+    /// actions that are on.
     fn actions(&self) -> Option<Vec<G::Action>> {
-        Some(crate::input::ui_actions(crate::input::NAVIGATION))
+        let mut ui = crate::input::NAVIGATION.to_vec();
+        ui.extend(self.files.actions());
+        Some(crate::input::ui_actions(&ui))
     }
 
     fn update(&mut self, ctx: &mut Ctx<G>, input: &FrameInput<G::Action>) -> Transition<G> {
@@ -784,6 +1052,10 @@ impl<G: GameData> Screen<G> for ProfilesScreen<G> {
     }
 
     fn as_any(&self) -> Option<&dyn core::any::Any> {
+        Some(self)
+    }
+
+    fn as_any_mut(&mut self) -> Option<&mut dyn core::any::Any> {
         Some(self)
     }
 }
@@ -840,7 +1112,12 @@ impl<G: GameData> ProfilesScreen<G> {
                     ctx.audio.menu(MenuSound::Cancel);
                     return Transition::Pop;
                 }
-                _ => {}
+                Some(ui) => {
+                    if let Some(transition) = self.file_action(ctx, ui) {
+                        return transition;
+                    }
+                }
+                None => {}
             }
         }
         Transition::None
@@ -852,3 +1129,6 @@ mod tests;
 
 #[cfg(test)]
 mod pointer_tests;
+
+#[cfg(test)]
+mod files_tests;

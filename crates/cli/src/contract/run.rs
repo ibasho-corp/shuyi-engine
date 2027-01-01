@@ -53,9 +53,8 @@ pub struct RunInput {
     /// relative path is from the project's folder. It implies `perf`.
     pub perf_out: Option<String>,
     /// Start from this session record, played to its end, in place of the
-    /// start options: the game's real start is the record's. A frame that
-    /// plays differently stops it there, and the script and `frames` don't
-    /// play.
+    /// start options. A frame that plays differently stops it there, and
+    /// the script and `frames` don't play.
     pub session: Option<SessionInput>,
     /// Answer only the value at this JSON Pointer (RFC 6901) in the
     /// scene's data, `/hero/x` (`scene` only).

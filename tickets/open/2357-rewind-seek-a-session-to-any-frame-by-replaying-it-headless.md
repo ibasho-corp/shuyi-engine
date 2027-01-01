@@ -172,7 +172,7 @@ both. The same PR moves what names this ticket:
 
 - `blocked_by`: 3724 waits on C in place of 2357, and 3281 on C and 3724.
   3726 adds B while its scope replays the branch the session is on;
-- the text of 3724, 3281, 3725, 2097, 2529, 2604, 3239 and 3613 names C
+- the text of 3724, 3281, 3725, 2097, 2529, 2604, 3239 and 3616 names C
   for the rewind, 3469's clause on `try` names B, 2506's clause names
   this ticket for `--until` and `seek` and C for `DebugBack`, and 2356's
   Out names this ticket and C;

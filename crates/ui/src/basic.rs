@@ -17,7 +17,7 @@
 //! game started over at its first screen for a new own part (ADR-0164).
 
 use crate::prelude::*;
-use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::collections::BTreeSet;
 use core::fmt::{self, Debug};
 use core::marker::PhantomData;
 
@@ -30,7 +30,7 @@ use shuyi_assets::format::{AssetKind, AssetPath, Formats};
 use shuyi_assets::hot::Reload;
 use shuyi_assets::image::ImageTable;
 use shuyi_assets::keymap::{ActionSet, KeymapDef, KeymapRon, Layout};
-use shuyi_assets::lang::{English, Lang};
+use shuyi_assets::lang::{self, English, EnglishRon, Lang, LangPack, LangPackRon, SourceLang};
 use shuyi_assets::pack::{Bake, Packed};
 use shuyi_assets::palette::{PaletteDef, PaletteRon, theme_problems};
 use shuyi_assets::ron::Ron;
@@ -43,8 +43,14 @@ use crate::screen::Screen;
 use crate::settings::GameSettings;
 use crate::text::check_key_placeholders;
 
-/// The English screen text by key, in the bundle.
+/// The English screen text by key, in the bundle: the text of the language
+/// the game is written in, whichever that is
+/// ([`BasicData::load_in`]).
 pub const ENGLISH_RON: &str = "en.ron";
+/// The folder of the game's other languages, if it has any: each folder in
+/// it is a language by its tag, with its `lang.ron` and `ui.ron`
+/// (`lang/ja/lang.ron`), checked against [`ENGLISH_RON`].
+pub const LANG_DIR: &str = "lang";
 /// The keymap file, in the bundle.
 pub const KEYMAP_RON: &str = "keymap.ron";
 /// The palette, in the bundle: at least the engine's colours.
@@ -78,6 +84,47 @@ pub const BASIC_GLYPHS: &str = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMN
 
 /// How a game reads its own part from its bundle, with every problem of
 /// every file.
+///
+/// # Files that name pictures
+///
+/// It gets the bundle alone, so a file of the game's that names a picture
+/// is checked against an [`ImageTable`] built here: the table's ids are the
+/// pictures' paths. A wrong name is then a problem of the load, which
+/// `check` and `run --watch` show, where a game that first looks the name up
+/// as it draws shows neither. Reading the sizes twice is its cost.
+///
+/// [`ImageTable::load`] reads the PNG files. A game with a picture format of
+/// its own uses [`ImageTable::load_with`] and the set of formats it gave
+/// `BasicGame::formats` (`BasicGame::format_set`).
+///
+/// ```
+/// use shuyi_assets::ContentError;
+/// use shuyi_assets::bundle::Bundle;
+/// use shuyi_assets::image::ImageTable;
+/// use shuyi_ui::basic::{FONT_PNG, Own};
+///
+/// /// `icons.txt`: a picture's path on each line.
+/// fn icons(bundle: &Bundle) -> Result<Vec<String>, Vec<ContentError>> {
+///     let images = ImageTable::load(bundle, &[FONT_PNG])?;
+///     let shown = bundle.display_path("icons.txt");
+///     let text = bundle
+///         .file("icons.txt")
+///         .ok_or_else(|| vec![ContentError::new(&shown, "not found")])?;
+///     let mut errors = Vec::new();
+///     let mut icons = Vec::new();
+///     for (path, line) in text.lines().zip(1..) {
+///         if images.id(path).is_some() {
+///             icons.push(path.to_owned());
+///         } else {
+///             let message = format!("no picture \"{path}\"");
+///             errors.push(ContentError::new(&shown, message).at(line, None));
+///         }
+///     }
+///     if errors.is_empty() { Ok(icons) } else { Err(errors) }
+/// }
+///
+/// let own: Own<Vec<String>> = icons;
+/// ```
 pub type Own<T> = fn(&Bundle) -> Result<T, Vec<ContentError>>;
 
 /// A game's data on the short path: what the engine reads from the
@@ -97,6 +144,8 @@ pub struct BasicData<A: ActionSet, T: Debug + 'static = (), P: GameSettings<Them
     console: ConsoleSpec,
     /// Whether the game takes a controller.
     controller: bool,
+    /// Whether the game takes a pointer.
+    pointer: bool,
     /// How its frame fills the window until the player picks.
     scale: ScaleMode,
     /// The font atlas.
@@ -109,6 +158,10 @@ pub struct BasicData<A: ActionSet, T: Debug + 'static = (), P: GameSettings<Them
     pub own: T,
     /// How the game reads its own part, to read it again.
     read_own: Own<T>,
+    /// The formats it was read with, which [`reload`](Self::reload) reads
+    /// with too. A format changes nothing it holds as it reads, so a panic
+    /// leaves the set as it was.
+    formats: AssertUnwindSafe<Formats>,
     /// The files each value that reloads read.
     reads: Reads,
     /// The game's own settings: a type alone.
@@ -119,7 +172,7 @@ pub struct BasicData<A: ActionSet, T: Debug + 'static = (), P: GameSettings<Them
 /// good decode, and at the failed ones since.
 #[derive(Debug, Default)]
 struct Reads {
-    english: BTreeSet<String>,
+    lang: BTreeSet<String>,
     keymap: BTreeSet<String>,
     palette: BTreeSet<String>,
     themes: BTreeSet<String>,
@@ -162,16 +215,28 @@ fn reload_with<V>(
     }
 }
 
-/// The English of `bundle`, with its key placeholders checked.
-fn read_english<A: ActionSet>(
+/// The packs of [`LANG_DIR`], checked against [`ENGLISH_RON`].
+fn packs() -> LangPackRon {
+    LangPackRon::unlimited().source_file(ENGLISH_RON)
+}
+
+/// The languages of `bundle`, a game written in `source`: its English, with
+/// its key placeholders checked, and its packs, drawn with `font` if it
+/// loaded.
+fn read_languages<A: ActionSet>(
     formats: &Formats,
     bundle: &Bundle,
-) -> Result<English, Vec<ContentError>> {
-    formats
-        .load::<English>(bundle, ENGLISH_RON)
-        .and_then(|english| {
-            check_key_placeholders::<A>(bundle, ENGLISH_RON, &english.0).map(|()| english)
-        })
+    source: SourceLang,
+    font: Option<&FontAtlasDef>,
+) -> Result<Lang, Vec<ContentError>> {
+    let packs = packs().source_lang(source);
+    let packs = match font {
+        Some(font) => packs.widths_of(font),
+        None => packs,
+    };
+    lang::from_bundle(formats, bundle, LANG_DIR, packs, |english| {
+        check_key_placeholders::<A>(bundle, ENGLISH_RON, english)
+    })
 }
 
 /// Whether `path` is a file of kind `K` inside folder `dir`.
@@ -251,7 +316,8 @@ fn gather<T>(errors: &mut Vec<ContentError>, loaded: Result<T, Vec<ContentError>
 impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicData<A, T, P> {
     /// The formats it reads with: the engine's standard ones, the palette
     /// with the engine's colours and the font atlas with
-    /// [`BASIC_GLYPHS`] in their place, the keymap of `A` and the English;
+    /// [`BASIC_GLYPHS`] in their place, the keymap of `A`, the English and
+    /// the language packs of [`LANG_DIR`];
     /// and the baked form of each kind [`bake`](Self::bake) bakes, so the
     /// same loader reads a pack of the files ([`Packed`]).
     pub fn formats() -> Formats {
@@ -262,8 +328,10 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicData<A,
         let _ = formats.replace(PaletteRon::requiring(colors));
         let _ = formats.replace(FontAtlasRon::requiring(BASIC_GLYPHS));
         let _ = formats.register(KeymapRon::<A>::new());
-        let _ = formats.register(Ron::<English>::new());
+        let _ = formats.register(EnglishRon::new());
+        let _ = formats.register(packs());
         let _ = formats.register(Packed::<English>::new());
+        let _ = formats.register(Packed::<LangPack>::new());
         let _ = formats.register(Packed::<PaletteDef>::new());
         let _ = formats.register(Packed::<FontAtlasDef>::new());
         formats
@@ -271,7 +339,10 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicData<A,
 
     /// What a pack of the files bakes, stamped `stamp` (ADR-0023): the
     /// English, the palette and the font atlas, read from their binary
-    /// form with no text parsed. Every other file goes in as its own bytes:
+    /// form with no text parsed. The language packs join them by name, as
+    /// only the bundle says which there are ([`lang::pack_files`];
+    /// `shuyi_platform::BasicGame::bake` adds them). Every other file goes
+    /// in as its own bytes:
     /// the pictures, which the platform draws; the keymap, whose actions
     /// `A` need not have a binary form; the themes and the proportional
     /// fonts, whose names a bake without the bundle doesn't know; and the
@@ -294,12 +365,41 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicData<A,
         console: ConsoleSpec,
         own: Own<T>,
     ) -> Result<Self, Vec<ContentError>> {
-        let formats = Self::formats();
+        Self::load_with(bundle, console, own, Self::formats())
+    }
+
+    /// As [`load`](Self::load), reading with `formats`, which the data keeps
+    /// to [`reload`](Self::reload) with: [`formats`](Self::formats) with a
+    /// game's or a module's own added, as `BasicGame::format_set` gives it.
+    pub fn load_with(
+        bundle: Bundle,
+        console: ConsoleSpec,
+        own: Own<T>,
+        formats: Formats,
+    ) -> Result<Self, Vec<ContentError>> {
+        Self::load_in(bundle, console, own, formats, SourceLang::default())
+    }
+
+    /// As [`load_with`](Self::load_with), for a game written in `source`:
+    /// [`ENGLISH_RON`] is in that language, which a language menu names and
+    /// which has no folder in [`LANG_DIR`]; English may have one.
+    /// `BasicGame::written_in` says it for a game on the short path.
+    pub fn load_in(
+        bundle: Bundle,
+        console: ConsoleSpec,
+        own: Own<T>,
+        formats: Formats,
+        source: SourceLang,
+    ) -> Result<Self, Vec<ContentError>> {
         let mut errors = Vec::new();
         let mut reads = Reads::default();
-        let (english, read) = recorded(|| read_english::<A>(&formats, &bundle));
-        let english = gather(&mut errors, english);
-        reads.english = read;
+        // First, as the languages' widths are its; its problems keep their
+        // place among the rest.
+        let font = formats.load::<FontAtlasDef>(&bundle, FONT_RON);
+        let drawn = font.as_ref().ok();
+        let (lang, read) = recorded(|| read_languages::<A>(&formats, &bundle, source, drawn));
+        let lang = gather(&mut errors, lang);
+        reads.lang = read;
         let (keymap, read) = recorded(|| formats.load::<KeymapDef<A>>(&bundle, KEYMAP_RON));
         let keymap = gather(&mut errors, keymap);
         reads.keymap = read;
@@ -337,7 +437,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicData<A,
             english, keymap, palette, themes, font, fonts, images, audio, part,
         ) {
             (
-                Some(english),
+                Some(lang),
                 Some(keymap),
                 Some(palette),
                 Some(themes),
@@ -347,7 +447,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicData<A,
                 Some(audio),
                 Some(part),
             ) => Ok(Self {
-                lang: Lang::new(english.0, BTreeMap::new()),
+                lang,
                 keymap,
                 audio,
                 palette,
@@ -361,6 +461,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicData<A,
                 bundle,
                 own: part,
                 read_own: own,
+                formats: AssertUnwindSafe(formats),
                 reads,
                 settings: PhantomData,
             }),
@@ -375,6 +476,15 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicData<A,
     #[must_use]
     pub fn no_controller(mut self) -> Self {
         self.controller = false;
+        self
+    }
+
+    /// The same data, of a game that takes no pointer
+    /// ([`GameData::takes_pointer`]): a click does nothing in it.
+    /// `BasicGame::no_pointer` says it for a game on the short path.
+    #[must_use]
+    pub fn no_pointer(mut self) -> Self {
+        self.pointer = false;
         self
     }
 
@@ -406,8 +516,9 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicData<A,
     /// Without `std`, no read is recorded, and nothing reloads.
     pub fn reload(&mut self, changed: &[String]) -> Vec<(&'static str, Reload)> {
         let touched = |reads: &BTreeSet<String>| changed.iter().any(|path| reads.contains(path));
-        let (english, keymap, palette, own) = (
-            touched(&self.reads.english),
+        let new_text = || changed.iter().any(|p| lang::is_text_file(LANG_DIR, p));
+        let (lang, keymap, palette, own) = (
+            touched(&self.reads.lang) || new_text(),
             touched(&self.reads.keymap),
             touched(&self.reads.palette),
             touched(&self.reads.own),
@@ -420,11 +531,11 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicData<A,
         let themes = touched(&self.reads.themes) || new_in(THEMES_DIR, is_in::<PaletteDef>);
         let fonts = touched(&self.reads.fonts) || new_in(FONTS_DIR, is_in::<ProportionalFont>);
         let bundle = &self.bundle;
-        if english {
-            let decoded = recorded(|| read_english::<A>(&formats, bundle));
-            let reload = reload_with(&mut self.reads.english, decoded, |english| {
-                self.lang = Lang::new(english.0, BTreeMap::new());
-            });
+        if lang {
+            let source = self.lang.source_lang().clone();
+            let font = Some(&self.font);
+            let decoded = recorded(|| read_languages::<A>(formats, bundle, source, font));
+            let reload = reload_with(&mut self.reads.lang, decoded, |lang| self.lang = lang);
             reloads.push((ENGLISH_RON, reload));
         }
         if keymap {

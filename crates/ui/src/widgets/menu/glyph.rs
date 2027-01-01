@@ -2,7 +2,9 @@
 //! single-line box of text rows with the focused one as a bar and, when
 //! its items have notes, the focused item's note under a rule. A menu that
 //! scrolls shows its window, with a mark on the border where more items
-//! are out of the box. Everything
+//! are out of the box. In a menu with pictures every
+//! row is as tall as the tallest, the labels in a column beside them.
+//! Everything
 //! about the look lives here; nothing here decides what the menu shows.
 //! It records where it painted as hit areas, the box and each row shown,
 //! for the pointer ([`crate::frame::hit`]).
@@ -10,13 +12,102 @@
 
 use super::view::{MenuItemView, MenuView, SuffixKind};
 use crate::ctx::{Ctx, GameData};
-use crate::frame::color::{EngineColor, Palette};
-use crate::frame::draw::{FocusRow, PanelKind, PanelLook};
+use crate::frame::color::EngineColor;
+use crate::frame::draw::{FocusRow, PanelKind, PanelLook, TITLE_FRAME};
 use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
 use crate::frame::hit::Hit;
 use crate::prelude::*;
+use crate::widgets::list::{ListCursor, Scroll};
+use crate::widgets::look::WidgetLook;
+use crate::widgets::picture;
 use shuyi_assets::font::CellWidths;
 use shuyi_assets::lang::text_width;
+
+/// What a menu's box holds besides its items: a title in its top border, a
+/// footer in its bottom one, and how many rows it may take.
+///
+/// Kind 2 of ADR-0039: build it with [`MenuFrame::new`] and its other
+/// methods.
+///
+/// ```
+/// use shuyi_ui::widgets::menu::glyph::{MenuFrame, size, size_in};
+/// use shuyi_ui::widgets::{MenuItemView, MenuView};
+/// let ctx = shuyi_ui::toy::ctx();
+/// let day = |n: i32| MenuItemView::new(shuyi_ui::text::Label::Text(format!("Day {n}")));
+/// let view = MenuView::new((1..=12).map(day).collect());
+/// assert_eq!(size(&ctx, &view), (10, 14));
+/// let frame = MenuFrame::new().with_title("Calendar").fitting(6);
+/// assert_eq!(size_in(&ctx, &view, &frame), (14, 8));
+/// ```
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct MenuFrame {
+    /// Set into the top border, two cells in.
+    pub title: Option<String>,
+    /// Set into the middle of the bottom border.
+    pub footer: Option<String>,
+    /// The most rows inside the border, the rule and the note among them;
+    /// `None` for as many as the menu shows.
+    pub rows: Option<usize>,
+}
+
+impl MenuFrame {
+    /// No title, no footer, and as tall as the menu.
+    pub const fn new() -> Self {
+        Self {
+            title: None,
+            footer: None,
+            rows: None,
+        }
+    }
+
+    /// With `title` in the top border.
+    #[must_use]
+    pub fn with_title(mut self, title: impl Into<String>) -> Self {
+        self.title = Some(title.into());
+        self
+    }
+
+    /// With `footer` in the bottom border.
+    #[must_use]
+    pub fn with_footer(mut self, footer: impl Into<String>) -> Self {
+        self.footer = Some(footer.into());
+        self
+    }
+
+    /// At most `rows` rows inside the border, and never less than an item.
+    /// A menu that needs more scrolls, with the focus in the middle
+    /// ([`Scroll::Centered`]); one that fits keeps the items it shows.
+    #[must_use]
+    pub const fn fitting(mut self, rows: usize) -> Self {
+        self.rows = Some(rows);
+        self
+    }
+
+    /// The first item of `view` the box shows, and how many, each item
+    /// `row_h` rows tall.
+    fn window(&self, view: &MenuView, row_h: usize) -> (usize, usize) {
+        let first = view.first_shown.min(view.items.len());
+        let shown = view.shown_items().len();
+        let room = self.rows.map(|rows| rows.saturating_sub(note_rows(view)));
+        match room.map(|room| room / row_h) {
+            Some(room) if shown > room.max(1) => {
+                let focus = view.items.iter().position(|i| i.focused);
+                let mut cursor = ListCursor::new(view.items.len())
+                    .scrolling(Scroll::Centered)
+                    .at(focus.unwrap_or(first));
+                let window = cursor.window(room);
+                (window.start, window.len())
+            }
+            _ => (first, shown),
+        }
+    }
+}
+
+/// Rows the rule and the note take, if any item has a note.
+fn note_rows(view: &MenuView) -> usize {
+    if has_notes(view) { 2 } else { 0 }
+}
 
 /// What each item's label says, in the player's language: the view's
 /// labels as [`Ctx::label`] words them, in order.
@@ -43,29 +134,58 @@ fn has_notes(view: &MenuView) -> bool {
     view.items.iter().any(|i| i.note.is_some())
 }
 
+/// The cells the pictures of `view` take on cells of `cell` pixels: the
+/// column left of the labels, the gap included (0 with no picture), and the
+/// height of every row.
+fn pictured(view: &MenuView, cell: (i32, i32)) -> (usize, usize) {
+    let (cols, rows) = (view.items.iter().filter_map(|i| i.picture))
+        .map(|p| picture::cells(p, cell))
+        .fold((0, 1), |(w, h), (cols, rows)| {
+            (w.max(cols + 1), h.max(rows))
+        });
+    let cells = |n| usize::try_from(n).unwrap_or(0);
+    (cells(cols), cells(rows))
+}
+
 /// Box size in cells: the widest label in the player's language (or note,
 /// so the box keeps its width as the focus moves or the menu scrolls) plus
 /// a space and a border on each side, by one row per item shown plus the
 /// border, and a rule and a note row if any item has a note.
 pub fn size<G: GameData>(ctx: &Ctx<G>, view: &MenuView) -> (i32, i32) {
-    size_with(view, &labels(ctx, view), ctx.widths())
+    size_in(ctx, view, &MenuFrame::new())
 }
 
-/// [`size`], the labels worded as `labels` and measured with `widths`.
-fn size_with(view: &MenuView, labels: &[String], widths: &CellWidths) -> (i32, i32) {
+/// [`size`] in `frame`: as wide as its title and its footer need too, the
+/// text and six cells, and no taller than it says.
+pub fn size_in<G: GameData>(ctx: &Ctx<G>, view: &MenuView, frame: &MenuFrame) -> (i32, i32) {
+    let cell = ctx.console.cell_px();
+    size_with(view, &labels(ctx, view), ctx.widths(), frame, cell)
+}
+
+/// [`size_in`], the labels worded as `labels` and measured with `widths`.
+fn size_with(
+    view: &MenuView,
+    labels: &[String],
+    widths: &CellWidths,
+    frame: &MenuFrame,
+    cell: (i32, i32),
+) -> (i32, i32) {
+    let (beside, row_h) = pictured(view, cell);
     let widest = view
         .items
         .iter()
         .zip(labels)
-        .map(|(i, label)| width(i, label, widths).max(note_width(i, widths)))
+        .map(|(i, label)| (beside + width(i, label, widths)).max(note_width(i, widths)))
         .max()
         .unwrap_or(0);
-    let w = i32::try_from(widest).unwrap_or(i32::MAX).saturating_add(4);
-    let notes = if has_notes(view) { 2 } else { 0 };
-    let h = i32::try_from(view.shown_items().len())
-        .unwrap_or(i32::MAX)
-        .saturating_add(2 + notes);
-    (w, h)
+    let cells = |n: usize| i32::try_from(n).unwrap_or(i32::MAX);
+    let w = [&frame.title, &frame.footer]
+        .into_iter()
+        .flatten()
+        .map(|text| cells(text_width(text, widths)).saturating_add(TITLE_FRAME))
+        .fold(cells(widest).saturating_add(4), i32::max);
+    let (_, shown) = frame.window(view, row_h);
+    (w, cells(shown * row_h + note_rows(view)).saturating_add(2))
 }
 
 /// The colour of the text after a label: the warning colour for a
@@ -92,29 +212,40 @@ pub const fn suffix_color(kind: SuffixKind) -> EngineColor {
 /// box is drawn in the look the game gives a [`PanelKind::Menu`] from
 /// [`look`] ([`Ctx::panel_look`]).
 pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &MenuView, buf: &mut GlyphBuffer, x: i32, y: i32) {
-    let look = ctx.panel_look(PanelKind::Menu, look(ctx));
-    if let Some(row) = paint_rows(ctx, view, buf, (x, y), &look) {
+    let look = ctx.widget_look();
+    paint_in(ctx, view, buf, (x, y), &look, &MenuFrame::new());
+}
+
+/// [`paint`] in `look` and in `frame`, its top-left corner at `at`: a
+/// game's own menu takes the engine's look for its screen with
+/// [`Ctx::widget_look`]. The box is [`size_in`] big, its title in the
+/// look's [`highlight`](WidgetLook::highlight) and its footer in text.
+pub fn paint_in<G: GameData>(
+    ctx: &Ctx<G>,
+    view: &MenuView,
+    buf: &mut GlyphBuffer,
+    at: (i32, i32),
+    look: &WidgetLook,
+    frame: &MenuFrame,
+) {
+    let boxed = look.asked(ctx, PanelKind::Menu, look.panel(&ctx.palette));
+    if let Some(row) = paint_rows(ctx, view, buf, at, (&boxed, look, frame)) {
         ctx.focus_row(buf, &row);
     }
 }
 
-/// The look [`paint`] gives a menu's box: single lines in the palette's
-/// border colour, its text colour on its panel colour.
+/// The look [`paint`] gives a menu's box: on a screen with colours, single
+/// lines in the palette's border colour, its text colour on its panel
+/// colour ([`Ctx::widget_look`]).
 pub fn look<G: GameData>(ctx: &Ctx<G>) -> PanelLook {
-    let color = |e| ctx.palette.engine(e);
-    PanelLook::new(
-        BoxStyle::Single,
-        color(EngineColor::Text),
-        color(EngineColor::Panel),
-    )
-    .with_border(color(EngineColor::Border))
+    ctx.widget_look().panel(&ctx.palette)
 }
 
 /// [`paint`] in the box `look`: start from [`look`] and
 /// change what differs, such as a picture frame
 /// ([`PanelLook::with_frame`]) or the background. The rows' background is
 /// `look.bg`; the focus bar and the text keep the palette's colours. With
-/// a frame, the note's rule has no joins in the border.
+/// a frame or in double lines, the note's rule has no joins in the border.
 pub fn paint_with<G: GameData>(
     ctx: &Ctx<G>,
     view: &MenuView,
@@ -123,57 +254,78 @@ pub fn paint_with<G: GameData>(
     y: i32,
     look: &PanelLook,
 ) {
-    paint_rows(ctx, view, buf, (x, y), look);
+    let roles = ctx.widget_look();
+    paint_rows(ctx, view, buf, (x, y), (look, &roles, &MenuFrame::new()));
 }
 
-/// [`paint_with`], returning the focused row it painted as a bar, if one
-/// is shown, for the game ([`Ctx::focus_row`]).
+/// [`paint_with`] in the box `boxed`, its rows in `look`'s roles, in
+/// `frame`. Returns the focused row it painted as a bar, if one is shown,
+/// for the game ([`Ctx::focus_row`]).
 fn paint_rows<G: GameData>(
     ctx: &Ctx<G>,
     view: &MenuView,
     buf: &mut GlyphBuffer,
     (x, y): (i32, i32),
-    look: &PanelLook,
+    (boxed, look, frame): (&PanelLook, &WidgetLook, &MenuFrame),
 ) -> Option<FocusRow> {
-    let palette: &Palette = &ctx.palette;
     let mut focused = None;
-    let color = |e| palette.engine(e);
-    let bg = look.bg;
+    let color = |e| ctx.palette.engine(e);
+    let bg = boxed.bg;
     let labels = labels(ctx, view);
-    let (w, h) = size_with(view, &labels, buf.widths());
+    let cell = buf.spec().cell_px();
+    let (w, h) = size_with(view, &labels, buf.widths(), frame, cell);
+    let (beside, row_h) = pictured(view, cell);
+    let (beside, tall) = (
+        i32::try_from(beside).unwrap_or(0),
+        i32::try_from(row_h).unwrap_or(1),
+    );
     let rect = Rect::new(x, y, w, h);
-    buf.panel(rect, look, None);
+    buf.panel(rect, boxed, frame.title.as_deref());
+    if let Some(footer) = &frame.footer {
+        // The box is wide enough for it (`size_with`).
+        let text = format!(" {footer} ");
+        let at = Rect::centered_in(rect, buf.text_cells(&text), 1).x;
+        buf.print(at, y + h - 1, &text, color(EngineColor::Text), bg);
+    }
     buf.hit_cells(rect, view.widget, Hit::AREA);
-    let first = view.first_shown.min(view.items.len());
-    let shown = view.shown_items().iter().zip(&labels[first..]);
-    for ((row, index), (item, label)) in (y + 1..).zip(first..).zip(shown) {
+    let (first, count) = frame.window(view, row_h);
+    let shown = view.items.iter().zip(&labels).skip(first).take(count);
+    let rows = (y + 1..).step_by(row_h);
+    for ((top, index), (item, label)) in rows.zip(first..).zip(shown) {
         let index = u32::try_from(index).unwrap_or(Hit::AREA);
-        buf.hit_cells(Rect::new(x + 1, row, w - 2, 1), view.widget, index);
+        let cells = Rect::new(x + 1, top, w - 2, tall);
+        buf.hit_cells(cells, view.widget, index);
         let (fg, row_bg) = match (item.focused, item.enabled) {
-            (true, false) => (bg, color(EngineColor::Border)),
-            (false, false) => (color(EngineColor::TextDim), bg),
-            (true, true) => (bg, color(EngineColor::Focus)),
+            (true, false) => (bg, color(look.bar_off)),
+            (false, false) => (color(look.off), bg),
+            (true, true) => (bg, color(look.bar)),
             (false, true) => (color(EngineColor::Text), bg),
         };
-        let cells = Rect::new(x + 1, row, w - 2, 1);
         buf.fill_rect(cells, Cell::new(' ', fg, row_bg));
         if item.focused {
             let focus = FocusRow::new(PanelKind::Menu, cells, bg).with_enabled(item.enabled);
             focused = Some(focus);
         }
-        buf.print(x + 2, row, label, fg, row_bg);
+        // The text is on the middle row of a tall one.
+        let row = top + (tall - 1) / 2;
+        if let Some(picture) = item.picture {
+            picture::paint(buf, picture, (x + 2, top), tall, !item.enabled);
+        }
+        if let Some(mark) = look.off_mark.filter(|_| !item.enabled) {
+            buf.set(x + 1, row, Cell::new(mark, fg, row_bg));
+        }
+        buf.print(x + 2 + beside, row, label, fg, row_bg);
         if let Some((text, kind)) = &item.suffix {
-            let at = x + 3 + buf.text_cells(label);
+            let at = x + 3 + beside + buf.text_cells(label);
             // On the focus bar the colour would vanish: keep the bar's.
             let fg = if item.focused {
                 fg
             } else {
-                color(suffix_color(*kind))
+                color(look.suffix(*kind))
             };
             buf.print(at, row, text, fg, row_bg);
         }
     }
-    let notes = if has_notes(view) { 2 } else { 0 };
     let mark = |buf: &mut GlyphBuffer, row, glyph| {
         buf.set(
             x + w - 2,
@@ -183,9 +335,10 @@ fn paint_rows<G: GameData>(
     };
     if has_notes(view) {
         let rule = y + h - 3;
-        let border = look.border;
-        buf.fill_rect(Rect::new(x + 1, rule, w - 2, 1), Cell::new('─', border, bg));
-        if look.frame.is_none() {
+        let line = color(look.rule);
+        buf.fill_rect(Rect::new(x + 1, rule, w - 2, 1), Cell::new('─', line, bg));
+        if boxed.frame.is_none() && boxed.style == BoxStyle::Single {
+            let border = boxed.border;
             buf.set(x, rule, Cell::new('├', border, bg));
             buf.set(x + w - 1, rule, Cell::new('┤', border, bg));
         }
@@ -193,11 +346,12 @@ fn paint_rows<G: GameData>(
             buf.print(x + 2, rule + 1, note, color(EngineColor::Text), bg);
         }
     }
-    if view.more_above() {
+    if first > 0 {
         mark(buf, y, '▲');
     }
-    if view.more_below() {
-        mark(buf, y + h - 1 - notes, '▼');
+    if first + count < view.items.len() {
+        let under = if has_notes(view) { 3 } else { 1 };
+        mark(buf, y + h - under, '▼');
     }
     focused
 }
@@ -205,6 +359,7 @@ fn paint_rows<G: GameData>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::frame::color::Palette;
     use crate::frame::color::tests::engine_palette;
     use crate::toy::ToyCtx;
 
@@ -221,6 +376,7 @@ mod tests {
 
     fn item(label: &str, enabled: bool, focused: bool) -> MenuItemView {
         MenuItemView {
+            picture: None,
             label: label.into(),
             suffix: None,
             note: None,

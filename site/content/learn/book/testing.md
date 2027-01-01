@@ -16,8 +16,8 @@ break something by accident, a test tells you right then, and names the line.
 {% end %}
 
 A game on Shuyi Engine is tested with no window and no sound card. Its rules are plain
-functions of their state. The game runs headless in the engine's **Harness**, frame by
-frame. A frame is text a test can read, and a PNG a person can look at. Tests are the
+functions of their state, and the engine's **Harness** runs the game headless, frame by
+frame: a frame is text a test can read and a PNG a person can look at. Tests are the
 review: a change is done when a test proves it.
 
 Which test to write depends on what changed:
@@ -44,10 +44,10 @@ A rule's test builds a state, applies commands and reads what happened
 commands always give the same state, so such a test never **flakes**, passing one run and
 failing the next.
 
-A test you write checks the cases you thought of. A **property** is something that should
-hold for any input, and a property test tries hundreds of random ones for you. If one
-fails, it shrinks it down to the smallest input that still fails. With `proptest` among
-the dev-dependencies (crates only the tests use):
+A test you write checks the cases you thought of. A **property** should hold for any
+input, and a property test tries hundreds of random ones, shrinking a failure to the
+smallest input that still fails. With `proptest` among the dev-dependencies (crates only
+the tests use):
 
 {{ snippet(file="src/testing.rs", anchor="property") }}
 
@@ -80,7 +80,7 @@ in frames of 1/60 of a second. A test drives it and reads it:
 
 ## Counting memory
 
-A debug build counts its memory: some nanoseconds an allocation. To turn it off, and
+A debug build counts its memory, at some nanoseconds an allocation. To turn that off, and
 lose `perf`'s heap, in `.cargo/config.toml`:
 
 ```toml
@@ -90,10 +90,10 @@ rustflags = ["--cfg", "shuyi_no_heap_count"]
 
 ## A look
 
-Most tests shouldn't care how the game looks, so that a new color breaks nothing. A test of
-a look is the exception: it compares `h.snapshot()` with a file kept in the repository,
-which it writes only when asked (an environment variable the test reads). Read the new file
-before keeping it. For a picture:
+Most tests shouldn't care how the game looks, so a new color breaks nothing. A test of a
+look compares `h.snapshot()` with a file kept in the repository, written only when asked
+(by an environment variable the test reads); read a new file before keeping it. For a
+picture:
 
 ```bash
 cargo shuyi frame-png garden.png --keys "Enter Right Enter" --scale 2
@@ -109,17 +109,16 @@ target's display. The picture is for people; tests read the state.
 Motion needs more than one picture. `--every 0.05 --count 8` paints 8 frames, the first
 right after the steps and then one every 0.05 seconds, as one sheet with each frame under
 its time (`+50ms`); `--columns` sets how many go in a row. `--apng` writes them as an
-animated PNG instead, for a README or a store page, and `--gif` as a GIF, for the places
-that take only a GIF; its colours are exact, so a frame of more than 256 colours is refused
-rather than dithered. In the MCP session, `frame_png` takes
-the same `every` and `count` and answers the sheet.
+animated PNG instead, for a README or a store page, and `--gif` as a GIF, for places that
+take only a GIF; its colours are exact, so a frame of more than 256 is refused, not dithered. The MCP session's
+`frame_png` takes the same `every` and `count` and answers the sheet.
 
-An animated picture in your README can be kept current like any other file a tool makes.
-Write the arguments in a `preview` part of `shuyi.ron`, as you would type them after the
-file's name (`preview: (args: ["--keys", "Enter", "--every", "0.05", "--count", "40",
-"--apng"])`), and `cargo shuyi frame-png --preview` writes `preview.png` beside it. One test,
-`shuyi_cli::frame_png::preview::check(&project, &MyTools)`, then fails when what your game
-shows has changed and the picture hasn't, and says the command that remakes it. Hello,
+An animated picture in your README can be kept current like any file a tool makes. Write
+the arguments in a `preview` part of `shuyi.ron`, as you would type them after the file's
+name (`preview: (args: ["--keys", "Enter", "--every", "0.05", "--count", "40",
+"--apng"])`), and `cargo shuyi frame-png --preview` writes `preview.png` beside it. The
+test that calls `shuyi_cli::frame_png::preview::check(&project, &MyTools)` then fails when what your
+game shows changed and the picture didn't, naming the command that remakes it. Hello,
 Grid's README shows its own.
 
 Still pictures of your game, for its docs or a page about it, are kept the same way. Name
@@ -130,9 +129,9 @@ each in a `shots` part of `shuyi.ron`, with its arguments (`shots: {"title": (ar
 that differs, and fails on a file in `shots/` that no shot names too. This book's pictures
 of Hello, Grid are its shots.
 
-That picture is the raster's, painted in software. To check that your window draws the same
-pixels, give your game a `capture` feature (`capture = ["shuyi-app/capture"]`) and a plan, a
-RON file of the same steps with captures between them:
+That picture is the raster's, painted in software. To check that your window draws the
+same pixels, give your game a `capture` feature (`capture = ["shuyi-app/capture"]`) and a
+plan, a RON file of the same steps with captures between them:
 
 ```ron
 (
@@ -150,12 +149,12 @@ RON file of the same steps with captures between them:
 SHUYI_CAPTURE=capture/frames.ron cargo run --features capture
 ```
 
-The game runs the plan frame by frame, with no saves read or written and no sound, compares
-each capture's window with the raster, writes both pictures and `capture.txt` under
-`target/capture`, and exits 0 when they match, 1 when one doesn't (with a picture of where)
-and 2 when the plan can't run. A plan's `tolerance` (`(channel: 2, pixels: 0)` unless it
-says) is how far the window may be from the raster. On Linux CI it runs under `xvfb-run`, as
-this engine's own `render` job does.
+The game runs the plan frame by frame, with no sound and no saves read or written,
+compares each capture's window with the raster, writes both pictures and `capture.txt`
+under `target/capture`, and exits 0 when they match, 1 when one doesn't (with a picture
+of where) and 2 when the plan can't run. A plan's `tolerance` (by default `(channel: 2,
+pixels: 0)`) is how far the window may be from the raster. On Linux CI it runs under
+`xvfb-run`, as this engine's `render` job does.
 
 ## Bots
 
@@ -196,22 +195,22 @@ them. `(10..50).contains(&wins)` asks whether `wins` is in that range. In the te
 wins in 50"`, `{wins}` is filled in with its value, printed if the test fails.
 {% end %}
 
-In a game whose tools give a playtest (a `grid` game's do), `cargo shuyi playtest --tries 20`
-plays each of its named bots 20 times on every core: how each try ended, a record of each
-with `--json` for `replay`, and, when the game gives checks, whether each bot wins as often
-as the game wants. Twenty or a hundred tries are a sample, so each share comes with its 95%
-interval (`band 50–75% · 95% 40–58%` for 49 wins in 100): a bot is marked too hard or too easy
+In a game whose tools give a playtest (a `grid` game's do), `cargo shuyi playtest --tries
+20` plays each named bot 20 times on every core and reports how each try ended, a record
+of each with `--json` for `replay`, and, when the game gives checks, whether each bot wins
+as often as the game wants. Even a hundred tries are a sample, so each share comes with its 95%
+interval (`band 50–75% · 95% 40–58%` for 49 wins in 100): a bot is too hard or too easy
 only when the whole interval misses the band, and `~ maybe` when the share misses but the
-interval still reaches it. Every report also gives a measure's p10, p50 and p90 over the tries
-(nearest rank), and a `Quantile` check holds one inside a band ("the slow tenth reach the mark by
-turn 80"), which a game tuned by its pacing keeps in CI. A `grid` game starts with one bot and no
-checks, a plain bot run.
+interval still reaches it. Every report also gives a measure's p10, p50 and p90 over the
+tries (nearest rank), and a `Quantile` check holds one inside a band ("the slow tenth
+reach the mark by turn 80"), which a game tuned by pacing keeps in CI. A `grid` game
+starts with one bot and no checks. `playtest --merge` joins the `--report` files of runs
+split by seed.
 
-A game that steps in time has no commands to pick, so its bots are **pilots**: each gives its
-seat's input every step. `RandomPilot` taps an action at random; `LookaheadPilot` tries each of
-a few moves on a copy of the game, a little way ahead, and plays the one your score likes
-best. Snake's `cargo shuyi playtest` has both play a minute 20 times, and its `playtest.ron`
-says the one that looks ahead eats more (`examples/snake/src/tools.rs`).
+A game that steps in time has no commands to pick, so its bots are **pilots**, each giving
+its seat's input every step. `RandomPilot` taps random actions; `LookaheadPilot` tries a few
+moves ahead on a copy of the game and plays the one your score likes best. Snake's `cargo shuyi playtest` plays both a minute, 20 times; its `playtest.ron` says
+the lookahead eats more (`examples/snake/src/tools.rs`).
 
 ## Proving a level winnable
 
@@ -226,21 +225,22 @@ an outcome you ask for:
 
 - `Solve::Solved { commands, .. }`: a shortest line from the start that wins. Its commands,
   applied to the start, win, so it doubles as a replay.
-- `Solve::Exhausted`: every line was tried, and none wins. That proves the level can't be won,
-  but only if `legal_commands` lists every command the game allows.
-- `Solve::LimitReached`: the search stopped at its limit first. It proves nothing either way. A
-  state that counts its turns, as the garden's does, is never the same as one of another turn,
-  so a player who can walk forever never runs out of new states, and a level with no win ends
-  here, not in `Exhausted`.
+- `Solve::Exhausted`: every line was tried, and none wins: the level can't be won,
+  if `legal_commands` lists every command the game allows.
+- `Solve::LimitReached`: the search stopped at its limit first, which proves nothing. A
+  state that counts its turns, as the garden's does, never equals one of another turn,
+  so a player who can walk forever never runs out of new states, and a level with no win
+  ends here.
 
-`solve` compares whole states. A game with no luck whose state counts its turns says what to
-compare instead: it implements `SearchKey`, whose `search_key` gives everything its rules read
-and nothing they don't (not the turn), and calls `solve_keyed` with the same arguments. Each
-place is then searched once, and the line found is still a shortest one. Two states with equal
-keys must have the same legal commands, children and outcome, since the search keeps only the
-first: a turn limit `outcome` reads belongs in the key, and so does an RNG the rules draw from.
-The book's box pusher does this ([chapter 9](@/learn/book/box-pusher/09-test.md)). The garden
-draws luck every turn, so its key would differ at every step, and it is searched with `solve`.
+`solve` compares whole states. A game with no luck whose state counts its turns says what
+to compare instead: it implements `SearchKey`, whose `search_key` gives everything its
+rules read and nothing else (not the turn), and calls `solve_keyed` with the same
+arguments. Each place is then searched once, and the line found is still a shortest one.
+Two states with equal keys must have the same legal commands, children and outcome, since
+the search keeps only the first: a turn limit `outcome` reads belongs in the key, as does
+an RNG the rules draw from. The book's box pusher does this
+([chapter 9](@/learn/book/box-pusher/09-test.md)); the garden draws luck every turn, so
+it is searched with `solve`.
 
 An `Err` is a bug in the game, not in the level: a command its own `legal_commands` listed that
 `apply` refused.
@@ -258,11 +258,11 @@ under `warnings` and still passes, since nothing in the files is shown wrong.
 
 ## Proving a level has no dead end
 
-A level that can be won along one line can still trap a player beside it: a box pushed into a
-corner, a key spent on the wrong door. That is a **dead end**: a state the game hasn't ended,
-from which no line wins any more. A bot, a fuzzer or a playtester only finds one if it happens
-to play into it, and can never show there is none. `shuyi_core::check_no_dead_ends` can, by
-making every state the level can reach:
+A level winnable along one line can still trap a player beside it: a box pushed into a
+corner, a key spent on the wrong door. That is a **dead end**, a state the game hasn't
+ended from which no line wins. Bots, fuzzers and playtesters only find one they happen to
+play into, and can't show there is none. `shuyi_core::check_no_dead_ends` can, by making
+every state the level can reach:
 
 {{ snippet(file="src/testing.rs", anchor="dead_ends") }}
 
@@ -277,13 +277,13 @@ It takes what `solve` takes, and answers one of three:
   cut ones, which might still win: that state is never reported.
 - `Liveness::LimitReached`: no dead end proven, but a limit cut the search. Never a pass.
 
-A state with an outcome is an ending, never a dead end: the game told the player. So a goal
-of winning asks "can the level always still be won, unless the game has said it's lost?",
-and `|_| true` asks "can the game always still end?", a softlock check. The solver's rules
-hold: a game whose state counts its turns calls `check_no_dead_ends_keyed` with its
-`SearchKey`; every command is the searcher's, so with an opponent `Live` means some line of
-play still wins; luck is part of the state; and `Live` holds only among the commands
-`legal_commands` lists.
+A state with an outcome is an ending, never a dead end: the game told the player. So a
+goal of winning asks "can the level still be won, unless the game said it's lost?", and
+`|_| true` asks "can the game still end?", a softlock check. The solver's rules hold: a
+state that counts its turns needs `check_no_dead_ends_keyed` and its `SearchKey`; every
+command is the searcher's, so with an opponent `Live` means some line of play still wins;
+luck is part of the state; and `Live` holds only among the commands `legal_commands`
+lists.
 
 A state is proven a dead end only once every state it can reach was made. The garden's
 player can always walk on, and its luck and turn change every step, so no state ever is:
@@ -311,11 +311,11 @@ game ([`SH3007`](@/learn/errors/sh3007.md)) rather than compared.
 
 ## Recording a session
 
-A record of commands holds the rules and nothing else. It can't tell you why a menu got
-stuck, or why the music and a screen fell out of step. A **session record** holds everything
-the platform gave the whole game, frame by frame: the clock, the keys and buttons, what the
-system said, the music's position, and the saved files as they were when the game loaded. No
-code of your game takes part in making one.
+A record of commands holds the rules and nothing else, so it can't tell why a menu got
+stuck or music and screen fell out of step. A **session record** holds everything the
+platform gave the whole game, frame by frame: the clock, keys and buttons, what the system
+said, the music's position, and the saved files as they were at the load. No code of your
+game takes part in making one.
 
 In a test, `Harness::start_recording` starts the game the way a device does, showing its
 loading card and then running its load, and records from the very first frame.
@@ -334,13 +334,13 @@ error or nothing inside, which is fine in a test: a game that can't start should
 nothing: no frame differed.
 {% end %}
 
-Each frame of a record also holds a hash of what happened in it: the screens open, the sounds
-and music asked for, and whether the game quit. It never covers the picture, so a new color
-breaks no record. `played.first_difference` names the first frame that happened differently,
-with both hashes, and the game stops on that frame, so a test can read `screens()` right
-there. Frames count from 1, and the first two are the card and the load, however many frames
-the load took while recording. Until the game has
-loaded, `screens()` is empty, and what needs the game itself, such as `ctx()`, stops the test.
+Each frame of a record also holds a hash of what happened in it: the screens open, the
+sounds and music asked for, and whether the game quit. It never covers the picture, so a
+new color breaks no record. `played.first_difference` names the first frame that happened
+differently, with both hashes, and the game stops there, so a test can read `screens()`.
+Frames count from 1, and the first two are the card and the load, however many frames the
+load took while recording. Until the game has loaded, `screens()` is empty, and what needs
+the game, such as `ctx()`, stops the test.
 
 `played.limits` lists what the playing can't promise, such as a record made without a stamp
 of its build, one that stopped early, or one that doesn't hold all of the saved files. A
@@ -366,10 +366,10 @@ file is `*.session.ron`.
 
 ### Sessions from your own builds
 
-You don't need a test to get a record. A debug build (what `cargo run` makes) records every
-run, and when you quit it writes the record to a folder called `sessions/`, inside the folder
-where the game keeps its saves. The last ten stay. A build for players (`--release`) records
-nothing, because a record holds what the player pressed and what they saved.
+A debug build (what `cargo run` makes) records every run, and on quitting writes the
+record to `sessions/` in the folder where the game keeps its saves; the last ten stay. A
+`--release` build records nothing, because a record holds what the player pressed and
+saved.
 
 Something went wrong just now and you don't want to quit? If your game has a debug menu, it
 lists *Save session*, which writes the record so far and carries on. In a browser, where a
@@ -381,13 +381,12 @@ Now play it, from the command line, with the path the game's log printed:
 cargo shuyi run --session path/to/1730000000000.session.ron
 ```
 
-This runs the game with no window, from its real start, through everything that happened, and
-answers with the screens and the scene where the session ended. If this build plays it
-differently, say because you changed a rule, the answer isn't `ok`, and its
-`session.first_difference` names the frame where the two first parted. Everything else in the
-answer is that frame's, so you read the game at the moment it went another way. A record made
-by another build of the game is refused, since it may differ for that reason alone; add
-`--any-stamp` to play it anyway.
+This runs the game with no window, from its real start, through everything that happened,
+and answers with the screens and scene where the session ended. If this build plays it
+differently, say because you changed a rule, the answer isn't `ok`, its
+`session.first_difference` names the frame where they parted, and the rest of the answer
+is that frame's. A record another build of the game made is refused, since it may differ
+for that reason alone; `--any-stamp` plays it anyway.
 
 Two things to know about your game:
 
@@ -421,9 +420,9 @@ its keys differently, blessing fails and says so, and you record the session aga
 ## The game's scenarios
 
 A game keeps its **play guide** in `play.ron`, beside `shuyi.ron`: what the game is, what
-holds once it is won and once it is lost, and its **scenarios**. A scenario is a name, the
-game's start options, the steps a script plays, and what must hold after them, each read at a
-pointer into what `cargo shuyi run` answers:
+holds once it is won and once lost, and its **scenarios**: a name, the game's start
+options, the steps a script plays, and what must hold after them, each read at a pointer
+into what `cargo shuyi run` answers:
 
 ```ron
 (
@@ -439,18 +438,17 @@ pointer into what `cargo shuyi run` answers:
 )
 ```
 
-`Is` compares the value there, `Has` wants one, `Exists` wants the pointer to be there, and
+`Is` compares the value there, `Has` wants one, `Exists` wants the pointer there, and
 `Holds` finds an item in a list or a word on the `/frame`. `cargo shuyi verify` plays each
-scenario in a fresh game and judges it; it passes only when every one does, and a failure
-names the scenario, the expectation, the value it found and the frame. So "it works" is the
-engine's verdict, not your word. A game made with `shuyi new` has a `play.ron` from the
-start, and its CI runs `cargo shuyi verify` after the tests, so it judges every pull request:
-a blank game's one scenario opens the title, and a grid game's adds three of its stage (it
-starts, one step, and the goal reached by the solver's shortest winning line, which a test
-of the stage keeps in step with its map). Its `about` is a placeholder sentence: write your
-own. `cargo shuyi verify --guide` prints the guide, and an agent reads it first: the game's
-controls by screen come from its keymap file, never from `play.ron`, so they can't drift. Add
-a scenario for each thing the game must do.
+scenario in a fresh game; it passes only when all do, and a failure names the scenario,
+the expectation, the value found and the frame. So "it works" is the engine's verdict, not
+your word. A game made with `shuyi new` has a `play.ron`, and its CI runs `cargo shuyi
+verify` on every pull request: a blank game's one scenario opens the title, and a grid
+game's adds three of its stage (it starts, one step, and the goal reached by the solver's
+shortest winning line, which a test of the stage keeps in step with its map). Replace the
+placeholder `about` sentence with your own. `cargo shuyi verify --guide` prints the guide,
+which an agent reads first: the controls by screen come from the keymap file, never from
+`play.ron`, so they can't drift. Add a scenario for each thing the game must do.
 
 ### When is it finished?
 
@@ -471,25 +469,23 @@ ship: (
 ```
 
 `ship:` holds only the game's own facts; the rest have defaults, the engine's screens' names
-(`pause`, `options`, `key_bindings`) among them. A game that pauses without a screen of its
-own, a menu drawn over the map with the map still on top, says so in its scene and names that
-value as `pause_at: "/scene/data/paused"`. Each part missing comes with its problem code,
-`SH2201` to `SH2213`, which `cargo shuyi explain` turns into how to fix it. A new game's
-`play.ron` has the bar written out and commented, and fails it at first: no pause, no
-settings, no credits, no music, a placeholder `about`. It says nothing of how the game looks
-or whether it is fun.
+(`pause`, `options`, `key_bindings`) among them. A game that pauses without a screen of
+its own (a menu over the map) says so in its scene and names that value as
+`pause_at: "/scene/data/paused"`. Each missing part has a problem code, `SH2201` to
+`SH2213`, which `cargo shuyi explain` turns into how to fix it. A new game's `play.ron`
+has the bar written out, with comments, and fails it at first: no pause, settings, credits or music,
+and a placeholder `about`. The bar says nothing of looks or fun.
 
 ## Golden values
 
 A record kept in the repository pins what the game does: its hash at every step, in a
-**golden table** beside the tests, the answers known to be right. With `shuyi-assets`'s
-`golden` feature in its dev-dependencies, a test reads a table with
+**golden table** of known right answers beside the tests. With `shuyi-assets`'s `golden`
+feature in its dev-dependencies, a test reads one with
 `shuyi_assets::golden!("tests/golden/stage.ron")`, checks each row (`check("step 007",
-hash)`), and calls `assert`. A table starts as a file holding `{}`; a test that fails prints
-the rows that moved and the new table, to copy into the file when the change was meant. A row
-that changes is a play that changed: the same seed and commands no longer give the same game,
-so old records of it no longer replay. Run the tests on every platform the game ships for, and
-the table says whether they all play alike.
+hash)`) and calls `assert`. A table starts as a file holding `{}`; a failing test prints
+the rows that moved and the new table, to copy in when the change was meant. A row that
+changes is a play that changed, so old records of it no longer replay. Run the tests on
+every platform the game ships for, and the table says whether they all play alike.
 
 ## Live, between calls
 
@@ -553,17 +549,17 @@ luck: something outside the state got in, such as a clock or a hash map's order
 {% check() %}
 In a game like the garden, a test passes one run and fails the next. What does that tell you?
 
-- [x] Something outside the state got into the rules, such as a clock or a hash map's order. — The rules are functions of their state alone, so a result that changes means something else reached them ([when a test fails](#when-a-test-fails)).
-- [ ] It was bad luck, so run it again until it passes. — In a deterministic game a flaky test isn't luck: the same seed and commands always give the same state ([the rules](#the-rules)).
-- [ ] The Harness skipped some frames because the machine was busy. — The Harness runs headless in frames of 1/60 of a second, whatever the machine is doing ([the Harness](#the-harness)).
+- [x] Something outside the state got into the rules, such as a clock or a hash map's order. — The rules depend on their state alone ([when a test fails](#when-a-test-fails)).
+- [ ] It was bad luck, so run it again until it passes. — The same seed and commands always give the same state ([the rules](#the-rules)).
+- [ ] The Harness skipped some frames because the machine was busy. — The Harness's frames don't depend on the machine ([the Harness](#the-harness)).
 {% end %}
 
 {% check() %}
 Each frame of a session record holds a hash. What does that hash cover?
 
-- [ ] The picture on the screen, pixel by pixel. — It never covers the picture, so a new color breaks no record ([recording a session](#recording-a-session)).
-- [x] What happened in the frame: the screens open, the sounds and music asked for, and whether the game quit. — That is the frame's hash, and `first_difference` names the first frame where it differs ([recording a session](#recording-a-session)).
-- [ ] The player's settings, so a changed setting shows up. — The record holds the saved files as they were at the load, but the frame's hash is of what happened in that frame ([recording a session](#recording-a-session)).
+- [ ] The picture on the screen, pixel by pixel. — So a new color breaks no record ([recording a session](#recording-a-session)).
+- [x] What happened in the frame: the screens open, the sounds and music asked for, and whether the game quit. — `first_difference` names the first frame where it differs.
+- [ ] The player's settings, so a changed setting shows up. — The saved files are recorded at the load, but aren't in a frame's hash.
 {% end %}
 
 {% check(to="rust") %}

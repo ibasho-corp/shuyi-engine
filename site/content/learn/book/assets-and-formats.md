@@ -35,8 +35,7 @@ More picture and sound formats are a switch each, so a game pays only for those 
 uses: JPEG, WebP, QOI and JPEG XL pictures, FLAC and MP3 sounds and music. A game
 turns one on as a feature of `shuyi-assets` in its own `Cargo.toml` (`features =
 ["jpeg", "flac"]`), and the window and `frame-png` then draw and play its files as
-they do a PNG, a WAV or an Ogg file. The audio manifest names a `.flac` or `.mp3`
-file as it does an `.ogg` one.
+they do a PNG, a WAV or an Ogg file.
 
 A sound can be a few numbers, too. A **sound effect** is a `.sfx.ron` file: a wave, a
 pitch that may slide or jump, and how loud it is as it rises, holds and fades. The
@@ -79,10 +78,7 @@ deriving it writes the code that reads this type from a file.
 rather than being ignored, which catches a typo in the file.
 {% end %}
 
-`impl AssetKind for Plan` keeps the one promise of that trait, a `const`, a fixed
-value: its name in messages.
-
-in a RON file of the game's:
+It is written in a RON file of the game's:
 
 {{ snippet(file="files/garden.ron", anchor="plan", language="ron") }}
 
@@ -95,12 +91,13 @@ for the plan by its id, the file's path with or without its extension:
 
 `Ron::<Plan>::new()` makes the format that reads a `Plan` from RON.
 
-The same kind can come from JSON too, or from a spreadsheet's CSV file. Turn on the
-`json` or `csv` feature of `shuyi-assets` in the game's `Cargo.toml`, and register
-`Json::<Plan>::new()` (`shuyi::assets::json::Json`), or `Csv::<Plan, Row>::new()`
-(`shuyi::assets::csv::Csv`) for a kind made from a list of rows (`From<Vec<Row>>`),
-beside the RON one: each reads its own extension, and the code that
-loads `"garden"` stays as it is. The engine's own files stay RON.
+The same kind can come from JSON, CSV or a workbook's sheet: turn on the `json`, `csv`
+or `workbook` feature of `shuyi-assets`, and register `Json::<Plan>::new()`
+(`shuyi::assets::json::Json`) or, for rows (`From<Vec<Row>>`), `Csv::<Plan, Row>::new()`
+(`shuyi::assets::csv::Csv`) or `Workbook::<Plan, Row>::new()`
+(`shuyi::assets::sheet::Workbook`) beside the RON one. The engine's own files stay RON;
+see [how a sheet is
+chosen](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#a-sheet-of-a-workbook).
 
 {% newcomer(to="rust", topic="`let mut`") %}
 `let mut` gives a name to a value that may change, and `register` changes it.
@@ -127,9 +124,37 @@ A game with a few files of its own, each of another kind, reads them together:
 `(board, tuning)` when both read, and otherwise every error of both files at once.
 It takes two to four kinds.
 
+A check of your own can name the line too. `bundle.source("crops.ron")?` gives a file's
+name as errors show it and its text, or the error that it is missing. In a list of
+entries that each have an `id:`, `Entries` (in the `error` module of the assets) reports at the entry's
+own line, and its `insert_unique` refuses a second entry of one id (`SH2009`). For
+anything else, `ContentError::near` puts an error at the first line holding a word.
+
 `cargo shuyi check` loads the game's files and gives every error at once, each with its
 file, line and problem code. `cargo shuyi import <file>` reads one file as
 every kind whose formats know it, and says what it read.
+
+## Tables of rows
+
+Many crops or cards are rows that name each other by id. A `RowRef<Crop>` names a crop:
+
+{{ snippet(file="src/assets.rs", anchor="rows") }}
+
+A `TableSet` reads every table, from a `file` or a `folder`, and checks them together:
+
+{{ snippet(file="src/assets.rs", anchor="tables") }}
+
+`finish` gives every problem at once: an id left empty or written twice, and one no row
+has (`no crop "tomatto"`, at its line and column). `BasicGame::with_own` takes this
+function, so `cargo shuyi check` lists them.
+
+The rules keep a row's number, the `RowId<Crop>` that `RowRef::row` gives, and read it
+with `set.get(id)`. Numbers move when rows do, so write and read a RON or
+JSON save inside `with_names(&set, || ...)`, which puts the ids in it. A binary save
+must keep ids of its own.
+
+`Ron::templated` also reads `Over(["iron", "copper"], (id: "lump_{m}"))` in a list: one
+row for each.
 
 ## When a file is wrong
 
@@ -156,12 +181,6 @@ A number too big for its type, `plots: 300` in a `u8`:
 
 ```text
   files/garden.ron:5:15: error[SH2001]: Integer is out of bounds
-```
-
-A forgotten closing `)`:
-
-```text
-  files/garden.ron:10:1: error[SH2001]: Unexpected end of RON
 ```
 
 A key written twice in one map fails too, with `SH2009`: `check` finds one in any `.ron`
@@ -342,26 +361,28 @@ wanted, with the line before it, and which to make and why (`Why::Missing`, `Wor
 `Direction`, `Recast`, or the tool's own reason), which a person must record again, which
 to delete, and which lines no voice is cast to say. A clip of a scene that isn't voiced is
 kept while its line is there. `voice::plan::recording_script(&plan, "guide")` lists one
-voice's lines in script order, for a recording session. It reads and writes no file, so
-the tool loads the files, plans, and does the work.
+voice's lines in script order, for a recording session.
 
 The engine has one such tool: `shuyi voice make` runs Qwen3-TTS, a speech model, as a
-separate program on your machine, once a clip, copying each voice from a sample. A cast
-for it is a `Cast<VoiceSettings>`, each voice's settings its sample and the sample's
-words. Your game's tools give it the folder, the cast and the plan's wanted clips
-(`GameTools::voices`, built with `GameVoices::from_plan`); it makes the clips whose words,
-direction or voice changed, keeps a record beside them (`made.ron`), and writes the
-manifest the game plays from. `shuyi voice setup` installs the model first, outside the
-game, once you say yes to its download; nothing of it goes into the game.
+separate program on your machine, copying each voice from a sample. A cast for it is a
+`Cast<VoiceSettings>`, each voice's settings its sample and the sample's words. Your
+game's tools give it its work (`GameTools::voices`, built with `GameVoices::from_plan`);
+it makes the clips that changed, keeps a record beside them (`made.ron`), and writes the
+manifest the game plays from. `shuyi voice setup` installs the model first, once you say
+yes to its download; nothing of it goes into the game.
+
+With a folder per language (`voice/en`, `voice/fr`), `GameData::voice_lang` says which one
+plays, from the settings and the language shown. A changed answer stops the voice, and the
+next line comes from the new folder. `pt-BR` falls back to `pt`; a language with no folder
+is silent.
 
 ## Models from Blender
 
 A game's walls, robots and props can be Blender scripts: Python files in the game's
 repository that build a model and export it as glTF 2.0. `cargo shuyi blender run
 art/robot.py` runs one in Blender, headless, with its factory settings and a fixed seed,
-and reads what it wrote. Blender is GPL, so the engine runs it as a program of its own and
-ships no script that calls its API: the scripts are the game's, and the import-art skill
-describes the calls they make.
+and reads what it wrote. The scripts are the game's, and the import-art skill describes
+the calls they make.
 
 The script reads its output folder and seed after `--` in `sys.argv` (`--out <dir> --seed
 <n>`; the script's folder and 0 unless given), and promises each file it writes with a
@@ -411,12 +432,13 @@ are matched, and what two mods changing one row do, is your game's to decide.
 
 ## A format of your own
 
-A file format the engine lacks is a **plugin**, something you add without changing the
+A file format the engine lacks is a **plugin**, added without changing the
 engine: a type that implements `Format` (its id, the extensions it claims, an optional
-sniff of its first bytes, a size limit, and `decode`), registered beside the others. A
-format of text with no magic bytes, like most RON files, implements `TextFormat` instead:
-its id and `read`, which gets the file as text already checked to be UTF-8, with
-extensions `ron` and the text formats' 4 MiB limit unless it says otherwise. It
+sniff of its first bytes, a size limit, and `decode`), registered beside the others (on the
+short path, with `BasicGame::formats`). A text format with no magic bytes, like most RON
+files, implements `TextFormat` instead: its id and `read`, which gets the file as text
+already checked as UTF-8, with extensions `ron` and the text formats' 4 MiB limit by
+default. It
 never panics on a broken file, says every problem rather than the first, and reads the
 same bytes into the same asset on every platform. The engine's [formats
 page](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md) walks through
@@ -434,7 +456,7 @@ found](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#imp
 
 ## Reloading while the game runs
 
-Waiting for a rebuild to see a new color gets old. `cargo shuyi run --watch` starts the
+`cargo shuyi run --watch` starts the
 game in its window, in a debug build, with the folder of its files on disk laid over
 the embedded ones (`assets:` in `shuyi.ron` names it). Save a file there, and within a
 second the bundle has its new bytes. The pictures the window draws, the font's and the
@@ -474,18 +496,18 @@ folder. It isn't on the web, which rebuilds the page instead, or on a console.
 
 A game may ship its files **baked** into one pack, a `.shuyipak` file indexed for fast
 loading. `cargo shuyi bake` makes it, and `cargo shuyi check --baked` proves every asset
-read from the pack equal to the one read from its source, so the text files stay what
-the game is made of. The formats page says [how a pack is
+read from the pack equal to the one read from its source. The formats page says [how a pack is
 built](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#the-pack).
 
-A group of assets is a **folder**. A game whose pack is big, as a web game's can be,
+A group of assets is a **folder**. A game whose pack is big
 names the folders its first frame reads in its bake, `.first("title/")`, and the bake
 lays them at the front of the pack. On the web the page streams the pack in that order:
 the game starts once the pack's index has arrived, and its load waits for the folder with
 `Arrivals::of(&["title/"])`, which counts what arrived on the card. A file at the root,
 `en.ron`, can be named on its own. A `BasicGame` waits for its whole pack by itself. A
-screen that opens a later part asks `arrived("part2/")` first, and shows its own wait
-until it says yes. On desktop and the Playdate every folder has always arrived.
+screen that opens a later part asks `arrived("part2/")` first, and shows its own wait.
+A sound still on its way plays nothing yet. On desktop and the Playdate every folder has
+always arrived.
 
 ## A target's own files
 
@@ -511,10 +533,8 @@ A tool of your game (a level editor, a price tuner) that writes a RON file back 
 the designer's comments with `shuyi::assets::ron_text`. `append_to_list(text, &["levels"],
 "\"summit\"")` adds an item at the end of the `levels` list, and `set_field(text,
 &["crops", "wheat"], "price", "4")` sets one field, or adds it when it is missing. Each
-gives the new text, and every byte outside what it changed is the file's own: its
-comments, its blank lines and its layout. It reads white space as `ron` does, so a file
-the game loads is a file the tool can edit, and stops nesting where `ron` stops: a file
-nested deeper than the game could load is an error, never a crash. The formats page says [what each edit
+gives the new text, and every byte outside what it changed is the file's own. A file the
+game loads is a file the tool can edit. The formats page says [what each edit
 does](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#editing-a-ron-file-keeping-its-comments).
 
 A tool that edits several places at once, or wants an undo, names them by JSON Pointer,
@@ -530,24 +550,24 @@ entry by key (`/legend/#`), and looks through `Some`.
 `Plan` has `#[serde(deny_unknown_fields)]`, and someone adds `rain: 3` to `garden.ron`.
 What does `cargo shuyi check` say?
 
-- [x] An `SH2001` error at the file, line and column of `rain`, naming the fields `Plan` does have. — `deny_unknown_fields` makes a field the type doesn't have an error, which catches a typo ([when a file is wrong](#when-a-file-is-wrong)).
-- [ ] Nothing: the field is ignored and the plan loads. — That would happen without `deny_unknown_fields`, which asks for the error ([a kind of the game's own](#a-kind-of-the-game-s-own)).
-- [ ] Nothing, but the game crashes when it starts. — A broken file never crashes a game: the format finds the problem and says where it is ([when a file is wrong](#when-a-file-is-wrong)).
+- [x] An `SH2001` error at the file, line and column of `rain`, naming the fields `Plan` does have. — `deny_unknown_fields` catches such a typo ([when a file is wrong](#when-a-file-is-wrong)).
+- [ ] Nothing: the field is ignored and the plan loads. — `deny_unknown_fields` asks for the error ([a kind of the game's own](#a-kind-of-the-game-s-own)).
+- [ ] Nothing, but the game crashes when it starts. — A broken file never crashes a game.
 {% end %}
 
 {% check() %}
 `garden.ron` says `grow_percent: 150`. `grow_percent` is a `u8`. What catches it?
 
 - [ ] The RON format, with "Integer is out of bounds". — A `u8` goes up to 255, so 150 reads fine ([a kind of the game's own](#a-kind-of-the-game-s-own)).
-- [x] `read_plan`'s own check after loading, whose message names the file but not the line. — The format can't know a percent stops at 100, so `read_plan` checks it by hand ([reading it through the registry](#reading-it-through-the-registry)).
-- [ ] Nothing: the game reads it, and every seed grows. — `read_plan` gives back an error when `plan.grow_percent > 100` ([reading it through the registry](#reading-it-through-the-registry)).
+- [x] `read_plan`'s own check after loading, whose message names the file but not the line. — The format can't know a percent stops at 100 ([reading it through the registry](#reading-it-through-the-registry)).
+- [ ] Nothing: the game reads it, and every seed grows. — `read_plan` refuses `grow_percent > 100`.
 {% end %}
 
 {% check() %}
 A test makes `Bundle::new(vec![layer, game().bundle().layers()[0]])`, where `layer` holds
 only a `garden.ron`. Where do `garden.ron` and `en.ron` come from?
 
-- [ ] Both from the game's layer, since the game's files come first. — The order of the list decides, and `layer` is first ([layers](#layers)).
-- [ ] `garden.ron` from the mod's layer, and no `en.ron` at all. — A layer laid over the game's files only replaces the ones it has, and the test checks `bundle.has("en.ron")` ([layers](#layers)).
-- [x] `garden.ron` from the mod's layer, and `en.ron` from the game's. — A file comes from the first layer that has it, so a layer replaces the files it has and leaves the rest ([layers](#layers)).
+- [ ] Both from the game's layer, since the game's files come first. — The list's order decides, and `layer` is first ([layers](#layers)).
+- [ ] `garden.ron` from the mod's layer, and no `en.ron` at all. — A layer only replaces the files it has.
+- [x] `garden.ron` from the mod's layer, and `en.ron` from the game's. — A file comes from the first layer that has it.
 {% end %}

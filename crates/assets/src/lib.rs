@@ -2,7 +2,8 @@
 //! the game gives ([`bundle`]), errors that name a file, line and column
 //! ([`error`]) and a list of those the readers gave ([`refused`]), RON
 //! files read with those errors ([`ron`]), and RON text edited keeping its
-//! comments and layout ([`ron_text`]). On top of
+//! comments and layout ([`ron_text`]); a row of a RON file written once over
+//! a list ([`ron_template`]). On top of
 //! them, the kinds of file every game has: images ([`image`]) and their
 //! one-bit versions ([`bitmap`]), a font atlas
 //! ([`font`]), named colours ([`palette`]) and their one-bit
@@ -18,6 +19,7 @@
 //! event sequences, the steps a game's rules run, as files
 //! ([`sequence`]); and
 //! quests over the story's variables, as files ([`quest`]); and
+//! tables of a game's own rows, which name each other by id ([`table`]); and
 //! export targets' profiles ([`target`]); and sprite atlases, images
 //! packed into pages ([`atlas`]); and named pictures per id
 //! ([`picture_set`]); and animation clips, frames shown by the time
@@ -27,7 +29,8 @@
 //! kit, for a tool (`corners`); with the `parts` feature, part sets, pictures made of
 //! grey-keyed parts and a look rolled from a seed (`parts`); with the
 //! `json` and `csv` features, a game's own tables in JSON (`json`) and
-//! CSV (`csv`), beside RON. Each
+//! CSV (`csv`), beside RON; with the `workbook` feature, one sheet of an
+//! XLSX or ODS workbook (`sheet`). Each
 //! is a pure parser; the game names its files, says what its own rules add,
 //! and reads them from its bundle.
 //!
@@ -92,6 +95,7 @@ pub mod json;
 pub mod keymap;
 pub mod lang;
 pub mod lighting;
+mod lines;
 pub mod message;
 pub mod names;
 pub mod nine_slice;
@@ -107,10 +111,14 @@ pub mod quest;
 pub mod recipient;
 pub mod refused;
 pub mod ron;
+pub mod ron_template;
 pub mod ron_text;
 pub mod sequence;
 #[cfg(feature = "sfx")]
 pub mod sfx;
+#[cfg(feature = "workbook")]
+pub mod sheet;
+pub mod table;
 pub mod target;
 pub mod text;
 pub mod tileset;

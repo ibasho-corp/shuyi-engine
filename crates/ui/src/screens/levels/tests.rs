@@ -125,8 +125,9 @@ fn cancel_pops_and_options_opens_the_options_screen_with_the_rows_given() {
     let options = screen
         .as_any()
         .and_then(|a| a.downcast_ref::<OptionsScreen<Toy>>());
-    let given = options.map(|o| o.rows(&c).len());
-    assert_eq!(given, Some(option_rows(&c).len()));
+    let shown = options.map(|o| o.rows(&c).len());
+    // Each row given but the text size's: the toy has one size.
+    assert_eq!(shown, Some(option_rows(&c).len() - 1));
 }
 
 #[test]
@@ -377,4 +378,23 @@ fn a_long_list_on_few_rows_keeps_the_focus_and_the_help_on_the_console() {
     );
     assert!(!has("Level 1 "), "{rows:#?}");
     assert!(rows[14].contains("choose"), "{rows:#?}");
+}
+
+/// On a console narrower than the title and too short for the menu, the
+/// title is cut to the width, and the help stays on the last row.
+#[test]
+fn on_a_tiny_console_the_title_is_cut_and_the_help_keeps_its_row() {
+    let mut c = ctx();
+    let select = twelve(&mut c);
+    let black = c.palette.engine(EngineColor::Background);
+    let mut buf = GlyphBuffer::with_spec(ConsoleSpec::text(5, 7), Cell::new(' ', black, black));
+    Screen::<Toy>::draw(&select, &c, &mut buf);
+    let row = |y| -> String {
+        (0..5)
+            .filter_map(|x| buf.get(x, y))
+            .map(|c| c.glyph)
+            .collect()
+    };
+    assert!(row(1).ends_with('…'), "{}", row(1));
+    assert!(row(6).ends_with('…'), "{}", row(6));
 }

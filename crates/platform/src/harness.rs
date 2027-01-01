@@ -37,6 +37,7 @@ use core::time::Duration;
 use shuyi_assets::bundle::Layer;
 use shuyi_assets::keymap::{Button, Chord, CrankDef};
 use shuyi_assets::target::TargetProfile;
+use shuyi_core::WallTime;
 use shuyi_ui::audio::{AudioRequest, Gain, MusicClock, MusicCommand};
 use shuyi_ui::frame::console::ScaleMode;
 use shuyi_ui::input::CursorShape;
@@ -141,7 +142,7 @@ impl FrameClock {
 ///     }
 /// }
 ///
-/// # const EN: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/en.ron");
+/// # const EN: &[u8] = include_bytes!("../../ui/src/basic/template_en.ron");
 /// # const ATLAS_PNG: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.png");
 /// # const ATLAS_RON: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.ron");
 /// # const KEYMAP: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/keymap.ron");
@@ -441,6 +442,15 @@ impl<G: GameData> Harness<G> {
         self
     }
 
+    /// Hands the game the text of a voice manifest from the next frame on,
+    /// or `None` for no voices, as a backend does when the language the game
+    /// wants its voices in ([`Ctx::voice_lang`]) changes: the voice playing
+    /// stops ([`App::set_voice_manifest`]).
+    pub fn set_voice_manifest(&mut self, manifest: Option<&str>) -> &mut Self {
+        self.app.set_voice_manifest(manifest);
+        self
+    }
+
     /// Makes no music ever sound, as when the music files are missing:
     /// [`Ctx::music_clock`] stays `None`.
     pub fn without_music(&mut self) -> &mut Self {
@@ -640,6 +650,16 @@ impl<G: GameData> Harness<G> {
             self.pointer = None;
         }
         self.platform.push_system(event);
+        self.frame(&[], FRAME_DT)
+    }
+
+    /// The computer sleeps for `time`, then a frame of [`FRAME_DT`] with no
+    /// input comes: its screen is told the time once
+    /// ([`FrameInput::away`](shuyi_ui::FrameInput::away)), and no step runs
+    /// for it. A game suspended or paused without focus is told it in the
+    /// frame it goes on.
+    pub fn away(&mut self, time: Duration) -> &mut Self {
+        self.platform.sleep(time);
         self.frame(&[], FRAME_DT)
     }
 
@@ -1075,6 +1095,18 @@ impl<G: GameData> Harness<G> {
     pub fn set_clock(&mut self, clock: Option<PerfClock>) -> &mut Self {
         self.platform.set_clock(clock);
         self.ctx_mut().set_perf_clock(clock);
+        self
+    }
+
+    /// The system's time is `now`, and goes on with the frames: what a save
+    /// holds of when it was written ([`Ctx::wall_time`]). Set it again,
+    /// later, before the game loads the save, to test the time away
+    /// ([`Ctx::away_since`]); set it earlier for a clock set back. Until it
+    /// is set there is none, and a game was away for 0 seconds.
+    pub fn set_wall_time(&mut self, now: WallTime) -> &mut Self {
+        self.platform.set_wall_time(now);
+        self.app.take_next_wall_time();
+        self.ctx_mut().set_wall_time(Some(now));
         self
     }
 

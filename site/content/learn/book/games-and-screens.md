@@ -231,8 +231,8 @@ fade names its own, for that switch or stop only:
 
 {{ snippet(file="src/screens.rs", anchor="music") }}
 
-A quiet moment before the next track is the screen's to time: it asks for the next
-track when the moment is over.
+For sound over time, `shuyi::prelude::audio` has `SoundBed` (a loop shared by
+screens), `Rotation` (a music pool's tracks in turn) and `CueQueue` (delayed sounds).
 
 A track can play an intro once and then go round part of itself: its cue in the audio
 manifest says where, as `loop_start_ms` and `loop_end_ms`, or its Ogg file does with
@@ -275,13 +275,11 @@ hasn't started half a second after it was asked for:
 In a test, `h.voice_length(seconds)` gives every clip that length, and `h.wait` steps past
 its end.
 
-A clip is fetched when it is asked for, so on a slow device (a web page, say) a line can be
-dropped as late. A screen tells the platform what is coming. `ctx.preload_voices(lines)`
-names a script's lines in the order they will be said, and the next few are kept loaded.
-`ctx.keep_voices(lines)` names the few short lines that may be said at any moment, in an
-order the player decides (a shopkeeper's barks, a guide's tips): all of them stay loaded
-until the screen names another set, and `ctx.keep_voices(&[])` lets them go. A screen may
-use both; a clip in both is loaded once.
+A clip is fetched when it is asked for, so on a slow device a line can be dropped as late.
+`ctx.preload_voices(lines)` names a script's lines in order, and the next few are kept
+loaded. `ctx.keep_voices(lines)` names the few short lines that may be said at any moment
+(a shopkeeper's barks): all stay loaded until the screen names another set, and
+`ctx.keep_voices(&[])` lets them go.
 
 ## Text by key
 
@@ -299,28 +297,42 @@ called its **text key**:
 
 `ctx.text("title.name")` is a key's text. `ctx.text_with(key, args)` fills its
 placeholders: each `{name}` that `args` names, as in `&[("seeds", &seeds)]`, and each
-action's name, as `{Confirm}`, with the player's own key for it. In a `grid` game,
-`cargo shuyi lint` finds text written in code (a `blank` game's `shuyi.ron` has no
-`check_text` yet, and `lint` says so). The keys `keys.not_mapped`, `keys.arrows`, `keys.chord_join`
-and `layout.arrows` are words the engine's own screens and help lines ask the game for.
+action's name, as `{Confirm}`, with the player's own key. `cargo shuyi lint`
+finds text written in code, once `shuyi.ron` has a `check_text` (a `grid` game's has).
+The keys `keys.not_mapped`, `keys.arrows`, `keys.chord_join` and `layout.arrows` are words
+the engine's screens and help lines ask for.
 
-A value stays what it is until the text is shown: a number is a number, so a text that
-chooses its words by one ([chapter 3](@/learn/book/assets-and-formats.md)) picks the
-right form. With `"seeds.left": "{n, plural, one {# seed left} other {# seeds left}}"`,
+A text can choose its words by a number ([chapter 3](@/learn/book/assets-and-formats.md)).
+With `"seeds.left": "{n, plural, one {# seed left} other {# seeds left}}"`,
 `ctx.text_with("seeds.left", &[("n", &seeds)])` says "1 seed left" or "3 seeds left", and
-so does a menu's label, `Label::key("seeds.left").with_arg("n", seeds)`. Numbers and text
-go in as they are; a value of a type of your own goes in as `value.to_string()`. Every
-text may also choose by `device`, the kind of controller the player pressed last
-(`keyboard`, `xbox`, `playdate`…), and by `target`, where the game runs:
-`{device, select, playdate {Turn the crank} other {Hold to water}}`. Text you already
-have, such as a tip's, is filled the same way by `ctx.fill_text(text, lang, args)`, with
-`lang` the language it is written in.
+so does a menu's label, `Label::key("seeds.left").with_arg("n", seeds)`. A value of your
+own type goes in as `value.to_string()`. Every text may also choose by `device`, what the
+player pressed last (`keyboard`, `xbox`, `playdate`…), and by `target`, where the game
+runs. Text you already have, such as a tip's, is filled by `ctx.fill_text(text, lang,
+args)`, `lang` its language.
 
 {% newcomer(to="rust", topic="a tuple and `&[]`") %}
 `&[("seeds", &seeds)]` lends a list of pairs. `("seeds", &seeds)` is a
 **tuple**, values side by side: the placeholder's name, and what to put there. `&[]`
 lends an empty list, for a line with only actions to fill in.
 {% end %}
+
+## Add a language
+
+A folder in `files/lang/`, named by the language's tag, adds a language with no code
+changed. `files/lang/ja/lang.ron` is `(name: "日本語", made_by: Machine)`, and
+`files/lang/ja/ui.ron` lists each key with the English it was made from:
+
+```ron
+[
+    (key: "title.name", source: "Moon", text: "月"),
+]
+```
+
+The game starts in the player's system language if it has it; `OptionRow::language()` lets
+them pick. `cargo shuyi check` fails on a broken line and on a letter the font lacks, and
+`cargo shuyi lang-status ja` lists the texts missing or stale, which show in English. A
+game not written in English says so with `BasicGame::written_in`.
 
 ## Every screen, on a list
 
@@ -330,23 +342,22 @@ game](@/learn/book/box-pusher/01-new.md#what-the-game-is-lib-rs) shows). `cargo 
 
 ## The engine's own screens and widgets
 
-Before writing a screen, look for it in the engine. The options screen, key rebinding,
-the layout picker and player profiles are in `shuyi::ui::screens`, and a menu, a list's
-focus, a question box, name entry and word wrap are in `shuyi::ui::widgets`.
+Before writing a screen, look for it in the engine: options, key rebinding, the layout
+picker and player profiles in `shuyi::ui::screens`; a menu, `Button`/`Card`, a list's focus, `Ask`,
+`Count` (how many), name entry and word wrap in `shuyi::ui::widgets`.
 
-So are the two overlays most games show over a run, in `shuyi::ui::screens::run` and the
-prelude. A `PauseMenu` offers Resume and back to the title, and Cancel resumes. A
-`RunOver` says how the run ended, in a title and the lines you give it, and offers play
-again and back to the title, with Cancel for the title. The stage pushes one when the run ends:
-`RunOver::new(Label::key("over.died")).with_line(score)`, where `score` is a `Label` too,
-such as `Label::key("over.score").with_arg("score", 12)`.
+So are two overlays, in `shuyi::ui::screens::run` and the prelude. A `PauseMenu` offers
+Resume (Cancel too) and back to the title. A `RunOver` says how the run ended, in a title
+and your lines, and offers play again and back to the title (Cancel too). The stage pushes
+one when the run ends: `RunOver::new(Label::key("over.died")).with_line(score)`, where
+`score` is a `Label` too, such as `Label::key("over.score").with_arg("score", 12)`.
 
-Each pops with a `RunChoice` (`Resume`, `Again` or `Title`), which the stage reads as it
-is uncovered, as [asking the screen below](#asking-the-screen-below) does:
+Each pops with a `RunChoice` (`Resume`, `Again` or `Title`), which the stage reads as
+[asking the screen below](#asking-the-screen-below) does:
 `result.and_then(ScreenResult::take::<RunChoice>)`. Their words are keys in your language
 file: `pause.title`, `pause.resume`, `pause.quit`, `pause.help`, `over.again`,
-`over.title` and `over.help`, each help line naming the player's keys as `{confirm}` and
-`{cancel}`. `examples/snake` uses both.
+`over.title` and `over.help`, whose help lines name keys as `{confirm}` and `{cancel}`.
+`examples/snake` uses both.
 
 A game with levels has a ready-made level select too, `LevelSelect` in
 `shuyi::ui::screens::levels`. Give it how many levels there are and how to open one,
@@ -355,16 +366,28 @@ and the options' rows if it should offer them, `.with_options(option_rows)`; wit
 after it, name the game's data, `LevelSelect::<Data>::new(...)`, as the closures don't
 ([the box pusher](@/learn/book/box-pusher/08-polish.md#options-and-rebinding) does both).
 
-It lists every level, those past the furthest reached dim and not yet open, and Options
-under them when you give the options' rows. Confirm opens a level, and Cancel goes back
-to the screen below. A level's screen pops with `LevelWon(n)` when it's won, and the
-select opens the next level, moves to it, and keeps it in the player's storage
+Levels not yet open are dim. A level's screen pops with `LevelWon(n)` when it's won, and
+the select opens the next and keeps it in the player's storage
 ([chapter 7](@/learn/book/saves-and-settings.md#how-far-the-player-got)). Its words are
 the keys `levels.title`, `levels.level` (with `{n}`, counted from 1), `levels.options`
-and `levels.help`, which may name the keys by their actions (`{Cursor}`, `{Confirm}`,
-`{Cancel}`). A long list scrolls where the screen has few rows.
+and `levels.help`, which may name keys by action (`{Cursor}`, `{Confirm}`, `{Cancel}`).
 
-A context menu is a `PopupMenu`. Your own action opens it, a right click the keymap binds or a key on the focused entry: `open_at_hit(&hit)`, `open_at(rect)` or `open_at_pointer(&pointer)`. While `is_open()`, give it the frame's actions and pointer first, so a click outside closes it and never reaches the screen below. It answers once, `Popup::Chosen(value)` or `Popup::Closed`, and its painter, `widgets::popup::glyph::paint`, flips it to stay in the frame.
+A side menu and a header that stay while the page beside them changes are a `PageHost`, in
+`shuyi::ui::screens::pages`. Pages are ordinary screens, drawn in the cells you give:
+
+{{ snippet(file="src/screens.rs", anchor="pages") }}
+
+Only the page shown is updated, so the simulation goes in `every_frame`. Cancel goes
+back, unless the page shown declares it.
+
+On a black and white screen, menus, questions and options wear `WidgetLook::ONE_BIT`,
+where a `×` marks what can't be chosen. So does your own menu, painted with
+`menu::glyph::paint_in(ctx, &view, buf, at, &ctx.widget_look(), &frame)`: a `MenuFrame`
+sets its title, its footer and the most rows it takes.
+
+A context menu is a `PopupMenu`. A right click (`pointer.secondary_clicked`) or your action on the focused entry opens it: `open_at_hit(&hit)`, `open_at(rect)` or `open_at_pointer(&pointer)`. While `is_open()`, give it the frame's actions and pointer first: a click outside only closes it. It answers once, `Popup::Chosen(value)` or `Popup::Closed`, and its painter, `widgets::popup::glyph::paint`, flips it to stay in the frame.
+
+What happened goes in a `MessageLog`: push a `LogLine` (a text key and its values, so a save reads in any language), and a repeat folds into `×3`. A `LogBox` shows its last lines, and `LogHistory` all of them; both dim what isn't from `set_turn`'s turn. Their words are `log.title`, `log.help`, `log.empty` and `log.repeat` (`×{n}`).
 
 {% newcomer(to="games", topic="a widget") %}
 A **widget** is a part of a screen, as a menu is.
@@ -373,10 +396,9 @@ A **widget** is a part of a screen, as a menu is.
 Each takes the game's rows or text, and says what it shows as a view.
 
 Word wrap measures in cells of the screen, with `ctx.widths()`: a Japanese character
-takes two. English breaks at spaces. Japanese has none, so it breaks between any two
-characters, but never before `。` or `、` and never after `「`, as a reader of Japanese
-expects. A key's name filled into a text, such as `Left Shift`, is never split across
-two lines.
+takes two. Japanese has no spaces, so it breaks between any two characters, but never
+before `。` or `、` and never after `「`. A key's name, such as `Left Shift`, is never
+split across two lines.
 
 ## A preview for your writer
 

@@ -44,7 +44,9 @@ use crate::palette::PaletteDef;
 use crate::picture_set::{PictureRules, PictureSetRon};
 use crate::quest::QuestRon;
 use crate::ron::Ron;
+use crate::ron_template::{Entry, Lists};
 use crate::sequence::SequenceRon;
+use crate::sheet::Workbook;
 use crate::target::TargetProfile;
 use crate::tileset::{TerrainTilesRon, TileRules};
 
@@ -75,7 +77,26 @@ impl AssetKind for Table {
     const NAME: &str = "table";
 }
 
-/// One row of a [`Table`] read with [`Csv`]: a column `row`.
+/// A game's data table whose rows are written once over a list.
+#[derive(Debug, Serialize, Deserialize)]
+struct Templated {
+    rows: Vec<String>,
+}
+
+impl AssetKind for Templated {
+    const NAME: &str = "templated table";
+}
+
+/// The list a [`Templated`] table may name, `l`, and the entry `a` of a bare
+/// id.
+fn template_lists() -> Lists {
+    let entry = || Entry::new("a").with_field("f", "\"");
+    Lists::new()
+        .with_list("l", [entry(), Entry::new("é").with_display("{")])
+        .with_entries([entry()])
+}
+
+/// One row of a [`Table`] read with [`Csv`] or [`Workbook`]: a column `row`.
 #[derive(Debug, Deserialize)]
 struct TableRow {
     row: u8,
@@ -224,8 +245,11 @@ fn register_games(formats: &mut Formats) -> Result<(), RegisterError> {
     formats.register(QuestRon)?;
     formats.register(LangPackRon::new(LIMITS, &NoTokens))?;
     formats.register(Ron::<Table>::new())?;
+    formats.register(Ron::<Templated>::templated(template_lists()))?;
     formats.register(Json::<Table>::new())?;
     formats.register(Csv::<Table, TableRow>::new())?;
+    formats.register(Workbook::<Table, TableRow>::new())?;
+    formats.register(Workbook::<Table, TableRow>::ods())?;
     formats.register(TerrainTilesRon::new(TILE_RULES))?;
     formats.register(PictureSetRon::new(PICTURE_RULES))?;
     formats.register(crate::parts::PartsRon)?;

@@ -1,5 +1,6 @@
 //! Tests of the `.map` format over fixture maps, with a fixture feature.
 
+use crate::error::messages;
 use proptest::prelude::*;
 
 use super::*;
@@ -53,12 +54,7 @@ fn codes_of(src: &str) -> Vec<Option<crate::error::Code>> {
 }
 
 fn errors(src: &str) -> Vec<String> {
-    parse_map(src)
-        .err()
-        .unwrap_or_default()
-        .iter()
-        .map(ToString::to_string)
-        .collect()
+    messages(&parse_map(src).err().unwrap_or_default())
 }
 
 #[test]

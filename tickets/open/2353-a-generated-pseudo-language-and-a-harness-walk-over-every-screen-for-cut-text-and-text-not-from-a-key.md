@@ -134,9 +134,10 @@ None.
     `with_pseudo` after `with_engine_english`, so the engine's own keys
     get pseudo text too, and the users below do so; if not, 2351 puts
     its `with_engine_english` calls before `with_pseudo`.
-  - **Either order with 4163:** if 4163 is done, a short-path game's packs
-    are read by its one function in `shuyi_assets::lang`: `BasicData` adds
-    the pseudo pack to what that function gives. If not, 4163 does.
+  - **From 4163 (done):** a short-path game's packs are read by
+    `shuyi_assets::lang::from_bundle` (`read_languages` in
+    `crates/ui/src/basic.rs`): `BasicData` adds the pseudo pack to what
+    that function gives.
   - `LangPack::texts(&self) -> impl Iterator<Item = (&str, &str)>`: key
     and text of every screen and data entry and every one-text line, for
     the walk to name a key.
@@ -222,10 +223,13 @@ None.
     a look may (`AGENTS.md` rule 9).
   - **From 2301 (done):** the walk skips wide-glyph continuation cells
     (`Cell::is_continuation`).
-  - **Either order with 2323 (parked):** if 2323 is done, its
+  - **Either order with 4643:** if 4643 is done, its
     `check_text_sizes` and this walk share `Stop` and the cut finding,
-    and the walk runs at every offered size; if not, 2323 builds its
+    and the walk runs at every offered size; if not, 4643 builds its
     check on this walk.
+  - **From 2323 (done):** a game offers text sizes
+    (`GameData::text_sizes`), and a watched buffer notes the text it has
+    no room for (`GlyphBuffer::watch_lost_text`, `lost_text`).
   - **From 2334 (done):** the walk also reads the buffer's text runs
     (`GlyphBuffer::texts()`), leaving out a run inside `skip`: a run
     with `cut` set is a `Cut`, and two or more letters of its text
@@ -327,7 +331,7 @@ None.
    (`LineEntry`, `LineText`), `lang/source.rs` (`SourceText`),
    `tip::placeholders`, `Ctx::effective_lang` and the Harness
    (`crates/platform/src/harness.rs`). Check the *Either order* tickets
-   (2226, 2301, 2323, 2334, 2346, 2348, 2350, 2351, 2390, 2501)
+   (2226, 2301, 2334, 4643, 2346, 2348, 2350, 2351, 2390, 2501)
    for which are done.
 2. Write `pseudo_text` with its accent table and its tests, then
    `Lang::with_pseudo` and `LangPack::texts`.

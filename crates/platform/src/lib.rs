@@ -84,7 +84,7 @@ pub mod tick;
 
 pub use app::{
     App, Card, CrashRecord, FrameOutcome, GameHash, Load, LoadInSteps, LoadStep, Loader, LookOf,
-    Progress, Setup, Start, SystemHook,
+    Progress, QuitCause, Setup, Start, SystemHook,
 };
 pub use app_info::{AppInfo, WindowIcon};
 pub use arrivals::Arrivals;
@@ -95,6 +95,7 @@ pub use platform::{
     DisplayInfo, Frame, LoadSlice, Look, Millis, OneBitLook, Platform, Show, SystemEvent,
 };
 pub use player_files::{ChosenFile, Offered};
+pub use shuyi_core::{Away, AwayCause, WallTime};
 pub use shuyi_ui::storage::Storage;
 pub use text_input::{TextAnswer, TextAsk, TextInput};
 
@@ -135,6 +136,7 @@ pub mod prelude {
     pub use shuyi_ui::module::{Hook, Install, Module};
     pub use shuyi_ui::screens::print_centered;
     // The overlays over a run most games show (ticket 3275).
+    pub use shuyi_ui::frame_cap::{FrameCap, Rest};
     pub use shuyi_ui::screens::run::{PauseMenu, RunChoice, RunOver};
     pub use shuyi_ui::settings::Background;
     pub use shuyi_ui::{
@@ -174,7 +176,9 @@ pub mod prelude {
         pub use shuyi_assets::message::Message;
         pub use shuyi_ui::frame::onebit::Font;
         pub use shuyi_ui::screens::print_centered_styled;
-        pub use shuyi_ui::text::{Label, StyledText, TextRole, check_key_placeholders};
+        pub use shuyi_ui::text::{
+            Label, StyledText, TextRole, check_key_placeholders, styled_lines, wrap_styled,
+        };
     }
 
     /// Sound, by one path (ADR-0161): `use shuyi::prelude::audio::*;`. The
@@ -185,7 +189,10 @@ pub mod prelude {
             AudioManifest, Bytes, CreditRef, CueRules, Files, SoundCue, format_problem, playable,
         };
         pub use shuyi_assets::voice::ClipVariant;
-        pub use shuyi_ui::audio::{AudioConfig, AudioRequest, MenuSound, Samples, groups};
+        pub use shuyi_ui::audio::{
+            AudioConfig, AudioRequest, CueQueue, MenuSound, Rotation, RotationAsk, RotationTimes,
+            Samples, SoundBed, groups,
+        };
     }
 
     /// A game's tests, by one path (ADR-0161): `use

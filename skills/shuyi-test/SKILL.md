@@ -3,7 +3,7 @@ name: shuyi-test
 description: Use when adding or changing rules, a screen or a stage, when a change needs a test, or to see a frame without a window. Covers unit and property tests, the headless Harness, the contract in tests, snapshots and frame pictures. Not for pre-commit checks (shuyi-gates), a bug a record shows (shuyi-debug-replay) or difficulty (shuyi-balance-bots).
 license: MIT OR Apache-2.0
 metadata:
-  version: "1.9"
+  version: "1.10"
 ---
 
 # Test a game
@@ -125,11 +125,28 @@ colours or the frame's text.
    It fails with what to do and the text of the file to add: start with
    `files` empty (`[("", ""); 0]`) and copy that. When it fails on a change
    you meant, raise `VERSION`, add the new file and leave the old ones as
-   they are; never edit an old file to pass. The game itself reads and
+   they are; never edit an old file to pass. To keep the players' older
+   saves, set `OLDEST` in the `SaveFormat` and write its `upgrade`: read the
+   old version into a copy of its type in a `v1` module, never changed
+   again, and convert it. The check then reads each old file from `OLDEST`
+   on, and compares it with the new file of the same `<what>`. Without
+   them, an older save is refused. The game itself reads and
    writes the save with `shuyi::ui::storage::KeptSave`, which writes nothing
    over a save it couldn't read. A test damages one with
    `ctx.storage.write(key, "(")` and checks that. The book's chapter on
    saves shows both.
+
+   **The time away.** A game that gives gains for the time it was closed
+   keeps `written: Option<WallTime>` in its save, from `ctx.wall_time()`,
+   and at the load hands `ctx.away_since(save.written, limit)`, an
+   `AwayFor` in whole seconds, to its rules as one command. Never read the
+   system's clock in a game: a session record couldn't play it back. The
+   Harness has no time until a test sets it with
+   `h.set_wall_time(WallTime(ms))`: set one, write the save, set a later
+   one, then load. Test the limit and a clock set back (0 seconds) too.
+   While the game runs, the time it missed (a sleep, a hidden tab) comes
+   once as `input.away()`: hand `away.limited_to(limit)` to the same command.
+   `h.away(Duration::from_secs(3600))` fakes a sleep.
 
 5. **The game's scenarios: `play.ron`.** Read `cargo shuyi verify
    --guide` first: what the game is, its controls by screen from its
@@ -345,6 +362,27 @@ shortest line into a proven dead end: a `ContentError` naming it), or
 end; `|_| true` as the goal checks for softlocks. A state whose luck or
 turn changes every step never repeats, so such a game only reaches
 `LimitReached`: check puzzles with a key and no luck.
+
+## Mutation testing in CI
+
+`cargo mutants` changes the code a line at a time and keeps each change
+no test catches: it finds the assertion a rule's test lacks. It is slow,
+so run it in CI, over a pull request's diff. A game calls the engine's
+workflow (the templates' games don't run it yet):
+
+```yaml
+jobs:
+  mutants:
+    uses: ibasho-corp/shuyi-engine/.github/workflows/mutants.yml@<engine commit>
+    with:
+      test-exclude: <your app crate>
+      outcome-cache: true
+      save-outcomes: true
+```
+
+Every input, and the private files' secret, are in the engine's contract,
+*Mutation testing in CI* (the project's `AGENTS.md` names the engine's
+docs at its version).
 
 ## When it fails
 

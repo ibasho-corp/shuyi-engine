@@ -32,8 +32,8 @@ use alloc::format;
 use core::fmt;
 
 use serde::{Deserialize, Serialize};
-use shuyi_core::StateHash;
 use shuyi_core::made::{Made, Mismatch};
+use shuyi_core::{StateHash, WallTime};
 use shuyi_ui::frame_cap::Pacing;
 use shuyi_ui::storage::Storage;
 use shuyi_ui::system_keyboard::TextAnswer;
@@ -75,7 +75,8 @@ pub struct SessionRecord {
     pub storage_complete: bool,
     /// The text of the voice manifest a backend put into the game's
     /// [`Setup`](crate::Setup), which `App` can't see: the backend gives it
-    /// with [`App::session_mut`].
+    /// with [`App::session_mut`]. Those it hands over later are their
+    /// frames' ([`FrameRecord::voice_manifest`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice_manifest: Option<String>,
     /// The time of the first frame on the backend's clock.
@@ -206,6 +207,22 @@ pub struct FrameRecord {
     /// ([`App::set_pacing`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pacing: Option<Pacing>,
+    /// The text of the voice manifest the game was handed in this frame, as
+    /// its voices changed language ([`App::set_voice_manifest`]): an empty
+    /// text for no voices.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_manifest: Option<String>,
+    /// The system's time at this frame, when the game's count of it starts
+    /// or starts anew: from there it follows the frames' `dt`
+    /// ([`Platform::wall_time`](crate::Platform::wall_time)).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall: Option<WallTime>,
+    /// How long the computer slept before this frame, in whole milliseconds
+    /// ([`Platform::time_slept`](crate::Platform::time_slept)). With the
+    /// frames' times and the system's events, it gives the playback the
+    /// same time missed ([`Away`](crate::Away)).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slept: Option<u64>,
     /// The frame's hash, when it differs from the last frame's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hash: Option<u64>,
@@ -363,6 +380,12 @@ impl Playback {
         if let Some(pacing) = frame.pacing {
             app.set_pacing(pacing);
         }
+        if let Some(manifest) = &frame.voice_manifest {
+            app.set_voice_manifest(Some(manifest));
+        }
+        if frame.wall.is_some() {
+            app.take_next_wall_time();
+        }
         self.now = self.now.wrapping_add_signed(frame.dt);
         self.hash = frame.hash.or(self.hash);
         let _ = app.frame(platform, Millis(self.now));
@@ -508,6 +531,27 @@ impl Recorder {
         if self.on && self.pacing != Some(pacing) {
             self.pacing = Some(pacing);
             self.frame.pacing = Some(pacing);
+        }
+    }
+
+    /// The voice manifest the game was handed, empty for none.
+    pub(crate) fn handed_voices(&mut self, manifest: String) {
+        if self.on {
+            self.frame.voice_manifest = Some(manifest);
+        }
+    }
+
+    /// The system's time, when the count of it starts or starts anew.
+    pub(crate) fn wall(&mut self, now: WallTime) {
+        if self.on {
+            self.frame.wall = Some(now);
+        }
+    }
+
+    /// The milliseconds the computer slept before the frame.
+    pub(crate) fn slept(&mut self, ms: u64) {
+        if self.on {
+            self.frame.slept = Some(ms);
         }
     }
 

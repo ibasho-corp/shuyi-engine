@@ -269,7 +269,7 @@ None.
 - measuring or setting budgets (3008, 3020);
 - making the engine drop or swap a feature by itself (ADR-0012,
   *Alternatives*);
-- a version field in the profile format, or a `Migrate` chain for it:
+- a version field in the profile format, or an `upgrade` chain for it:
   2110's chain is for saves, and 4248's rule keeps the old name read.
 
 **Either order with 2504** (the new-game wizard's targets, ADR-0013 §5):

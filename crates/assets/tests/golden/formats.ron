@@ -43,7 +43,10 @@
     "sound: wav": "cdc1d4a2131dae80",
     "table: csv": "98796f7f12ecbdba",
     "table: json": "98796f7f12ecbdba",
+    "table: ods": "98796f7f12ecbdba",
     "table: ron": "98796f7f12ecbdba",
+    "table: xlsx": "98796f7f12ecbdba",
     "target profile: target-ron": "4894061ee2da0ba0",
+    "templated table: ron-templated": "bd284dae24f8b73d",
     "terrain tiles: terrain-tiles": "8d5d1019029072b2",
 }

@@ -11,9 +11,11 @@ use core::marker::PhantomData;
 use serde::de::{DeserializeOwned, DeserializeSeed};
 
 use crate::bundle::Bundle;
-use crate::error::{ContentError, codes, excerpt};
+use crate::error::{ContentError, codes, excerpt, line_u32};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
-use crate::refused::told;
+use crate::lines::Rows;
+use crate::refused::{told, told_whole};
+use crate::ron_template::{self, Expanded, Lists};
 use crate::ron_text::{RepeatedKey, repeated_keys};
 
 mod saves;
@@ -23,10 +25,13 @@ pub use saves::{check_saved_forms, read_save, write_save};
 
 /// A RON file of a kind serde reads (`ron`, `.ron`, unless
 /// [`Ron::named`] says), read as [`parse_ron`] says: a game's data table,
-/// say, whose own checks run after.
+/// say, whose own checks run after. [`Ron::templated`] reads a file whose
+/// rows are written once over a list.
 pub struct Ron<T> {
     id: &'static str,
     extensions: &'static [&'static str],
+    /// What the templates are given: `None` for a file read with none.
+    templates: Option<Lists>,
     kind: PhantomData<fn() -> T>,
 }
 
@@ -41,6 +46,20 @@ impl<T> Ron<T> {
         Self {
             id,
             extensions,
+            templates: None,
+            kind: PhantomData,
+        }
+    }
+
+    /// The format `ron-templated`, of `.ron` files whose lists hold rows
+    /// written once over a list, `Over(<list>, <row>)`, read as
+    /// [`parse_ron_templated`] says, with what `lists` gives the templates.
+    /// A file with none reads as [`Ron::new`] reads it.
+    pub const fn templated(lists: Lists) -> Self {
+        Self {
+            id: "ron-templated",
+            extensions: &["ron"],
+            templates: Some(lists),
             kind: PhantomData,
         }
     }
@@ -54,10 +73,14 @@ impl<T> Default for Ron<T> {
 
 impl<T> fmt::Debug for Ron<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Ron")
+        let mut shown = f.debug_struct("Ron");
+        shown
             .field("id", &self.id)
-            .field("extensions", &self.extensions)
-            .finish()
+            .field("extensions", &self.extensions);
+        if let Some(lists) = &self.templates {
+            shown.field("templates", lists);
+        }
+        shown.finish()
     }
 }
 
@@ -76,19 +99,23 @@ impl<T: AssetKind + DeserializeOwned> TextFormat for Ron<T> {
         &self,
         file: &AssetPath,
         text: &str,
-        _cx: &DecodeCx<'_>,
+        cx: &DecodeCx<'_>,
     ) -> Result<T, Vec<ContentError>> {
-        parse_ron(file.shown(), text).map_err(|e| vec![e])
+        let Some(lists) = &self.templates else {
+            let read = parse_ron(file.shown(), text).map_err(|e| vec![e])?;
+            cx.note_rows(|| Rows::in_tree(text));
+            return Ok(read);
+        };
+        let (read, expanded) = templated(file.shown(), text, lists)?;
+        cx.note_rows(|| Rows::in_expanded(expanded));
+        Ok(read)
     }
 }
 
 /// Loads and deserializes the RON file at `path` in `bundle`.
 pub fn load_ron<T: DeserializeOwned>(bundle: &Bundle, path: &str) -> Result<T, ContentError> {
-    let display = bundle.display_path(path);
-    let text = bundle
-        .file(path)
-        .ok_or_else(|| ContentError::not_found(&display))?;
-    parse_ron(&display, &text)
+    let (shown, text) = bundle.source(path)?;
+    parse_ron(&shown, &text)
 }
 
 /// Deserializes RON `source`; errors are attributed to `file` (a
@@ -112,6 +139,75 @@ pub fn load_ron<T: DeserializeOwned>(bundle: &Bundle, path: &str) -> Result<T, C
 /// ```
 pub fn parse_ron<T: DeserializeOwned>(file: &str, source: &str) -> Result<T, ContentError> {
     parse_ron_seed(file, source, PhantomData)
+}
+
+/// Like [`parse_ron`], for a text whose lists hold rows written once over a
+/// list, `Over(<list>, <row>)` ([`ron_template`]):
+/// each is written out, then the text is read.
+///
+/// ```
+/// use shuyi_assets::ron::parse_ron_templated;
+/// use shuyi_assets::ron_template::Lists;
+///
+/// let text = r#"[
+///     Over(["iron", "tin"], "{M} lump"),
+/// ]"#;
+/// let lumps: Vec<String> = parse_ron_templated("t.ron", text, &Lists::new()).unwrap();
+/// assert_eq!(lumps, ["Iron lump", "Tin lump"]);
+///
+/// // A problem in a copy is on the line the author wrote.
+/// let error = &parse_ron_templated::<Vec<u8>>("t.ron", text, &Lists::new()).unwrap_err()[0];
+/// assert_eq!(error.line, Some(2));
+/// assert!(error.message.ends_with("(in the copy for \"iron\")"));
+/// ```
+///
+/// # Errors
+///
+/// Every problem of the templates at once, or the first of the typed read,
+/// at the line and column of the template.
+pub fn parse_ron_templated<T: DeserializeOwned>(
+    file: &str,
+    source: &str,
+    lists: &Lists,
+) -> Result<T, Vec<ContentError>> {
+    told_whole(file, || {
+        templated(file, source, lists).map(|(value, _)| value)
+    })
+}
+
+/// [`parse_ron_templated`]'s value, and the text it was read from.
+fn templated<T: DeserializeOwned>(
+    file: &str,
+    source: &str,
+    lists: &Lists,
+) -> Result<(T, Expanded), Vec<ContentError>> {
+    let expanded = ron_template::expand(file, source, lists)?;
+    let read = read(&::ron::Options::default(), expanded.text(), PhantomData);
+    let error = match read {
+        Ok((value, repeats)) => match repeats.first() {
+            None => return Ok((value, expanded)),
+            Some(repeat) => {
+                let (first, _) = expanded.back(repeat.first());
+                let (second, entry) = expanded.back(repeat.second());
+                let mut error = repeat_error_at(file, first.line, second, repeat);
+                if let Some(entry) = entry {
+                    error.message = ron_template::in_copy(&error.message, entry);
+                }
+                error
+            }
+        },
+        Err(e) => {
+            let found = error(file, &e);
+            // A field left out is found where its row ends, which says
+            // nothing of it.
+            if matches!(e.code, ::ron::Error::MissingStructField { .. }) {
+                expanded.placed_at_row(found)
+            } else {
+                expanded.placed(found)
+            }
+        }
+    };
+    Err(vec![error])
 }
 
 /// Like [`parse_ron`], without its look for a key written twice: for a
@@ -275,8 +371,8 @@ impl TextPlace {
         let line = 1 + before.matches('\n').count();
         let column = 1 + before.rsplit('\n').next().unwrap_or("").chars().count();
         Self {
-            line: to_u32(line),
-            column: to_u32(column),
+            line: line_u32(line),
+            column: line_u32(column),
         }
     }
 }
@@ -331,12 +427,8 @@ pub(crate) fn error(file: &str, e: &::ron::error::SpannedError) -> ContentError 
     // whitespace before it.
     let pos = e.span.end;
     ContentError::new(file, e.code.to_string())
-        .at(to_u32(pos.line), Some(to_u32(pos.col)))
+        .at(line_u32(pos.line), Some(line_u32(pos.col)))
         .with_code(codes::PARSE)
-}
-
-pub(crate) fn to_u32(n: usize) -> u32 {
-    u32::try_from(n).unwrap_or(u32::MAX)
 }
 
 #[cfg(test)]
@@ -482,12 +574,6 @@ mod tests {
             let read = parse_ron::<serde::de::IgnoredAny>("t.ron", &text);
             prop_assert_eq!(read.is_err(), !walked.is_empty(), "{}", text);
         }
-    }
-
-    #[test]
-    fn huge_positions_saturate() {
-        assert_eq!(to_u32(usize::MAX), u32::MAX);
-        assert_eq!(to_u32(7), 7);
     }
 
     static FILES: &[(&str, &[u8])] = &[

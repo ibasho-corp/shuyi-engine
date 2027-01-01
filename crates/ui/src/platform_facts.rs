@@ -70,6 +70,18 @@ pub struct PlatformFacts {
     /// [`StoragePlace::Unknown`], as a session record made before it does.
     #[serde(default, skip_serializing_if = "StoragePlace::is_unknown")]
     pub storage_place: StoragePlace,
+    /// How many bytes the storage held as the game started, where the
+    /// platform says: on the web, everything the page's site keeps (other
+    /// games of the same site too), as the browser estimates it. The backend
+    /// says it ([`with_storage_usage`](Self::with_storage_usage)); `None`
+    /// elsewhere, as in a session record made before it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub storage_used: Option<u64>,
+    /// The most bytes the storage may hold, where the platform says: the
+    /// browser's quota for the page's site. `None` where
+    /// [`storage_used`](Self::storage_used) is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub storage_quota: Option<u64>,
     /// Whether the game can ask the player to pick a file and hear it
     /// ([`can_pick_files`](Self::can_pick_files)): the web's file picker.
     /// Where it can't, a screen says "drop the file on the window" instead,
@@ -103,6 +115,13 @@ pub struct PlatformFacts {
     /// as tags; one that no longer reads as a tag is dropped.
     #[serde(default, skip_serializing_if = "Vec::is_empty", with = "tags")]
     pub languages: Vec<LangCode>,
+    /// How the game's window opened: what the Fullscreen setting is where
+    /// none is saved. The backend says it
+    /// ([`with_window_mode`](Self::with_window_mode)); a profile doesn't, and
+    /// [`from_profile`](Self::from_profile) and the default give
+    /// [`WindowMode::Windowed`], as a session record made before it does.
+    #[serde(default, skip_serializing_if = "WindowMode::is_windowed")]
+    pub window_mode: WindowMode,
 }
 
 /// [`PlatformFacts::languages`] as text: each tag as it is written.
@@ -170,7 +189,8 @@ impl FilePicker {
 pub enum StoragePlace {
     /// A folder on the computer, its whole path as the system writes it.
     Folder(String),
-    /// The browser's site storage (`localStorage`) for the page, every key
+    /// The browser's site storage (`localStorage`, or `IndexedDB` once the
+    /// saves outgrow it) for the page, every key
     /// of the game's starting with `prefix` (`my-game/`): the player
     /// reaches it only through the game, or the browser's developer tools.
     Browser {
@@ -186,6 +206,24 @@ impl StoragePlace {
     /// Whether the platform didn't say ([`Unknown`](Self::Unknown)).
     pub fn is_unknown(&self) -> bool {
         *self == Self::Unknown
+    }
+}
+
+/// How a game's window opened ([`PlatformFacts::window_mode`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
+pub enum WindowMode {
+    /// In a window, or on a device with none.
+    #[default]
+    Windowed,
+    /// Filling the screen.
+    Fullscreen,
+}
+
+impl WindowMode {
+    /// Whether it opened in a window ([`Windowed`](Self::Windowed)).
+    pub fn is_windowed(&self) -> bool {
+        *self == Self::Windowed
     }
 }
 
@@ -222,6 +260,8 @@ impl PlatformFacts {
             device: None,
             file_drops: FileDrops::Unheard,
             storage_place: StoragePlace::Unknown,
+            storage_used: None,
+            storage_quota: None,
             file_picker: FilePicker::Absent,
             screen: if profile.display.color == Color::OneBit {
                 ScreenColor::OneBit
@@ -230,7 +270,16 @@ impl PlatformFacts {
             },
             graphics: profile.graphics,
             languages: Vec::new(),
+            window_mode: WindowMode::Windowed,
         }
+    }
+
+    /// The same facts with the window opened as `mode`
+    /// ([`window_mode`](Self::window_mode)).
+    #[must_use]
+    pub fn with_window_mode(mut self, mode: WindowMode) -> Self {
+        self.window_mode = mode;
+        self
     }
 
     /// The same facts on a system whose preferred languages are
@@ -260,6 +309,17 @@ impl PlatformFacts {
     #[must_use]
     pub fn with_storage_place(mut self, place: StoragePlace) -> Self {
         self.storage_place = place;
+        self
+    }
+
+    /// The same facts with `used` bytes of the storage's `quota` taken
+    /// ([`storage_used`](Self::storage_used),
+    /// [`storage_quota`](Self::storage_quota)), each `None` where the
+    /// platform doesn't say.
+    #[must_use]
+    pub fn with_storage_usage(mut self, used: Option<u64>, quota: Option<u64>) -> Self {
+        self.storage_used = used;
+        self.storage_quota = quota;
         self
     }
 
@@ -327,10 +387,13 @@ impl Default for PlatformFacts {
             device: None,
             file_drops: FileDrops::Unheard,
             storage_place: StoragePlace::Unknown,
+            storage_used: None,
+            storage_quota: None,
             file_picker: FilePicker::Absent,
             screen: ScreenColor::Color,
             graphics: GraphicsTier::Full,
             languages: Vec::new(),
+            window_mode: WindowMode::Windowed,
         }
     }
 }
@@ -461,6 +524,19 @@ mod tests {
     }
 
     #[test]
+    fn the_windows_mode_is_written_only_when_it_filled_the_screen() {
+        let facts = PlatformFacts::default();
+        assert!(facts.window_mode.is_windowed() && !WindowMode::Fullscreen.is_windowed());
+        let text = ron::to_string(&facts).unwrap_or_else(|e| panic!("{e}"));
+        assert!(!text.contains("window_mode"), "{text}");
+        let filled = facts.with_window_mode(WindowMode::Fullscreen);
+        let text = ron::to_string(&filled).unwrap_or_else(|e| panic!("{e}"));
+        assert!(text.contains("window_mode:Fullscreen"), "{text}");
+        let back: PlatformFacts = ron::from_str(&text).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(back, filled);
+    }
+
+    #[test]
     fn the_systems_languages_are_read_as_tags_and_written_as_text() {
         let facts = PlatformFacts::default();
         assert_eq!(facts.languages, Vec::<LangCode>::new());
@@ -485,5 +561,19 @@ mod tests {
         let minimal = desktop.clone().with_graphics(GraphicsTier::Minimal);
         assert_eq!(minimal.graphics, GraphicsTier::Minimal);
         assert_eq!(minimal.with_graphics(GraphicsTier::Full), desktop);
+    }
+
+    #[test]
+    fn the_storages_use_is_told_and_left_out_of_a_record_that_has_none() {
+        let facts = PlatformFacts::default();
+        assert_eq!((facts.storage_used, facts.storage_quota), (None, None));
+        assert!(!ron::to_string(&facts).unwrap().contains("storage_"));
+        let said = facts.with_storage_usage(Some(10), Some(500));
+        assert_eq!(
+            (said.storage_used, said.storage_quota),
+            (Some(10), Some(500))
+        );
+        let text = ron::to_string(&said).unwrap();
+        assert_eq!(ron::from_str::<PlatformFacts>(&text).unwrap(), said);
     }
 }

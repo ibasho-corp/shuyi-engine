@@ -1,5 +1,6 @@
 use super::*;
 use crate::frame::color::tests::engine_palette;
+use crate::frame::console::{ConsoleSpec, TextSize};
 use crate::frame::glyph_buffer::{Cell, Item, Layer};
 use crate::frame::text::test_font;
 use crate::text::Label;
@@ -230,4 +231,31 @@ fn the_games_panel_frame_is_laid_over_the_box_before_the_bars_and_runs() {
         "overlay",
         "the bar after the frame"
     );
+}
+
+#[test]
+fn at_a_bigger_text_size_the_text_grows_and_the_margin_stays() {
+    let mut first = item("AB", true, true);
+    first.suffix = Some(("A".to_owned(), SuffixKind::Aside));
+    let view = MenuView::new(vec![first, item("A", true, false)]);
+    let (small, _) = painted(&view);
+    let (w, h) = size_of(&view);
+    let (mut ctx, id) = ctx();
+    ctx.game.text_sizes = vec![TextSize::new("toy.size.large", 2)];
+    ctx.use_text_size(ConsoleSpec::text(40, 20));
+    let style = TextStyle::new(id);
+    let big = size(&ctx, &view, &style);
+    assert_eq!(
+        big,
+        (2 * (w - 3 * PAD) + 3 * PAD, 2 * (h - 2 * PAD) + 2 * PAD)
+    );
+    let black = Rgb::new(0, 0, 0);
+    let mut buf = GlyphBuffer::with_spec(ctx.console, Cell::new(' ', black, black))
+        .with_glyph_scale(ctx.glyph_scale());
+    paint(&ctx, &view, &mut buf, (8, 16), &style);
+    assert_eq!(buf.texts().len(), small.texts().len());
+    assert!(buf.texts().iter().all(|run| !run.cut));
+    // The second row is a line of 16 below the first.
+    let tops: Vec<i32> = buf.texts().iter().map(|run| run.rect.y).collect();
+    assert_eq!(tops, [20, 20, 36]);
 }

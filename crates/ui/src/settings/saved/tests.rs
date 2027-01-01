@@ -34,6 +34,8 @@ fn all_changed<S: GameSettings>(theme: S::Theme, game: S) -> Settings<S> {
         motion: Motion::Reduced,
         shake_strength: 40,
         flashing: false,
+        show_frame_rate: true,
+        text_size: 2,
         game,
     };
     let Settings {
@@ -50,6 +52,8 @@ fn all_changed<S: GameSettings>(theme: S::Theme, game: S) -> Settings<S> {
         motion,
         shake_strength,
         flashing,
+        show_frame_rate,
+        text_size,
         game: _,
     } = Settings::<S>::default();
     assert_ne!(changed.text_speed, text_speed);
@@ -64,6 +68,8 @@ fn all_changed<S: GameSettings>(theme: S::Theme, game: S) -> Settings<S> {
     assert_ne!(changed.motion, motion);
     assert_ne!(changed.shake_strength, shake_strength);
     assert_ne!(changed.flashing, flashing);
+    assert_ne!(changed.show_frame_rate, show_frame_rate);
+    assert_ne!(changed.text_size, text_size);
     changed
 }
 
@@ -105,6 +111,9 @@ fn the_form_of_a_game_with_no_settings_reads_whole() {
         text_speed: TextSpeed::Fast,
         named_theme: None,
         volumes: volumes(&[("ambience", 30), (SFX, 12)]),
+        // Written before the settings were added: off, and the first size.
+        show_frame_rate: false,
+        text_size: 0,
         ..all_changed((), ())
     };
     assert_eq!(read, Ok(expected));

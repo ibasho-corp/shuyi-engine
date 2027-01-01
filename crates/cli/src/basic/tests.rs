@@ -11,7 +11,10 @@ use shuyi_core::tick::{TickRecord, TickSim};
 use super::*;
 use crate::frame_png::Step;
 
+mod formats;
+mod importers;
 mod refused;
+mod tables;
 
 include!("../../../ui/src/basic/template_files.rs");
 
@@ -54,7 +57,7 @@ type Data = BasicData<UiAction>;
 /// A screen that prints its text's subtitle and quits on Cancel.
 struct Hello;
 
-impl Screen<Data> for Hello {
+impl<T: std::fmt::Debug + 'static> Screen<BasicData<UiAction, T>> for Hello {
     fn name(&self) -> &'static str {
         "hello"
     }
@@ -63,7 +66,11 @@ impl Screen<Data> for Hello {
         Some(vec![UiAction::Cancel])
     }
 
-    fn update(&mut self, _: &mut Ctx<Data>, input: &FrameInput<UiAction>) -> Transition<Data> {
+    fn update(
+        &mut self,
+        _: &mut Ctx<BasicData<UiAction, T>>,
+        input: &FrameInput<UiAction>,
+    ) -> Transition<BasicData<UiAction, T>> {
         if input.actions.contains(&UiAction::Cancel) {
             Transition::Quit
         } else {
@@ -71,7 +78,7 @@ impl Screen<Data> for Hello {
         }
     }
 
-    fn draw(&self, ctx: &Ctx<Data>, buf: &mut GlyphBuffer) {
+    fn draw(&self, ctx: &Ctx<BasicData<UiAction, T>>, buf: &mut GlyphBuffer) {
         let text = ctx.palette.engine(shuyi_ui::frame::EngineColor::Text);
         let bg = ctx.palette.engine(shuyi_ui::frame::EngineColor::Background);
         buf.print(0, 0, ctx.text("title.subtitle"), text, bg);
@@ -273,6 +280,34 @@ fn the_controls_are_the_keymap_and_the_first_screen() {
     assert!(tools(BROKEN).controls().is_some_and(|c| c.is_err()));
 }
 
+/// The scale said with `BasicGame::scale`, `integer` until said, is what
+/// the check compares each target's with.
+#[test]
+fn the_scale_is_what_the_game_says() {
+    use crate::contract::check::{CheckInput, targets};
+    use shuyi_ui::frame::console::ScaleMode;
+    let passes = |game: BasicGame<UiAction>, scale: &str| {
+        let ron = format!(
+            r#"(targets: {{"desktop": (frame: (384, 384), scale: {scale}, text_px: 16)}})"#
+        );
+        let config = crate::project::Config::parse(&ron).unwrap_or_else(|e| panic!("{e:?}"));
+        let input = CheckInput {
+            target: Some("desktop".to_owned()),
+            ..CheckInput::default()
+        };
+        let tools = BasicTools::new(game);
+        targets(&config, std::path::Path::new("."), &input, Some(&tools)).ok
+    };
+    let game = || {
+        let app = shuyi_platform::AppInfo::new("Demo", "com.example.demo", "0.1.0");
+        BasicGame::<UiAction>::new(app, Layer::table("files", GOOD), |_| Box::new(Hello))
+    };
+    assert!(passes(game(), "integer"));
+    assert!(!passes(game(), "fit"));
+    assert!(passes(game().scale(ScaleMode::Fit), "fit"));
+    assert!(!passes(game().scale(ScaleMode::Fit), "integer"));
+}
+
 /// ADR-0246: the tools tell the check what the game says of controllers.
 /// A game that takes none passes a target with a keyboard and is refused
 /// one without, though its keymap has buttons.
@@ -302,6 +337,10 @@ fn the_controls_say_whether_the_game_takes_a_controller() {
     );
     // The same game taking one: the Deck needs a table of buttons.
     assert_eq!(fit(game, "steam-deck"), [FitRule::NoLayout]);
+    // A game that takes no pointer says so to the check too.
+    assert_eq!(fit(game, "android"), [FitRule::NoLayout]);
+    assert_eq!(fit(game.no_pointer(), "android"), [FitRule::TouchOnly]);
+    assert_eq!(fit(game.no_pointer(), "desktop"), []);
 }
 
 #[test]
@@ -355,7 +394,7 @@ fn its_pack_holds_its_private_files_and_reads_back_as_them() {
     let english = pack.bytes("en.ron").unwrap_or_default();
     let has = |words: &[u8]| english.windows(words.len()).any(|w| w == words);
     assert!(has(b"Private"), "{english:?}");
-    assert!(!has(b"{{name}}"), "{english:?}");
+    assert!(!has(b"Demo"), "{english:?}");
     assert_eq!(pack.file("text/only.txt").as_deref(), Some("only private"));
     assert!(pack.has("palette.ron"), "the public files are there too");
     assert_eq!(

@@ -710,7 +710,7 @@ fn a_target_the_game_lists_but_doesnt_support_yet_isnt_gated() {
         .collect();
     assert_eq!(ids, ["desktop"]);
     assert_eq!(plan.limits, ["switch isn't supported yet: not gated"]);
-    assert_eq!(plan.scenarios.len(), 2);
+    assert_eq!(plan.scenarios.len(), 3);
     let none = Project {
         root: toy(),
         config: crate::project::Config::default(),

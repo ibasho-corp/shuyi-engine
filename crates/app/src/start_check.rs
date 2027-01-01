@@ -39,6 +39,7 @@ use shuyi_ui::storage::{MemoryStorage, Storage};
 use shuyi_ui::{Game, GameData, StoragePlace};
 
 use crate::log_sink::{self, Heard};
+use crate::voice_folder::VoiceFolder;
 use crate::{AppConfig, VoiceFiles, crash, facts, languages, pack_file, storage};
 
 /// The variable that asks for it: the report's file.
@@ -453,7 +454,10 @@ fn run_plan<G: GameData>(
         .with_facts(facts)
         .with_storage(Box::new(plan.saves.clone()));
     let mut app = App::new(start);
+    let mut voices = VoiceFolder::new(config.voices);
     let mut after = |app: &mut App<G>| {
+        // Nothing sounds here: the folder itself isn't needed.
+        let _ = voices.follow(app);
         *refused += pack_file::log_problems();
         for line in app.take_new_log() {
             crate::print_line(&line);

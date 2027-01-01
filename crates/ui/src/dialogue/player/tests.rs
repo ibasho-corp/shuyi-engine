@@ -137,8 +137,9 @@ fn it_plays_each_text_box_with_the_portraits_and_the_caption_before_it() {
     assert_eq!(p.line(), None);
     assert_eq!(p.current().speaker, None);
     // Advancing a finished scene does nothing.
+    let finished = p.clone();
     p.advance();
-    assert!(p.is_finished());
+    assert_eq!(p, finished);
 }
 
 #[test]
@@ -264,16 +265,118 @@ fn a_choice_with_no_replies_is_passed_over() {
     let p = DialoguePlayer::new(&scene, Plain, &Present::Everyone);
     assert!(!p.is_choosing());
     assert_eq!(text(&p).as_deref(), Some("After."));
-    // A scene with nothing to say is finished at once.
-    let empty = Scene::<NoDirective>::new("none", vec![Step::Caption { text: "c".into() }]);
-    let p = DialoguePlayer::new(&empty, Plain, &Present::Everyone);
+}
+
+#[test]
+fn a_scene_without_text_starts_finished() {
+    let p = plain("@scene none\n@caption The hall\n@left guide sad\n@end\n");
     assert!(p.is_finished());
-    assert_eq!(p.current().caption.as_deref(), Some("c"));
+    let view = p.current();
+    assert_eq!(view.caption.as_deref(), Some("The hall"));
+    let guide = id("guide");
+    assert_eq!(view.left, Some(Portrait::new(&guide, "sad")));
+    assert_eq!((view.right, view.speaker), (None, None));
+    assert_eq!((view.text, view.choices), (None, None));
+    assert!(!view.narration);
+}
+
+#[test]
+fn the_reaction_leaves_the_portraits_as_they_are() {
+    let mut p = plain(
+        "@scene s
+@left guide sad
+@right scout angry
+> Before.
+@choice
+* yes: Yes.
+  @left scout happy
+  @right smith surprised
+  > Reaction.
+@endchoice
+> After.
+@end
+",
+    );
+    p.advance();
+    p.choose(0);
+    p.advance();
+    assert_eq!(text(&p).as_deref(), Some("After."));
+    let (scout, smith) = (id("scout"), id("smith"));
+    let view = p.current();
+    assert_eq!(view.left, Some(Portrait::new(&scout, "happy")));
+    assert_eq!(view.right, Some(Portrait::new(&smith, "surprised")));
+}
+
+#[test]
+fn every_reply_rejoins_the_same_way() {
+    let mut asked = plain(
+        "@scene s
+@left guide neutral
+guide: Ready?
+@choice
+* yes: Yes.
+  guide: Good.
+  > They nod.
+* no: Not yet.
+* quiet: ...
+  guide: Fine.
+@endchoice
+guide: Let's go.
+> The end.
+@end
+",
+    );
+    asked.advance();
+    assert!(asked.is_choosing());
+    let rejoined: Vec<_> = [2, 0, 1]
+        .into_iter()
+        .enumerate()
+        .map(|(reply, reaction_texts)| {
+            let mut p = asked.clone();
+            p.choose(reply);
+            for _ in 0..reaction_texts {
+                p.advance();
+            }
+            assert_eq!(text(&p).as_deref(), Some("Let's go."), "reply {reply}");
+            p
+        })
+        .collect();
+    // The whole player is the same, so every view from here on is too.
+    assert_eq!(rejoined[0], rejoined[1]);
+    assert_eq!(rejoined[0], rejoined[2]);
+}
+
+#[test]
+fn music_in_a_reaction_plays_only_for_that_reply() {
+    let mut asked = plain(
+        "@scene m
+> Well?
+@choice
+* yes: Yes.
+  @music storm
+  > Oh.
+* no: No.
+  > Good.
+@endchoice
+> After.
+@end
+",
+    );
+    asked.advance();
+    assert_eq!(asked.take_music(), None);
+    let mut yes = asked.clone();
+    yes.choose(0);
+    assert_eq!(yes.take_music(), Some(MusicLine::Cue("storm".into())));
+    let mut no = asked;
+    no.choose(1);
+    no.skip_to_choice();
+    assert!(no.is_finished());
+    assert_eq!(no.take_music(), None);
 }
 
 #[test]
 fn the_music_asked_for_is_kept_until_taken_and_the_last_wins() {
-    let src = "@scene m\n@music calm\n> One.\n@music storm\n@music stop\n> Two.\n> Three.\n@end\n";
+    let src = "@scene m\n@music calm\n> One.\n@music storm\n@music stop\n> Two.\n> Three.\n@music end\n@end\n";
     let mut p = plain(src);
     assert_eq!(p.pending_music(), Some(&MusicLine::Cue("calm".into())));
     assert_eq!(p.take_music(), Some(MusicLine::Cue("calm".into())));
@@ -283,6 +386,10 @@ fn the_music_asked_for_is_kept_until_taken_and_the_last_wins() {
     assert_eq!(p.take_music(), Some(MusicLine::Stop));
     p.advance();
     assert_eq!(p.pending_music(), None);
+    // A line after the last text box is reached as the scene ends.
+    p.advance();
+    assert!(p.is_finished());
+    assert_eq!(p.take_music(), Some(MusicLine::Cue("end".into())));
 }
 
 #[test]
@@ -305,6 +412,180 @@ fn the_scene_plays_for_those_present() {
     assert!(!p.scene().steps.iter().any(|s| matches!(s, Step::If { .. })));
     let p = lamps(src, &Present::only([id("scout")]));
     assert_eq!(text(&p).as_deref(), Some("The scout is here."));
+}
+
+/// A block for the scout (with an `@else`), one for the smith in a reply's
+/// reaction, and a choice inside a block.
+const BLOCKS: &str = "\
+@scene s
+@left guide neutral
+> Dawn.
+@if scout
+@right scout worried
+@music calm
+scout: You're late.
+@right clear
+@else
+@music storm
+> Nobody waits at the gate.
+@endif
+@choice
+* earnest: Sorry.
+  @if smith
+  @right smith happy
+  smith: Forgiven.
+  @right clear
+  @else
+  > Nobody answers.
+  @endif
+* blunt: Move.
+@endchoice
+@if smith
+> They have a question.
+@choice
+* earnest: Yes.
+* blunt: No.
+@endchoice
+@endif
+guide: On we go.
+@end
+";
+
+/// Those of `who`, and no one else.
+fn there(who: &[&str]) -> Present {
+    Present::only(who.iter().map(|w| id(w)))
+}
+
+/// The open choice's replies, in one line.
+fn replies(p: &DialoguePlayer<Plain>) -> Option<String> {
+    p.current().choices.map(|c| c.join(" / "))
+}
+
+/// [`BLOCKS`] as it plays for `who`.
+fn blocks(who: &Present) -> DialoguePlayer<Plain> {
+    let scene = scenes::<NoDirective>(BLOCKS).remove(0);
+    DialoguePlayer::new(&scene, Plain, who)
+}
+
+#[test]
+fn a_block_plays_the_part_for_who_is_there() {
+    /// Each text box and each choice's replies, taking `reply` at each.
+    fn shown(mut p: DialoguePlayer<Plain>, reply: usize) -> Vec<String> {
+        let mut shown = Vec::new();
+        for _ in 0..MAX_BOXES {
+            if p.is_finished() {
+                return shown;
+            }
+            if let Some(replies) = replies(&p) {
+                shown.push(replies);
+                p.choose(reply);
+            } else {
+                shown.extend(text(&p));
+                p.advance();
+            }
+        }
+        panic!("the scene never finished: {shown:?}");
+    }
+
+    let both = [
+        "Dawn.",
+        "You're late.",
+        "Sorry. / Move.",
+        "Forgiven.",
+        "They have a question.",
+        "Yes. / No.",
+        "On we go.",
+    ];
+    assert_eq!(shown(blocks(&there(&["scout", "smith"])), 0), both);
+    assert_eq!(shown(blocks(&Present::Everyone), 0), both);
+    assert_eq!(
+        shown(blocks(&there(&["scout"])), 0),
+        [
+            "Dawn.",
+            "You're late.",
+            "Sorry. / Move.",
+            "Nobody answers.",
+            "On we go."
+        ]
+    );
+    assert_eq!(
+        shown(blocks(&there(&["smith"])), 1),
+        [
+            "Dawn.",
+            "Nobody waits at the gate.",
+            "Sorry. / Move.",
+            "They have a question.",
+            "Yes. / No.",
+            "On we go."
+        ]
+    );
+    assert_eq!(
+        shown(blocks(&there(&[])), 1),
+        [
+            "Dawn.",
+            "Nobody waits at the gate.",
+            "Sorry. / Move.",
+            "On we go."
+        ]
+    );
+}
+
+#[test]
+fn the_part_not_played_leaves_no_trace() {
+    let mut p = blocks(&there(&["smith"]));
+    assert_eq!(p.take_music(), None);
+    let mut seen = BTreeSet::new();
+    for _ in 0..MAX_BOXES {
+        let view = p.current();
+        let portraits = [view.left, view.right].into_iter().flatten();
+        seen.extend(portraits.map(|portrait| portrait.character.clone()));
+        if p.is_choosing() {
+            p.choose(0);
+        } else {
+            p.advance();
+        }
+    }
+    assert!(p.is_finished());
+    assert_eq!(seen, BTreeSet::from([id("guide"), id("smith")]));
+    // Only the music of the part played is asked for.
+    for (who, cue) in [(there(&[]), "storm"), (there(&["scout"]), "calm")] {
+        let mut p = blocks(&who);
+        p.advance();
+        assert_eq!(p.take_music(), Some(MusicLine::Cue(cue.into())));
+    }
+}
+
+#[test]
+fn skipping_follows_the_parts_played() {
+    let mut p = blocks(&there(&["smith"]));
+    p.skip_to_choice();
+    assert_eq!(p.take_music(), Some(MusicLine::Cue("storm".into())));
+    assert_eq!(replies(&p).as_deref(), Some("Sorry. / Move."));
+    p.choose(1);
+    p.skip_to_choice();
+    assert_eq!(replies(&p).as_deref(), Some("Yes. / No."));
+    p.choose(0);
+    p.skip_to_choice();
+    assert!(p.is_finished());
+    // Without the smith there is no second choice to stop at.
+    let mut p = blocks(&there(&[]));
+    p.skip_to_choice();
+    p.choose(0);
+    assert_eq!(text(&p).as_deref(), Some("Nobody answers."));
+    p.skip_to_choice();
+    assert!(p.is_finished());
+    assert_eq!(p.take_music(), Some(MusicLine::Cue("storm".into())));
+}
+
+#[test]
+fn a_scene_with_nothing_to_say_for_those_there_starts_finished() {
+    let src = "@scene s\n@left guide neutral\n@if scout\n> Hello.\n@endif\n@end\n";
+    let scene = scenes::<NoDirective>(src).remove(0);
+    let p = DialoguePlayer::new(&scene, Plain, &there(&[]));
+    assert!(p.is_finished());
+    assert_eq!(text(&p), None);
+    let p = DialoguePlayer::new(&scene, Plain, &there(&["scout"]));
+    assert_eq!(text(&p).as_deref(), Some("Hello."));
 }
 
 #[test]
@@ -502,8 +783,8 @@ fn arb_text() -> impl Strategy<Value = String> {
     "[A-Z][a-z]{0,8}[.?!]"
 }
 
-/// A step of a generated scene that is no block.
-fn arb_simple() -> impl Strategy<Value = Step<Lamp>> {
+/// A step of a generated scene that is no block and no game's line.
+fn arb_plain<D: Directive + Clone + Debug + 'static>() -> impl Strategy<Value = Step<D>> {
     let say = (
         arb_who(),
         proptest::option::of("[a-z]{1,6}"),
@@ -537,6 +818,13 @@ fn arb_simple() -> impl Strategy<Value = Step<Lamp>> {
         1 => side.prop_map(|side| Step::Clear { side }),
         1 => "[a-z]{1,6}".prop_map(|cue| Step::Music(MusicLine::Cue(cue))),
         1 => Just(Step::Music(MusicLine::Stop)),
+    ]
+}
+
+/// A step of a generated scene that is no block.
+fn arb_simple() -> impl Strategy<Value = Step<Lamp>> {
+    prop_oneof![
+        10 => arb_plain(),
         1 => proptest::bool::ANY.prop_map(|on| Step::Directive(Lamp(on))),
     ]
 }
@@ -572,6 +860,155 @@ fn arb_present() -> impl Strategy<Value = Present> {
         proptest::sample::subsequence(WHO.to_vec(), 0..=WHO.len())
             .prop_map(|who| Present::only(who.into_iter().map(id))),
     ]
+}
+
+/// A step of a generated scene of [`Plain`]'s, or a choice of up to 3
+/// replies whose reactions are such steps.
+fn arb_step_or_choice() -> impl Strategy<Value = Step<NoDirective>> {
+    let reply = (
+        "[a-z]{1,6}",
+        arb_text(),
+        proptest::collection::vec(arb_plain(), 0..4),
+    )
+        .prop_map(|(tone, text, steps)| ChoiceOption::new(tone, text, steps));
+    prop_oneof![
+        3 => arb_plain(),
+        1 => proptest::collection::vec(reply, 1..4).prop_map(|options| Step::Choice { options }),
+    ]
+}
+
+/// More moves than any generated scene needs: a walk that takes them all
+/// is of a player that never finishes.
+const MAX_BOXES: usize = 100;
+
+/// The reply taken at the `choice`-th choice of `count` replies.
+fn pick(picks: &[usize], choice: usize, count: usize) -> usize {
+    picks[choice % picks.len()] % count
+}
+
+/// The steps a reading of `steps` plays, with the picked reactions in
+/// place of each choice.
+fn played<'a>(steps: &'a [Step<NoDirective>], picks: &[usize]) -> Vec<&'a Step<NoDirective>> {
+    let mut choice = 0;
+    let mut played = Vec::new();
+    for step in steps {
+        if let Step::Choice { options } = step {
+            played.extend(&options[pick(picks, choice, options.len())].steps);
+            choice += 1;
+        } else {
+            played.push(step);
+        }
+    }
+    played
+}
+
+/// The text and whether it is narration of each text box of `steps`.
+fn expected_texts(steps: &[&Step<NoDirective>]) -> Vec<(String, bool)> {
+    steps
+        .iter()
+        .filter_map(|s| Some((s.text()?.to_owned(), matches!(s, Step::Narrate { .. }))))
+        .collect()
+}
+
+/// The last `@music` line of `steps`, if any.
+fn last_music(steps: &[&Step<NoDirective>]) -> Option<MusicLine> {
+    steps.iter().rev().find_map(|s| match s {
+        Step::Music(music) => Some(music.clone()),
+        _ => None,
+    })
+}
+
+/// What reading a scene showed and asked for.
+struct Reading {
+    texts: Vec<(String, bool)>,
+    choices: usize,
+    music: Option<MusicLine>,
+}
+
+/// Reads `p` to its end, or for [`MAX_BOXES`] moves.
+fn read_through(p: &mut DialoguePlayer<Plain>, picks: &[usize]) -> Reading {
+    let mut read = Reading {
+        texts: Vec::new(),
+        choices: 0,
+        music: p.take_music(),
+    };
+    for _ in 0..MAX_BOXES {
+        if p.is_finished() {
+            break;
+        }
+        let view = p.current();
+        if let Some(replies) = view.choices {
+            let reply = pick(picks, read.choices, replies.len());
+            read.choices += 1;
+            p.choose(reply);
+        } else {
+            let shown = view.text.unwrap_or_default().into_owned();
+            read.texts.push((shown, view.narration));
+            p.advance();
+        }
+        read.music = p.take_music().or(read.music);
+    }
+    read
+}
+
+fn play(steps: Vec<Step<NoDirective>>) -> DialoguePlayer<Plain> {
+    DialoguePlayer::new(&Scene::new("gen", steps), Plain, &Present::Everyone)
+}
+
+proptest::proptest! {
+    /// Whatever replies are picked, every text box outside the choices is
+    /// shown once, in order, with the picked reactions between.
+    #[test]
+    fn every_reply_path_shows_the_rest_once_in_order(
+        steps in proptest::collection::vec(arb_step_or_choice(), 0..16),
+        picks in proptest::collection::vec(0..3_usize, 1..6),
+    ) {
+        let expected = expected_texts(&played(&steps, &picks));
+        let choices = steps.iter().filter(|s| matches!(s, Step::Choice { .. })).count();
+        let mut player = play(steps);
+        let read = read_through(&mut player, &picks);
+        proptest::prop_assert!(player.is_finished());
+        proptest::prop_assert_eq!(read.choices, choices);
+        proptest::prop_assert_eq!(read.texts, expected);
+    }
+
+    /// Read or skipped, a scene leaves the same music: the last `@music`
+    /// line it played.
+    #[test]
+    fn read_or_skipped_a_scene_leaves_its_last_music(
+        steps in proptest::collection::vec(arb_step_or_choice(), 0..16),
+        picks in proptest::collection::vec(0..3_usize, 1..6),
+    ) {
+        let expected = last_music(&played(&steps, &picks));
+        let mut read = play(steps.clone());
+        let heard = read_through(&mut read, &picks).music;
+        proptest::prop_assert!(read.is_finished());
+        proptest::prop_assert_eq!(&heard, &expected);
+        let mut skipped = play(steps);
+        for choice in 0..MAX_BOXES {
+            skipped.skip_to_choice();
+            let Some(count) = skipped.current().choices.map(|c| c.len()) else {
+                break;
+            };
+            skipped.choose(pick(&picks, choice, count));
+        }
+        proptest::prop_assert!(skipped.is_finished());
+        proptest::prop_assert_eq!(skipped.take_music(), expected);
+    }
+
+    /// Advancing until finished shows every speech and narration once, in
+    /// script order, then no text.
+    #[test]
+    fn advancing_shows_every_text_box_once_in_script_order(
+        steps in proptest::collection::vec(arb_plain::<NoDirective>(), 0..20),
+    ) {
+        let expected = expected_texts(&steps.iter().collect::<Vec<_>>());
+        let mut player = play(steps);
+        let read = read_through(&mut player, &[0]);
+        proptest::prop_assert!(player.is_finished());
+        proptest::prop_assert_eq!(player.current().text, None);
+        proptest::prop_assert_eq!(read.texts, expected);
+    }
 }
 
 proptest::proptest! {

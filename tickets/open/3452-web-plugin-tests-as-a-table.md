@@ -67,7 +67,10 @@ None.
 - **The open tickets that name `SHELL_NOTICES`** (`grep -rln
   SHELL_NOTICES tickets/open`): this PR rewrites their step to the one
   row.
-- **Either order with 3068, 3043, 2377 and 3229:** if one is done,
+- **From 3043 (done):** `lifecycle.js`'s three copied tests become a row.
+  The version's also compares its two codes, and the order's says it loads
+  before `storage.js`: keep both.
+- **Either order with 3068, 2377 and 3229:** if one is done,
   its plugin becomes a row and its three copied tests go. If not,
   nothing to do (it adds a row, as its clause says).
 - **Either order with 2435** (the web page's key codes): if 2435 is done,

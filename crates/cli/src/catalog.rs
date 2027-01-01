@@ -33,6 +33,8 @@ use crate::template::Pick;
 
 /// The concerns, from the engine's root.
 pub const CONCERNS: &str = "docs/modules.ron";
+/// Its text, as this `shuyi` embeds it.
+pub(crate) const EMBEDDED: &str = include_str!(concat!(env!("OUT_DIR"), "/modules.ron"));
 
 /// Where the `shuyi` crate's package keeps its copy of the catalog, laid out
 /// as a checkout is: its concerns, and each module's manifest, README and
@@ -166,7 +168,7 @@ impl Concerns {
     /// The concerns of the engine this `shuyi` was built from, as it
     /// embeds them.
     pub fn embedded() -> Result<Self, String> {
-        Self::parse(include_str!(concat!(env!("OUT_DIR"), "/modules.ron")))
+        Self::parse(EMBEDDED)
     }
 
     /// `docs/modules.ron`'s text, read.

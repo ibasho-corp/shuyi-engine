@@ -34,7 +34,7 @@ Achievements (3036, parked) are the player's trophies, seen by stores;
 this is game state the game reads at the start of a run. The two don't
 share storage.
 
-**Either order with 2110:** if 2110 is done, `Meta`'s saved form migrates through it; if not, a version number, and 2110 adds its part when it lands. Every `Storage` write is flushed (3045, done), so `Meta`'s is too.
+**From 2110 (done):** `Meta`'s saved form is a `SaveFormat` (`crates/core/src/save.rs`), read through `read_save`, with a `v1_*.ron` fixture and a `check_saved_forms` test; a later version reads it through `SaveFormat::upgrade`. Every `Storage` write is flushed (3045, done), so `Meta`'s is too.
 
 **A run must replay after the profile moved on.** Ending a run adds its
 record, and later unlocks and spending change the profile again. A hash of
@@ -59,8 +59,8 @@ None.
     ended: String }`, the measures and ending named by the game.
   - `unlock(id)`, `spend(currency, amount) -> Result`, `earn`, `record`;
   - `MetaStart::hash()`, for the state hash of a run that holds it;
-    `Meta` is serialisable with a format version (2110's migrations if
-    done).
+    `Meta` is serialisable with a format version (a `SaveFormat`,
+    2110).
 - **Kept in the profile** through the storage the engine has, one key
   per profile, written when a run ends (and flushed, as every `Storage`
   write is since 3045).

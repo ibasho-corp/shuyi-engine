@@ -40,7 +40,7 @@ can finish, and `Done` is the command that leaves the spending step.
 
 **Who uses it** (ADR-0033 §17's bar for engine work): crawlers (Wizardry's bonus points), tabletop-style RPGs, roguelikes that make a hero before a run, and tactics games that recruit by making units.
 
-**Either order with 2110:** if 2110 is done, the roster's saved form has a version and a migration through it; if not, a version number only, and 2110 adds the migration.
+**From 2110 (done):** the roster's saved form is a `SaveFormat` (`crates/core/src/save.rs`), read through `read_save`, with a `v1_*.ron` fixture and a `check_saved_forms` test; a later version reads it through `SaveFormat::upgrade`.
 
 ## Nick input
 
@@ -81,7 +81,7 @@ None.
 - **The roster**: `Roster<M>` in `shuyi_rpg::roster`: the characters
   made, by a stable id, kept in the profile through the storage the
   engine already has (one key per roster), with a format version and a
-  migration path (2110's, if it is done). Commands `Join(id)` and
+  migration path (`SaveFormat::upgrade`). Commands `Join(id)` and
   `Leave(id)` move a character into and out of the `Party` (refused for
   the fixed member, or past `max`), and `Retire(id)` removes one.
 - **The making screen** (behind `draw`): built from the engine's menus:
@@ -102,10 +102,10 @@ None.
 - the hub's other places (2752);
 - what a lineage or calling means beyond its numbers and tags.
 
-**Either order with 2119:** if 2119 is done, hold its
+**Either order with 4346:** if 4346 is done, hold its
 `shuyi_core::WeightedTable<Entry>` and drop this ticket's own weight
 checks. If not, write `WeightedTable` in `shuyi-core` beside `rng.rs`
-as 2119's Scope says, and 2119 uses it.
+as 4346's Scope says, and 4346 uses it.
 
 **Estimated size:** about 1,300 lines (code 600, tests 450, docs 250).
 

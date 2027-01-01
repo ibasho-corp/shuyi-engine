@@ -44,7 +44,10 @@ None.
     ]),
   )
   ```
-  - every `Style` field of 2329 as a field on any node;
+  - every `Style` field of 2329 as a field on any node (**from 2329,
+    done:** `shuyi_ui::layout`'s types don't derive serde: this ticket
+    adds it or reads types of its own; a node there is found by a
+    number, `NodeKey`, so an `id` maps to one);
   - widgets: `Text`, `Menu` (items carry values, ADR-0020), `Meter`,
     `TitledBox`, `Question`, `TextBox`, and `Slot(id)` for a part the
     game's code draws;
@@ -127,7 +130,7 @@ None.
   moves to a `.ui.ron`, with its snapshot unchanged.
 
 - **Either order with 3234:** if 3234 is done, add its widgets as nodes here (`Toggle`, `Choice`, `Slider`, `ScrollPanel`, `TabBar`, `Image`, and the `tip` field), with `DocScreen::set_value`, as its *`.ui.ron` nodes* bullet says; if not, nothing to do (3234 adds them when it lands).
-- **Either order with 4130:** if 4130 is done, add `Button` and `Card` nodes to the `.ui.ron` widget list; if not, nothing to do (4130 adds them when it lands).
+- **From 4130 (done):** add `Button` and `Card` nodes to the `.ui.ron` widget list.
 
 **Out (do not do):**
 - the folding tree widget (3265). **Either order with 3265:** if 3265 is
