@@ -216,6 +216,9 @@ Decisions beyond the scope:
 The pointer playthrough starts on the title and ends at `end`, won or
 lost, as the game's foe decides.
 
+The ship bar's `menus` (4051) takes click steps too: a route by clicks
+needs no `act("Confirm")`.
+
 Skills: `shuyi-input` and `shuyi-test` name the new steps.
 Follow-ups: none
 Size: 2955 counted lines, about half of them tests: the steps, the flags and the link are one feature that no half of ships alone.

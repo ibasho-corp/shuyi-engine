@@ -704,6 +704,7 @@ Ok only when every scenario passed and every part held. A part that plays
 the game fails for a refused file too, as a scenario does. A failed part is
 no error of the answer: its code is the part's, and `shuyi explain`
 describes it.
+`menus` takes actions, waits and clicks, with a Confirm or a click.
 
 Refuses:
 
