@@ -1357,7 +1357,7 @@ fn description(op: Op, session: bool) -> &'static str {
              the ones the game has on."
         }
         (Op::Add, _) => {
-            "Turn a module of the game's engine on (`module`: `physics` or `shuyi-physics`): its \
+            "Turn an engine module on (`module`: `physics` or `shuyi-physics`): its \
              feature of `shuyi` in Cargo.toml (a second call is a no-op), its skill copied, \
              what it is for, alternatives on, lines the code still needs. `rules` \
              writes `crates/rules`."
