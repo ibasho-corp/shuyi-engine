@@ -8,17 +8,15 @@ part = "chapters"
 chapter = 9
 +++
 
-Sooner or later you want someone else to play your game. Your friend has a Mac, your
-cousin has a Steam Deck with no keyboard, and a stranger only wants to click a link. Each
-of those machines can do different things, and the worst time to find that out is after
-you've built for it.
+Sooner or later someone else plays your game: a friend with a Mac, a cousin with a Steam
+Deck and no keyboard, a stranger who only wants to click a link. Those machines can do
+different things, and the worst time to find that out is after you've built for them.
 
-Each platform a game can ship on is a **target**, and each target has a **profile**: plain
-data that says what its hardware can do. Its display (the sizes it shows, its colors, how
-small text may be), its frame rate, its inputs (which buttons, a pointer, a keyboard), its
-budgets of time and memory, and the **platform backend** that runs a game there, the part of
-the engine that talks to that machine's window, files and sound. A game that needs more than
-a target has doesn't export there, and the tools say why before anyone builds for it.
+Each platform a game can ship on is a **target**, with a **profile**: plain data saying
+what its hardware can do, its display (sizes, colors, how small text may be), frame rate,
+inputs (buttons, pointer, keyboard), budgets of time and memory, and the **platform
+backend** that talks to that machine's window, files and sound. A game that needs more
+than a target has doesn't export there, and the tools say why before anyone builds.
 
 The profiles are the engine's
 [`targets/`](https://github.com/ibasho-corp/shuyi-engine/tree/main/crates/assets/targets) folder: `desktop`
@@ -34,16 +32,20 @@ targets, check against them, and export.
 ## The targets a game ships on
 
 A game lists its targets in its project file, `shuyi.ron`, which is written in RON and read
-by the tools. Each has the size of its frame in pixels, how it scales (`integer`, whole
-multiples so pixels stay crisp, or `fit`, as big as the window allows) and the height of its
-smallest text:
+by the tools. Each has the size of its frame in pixels, the scale the game promises there
+(`integer`, whole multiples so pixels stay crisp, or `fit`, as big as the window allows) and
+the height of its smallest text:
 
 {{ snippet(file="project/shuyi.ron", anchor="targets", language="ron") }}
 
-The same game shows on each target's display. Here is Hello, Grid's stage on the
-desktop, 384 by 384 pixels in its colours, and on the Playdate, 400 by 240 in black and
-white, each colour of the palette drawn in the pattern its one-bit map gives it
-([chapter 2](@/learn/book/frame-and-skins.md#on-a-target-s-screen)):
+A target's `scale` doesn't change the window. The window draws the game's own,
+`GameSettings::DEFAULT_SCALE` or `.scale(ScaleMode::Fit)` on a `BasicGame`, until the
+[player picks](@/learn/book/saves-and-settings.md#the-language-motion-and-the-window), and
+`check --target` fails a target whose `scale` would show the frame at another size.
+
+Here is Hello, Grid's stage on the desktop, 384 by 384 pixels in its colours, and on the
+Playdate, 400 by 240 in black and white, each palette colour drawn in the pattern its
+one-bit map gives it ([chapter 2](@/learn/book/frame-and-skins.md#on-a-target-s-screen)):
 
 <div class="figure-pair">
 
@@ -56,9 +58,9 @@ white, each colour of the palette drawn in the pattern its one-bit map gives it
 ## Where the game runs
 
 A running game knows its target: `ctx.platform` (`shuyi::ui::PlatformFacts`) holds the
-target's id and what its profile says a game may do there. A screen asks it, never a `cfg!`,
-Rust's way of asking while compiling, which would make the game a different program on each
-machine, with a screen you couldn't test:
+target's id and what its profile says a game may do there. A screen asks it, never a
+`cfg!`, which asks while compiling and makes a different program on each machine, with a
+screen you couldn't test:
 
 - `can_quit()` is false where the player leaves through the system (the web's tab, a console's
   home button): a title offers no Quit there.
@@ -67,7 +69,7 @@ machine, with a screen you couldn't test:
 - `keyboard`, `pointer` and `touch` say what the player has.
 - `can_drop_files()` is true where the player can drop a file on the game's window (the desktop) or
   its page (the web): a screen says "drop a file here" only there.
-- `graphics` is the target's graphics tier (`GraphicsTier`): `Full` unless its profile says
+- `graphics` is the target's **graphics tier** (`GraphicsTier`): `Full` unless its profile says
   `graphics: Reduced` (the Playdate) or `Minimal`. A skin draws a moving look (a tile that loops
   through frames, particles, an effect over the screen) where `graphics.plays(lowest)` for the
   lowest tier the look plays at, and the look's still below it. A debug build on the desktop
@@ -79,16 +81,16 @@ machine, with a screen you couldn't test:
   `motion.drawn(tier)` says, and a content test hands every moving look to `target::check`,
   which reports a tier with no still.
 
-A dropped file reaches the game's system hook (`Start::on_system`, or `BasicGame::on_system`
-on the short path) as
-`SystemEvent::FilesDropped`, each file with its `name()`, never the folders it came from, and its
-`bytes()`. That is how a player brings what the game can't ship: a level they made, a mod, their
-own copy of a file. `DroppedFile::layer(files)` makes a bundle layer named `dropped` of them, each
-at its name, for the game to lay over its own files. The engine refuses a drop of more than 16
-files, or a file of more than 256 MB, and logs why. A dropped folder, or a file the player
-can't read, is left out, and the files dropped with it still come; a name comes whole in any
-language (`niño.txt`). A test drops a file with `Harness::drop_file`,
-and the tools with the `drop` step (`--drop level.txt`, from the game's folder), on any target.
+A dropped file reaches the game's system hook (`Start::on_system`, or
+`BasicGame::on_system` on the short path) as `SystemEvent::FilesDropped`, each file with
+its `name()`, never the folders it came from, and its `bytes()`. That is how a player
+brings what the game can't ship: a level or mod of theirs, their own copy of a file.
+`DroppedFile::layer(files)` makes a bundle layer named `dropped` of them, each at its
+name, to lay over the game's files. The engine refuses a drop of more than 16 files or a
+file over 256 MB, and logs why; a dropped folder or unreadable file is left out, the rest
+still come, and a name comes whole in any language (`niño.txt`). A test drops a file with
+`Harness::drop_file`, and the tools with the `drop` step (`--drop level.txt`, from the
+game's folder), on any target.
 
 The facts are the screens'. A game's rules never read them, so the same commands play the same
 game on every target. A test runs a screen as a target with `Harness::as_target`, before the
@@ -117,12 +119,12 @@ Every target gets the same name, id and version, written once in `shuyi.ron`'s `
   that ask.
 - `cargo shuyi app-info` writes the part into `code` as the game's `APP`, a
   `shuyi::platform::AppInfo` the binary reads; `--check` fails when the file is out of date.
-- `icon` is the game's one picture: a square PNG, 512 pixels a side or more. The tools make every
-  size a target asks from it, never at run time: `app-info` writes the window's icons, 16, 32 and
-  64 pixels, into `window_icons`, and `APP` carries them (`window_icon`), so the window shows it.
-  Each size is the mean of the pixels it covers, weighed by how opaque they are, so a transparent
-  edge doesn't darken the color beside it, and the same picture gives the same files on every
-  computer.
+- `icon` is the game's one picture: a square PNG, 512 pixels a side or more. The tools make
+  every size a target asks from it, never at run time: `app-info` writes the window's
+  icons (16, 32 and 64 pixels) into `window_icons`, and `APP` carries them
+  (`window_icon`), so the window shows it. Each size is the mean of the pixels it covers, weighed by opacity, so a
+  transparent edge doesn't darken the color beside it, and the same picture gives the same
+  files on every computer.
 - `icon_sizes` draws window icons by hand, for pixel art that a mean turns to mud: `{ 16:
   "art/icon-16.png", 32: "art/icon-32.png" }`. Each file is a square PNG of its key's side, and
   `app-info` uses its pixels as they are. The sizes it doesn't name still come from `icon`, and so
@@ -154,12 +156,11 @@ one.
 
 ## The web build
 
-The web is the easiest way to hand someone your game: a link, and nothing to install. `cargo shuyi
-web` builds the game's binary for the browser (`wasm32-unknown-unknown`, the name of that target to
-Rust, which `cargo shuyi doctor` checks rustup has) and writes it with the page it runs in to a
-folder. A game made with `shuyi new` has what it needs already. Its `rust-toolchain.toml` lists
-that target, so rustup fetches it with the pinned Rust, and its `shuyi.ron` has a `web` part, which
-says what to build and where:
+The web is the easiest way to hand someone your game: a link, nothing to install. `cargo
+shuyi web` builds the game's binary for the browser (`wasm32-unknown-unknown`, which
+`cargo shuyi doctor` checks rustup has) and writes it with its page to a folder. A game
+made with `shuyi new` is ready: its `rust-toolchain.toml` lists that target, and its
+`shuyi.ron` has a `web` part saying what to build and where:
 
 {{ snippet(file="project/shuyi.ron", anchor="web", language="ron") }}
 
@@ -183,15 +184,14 @@ Then:
 cargo shuyi web --release
 ```
 
-writes `dist/web/`: `index.html`, the game's `.wasm` (the compiled game, in the form a browser
-runs), the engine's scripts, and `NOTICES.txt`, the licenses of every crate and file the build
-carries, with the game's own texts that `shuyi.ron`'s `notices` names. `--release` builds it
-optimized, as you would for players. Serve that folder over HTTP and open it in a browser; a page
-opened from the disk can't load its `.wasm`. The engine's examples on this site are such folders.
+writes `dist/web/`: `index.html`, the game's `.wasm` (the compiled game, as a browser runs
+it), the engine's scripts, and `NOTICES.txt`, the licenses of every crate and file the
+build carries, with the texts `shuyi.ron`'s `notices` names. `--release` optimizes it, as for players. Serve the folder over HTTP; a page opened from the disk can't load its
+`.wasm`. The engine's examples on this site are such folders.
 
-The folder belongs to the build. Each build replaces everything in it, so a file from an older
-build can't ship, and keep nothing of your own there: `web.dist` that holds your project, a
-repository or a `Cargo.toml` is refused. A server already running in the folder keeps serving the new build.
+The folder belongs to the build: each build replaces everything in it, so keep nothing of
+your own there (a `web.dist` holding your project, a repository or a `Cargo.toml` is
+refused). A server running in the folder keeps serving the new build.
 
 ## Export
 
@@ -231,36 +231,37 @@ The Linux package holds a desktop entry and the icon at each size a desktop asks
 copies into `~/.local/share`. Every size comes from your one icon, or from a picture `icon_sizes`
 draws for it. Without an `app` part the packages carry none of this, and the export says so.
 
-With `--release`, the build carries nothing of the machine it was made on: its paths are renamed,
-and a program that still holds one is refused. Nor does it carry what only you need: the program
-has no symbol table (the names of its functions), and a build without debug tools leaves out its
-log's info and debug lines. On Windows and Linux, `<package>.debug` beside the package keeps the
-symbols and line tables for reading crash reports, and is never shipped. A release `web` export needs
-Binaryen's `wasm-opt`, which makes the `.wasm` smaller; missing or broken, the export says so before
-compiling, unless the `export` part says `wasm_opt: optional`.
-`export-report.json` beside it gives the version, the sizes, the check's warnings and the signing,
-and `--run` runs the package. `cargo shuyi try-package <archive>` starts a desktop one with no window
+With `--release`, the build carries nothing of the machine it was made on: its paths are
+renamed, and a program still holding one is refused. The program has no symbol table (its
+function names), and a build without debug tools leaves out its log's info and debug
+lines. On Windows and Linux, `<package>.debug` beside the package keeps the symbols and
+line tables for reading crash reports, and is never shipped. A release `web` export needs
+Binaryen's `wasm-opt`, which makes the `.wasm` smaller; missing or broken, the export says
+so before compiling, unless the `export` part says `wasm_opt: optional`.
+`export-report.json` beside it gives the version, sizes, check's warnings and signing, and
+`--run` runs the package. `cargo shuyi try-package <archive>` starts a desktop one with no window
 and [reports how it went](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/targets/desktop.md#a-start-without-a-window).
 
-A release build of the desktop or the web also ships the game's files as one *pack* beside the
-program, `<package>.pack`: every file of `files/`, its text read and stored in a binary form, so the
-game loads faster and its program holds none of your files as text. The export bakes it with the
-game's tools (`cargo shuyi bake`), checks that every asset in it reads the same as from its file, and
-builds the program with the `packed` feature a new game has, which reads the pack in place of the files
-it would embed. In a `.app` the pack is in `Contents/Resources`. On the web the page fetches the pack
-and the game's `.wasm` together, starts the game once the pack's index has arrived, and streams the
-rest to it in the order the bake laid it. A game made with `shuyi new` (a `BasicGame`) waits for its
-whole pack, the loading card counting its folders and files as they arrive, so a big pack means a longer
-card. A game with its own load names the folders its first frame reads with `Bake::first` and
-[waits for them](#size-and-speed) ([the pack](@/learn/book/assets-and-formats.md#the-pack)). Any web
-host serves it, even `python -m http.server`. On the default sound, it plays sound from an HTTPS page
-or one on `localhost` or a loopback address (`127.0.0.1`) only: the engine's sound in a browser needs
-what browsers give those pages alone, so a page opened over plain HTTP from another machine runs
-silent, and its log says why. `cargo run` and `cargo shuyi run` still embed the files,
-so you never need a pack to play. A player who copies the program without its pack sees why the game can't start. On
-desktop the program opens its pack by its index, so it starts without checking every file first: a
-file of the pack damaged after the export reads as missing when the game first asks for it, and the
-game's load says which.
+A release build of the desktop or web also ships the game's files as one *pack* beside
+the program, `<package>.pack`: every file of `files/`, its text read and stored in binary,
+so the game loads faster and its program holds none of your files as text. The export
+bakes it with the game's tools (`cargo shuyi bake`), checks that every asset reads the
+same as from its file, and builds the program with the `packed` feature a new game has,
+which reads the pack instead of embedding the files. In a `.app` it is in
+`Contents/Resources`. On the web the page fetches the pack and `.wasm` together, starts
+the game once the pack's index arrives, and streams the rest in the bake's order. A
+`BasicGame` (what `shuyi new` makes) waits for its whole pack, the loading card counting
+folders and files, so a big pack means a longer card. A game with its own load names the
+folders its first frame reads with `Bake::first` and
+[waits for them](#size-and-speed) ([the pack](@/learn/book/assets-and-formats.md#the-pack)).
+Any web host serves it, even `python -m http.server`. On the default sound, the web plays
+sound only from an HTTPS page or one on `localhost` or a loopback address (`127.0.0.1`),
+as browsers give what it needs to those alone: a page over plain HTTP from another machine
+runs silent, and its log says why. `cargo run` and `cargo shuyi run` still embed the
+files, so you never need a pack to play; a player who copies the program without its pack
+sees why the game can't start. On desktop the program opens its pack by its index without
+checking every file first, so a file damaged after the export reads as missing when first
+asked for, and the load says which one.
 
 A game whose build needs a feature, or whose soundtrack ships as loose files, says so in the `export`
 part of `shuyi.ron`:
@@ -280,19 +281,19 @@ build, and `--with <feature>` turns on one more that the package has, for a meas
 debug feature is never turned on: `link`, `debug-tools`, `capture` or the sound probe in the list
 refuses the export, naming it.
 
-Naming one isn't the only way to turn it on. The debug build's live link (`link`, which `cargo
-shuyi attach` talks to), the debug tools (`debug-tools`: the debug menu, `SHUYI_PERF` traces and
-session recording), the capture mode and the sound probe can each be turned on by a `default =
-["debug-tools"]`, a `devtools = ["link"]` the export lists, or a dependency that asks for
-`shuyi-ui/debug-tools` or `shuyi-app/capture` under any name. So before it prepares or builds
-anything, the export asks Cargo what each of its builds turns on, for that build's target and with
-its own features, and refuses one that has a debug feature on, the game's own or the engine's
+Naming one isn't the only way to turn it on: the live link (`link`, which `cargo shuyi
+attach` talks to), the debug tools (`debug-tools`: the debug menu, `SHUYI_PERF` traces and
+session recording), the capture mode and the sound probe can come on through a `default =
+["debug-tools"]`, a `devtools = ["link"]` the export lists, or a dependency asking for
+`shuyi-ui/debug-tools` or `shuyi-app/capture` under any name. So before preparing or
+building anything, the export asks Cargo what each of its builds turns on, for that
+target and features, and refuses one with a debug feature on, the game's or the engine's
 (`shuyi-app/link`, `shuyi-platform/link`, `shuyi-ui/debug-tools`, `shuyi-app/capture`,
-`shuyi-platform/capture` and `shuyi-app`'s probe), naming each feature and the packages it was
-reached through. A dev-dependency doesn't count, nor a dependency only for another target, since
-neither is in the program shipped. `--without devtools` passes only when nothing else turns the
-feature on: take it out of `default` or the dependency's `features` instead. When Cargo can't
-answer, the export stops with its error rather than guess.
+`shuyi-platform/capture` and `shuyi-app`'s probe), naming each feature and the packages it
+was reached through. A dev-dependency, or a dependency only for another target, doesn't
+count, as neither ships. `--without devtools` passes only when nothing else turns the
+feature on: else take it out of `default` or the dependency's `features`. When Cargo
+can't answer, the export stops with its error rather than guess.
 
 A game split into packages gives a target its own package and features in `targets`, each replacing
 the part's for that target. The Playdate builds the `game` part's package and takes nothing else of
@@ -309,12 +310,12 @@ export: (
 
 ## What a package gives away
 
-A menu that hides a level doesn't hide its file: a player can open a package and read what is in it.
-So every export reads its final package back, after every copy its target makes, and writes down what
-is there in `exposure-report.json` beside it: each file with its kind, its source, its size and its
-SHA-256 (a kind of hash, a fingerprint of the file), each file of each pack, whether the file is a pack
-or a program embeds one, the debug file, the features and what it was built from. The same input gives
-the same report.
+A menu that hides a level doesn't hide its file: a player can open a package and read it.
+So every export reads its final package back, after every copy its target makes, and
+writes what is there into `exposure-report.json` beside it: each file with its kind,
+source, size and SHA-256 (a fingerprint of the file), each file of each pack, whether the
+file is a pack or a program embeds one, the debug file, the features and what it was
+built from. The same input gives the same report.
 
 To hold a package to a list, add a `disclosure` part to `shuyi.ron`:
 
@@ -349,12 +350,11 @@ no setting of the engine changes that
 
 ## A public demo
 
-A demo that hides the rest of the game behind a menu still ships it. A web demo is
-a published copy of every file and rule it was built with: anyone can open it and download each file
+A web demo is a published copy of every file and rule it was built with, which anyone can
+open and download
 ([the research](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/research/2917-reverse-engineering-angles-not-yet-covered.md#4-the-web-build-is-the-cheapest-extraction-surface)).
-So a demo is built from
-less, as an *edition* of the game: `shuyi.ron`'s `editions` name each one, and `export --edition <name>`
-builds it, on any target.
+So a demo is built from less, as an *edition* of the game: `shuyi.ron`'s `editions` name
+each one, and `export --edition <name>` builds it, on any target.
 
 ```ron
 editions: {
@@ -447,13 +447,14 @@ On the web, the package's size is what a player waits for before the game starts
 program, not the `web.music` and `web.voice` folders, which the game fetches when it first plays a track
 or a line. The table shows the whole zip beside it, the size of your upload.
 
-A slow device loads slowly too. The Playdate reads a game's data hundreds of times slower than your
-computer, and its system ends a game whose frame runs for 10 seconds. A game whose load could take that
-long there starts with `Start::in_steps` instead of `Start::new`. You give it a function that takes the
-`Setup` and gives back a step, which the engine calls again and again. Each call does one small part (a
-file, a check) and gives `Progress::More`, until the last gives `Progress::done` with the game. On a PC or
-the web every step runs in one frame. On the Playdate a second's worth runs each frame, the loading card
-on the screen, and the [run report](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/targets/playdate.md#the-run-report)
+A slow device loads slowly too: the Playdate reads a game's data hundreds of times slower
+than your computer, and its system ends a game whose frame runs 10 seconds. A game whose
+load could take that long there starts with `Start::in_steps` instead of `Start::new`: you
+give it a function that takes the `Setup` and gives back a step, which the engine calls
+again and again. Each call does one small part (a file, a check) and gives
+`Progress::More`, until the last gives `Progress::done` with the game. On a PC or the web
+every step runs in one frame; on the Playdate a second's worth runs each frame, the
+loading card on screen, and the [run report](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/targets/playdate.md#the-run-report)
 says how long each frame took.
 
 A step can also say how far the load is: `Progress::Of { done, of }` means `done` of `of` units are done,
@@ -473,36 +474,36 @@ record counts the frames the load waited in as one.
 
 ## On GitHub
 
-When you want your game on GitHub, with its CI running the gates on every change,
-the tools set it up with [`gh`](https://cli.github.com), GitHub's own command-line
-tool, signed in to your account (`gh auth login`):
+The tools put your game on GitHub, with its CI running the gates on every change, through
+[`gh`](https://cli.github.com), GitHub's command-line tool, signed in to your account
+(`gh auth login`):
 
 ```bash
 cargo shuyi repos --dry-run
 cargo shuyi repos
 ```
 
-The first says what it would make and changes nothing. The second makes it: a
-repository on your account named from the game (Moon Garden's is `moon-garden`),
-public unless you say `--visibility private`, since GitHub's CI is free for a public
-one, and it pushes the game there, `Cargo.lock` included. A game with private files also gets their
-private repository, with a README and a folder for each kind of file, the game
-pinned to it, and the read-only key and secret its CI reads them with. Anyone you
-give write access to the game's repository can read the private one too, since a
-workflow they push runs with that key. It creates these on your account, so a coding agent should ask you before running it. Run it
-again if a step fails: it makes only what isn't there. `shuyi doctor` lists `gh`
+The first says what it would make and changes nothing. The second makes a repository on
+your account named from the game (Moon Garden's is `moon-garden`), public unless you say
+`--visibility private`, since GitHub's CI is free for a public one, and pushes the game
+there, `Cargo.lock` included. A game with private files also gets their private
+repository, with a README and a folder for each kind of file, the game pinned to it, and
+the read-only key and secret its CI reads them with. Anyone with write access to the
+game's repository can read the private one too, since a workflow they push runs with that
+key. It creates these on your account, so a coding agent should ask you before running it.
+Run it again if a step fails: it makes only what isn't there. `shuyi doctor` lists `gh`
 and `ssh-keygen` as optional, since only this command needs them.
 
 It also sets git's hooks to the game's `scripts/git-hooks`, which [Fast
 compiles](@/learn/book/fast-compiles.md#many-worktrees) says more of.
 
-`shuyi new` asks the same when you make the game, and runs it for you: whether to
-put the game on GitHub, whether its repository is public, and which kinds of files
-(writing, sprites, sounds, music, data, or folders you name) go in a second, private
-repository, `<you>/moon-garden-assets`. Each answer has its flag (`--github`,
-`--no-github`, `--visibility`, `--private sprites,music` or `--private none`,
-`--private-folder files/levels`), and `--no-github` asks none of these. If a step fails, the
-game is still written: fix what it says, and run `cargo shuyi repos` in its folder.
+`shuyi new` asks the same when you make the game, and runs it for you: whether to put it
+on GitHub, whether the repository is public, and which kinds of files (writing, sprites,
+sounds, music, data, or folders you name) go in a second, private repository,
+`<you>/moon-garden-assets`. Each answer has its flag (`--github`, `--no-github`,
+`--visibility`, `--private sprites,music` or `--private none`, `--private-folder
+files/levels`); `--no-github` asks none of these. If a step fails, the game is still
+written: fix what it says, and run `cargo shuyi repos` in its folder.
 
 {% newcomer(to="programming", topic="a repository") %}
 A **repository** is a project's folder with the history of every change, kept by
@@ -517,7 +518,7 @@ that part: `cargo shuyi private-assets` checks the private files out into
 `private/files/`, and the build lays them over the game's own files, a private
 file in place of the public one at its path. Without access, the game still builds
 and runs on its public files. The game's `AGENTS.md` says the rest, and its
-`shuyi-private-files` skill how to change them.
+`shuyi-private-files` skill how to change them, several changes at once.
 `cargo shuyi check-leaks`, which the game's CI runs, fails on a public file that
 quotes a line of the private scripts, a row of the private maps or a string of a
 private language pack or table, or copies a private file whole, naming the
@@ -531,13 +532,14 @@ Your machine builds the packages its own system can. The others come from CI: a 
 gates, builds each package on its own system, and makes a GitHub Release of the tag with every
 package and `SHA256SUMS`.
 
-It publishes nowhere until you say where. The release is a **draft**: only people who can change
-the game see it, and you press Publish when you want it public, or download its files for a store.
-To publish every release on GitHub as a free download, set the repository variable
-`PUBLISH_ON_GITHUB` to `true`. The debug files go in a draft of their own, `v0.1.0-debug`, which
-nothing publishes: `gh release download v0.1.0-debug` fetches them when a player's crash report
-comes in (*When a player's game crashes*, below). A game whose writing and art are kept private
-hands its packages between CI's jobs sealed, so nobody else can download them from the run.
+It publishes nowhere until you say where. The release is a **draft** that only people who
+can change the game see: press Publish to make it public, or download its files for a
+store. To publish every release on GitHub as a free download, set the repository variable
+`PUBLISH_ON_GITHUB` to `true`. The debug files go in a draft of their own, `v0.1.0-debug`,
+which nothing publishes: `gh release download v0.1.0-debug` fetches them when a crash
+report comes in (*When a player's game crashes*, below). A game whose writing and art are
+private hands its packages between CI's jobs sealed, so nobody else can download them from
+the run.
 
 What it builds is the game's own target list, `shuyi.ron`'s `targets`. Ask before you tag:
 
@@ -577,16 +579,16 @@ proof.
 
 ## Before the reveal
 
-The day you first show the game in public, its idea can be copied from the footage alone: a
-clone needs no build of yours. Nothing stops that. Once a build is out, agents now port whole games from shipped
+The day you first show the game in public, its idea can be copied from the footage alone,
+and nothing stops that. Once a build is out, agents now port whole games from shipped
 programs as a matter of routine, so assume someone can rebuild yours from its files
 ([the research](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/research/2917-reverse-engineering-angles-not-yet-covered.md#6-attacker-capability-has-moved-whole-game-ports-are-routine)).
-Tools that add noise to pictures to spoil an AI's copy of a style are unproven on small sprites with
-few colors, so don't count on them for pixel art
+Tools that add noise to pictures to spoil an AI's copy of a style are unproven on small
+sprites with few colors, so don't count on them for pixel art
 ([the research](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/research/2917-reverse-engineering-angles-not-yet-covered.md#10-art-style-cloning-and-asset-side-protection)).
-What helps later is evidence: which pictures
-and clips are yours, which build made them, which store page is the real one, and when each
-existed. The **reveal kit** keeps that, made before the first trailer or screenshot goes out.
+What helps later is evidence: which pictures and clips are yours, which build made them,
+which store page is the real one, and when each existed. The **reveal kit** keeps that,
+made before the first trailer or screenshot goes out.
 
 List the approved captures and the store page in a `reveal` part of `shuyi.ron`:
 
@@ -701,14 +703,15 @@ the account that played, which no mark in a file can.
 
 ## When a player's game crashes
 
-If the game panics, the engine writes a crash report beside its saves: `crash-<when>.ron` in its
-data folder on a computer, and in the browser's storage on the web. It holds the panic's message and
-place, the versions, the frame, the screen on top and the log's last lines, never the player's
-settings or saves, and it stays on the player's machine. The player sends it to you; the game's
-version in it is `shuyi.ron`'s `app.version`. On Windows and Linux its `frames` are the stack as
-offsets into the program, which that version's debug file turns into functions, files and lines:
-`cargo shuyi crash crash-<when>.ron --symbols <package>.debug`, with the debug file kept for that
-release ([crash-reports.md](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/crash-reports.md#reading-the-frames)).
+If the game panics, the engine writes a crash report beside its saves: `crash-<when>.ron`
+in its data folder on a computer, in the browser's storage on the web. It holds the
+panic's message and place, the versions, the frame, the screen on top and the log's last
+lines, never the player's settings or saves, and stays on the player's machine until they
+send it to you; its game version is `shuyi.ron`'s `app.version`. On Windows and Linux its
+`frames` are the stack as offsets into the program, which that version's debug file turns
+into functions, files and lines: `cargo shuyi crash crash-<when>.ron --symbols
+<package>.debug`, with the debug file kept for that release
+([crash-reports.md](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/crash-reports.md#reading-the-frames)).
 
 Beside the reports, in the `logs` folder, the game keeps its log: `latest.log` of the last run
 and `previous-1.log` to `previous-3.log` of the three before, a line each for its warnings, its errors
@@ -721,16 +724,18 @@ the terminal too ([the filter](https://github.com/ibasho-corp/shuyi-engine/blob/
 A path in a log may name the player's account, so a game
 asks before it sends one anywhere.
 
-At the next start the game's load hears of it once, in `Setup::last_crash`: whether the player sees
-anything, and in what words, is up to the game. A panic the game survived, like one on a
-thread of its own, keeps its report but isn't offered as a crash. A game that gives `Start::crash_record` a function
-writing its record of play (the record its `replay` reads) gets that in the report too, on a computer,
-so a crash can be replayed to the panic; a game on the short path gives it to `BasicGame::crash_record`.
-A release build adds the record only if the game asks, with `CrashReports::with_record_in_release` or
-`BasicGame::crash_record_in_release`, as a record shows the game's state.
-A game made with `shuyi new --template grid` already does: its report holds the open stage's record,
-the command its rules were applying included. To try it, run a debug build of the game with
-`SHUYI_PANIC_AT_FRAME=3`: it panics at its third frame on purpose and exits with code 101.
+At the next start the game's load hears of it once, in `Setup::last_crash`: whether the
+player sees anything, and in what words, is the game's choice. A panic the game survived,
+such as on a thread of its own, keeps its report but isn't offered as a crash. A game that
+gives `Start::crash_record` (on the short path, `BasicGame::crash_record`) a function
+writing its record of play, the one its `replay` reads, gets that in the report too on a
+computer, so a crash can be replayed to the panic. A release build adds it only if the
+game asks, with `CrashReports::with_record_in_release` or
+`BasicGame::crash_record_in_release`, as a record shows the game's state. A game made with
+`shuyi new --template grid` already does: its report holds the open stage's record, the
+command being applied included. To try it, run a debug build with
+`SHUYI_PANIC_AT_FRAME=3`: it panics at its third frame on purpose and exits with code
+101.
 
 ## When it goes wrong
 
@@ -780,31 +785,31 @@ doctor`, which checks that rustup has the `wasm32-unknown-unknown` target.
 {% check() %}
 A title screen should offer no Quit on the web, where the player leaves by closing the tab. How does it decide?
 
-- [x] It asks `ctx.platform.can_quit()`. — The running game knows its target through `ctx.platform`, and a test can run the screen as the web with `Harness::as_target` ([where the game runs](#where-the-game-runs)).
-- [ ] It asks `cfg!(target_arch = "wasm32")`. — That asks while compiling, which makes the game a different program on each machine, with a screen you couldn't test ([where the game runs](#where-the-game-runs)).
-- [ ] The rules read the platform and leave the command out. — A game's rules never read the platform's facts, so the same commands play the same game on every target ([where the game runs](#where-the-game-runs)).
+- [x] It asks `ctx.platform.can_quit()`. — A test can run the screen as the web with `Harness::as_target` ([where the game runs](#where-the-game-runs)).
+- [ ] It asks `cfg!(target_arch = "wasm32")`. — That asks while compiling ([where the game runs](#where-the-game-runs)).
+- [ ] The rules read the platform and leave the command out. — Rules never read the platform's facts ([where the game runs](#where-the-game-runs)).
 {% end %}
 
 {% check() %}
 You ran `cargo shuyi web --release` and double-clicked `dist/web/index.html`. The page stays blank. Why?
 
-- [ ] The release build has no symbol table, so the browser can't start it. — Leaving out the symbols makes a smaller program, and it still runs ([export](#export)).
-- [x] A page opened from the disk can't load its `.wasm`: the folder has to be served over HTTP. — Serve that folder and open it in a browser ([the web build](#the-web-build), and [when it goes wrong](#when-it-goes-wrong)).
-- [ ] The files from an older build were left in the folder. — Each build replaces everything in the folder, so an old file can't stay there ([the web build](#the-web-build)).
+- [ ] The release build has no symbol table, so the browser can't start it. — It still runs without symbols ([export](#export)).
+- [x] A page opened from the disk can't load its `.wasm`: the folder has to be served over HTTP. — Serve the folder and open it in a browser ([the web build](#the-web-build), and [when it goes wrong](#when-it-goes-wrong)).
+- [ ] The files from an older build were left in the folder. — Each build replaces everything in the folder ([the web build](#the-web-build)).
 {% end %}
 
 {% check() %}
 A public web demo must not hold chapter two. What keeps it out?
 
-- [ ] A menu in the demo that hides chapter two. — A menu that hides a level doesn't hide its file: anyone can open a package and read what is in it ([what a package gives away](#what-a-package-gives-away)).
-- [ ] A `disclosure` part, which removes the files it forbids from the package. — `disclosure` removes nothing: a forbidden path or a canary refuses the whole export with `SH3012` ([what a package gives away](#what-a-package-gives-away)).
-- [x] An edition with its own `content` folder and a `never_features` list, built with `export --edition`. — The demo is built from less, so the rest of the game's files and code are never compiled in ([a public demo](#a-public-demo)).
+- [ ] A menu in the demo that hides chapter two. — A hidden level's file is still in the package ([what a package gives away](#what-a-package-gives-away)).
+- [ ] A `disclosure` part, which removes the files it forbids from the package. — It removes nothing: it refuses the export with `SH3012` ([what a package gives away](#what-a-package-gives-away)).
+- [x] An edition with its own `content` folder and a `never_features` list, built with `export --edition`. — The rest is never compiled in ([a public demo](#a-public-demo)).
 {% end %}
 
 {% check() %}
 You prepared a reveal kit on 2026-11-13. What shows a stranger it existed on that day?
 
-- [ ] The `prepared` date in `reveal.ron`. — That is your computer's clock, which anyone can set ([before the reveal](#before-the-reveal)).
-- [x] The kit's digest in a commit you pushed that day, and `reveal verify --digest` passing on the kit. — Someone else recorded the date of the digest, and the digest names every byte of the kit ([before the reveal](#before-the-reveal)).
-- [ ] `reveal verify` passing on the kit. — That shows the folder agrees with itself; a folder made later agrees with itself too ([before the reveal](#before-the-reveal)).
+- [ ] The `prepared` date in `reveal.ron`. — Anyone can set your computer's clock ([before the reveal](#before-the-reveal)).
+- [x] The kit's digest in a commit you pushed that day, and `reveal verify --digest` passing on the kit. — Someone else recorded the date, and the digest names every byte ([before the reveal](#before-the-reveal)).
+- [ ] `reveal verify` passing on the kit. — A folder made later agrees with itself too ([before the reveal](#before-the-reveal)).
 {% end %}

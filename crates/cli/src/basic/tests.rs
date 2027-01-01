@@ -150,6 +150,41 @@ fn check_fails_on_a_colour_written_twice() {
     );
 }
 
+/// The blank template's files, with a theme and a font that don't read.
+static BROKEN_FOLDERS: &[(&str, &[u8])] = &[
+    ("en.ron", EN),
+    ("font/atlas.png", ATLAS_PNG),
+    ("font/atlas.ron", ATLAS_RON),
+    (
+        "fonts/title.fnt",
+        b"info face=x\ncommon lineHeight=9 base=7 scaleW=8\n\
+          page id=0 file=title.png\nchars count=1\n\
+          char id=65 x=left y=0 width=1 height=1 xoffset=0 yoffset=0 xadvance=1\n",
+    ),
+    ("fonts/title.png", ATLAS_PNG),
+    ("keymap.ron", KEYMAP),
+    ("palette.ron", PALETTE),
+    ("themes/night.ron", b"{\n    \"text\": 7,\n}"),
+];
+
+#[test]
+fn check_fails_on_a_broken_theme_and_a_broken_font_with_their_lines() {
+    use crate::contract::check::{CheckInput, check};
+    let answer = check(&tools(BROKEN_FOLDERS), &CheckInput::default());
+    assert!(!answer.ok);
+    let errors = &answer.result.unwrap().errors;
+    let places: Vec<(&str, Option<u32>)> =
+        errors.iter().map(|e| (e.file.as_str(), e.line)).collect();
+    assert_eq!(
+        places,
+        [
+            ("files/themes/night.ron", Some(2)),
+            ("files/fonts/title.fnt", Some(5)),
+        ],
+        "{errors:?}"
+    );
+}
+
 #[test]
 fn check_fails_on_an_action_misspelled_in_the_text() {
     use crate::contract::check::{CheckInput, check};
@@ -245,6 +280,34 @@ fn the_controls_are_the_keymap_and_the_first_screen() {
     assert!(tools(BROKEN).controls().is_some_and(|c| c.is_err()));
 }
 
+/// The scale said with `BasicGame::scale`, `integer` until said, is what
+/// the check compares each target's with.
+#[test]
+fn the_scale_is_what_the_game_says() {
+    use crate::contract::check::{CheckInput, targets};
+    use shuyi_ui::frame::console::ScaleMode;
+    let passes = |game: BasicGame<UiAction>, scale: &str| {
+        let ron = format!(
+            r#"(targets: {{"desktop": (frame: (384, 384), scale: {scale}, text_px: 16)}})"#
+        );
+        let config = crate::project::Config::parse(&ron).unwrap_or_else(|e| panic!("{e:?}"));
+        let input = CheckInput {
+            target: Some("desktop".to_owned()),
+            ..CheckInput::default()
+        };
+        let tools = BasicTools::new(game);
+        targets(&config, std::path::Path::new("."), &input, Some(&tools)).ok
+    };
+    let game = || {
+        let app = shuyi_platform::AppInfo::new("Demo", "com.example.demo", "0.1.0");
+        BasicGame::<UiAction>::new(app, Layer::table("files", GOOD), |_| Box::new(Hello))
+    };
+    assert!(passes(game(), "integer"));
+    assert!(!passes(game(), "fit"));
+    assert!(passes(game().scale(ScaleMode::Fit), "fit"));
+    assert!(!passes(game().scale(ScaleMode::Fit), "integer"));
+}
+
 /// ADR-0246: the tools tell the check what the game says of controllers.
 /// A game that takes none passes a target with a keyboard and is refused
 /// one without, though its keymap has buttons.
@@ -331,7 +394,7 @@ fn its_pack_holds_its_private_files_and_reads_back_as_them() {
     let english = pack.bytes("en.ron").unwrap_or_default();
     let has = |words: &[u8]| english.windows(words.len()).any(|w| w == words);
     assert!(has(b"Private"), "{english:?}");
-    assert!(!has(b"{{name}}"), "{english:?}");
+    assert!(!has(b"Demo"), "{english:?}");
     assert_eq!(pack.file("text/only.txt").as_deref(), Some("only private"));
     assert!(pack.has("palette.ron"), "the public files are there too");
     assert_eq!(

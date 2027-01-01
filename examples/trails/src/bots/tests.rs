@@ -1,9 +1,11 @@
 use proptest::prelude::*;
 use shuyi::core::prelude::{TickInput, TickSim};
+use shuyi::prelude::UiAction;
+use shuyi::ui::tick::ActionIds;
 
 use super::*;
 use crate::rules::tests::{crash, lay, never_err, place, round, tuning};
-use crate::rules::{Cell, Offline, dir_of};
+use crate::rules::{Cell, Offline};
 
 /// The way seat `seat`'s bot rides this move of `round`, seeded `seed`.
 fn chosen(round: &Round, seat: usize, seed: u64) -> Dir {
@@ -11,7 +13,8 @@ fn chosen(round: &Round, seat: usize, seed: u64) -> Dir {
     let heading = round.rider(seat).map_or(Dir::Right, |r| r.heading);
     match input.pressed[..] {
         [] => heading,
-        [action] => dir_of(action).unwrap_or_else(|| panic!("{input:?}")),
+        [action] => (UiAction::from_id(action).and_then(UiAction::dir))
+            .unwrap_or_else(|| panic!("{input:?}")),
         _ => panic!("more than one press: {input:?}"),
     }
 }
@@ -167,7 +170,7 @@ proptest! {
                 .iter()
                 .any(|&d| is_safe(round, rider, rider.pos.step(d)));
             let input = bot_input(round, seat, &mut rng);
-            let way = input.pressed.first().and_then(|&a| dir_of(a)).unwrap_or(rider.heading);
+            let way = (input.pressed.first().and_then(|&a| UiAction::from_id(a)?.dir())).unwrap_or(rider.heading);
             if any_safe {
                 prop_assert!(is_safe(round, rider, rider.pos.step(way)), "seat {seat} rode {way:?}");
             }

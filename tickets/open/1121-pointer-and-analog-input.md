@@ -14,6 +14,8 @@ completed:
 
 # 1121 — Pointer and analog input
 
+> **For 0.4.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.6): 3D up to a first small 3D game on the website's Examples page (3169) is in this release.
+
 > **Unparked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.3): real-time work starts once 0.1.0 is out. It no longer waits for Shuyi Crew and Shuyi Studio. It waits for the release through the tickets in `blocked_by`.
 
 > **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): twin-stick aim is in scope: the right stick as an aim axis, and the pointer mapped through 1120's camera to world pixels, with a test that both turn a mover. **Either order with 3610:** if 3610 is done, wire both into its `stage-top-down` part; if not, 3610 does.

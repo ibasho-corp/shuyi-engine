@@ -94,7 +94,7 @@ None.
   (4598 does it).
 
 **Out (do not do):**
-- Loading packs on the short path (4163 does it).
+- Loading packs on the short path (4163, done).
 - Plural rules and their warnings (4156 does it).
 - Changing a pack's file for the translator.
 

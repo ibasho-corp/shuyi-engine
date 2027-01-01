@@ -299,34 +299,59 @@ pub fn find_path(
     options: PathOptions,
     cost: impl Fn(Pos) -> Option<u32>,
 ) -> Option<TilePath> {
+    find_path_by(width, height, from, to, options, |_, to| cost(to))
+}
+
+/// [`find_path`] with a rule for each step, as
+/// [`reachable_by`](super::reachable_by) takes it: `step(from, to)` is what
+/// entering `to` from `from` costs (`None`: that step isn't allowed), and
+/// `options.least_cost` is the least any step costs.
+///
+/// ```
+/// use shuyi_core::{PathOptions, Pos, find_path_by};
+///
+/// // A door between (0, 0) and (1, 0) that opens from the right only.
+/// let step = |from: Pos, to: Pos| (!(from.x == 0 && to.x == 1 && from.y == 0)).then_some(1);
+/// let options = PathOptions::default();
+/// let round = find_path_by(2, 2, Pos::new(0, 0), Pos::new(1, 0), options, step);
+/// assert_eq!(round.map(|p| p.cost), Some(3));
+/// let through = find_path_by(2, 2, Pos::new(1, 0), Pos::new(0, 0), options, step);
+/// assert_eq!(through.map(|p| p.cost), Some(1));
+/// ```
+pub fn find_path_by(
+    width: u16,
+    height: u16,
+    from: Pos,
+    to: Pos,
+    options: PathOptions,
+    step: impl Fn(Pos, Pos) -> Option<u32>,
+) -> Option<TilePath> {
     if !inside(width, height, from) {
         return None;
     }
     let topology = options.topology;
     // The tiles expanded: `search` asks for a tile's neighbours once, as it
-    // expands it, and never steps back onto one, so the cost function
-    // isn't asked about them again.
+    // expands it, and never steps back onto one, so the rule isn't asked
+    // about stepping onto them again.
     let expanded = RefCell::new(TileSet::new(width, height));
-    let corner = |p: Pos| {
-        inside(width, height, p)
-            .then(|| cost(p))
-            .flatten()
-            .map(|_| ())
-    };
-    let look = |p: Pos| {
-        if !inside(width, height, p) || expanded.borrow().contains(p) {
-            return None;
-        }
-        cost(p)
-    };
-    let (look, corner, expanded) = (&look, &corner, &expanded);
+    let (step, closed) = (&step, &expanded);
     let found = search(
         RowMajor::of(from),
         RowMajor::of(to),
         move |tile: RowMajor, g: u64| {
-            expanded.borrow_mut().insert(tile.pos());
+            closed.borrow_mut().insert(tile.pos());
+            let at = tile.pos();
+            let corner = move |_: Pos, q: Pos| {
+                (inside(width, height, q) && step(at, q).is_some()).then_some(())
+            };
+            let look = move |p: Pos| {
+                if !inside(width, height, p) || closed.borrow().contains(p) {
+                    return None;
+                }
+                step(at, p)
+            };
             topology
-                .steps_by(tile.pos(), corner, look)
+                .steps_by(at, corner, look)
                 .filter_map(move |(next, weight, entry)| {
                     let step = u64::from(entry.checked_mul(weight)?);
                     // A cost past `u32::MAX` is no step, as in `reachable_on`:

@@ -96,7 +96,8 @@ None.
   to the doc that says it per OS: `docs/crash-reports.md` or
   `docs/platform-backends.md`), that it keeps the last three runs, and
   `SHUYI_LOG` to filter it while debugging on a desktop.
-- `shuyi-ship`: the target's scale matches `DEFAULT_SCALE`, in a line.
+- **From 3242 (done):** `shuyi-ship` says the target's scale is the one
+  the game draws, and `check --target` holds it: nothing left here.
 - `shuyi-balance-bots`: the unknown-field error.
 - `shuyi-screen`: a row for `PopupMenu` among its widgets, a line on
   `ctx.transition_look` with its three looks, and one link to the book's

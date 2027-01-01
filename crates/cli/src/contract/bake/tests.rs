@@ -381,7 +381,7 @@ fn a_content_root_is_baked_by_the_tool_program_built_with_it() {
         example: Some("tools".to_owned()),
         features: vec!["tools".to_owned()],
         args: Vec::new(),
-        workspace: None,
+        ..GameProgram::default()
     };
     let input = BakeInput {
         target: Some("playdate".to_owned()),
@@ -421,6 +421,15 @@ fn a_content_root_is_baked_by_the_tool_program_built_with_it() {
             "out/audio",
             "--json",
         ]
+    );
+    // The project's own profile gives way to it: cargo takes one.
+    let named = GameProgram {
+        profile: Some("bots".to_owned()),
+        ..program.clone()
+    };
+    assert_eq!(
+        content_cargo_args(&named, &input, &out),
+        content_cargo_args(&program, &input, &out)
     );
     // A check of a pack through it is the same, with `--check`.
     let check = BakeInput {

@@ -103,9 +103,9 @@ other callers do, and 4213 moves the call with its allowed entry.
 **Either order with 4027:** if 4027 is done, `compat`'s tests are a table:
 add rows; if not, write the new cases as one table, which 4027 keeps.
 
-**Either order with 4701:** if 4701 is done, `versions.json` is gone and
-`compare`'s messages no longer name it; if not, keep passing over the file,
-and 4701 takes the constant out.
+**From 4701 (done, ADR-0320):** `check` also compares `versions.json`'s
+lines with the base's (`compare_lines`). `base_schemas` keeps passing over
+the file, and the base's lines are read from the same base as its schemas.
 
 ## Implementation steps
 
