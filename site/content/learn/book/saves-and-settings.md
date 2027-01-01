@@ -205,7 +205,7 @@ version, the game's word for its build, and a fingerprint of the files it ships.
 
 The engine's level select,
 `LevelSelect` in `shuyi::ui::screens::levels`, keeps the furthest level reached as a
-`LevelProgress`, a save of the shape above (its `version` and its `furthest`, counted
+`LevelProgress`, a save of the shape above (its `version` and `furthest`, counted
 from 0), under the key `progress` in the player's profile. `.kept_as("bonus")` keeps a
 second list.
 
