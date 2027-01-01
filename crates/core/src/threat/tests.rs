@@ -423,3 +423,35 @@ proptest! {
         );
     }
 }
+
+#[test]
+fn a_distance_by_steps_enters_a_goal_free_by_an_allowed_step_only() {
+    // A piece stands on the goal at the corridor's end, and the step onto
+    // it from the left costs 3 everywhere else. From the right it is shut.
+    let goal = p(2, 0);
+    let step = |from: Pos, to: Pos| (!(from.x == 3 && to == goal)).then_some(3);
+    let mut goals = GoalDistance::new(4, 1, vec![goal]);
+    let mut from = |x| goals.distance_by(0u8, Topology::Square4, p(x, 0), step);
+    assert_eq!(from(2), Some(0));
+    assert_eq!(from(1), Some(0));
+    assert_eq!(from(0), Some(3));
+    assert_eq!(from(3), None);
+}
+
+#[test]
+fn a_distance_by_a_rule_that_ignores_from_is_the_distance() {
+    let (w, h, cost) = costs(&["12111", "1###1", "11131"]);
+    let goal = p(2, 2);
+    let step = |_: Pos, to: Pos| if to == goal { Some(9) } else { cost(to) };
+    let mut old = GoalDistance::new(w, h, vec![goal]);
+    let mut new = GoalDistance::new(w, h, vec![goal]);
+    for y in 0..i32::from(h) {
+        for x in 0..i32::from(w) {
+            assert_eq!(
+                new.distance_by(0u8, Topology::Square4, p(x, y), step),
+                old.distance(0u8, p(x, y), &cost),
+                "({x}, {y})"
+            );
+        }
+    }
+}

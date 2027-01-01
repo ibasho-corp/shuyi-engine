@@ -1,0 +1,5 @@
+[
+    (id: "nail", price: 23.45, drop: "62%", speed: 1.5, limit: Some(-0.01)),
+    (id: "rope", price: 5, drop: "0%", speed: -0.00390625, limit: None),
+    (id: "gold", price: 92233720368547758.07, drop: "100%", speed: 8388607.99609375, limit: Some(-92233720368547758.08)),
+]

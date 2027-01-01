@@ -14,6 +14,8 @@ completed:
 
 # 3384 — Measure what a game's dev profile should optimize: the game's own crates, the crates only the build runs, and the engine's
 
+> **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.4): at the back of the release, from an outside review Nick asked for. It timed a new game's first `check` at about 5 minutes on two cores, after a 2-minute build. So take the clean build and the first `cargo shuyi check` with cargo held to two jobs too (`CARGO_BUILD_JOBS=2`), beside the runs in *Scope*.
+
 ## Context
 
 From Nick's sweep of Lauren Tan's four delusional prompts (100x faster).

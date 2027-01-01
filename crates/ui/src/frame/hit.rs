@@ -43,6 +43,11 @@ impl Hit {
     /// widget.
     pub const AREA: u32 = u32::MAX;
 
+    /// The item of the hit that covers the whole frame under an open
+    /// box's widget key, recorded before the box: a click on it is a click
+    /// outside the box.
+    pub const OUTSIDE: u32 = u32::MAX - 1;
+
     /// The area `rect` of `widget`'s `item`.
     pub const fn new(rect: PxRect, widget: WidgetKey, item: u32) -> Self {
         Self {

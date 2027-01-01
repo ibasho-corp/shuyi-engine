@@ -119,6 +119,11 @@
                 "shuyi_core::BoundedHistory", "shuyi_core::history::BoundedHistory",
                 "shuyi_core::prelude::BoundedHistory",
 
+                // A scaled decimal (3847) is one private `i64` whose unit its
+                // type names: another field would be another type, and games'
+                // saves hold the bare number.
+                "shuyi_core::Dec", "shuyi_core::dec::Dec",
+
                 // The threat queries' types (2152) hold only private fields: a game
                 // makes each with its constructors and reads it with its methods, so a
                 // new field breaks none.
@@ -277,6 +282,9 @@
                 // Its fields are private, built only by `Count::new` and its
                 // methods (3205).
                 "shuyi_ui::widgets::Count", "shuyi_ui::widgets::count::Count",
+                // Its fields are private, set by `PanelPen::open` and `open_in`:
+                // no game builds one by literal (4651).
+                "shuyi_ui::widgets::PanelPen", "shuyi_ui::widgets::pen::PanelPen",
                 // The log, its box and its history screen: every field is
                 // private, so they are made only by `MessageLog::new` and
                 // `with_cap`, `LogBox::new` and `LogHistory::new` (2766).
@@ -360,6 +368,14 @@
                 // `ActionBits::of` and `ActionBits::EMPTY`: no game builds it by
                 // literal (ADR-0213).
                 "shuyi_ui::input::ActionBits", "shuyi_ui::input::pointer::ActionBits",
+                // Every field is private: `TimedTurns::new` and its builders
+                // make one, and `WorkTime::none` or `WorkSlice::start` the
+                // other, so no game builds either by literal.
+                "shuyi_ui::TimedTurns", "shuyi_ui::timed_turns::TimedTurns", "shuyi_ui::work::WorkTime",
+                // Every field is private and each is built by its `new` and its
+                // `with_` methods: a field added later breaks no game.
+                "shuyi_ui::widgets::Button", "shuyi_ui::widgets::Card",
+                "shuyi_ui::widgets::button::Button", "shuyi_ui::widgets::card::Card",
             ],
         ),
         "shuyi-platform": (

@@ -71,7 +71,7 @@ impl<T> PopupMenu<T> {
 
     /// The item of the hit area covering the whole frame under the
     /// pop-up's widget key: a click on it is a click outside the menu.
-    pub const OUTSIDE: u32 = u32::MAX - 1;
+    pub const OUTSIDE: u32 = Hit::OUTSIDE;
 
     /// A closed pop-up of `items`, whose first enabled one has the focus
     /// when it opens.

@@ -14,6 +14,8 @@ completed:
 
 # 4345 — Seeded generators, part two: cellular caves, a drunkard's walk, and generate and test
 
+> **For 0.4.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.5): the roguelike example (2735) needs it.
+
 ## Context
 
 Split from 2119 (its **Split:** line). 2119 wrote `shuyi_procgen::carve`

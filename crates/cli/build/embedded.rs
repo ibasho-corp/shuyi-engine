@@ -8,8 +8,6 @@
 use std::fs;
 use std::path::Path;
 
-use super::example_text::example_text;
-
 /// The folder of this crate that holds the copies its package carries:
 /// hidden from the repository's checks and ignored by git, made by `cargo xtask package-files`, never by hand.
 pub const PACKAGE: &str = ".package";
@@ -73,8 +71,7 @@ pub struct Folder {
     pub from: &'static str,
     /// The patterns it leaves out.
     pub skip: Vec<&'static str>,
-    /// Whether it embeds only its `.md` files and the [`example_text`] of
-    /// its `.rs` files.
+    /// Whether it embeds only its `.md` and `.rs` files.
     pub text: bool,
 }
 
@@ -103,21 +100,16 @@ impl Folder {
             return bytes().map(Some);
         }
         let extension = Path::new(&entry.path).extension();
-        if extension.is_some_and(|e| e.eq_ignore_ascii_case("md")) {
-            return bytes().map(Some);
-        }
-        if !extension.is_some_and(|e| e.eq_ignore_ascii_case("rs")) {
-            return Ok(None);
-        }
-        let source = String::from_utf8(bytes()?)
-            .map_err(|error| format!("{}: {error}", entry.file.display()))?;
-        Ok(Some(example_text(&source).into_bytes()))
+        let read =
+            extension.is_some_and(|e| e.eq_ignore_ascii_case("md") || e.eq_ignore_ascii_case("rs"));
+        if read { bytes().map(Some) } else { Ok(None) }
     }
 }
 
 /// The folders: `new`'s template and the skill pack it copies into a game,
-/// and the corpus `docs` searches (ADR-0154): the Learn pages, the book's
-/// snippets, the tutorial's files the snippets show, and the examples.
+/// and the corpus `docs` searches (ADR-0154): the Learn pages, the
+/// direction guides, the book's snippets, the tutorial's files the snippets
+/// show, and the examples.
 pub fn folders() -> Vec<Folder> {
     let mut tutorial: Vec<&str> = NOT_TEXT
         .into_iter()
@@ -138,6 +130,8 @@ pub fn folders() -> Vec<Folder> {
             "site/content/learn",
             &["book/guides/**", "errors/**"],
         ),
+        // From their source, not the copies the site's build makes of them.
+        Folder::whole("guides", "docs/guides", &[]),
         // Its `Cargo.toml` is shown by no page, and would keep the folder
         // out of this crate's package, as a package of its own.
         Folder::whole(

@@ -46,8 +46,8 @@ Ship only what `check --target` passes.
    cargo shuyi check --target all
    ```
 
-   For each target it checks that the frame fits its display at the
-   game's scale, the smallest text is tall enough, and every screen's
+   For each target it checks that the frame fits its display, `scale` is
+   the game's (`DEFAULT_SCALE`), the smallest text is tall enough, and every screen's
    required actions fit its buttons, and `app` too. A problem names the
    setting to change (`targets` or `app` in `shuyi.ron`, or the keymap's
    `targets`).
@@ -164,14 +164,15 @@ Ship only what `check --target` passes.
    ```
 
    It writes the page, its loaders and `<bin>.wasm` into `dist/web/`
-   (which `.gitignore` leaves out), and prints the folder and the
-   binary's size. With `wasm-opt` on `PATH` (Binaryen's) a release
-   build is made smaller too; without it the build warns, and a release
+   (git-ignored), and prints the folder and
+   size. With `wasm-opt` on `PATH` (Binaryen's) a release
+   build is smaller; without it the build warns, and a release
    `export web` fails unless `shuyi.ron`'s `export` part says
    `wasm_opt: optional`. `cargo shuyi doctor` tries it: on Windows one that
    `cargo install` built can load the wrong `libstdc++-6.dll`, which the
-   tools work round or explain. Serve the folder over HTTP to play it: a page opened as
-   a file doesn't load the binary.
+   tools handle. Serve the folder over HTTP to play it: opened as a
+   file it doesn't load. The ship bar builds this with
+   `ship.web_release: true`.
 
    Beside the page it writes `NOTICES.txt`, which the build owes the
    works in it: the crates compiled in, the page's scripts and the
@@ -233,7 +234,7 @@ Ship only what `check --target` passes.
 
    say what went in and prove the pack equal to its sources;
    `bake --out <file> --check` proves a pack file already made. A game made
-   with `shuyi new` bakes its English, palette and font atlas
+   with `shuyi new` bakes its English, languages, palette and font atlas
    (`BasicTools::bake`), and a release export bakes it for you (step 2).
    On the web the pack arrives while the game runs: a `BasicGame` waits for
    all of it, and a game with its own load (`Start::in_steps`) polls

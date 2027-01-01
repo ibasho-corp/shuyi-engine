@@ -362,7 +362,7 @@ fn the_card_shows_first_then_the_load_runs_behind_it_then_the_game() {
 }
 
 /// The toy's look, for a test start.
-trait LookOfToy {
+pub(super) trait LookOfToy {
     fn look(&self) -> Look<'_>;
 }
 
@@ -385,6 +385,9 @@ mod reloaded_atlas;
 
 /// A load in steps, a slice a frame.
 mod steps;
+
+/// The sounds loading while the game runs.
+mod sounds;
 
 #[test]
 fn the_game_is_shown_with_its_look_and_its_background() {

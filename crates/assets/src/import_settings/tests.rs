@@ -66,6 +66,39 @@ fn the_chain_goes_from_the_files_own_up_to_the_root() {
 }
 
 #[test]
+fn a_tool_finds_the_nearest_section_through_its_own_lookup() {
+    let files = [
+        (
+            "a/_folder.meta",
+            "(onebit: (cut: 1), indexed: (group: \"ui\"))",
+        ),
+        ("a/b/_folder.meta", "(onebit: (cut: 2))"),
+        ("a/b/own.png.meta", "(onebit: (cut: 3))"),
+        ("a/broken.png.meta", "(onebit: (cute: 3))"),
+    ];
+    let lookup = |path: &str| {
+        let found = files.iter().find(|(at, _)| *at == path);
+        found.map(|(_, text)| text.as_bytes().to_vec())
+    };
+    let cut = |file: &str| nearest::<OneBit>(file, lookup).map(|s| s.cut);
+    assert_eq!(cut("a/b/own.png"), Ok(3));
+    assert_eq!(cut("a/b/other.png"), Ok(2));
+    assert_eq!(cut("a/other.png"), Ok(1));
+    assert_eq!(cut("other.png"), Ok(0));
+    // A nearer file without the section is passed over.
+    let group = nearest::<Indexed>("a/b/own.png", lookup).map(|s| s.group);
+    assert_eq!(group.as_deref(), Ok("ui"));
+    // An error names the settings file.
+    let errors = cut("a/broken.png").err().unwrap_or_default();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert_eq!(errors[0].file, "a/broken.png.meta");
+    // Read up to the size of any text file.
+    let long = |_: &str| Some(vec![b' '; TEXT_MAX_BYTES + 1]);
+    let errors = nearest::<OneBit>("a.png", long).err().unwrap_or_default();
+    assert_eq!(errors[0].code, Some(codes::TOO_BIG));
+}
+
+#[test]
 fn a_settings_file_is_named_meta_in_any_case() {
     for path in ["images/hero.png.meta", "_folder.meta", "a/HERO.PNG.META"] {
         assert!(is_settings_file(path), "{path}");
