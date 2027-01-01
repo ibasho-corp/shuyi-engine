@@ -51,7 +51,6 @@ sounds, in `files/sfx/`, and turns on their switch, `sfx`:
 )
 ```
 
-Change `hz` and the note is higher or lower; change `hold_ms` and it lasts longer.
 `cargo shuyi check` reports a number out of its range, with its line.
 
 `cargo shuyi sfx coin --out
@@ -159,6 +158,22 @@ A `RowId` of a removed row fails the whole save. Hold a `SavedRow<Crop>` in the 
 type instead: it keeps the id as `Lost`, and is the crop again if a later version has
 it. `with_changes(&set, || ...)` reads as `with_names` does, and also gives what was
 renamed or lost, to tell the player.
+
+## Files checked against each other
+
+A market's prices are read after the crops, and checked against them. Give each file a
+function, whose arguments after the bundle are the values it reads:
+
+{{ snippet(file="src/assets.rs", anchor="parts") }}
+
+`ContentParts` finds the order. When the crops are broken, the prices aren't checked, so
+you see one error and no false ones. `load` reads everything at once; `start` reads a
+part a step, for a [loading card](@/learn/book/targets-and-export.md#size-and-speed).
+
+`loaded.get::<Prices>()` hands out a value. Keep `loaded` too, and a module's `reloaded`
+hook can call `loaded.reload(bundle, changed)`, which reads again only what a changed
+file touches, and keeps every old value if anything is wrong. For a file that stands
+alone, [`Hot<T>`](#reloading-while-the-game-runs) is enough.
 
 ## Decimal numbers
 
@@ -361,8 +376,8 @@ over the target's plain one, since the words matter more.
 
 A language's voice clips sit in its voice folder, one per dialogue line, listed in its
 manifest (`voice::from_source`), and its cast says which voice says each speaker's lines
-(`voice::cast_from_source`). Whatever makes the clips, a speech program or an actor in a
-booth, is the game's own tool, and the engine tells that tool what to do:
+(`voice::cast_from_source`). The game's own tool makes the clips, and the engine tells it
+what to do:
 `voice::plan::plan` takes the dialogue, the scenes to voice, the cast and the manifest's
 clips, with three answers only the game knows: which clips a line needs (one, one per
 variant, or none for a reply nobody says aloud), the words a clip says, and whether a
@@ -391,8 +406,7 @@ is silent.
 A game's walls, robots and props can be Blender scripts: Python files in the game's
 repository that build a model and export it as glTF 2.0. `cargo shuyi blender run
 art/robot.py` runs one in Blender, headless, with its factory settings and a fixed seed,
-and reads what it wrote. The scripts are the game's, and the import-art skill describes
-the calls they make.
+and reads what it wrote. The import-art skill describes the calls they make.
 
 The script reads its output folder and seed after `--` in `sys.argv` (`--out <dir> --seed
 <n>`; the script's folder and 0 unless given), and promises each file it writes with a
@@ -414,12 +428,9 @@ desktop, `shuyi::app::read_folder` reads a folder on disk into one, and
 (a `README.md`, an editor's backups), at the read and each time a debug build looks at
 the folder again. On the web, where
 there are no folders, `shuyi::app::page::page_layer` reads the text files the game's
-page hands it (a page that edits the game's data beside it, and runs it again, as the
-[playground](@/learn/playground.md) does with Hello, Grid), and `page::report` tells the
+page hands it (as the [playground](@/learn/playground.md) does with Hello, Grid), and `page::report` tells the
 page what was wrong with them: load your data with the layer laid first, and lay it only
-if that works. A game started with `run_game`, as the project's is, does all that with no
-code of its own, which is how each step of the project plays in its own page's
-playground.
+if that works. A game started with `run_game` does all that with no code of its own.
 
 {{ snippet(file="src/assets.rs", anchor="layers") }}
 
@@ -499,8 +510,7 @@ A broken file never stops the game: the old value stays, and `note_reload` shows
 error, with its file and line, at the top of the frame until the next good save. A
 reload is no input and is in no record, and a build that ships never looks at the disk,
 but at a folder the game reads with `shuyi::app::read_watched_folder`: a program you hand
-to a writer or an artist, built optimized, which plays the files they save in that one
-folder. It isn't on the web, which rebuilds the page instead, or on a console.
+to a writer or an artist, which plays the files they save there. It isn't on the web, which rebuilds the page instead, or on a console.
 
 ## The pack
 

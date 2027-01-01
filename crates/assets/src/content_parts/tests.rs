@@ -109,12 +109,12 @@ fn good_but(path: &str, text: &str) -> Bundle {
     files(&GOOD.map(|(at, old)| (at, if at == path { text } else { old })))
 }
 
-/// What `loader` makes of `bundle` a step at a time, with each step's count.
+/// What `plan` makes of `bundle` a step at a time, with each step's count.
 fn stepped(
-    loader: &ContentLoader,
+    plan: &ContentLoader,
     bundle: &Bundle,
 ) -> (Result<Loaded, LoadProblems>, Vec<(u32, u32)>) {
-    let mut load = loader.start(bundle);
+    let mut load = plan.start(bundle);
     let mut counts = Vec::new();
     for _ in 0..100 {
         match load.step() {
@@ -184,7 +184,7 @@ fn a_check_s_error_fails_the_load_and_its_warning_does_not() {
         messages(&problems.errors),
         ["files/items: gold is never sold"]
     );
-    assert!(problems.skipped.is_empty());
+    assert_eq!(problems.skipped, [] as [&str; 0]);
     let shown = problems.to_string();
     assert_eq!(shown, "1 content error:\n  files/items: gold is never sold");
 }
@@ -300,29 +300,31 @@ fn shops_in_steps(bundle: &Bundle, items: &Items) -> impl FnMut() -> PartStep<Sh
 
 #[test]
 fn a_part_in_steps_is_one_part_of_the_count() {
-    let loader = ContentParts::new()
+    let plan = ContentParts::new()
         .part(items)
         .part_in_steps(shops_in_steps)
         .check(all_sold)
         .build()
         .unwrap();
-    let (loaded, counts) = stepped(&loader, &files(&GOOD));
+    let (loaded, counts) = stepped(&plan, &files(&GOOD));
     assert_eq!(loaded.unwrap().get::<Shops>().0, ["egg", "fig"]);
     assert_eq!(counts, [(1, 3), (1, 3), (1, 3), (2, 3)]);
     let broken = good_but("shops", "nut");
-    let (stepped, _) = stepped(&loader, &broken);
+    let (stepped, _) = stepped(&plan, &broken);
     let problems = stepped.unwrap_err();
     assert_eq!(messages(&problems.errors), ["files/shops: bad word nut"]);
-    assert_eq!(problems, loader.load(&broken).unwrap_err());
+    assert_eq!(problems, plan.load(&broken).unwrap_err());
 }
 
 #[test]
 fn a_part_and_a_check_read_up_to_eight_parts() {
     struct N<const I: u32>(u32);
-    fn n<const I: u32>(_: &Bundle) -> Result<N<I>, Vec<ContentError>> {
-        Ok(N(1 << I))
+    fn n<const I: u32>(bundle: &Bundle) -> Result<N<I>, Vec<ContentError>> {
+        let bad = bundle
+            .source("bad")
+            .map(|(file, _)| ContentError::new(file, "bad"));
+        bad.map_or(Ok(N(1 << I)), |bad| Err(vec![bad]))
     }
-    type Eight = (N<0>, N<1>, N<2>, N<3>, N<4>, N<5>, N<6>, N<7>);
     let sum = |_: &Bundle,
                a: &N<0>,
                b: &N<1>,
@@ -344,7 +346,6 @@ fn a_part_and_a_check_read_up_to_eight_parts() {
     assert_eq!(*loaded.get::<u32>(), 255);
     let warnings: Vec<_> = loaded.warnings().cloned().collect();
     assert_eq!(messages(&warnings), ["sum: 1 128"]);
-    assert_eq!(size_of::<Eight>(), 32);
 }
 
 /// How many parts the property's lists have.
@@ -432,11 +433,11 @@ proptest! {
                 _ => node::<5>(reads, broken),
             }
         });
-        let loader = ContentParts { nodes: nodes.collect() }.build().unwrap();
+        let plan = ContentParts { nodes: nodes.collect() }.build().unwrap();
         let worths: Vec<_> = (0..PARTS).map(|at| worth(at, &reads, &broken)).collect();
         let bundle = files(&[]);
-        let (stepped, _) = stepped(&loader, &bundle);
-        match loader.load(&bundle) {
+        let (stepped, _) = stepped(&plan, &bundle);
+        match plan.load(&bundle) {
             Ok(loaded) => {
                 for (at, worth) in worths.iter().enumerate() {
                     prop_assert_eq!(made(&loaded.values, at), *worth);

@@ -301,7 +301,11 @@ Grow a game by adding a part, never by rewriting its start:
   read by its `own` function from the files. `BasicGame::with_own`
   takes it. Rows that name each other by id (goods, quests, cards) are
   a `shuyi::assets::table::TableSet`, whose load reports each wrong id
-  at its line; `cargo shuyi check` lists them.
+  at its line; `cargo shuyi check` lists them. Files checked against
+  each other (shops against goods) are each a function in a
+  `shuyi::assets::content_parts::ContentParts`: its arguments are the
+  values it reads, and the loader finds the order, skips what reads a
+  broken one, and reads again only what a changed file touches.
 - **Settings of its own:** a type with `GameSettings` (`Theme = ()`),
   the third of `BasicGame<UiAction, Own, Prefs>` and `BasicData`, and an
   `OptionRow` for each in an `OptionsScreen`.

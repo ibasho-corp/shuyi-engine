@@ -40,14 +40,14 @@ fn shops(bundle: &Bundle, items: &Items) -> Result<Shops, Vec<ContentError>> {
 
 fn farm() -> ContentLoader {
     let parts = ContentParts::new().part(shops).part(items);
-    parts.build().unwrap()
+    parts.build().unwrap_or_else(|e| panic!("{e}"))
 }
 
 /// The farm's files, its shops selling `sold`.
 fn folder(sold: &str) -> Layer {
     let files = [("items.txt", "egg\nfig"), ("shops.txt", sold)];
     let files = files.map(|(path, text)| (path.to_owned(), text.as_bytes().to_vec()));
-    Layer::owned("farm".to_owned(), BTreeMap::from(files)).unwrap()
+    Layer::owned("farm".to_owned(), BTreeMap::from(files)).unwrap_or_else(|e| panic!("{e}"))
 }
 
 /// The farm, in the context's state, following its files.
@@ -76,8 +76,8 @@ impl Module<Toy> for Farm {
 
 /// What the running game's shops sell.
 fn sold(ctx: &ToyCtx) -> Vec<String> {
-    let shops = ctx.module_state::<Arc<Shops>>().unwrap();
-    shops.0.clone()
+    let shops = ctx.module_state::<Arc<Shops>>();
+    shops.map_or_default(|shops| shops.0.clone())
 }
 
 /// The toy on the farm of `layer`, loaded a part a step behind its card.
@@ -132,6 +132,6 @@ fn a_broken_farm_shows_its_problems_in_place_of_the_game() {
     let _ = app.frame(&mut p, Millis(0));
     let _ = app.frame(&mut p, Millis(16));
     let problems = farm().load(&Bundle::new(vec![layer])).unwrap_err();
-    let shown = Presented::Errors(problems.to_string().into());
+    let shown = Presented::Errors(problems.to_string());
     assert_eq!(p.last_frame(), Some(&shown));
 }

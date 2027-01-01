@@ -50,7 +50,7 @@ impl Loaded {
     /// that reads one of those, from `bundle`; and says which values are
     /// new. A part's files are those it asked `bundle` for, found or not, so
     /// one that appears is a change. A file new in a folder a part listed
-    /// isn't, unless the part asked for it by name.
+    /// isn't, nor one a part only asked [`Bundle::has`] about.
     ///
     /// A module's `reloaded` hook calls it, in a debug build.
     ///

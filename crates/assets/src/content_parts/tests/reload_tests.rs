@@ -1,6 +1,7 @@
 //! The reload: what a changed file runs again, what a failed one keeps, and
 //! a file that appears.
 
+use alloc::borrow::Cow;
 use std::sync::Mutex;
 
 use super::*;
@@ -11,7 +12,7 @@ fn counted(calls: &Arc<Mutex<Vec<&'static str>>>) -> ContentLoader {
         let calls = Arc::clone(calls);
         move || calls.lock().unwrap().push(name)
     };
-    let (i, s, c, f, a) = (
+    let (on_items, on_shops, on_calendar, on_festivals, on_check) = (
         note("items"),
         note("shops"),
         note("calendar"),
@@ -20,23 +21,23 @@ fn counted(calls: &Arc<Mutex<Vec<&'static str>>>) -> ContentLoader {
     );
     ContentParts::new()
         .part(move |bundle: &Bundle| {
-            i();
+            on_items();
             items(bundle)
         })
         .part(move |bundle: &Bundle, items: &Items| {
-            s();
+            on_shops();
             shops(bundle, items)
         })
         .part(move |bundle: &Bundle| {
-            c();
+            on_calendar();
             calendar(bundle)
         })
         .part(move |bundle: &Bundle, shops: &Shops, calendar: &Calendar| {
-            f();
+            on_festivals();
             festivals(bundle, shops, calendar)
         })
         .check(move |items: &Items, shops: &Shops| {
-            a();
+            on_check();
             all_sold(items, shops)
         })
         .build()
@@ -77,7 +78,7 @@ fn a_changed_file_runs_its_part_and_what_depends_on_it_alone() {
 
     let other = ["elsewhere".to_owned()];
     assert!(loaded.reload(&bundle, &other).unwrap().is_empty());
-    assert!(ran().is_empty());
+    assert_eq!(ran(), [] as [&str; 0]);
 }
 
 #[test]
@@ -97,7 +98,7 @@ fn a_failed_reload_keeps_every_value_and_the_next_reads_what_it_missed() {
     // No change reads nothing, broken or not.
     calls.lock().unwrap().clear();
     assert!(loaded.reload(&bundle, &[]).unwrap().is_empty());
-    assert!(calls.lock().unwrap().is_empty());
+    assert_eq!(*calls.lock().unwrap(), [] as [&str; 0]);
 
     // The shops alone are mended: the items they now name are read too.
     let changed = write(&bundle, "shops", "egg fig nut");
@@ -110,7 +111,7 @@ fn a_failed_reload_keeps_every_value_and_the_next_reads_what_it_missed() {
     calls.lock().unwrap().clear();
     let other = ["elsewhere".to_owned()];
     assert!(loaded.reload(&bundle, &other).unwrap().is_empty());
-    assert!(calls.lock().unwrap().is_empty());
+    assert_eq!(*calls.lock().unwrap(), [] as [&str; 0]);
 }
 
 #[test]
@@ -137,7 +138,7 @@ fn a_missing_file_that_appears_runs_its_part_again() {
     /// The farm's weather, if it has any.
     struct Weather(Option<String>);
     let weather = |bundle: &Bundle| {
-        let text = bundle.file("weather").map(|text| text.into_owned());
+        let text = bundle.file("weather").map(Cow::into_owned);
         Ok::<_, Vec<ContentError>>(Weather(text))
     };
     let parts = ContentParts::new().part(weather).part(items);
@@ -167,10 +168,10 @@ fn a_part_in_steps_reads_again_what_any_of_its_steps_read() {
             PartStep::Done(Ok(Two(core::mem::take(&mut text))))
         }
     }
-    let loader = ContentParts::new().part_in_steps(two).build().unwrap();
+    let plan = ContentParts::new().part_in_steps(two).build().unwrap();
     for (path, both) in [("items", "newegg fig"), ("shops", "egg fignew")] {
         let bundle = files(&GOOD);
-        let mut loaded = loader.load(&bundle).unwrap();
+        let mut loaded = plan.load(&bundle).unwrap();
         let changed = write(&bundle, path, "new");
         assert!(loaded.reload(&bundle, &changed).unwrap().has::<Two>());
         assert_eq!(loaded.get::<Two>().0, both);

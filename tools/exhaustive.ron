@@ -186,6 +186,9 @@
                 // A row a save names is one of the tables' or it isn't: a
                 // third case can't be (4339).
                 "shuyi_assets::table::SavedRow",
+                // A load in steps goes on or is over, as the platform's
+                // `Progress` it is matched into: a third case can't be (3891).
+                "shuyi_assets::content_parts::ContentStep",
                 // Not argued yet (ADR-0209): 3935 gives each a reason, or moves it.
                 "shuyi_assets::cinematic::Length", "shuyi_assets::dialogue::NoDirective",
                 "shuyi_assets::dialogue::Present", "shuyi_assets::dialogue::Side", "shuyi_assets::grid_map::NoFeature",
@@ -209,6 +212,11 @@
                 // built by `new`: a number is all it may ever hold, as it is
                 // `Copy` and is its number in a binary form (3848).
                 "shuyi_assets::table::RowId",
+                // A list of parts, its loader, a load under way and what it
+                // loaded: every field is private and only their functions
+                // build one, so a field can be added (3891).
+                "shuyi_assets::content_parts::ContentLoad", "shuyi_assets::content_parts::ContentLoader",
+                "shuyi_assets::content_parts::ContentParts", "shuyi_assets::content_parts::Loaded",
                 // Not argued yet (ADR-0209): 3935 gives each a reason, or moves it.
                 "shuyi_assets::AssetPath", "shuyi_assets::Bundle", "shuyi_assets::Formats",
                 "shuyi_assets::atlas::Atlas", "shuyi_assets::atlas::AtlasBuilder", "shuyi_assets::atlas::AtlasRon",
