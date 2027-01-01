@@ -1,8 +1,11 @@
 //! Whether the running game is at rest (ADR-0286): what [`App`] knows of
 //! each frame (did it read input, did its picture change), and the rule
-//! over the last of them ([`Counter`]) that its [`Rest`] policy is.
+//! over the last of them ([`Counter`]) that its [`Rest`] policy is. Whether
+//! a frame repeats the last one ([`Frame::repeats`]) is found here too, for
+//! every policy.
 //!
 //! [`App`]: super::App
+//! [`Frame::repeats`]: crate::Frame::repeats
 
 use alloc::collections::VecDeque;
 use core::time::Duration;
@@ -37,8 +40,7 @@ pub(super) struct Resting {
     /// Whether something but its input keeps the frame that runs from being
     /// quiet: a system event, a reload.
     disturbed: bool,
-    /// What the last frame showed; `None` before one, and for a policy that
-    /// never compares.
+    /// What the last frame showed; `None` before one.
     last: Option<Box<Shown>>,
     /// The rate the last frame gave ([`rate_under`](Self::rate_under)).
     rate: Option<u16>,
@@ -74,8 +76,14 @@ impl Resting {
         self.end_frame(!read, false, time, cap)
     }
 
+    /// Whether `game`, about to be shown with `look` by a frame that didn't
+    /// run it, still has the last frame's picture.
+    pub(super) fn repeats<G: GameData>(&mut self, game: &Game<G>, look: Option<LookOf<G>>) -> bool {
+        !self.compare(game, look).1
+    }
+
     /// `game`'s frame, about to be shown with `look`: the rate it rests at,
-    /// if it rests. `read` says whether it read input, and `time` how long
+    /// if it rests, and whether its picture is the last frame's. `read` says whether it read input, and `time` how long
     /// after the last it came, and `background` is the cap of a window
     /// without focus.
     pub(super) fn game<G: GameData>(
@@ -85,16 +93,16 @@ impl Resting {
         read: bool,
         time: Duration,
         background: Option<FrameCap>,
-    ) -> Option<u16> {
+    ) -> (Option<u16>, bool) {
         let awake = game.ctx_mut().take_keep_awake();
+        let (same_state, changed) = self.compare(game, look);
         if self.policy.fps.is_none() && self.policy.idle_fps.is_none() {
             self.disturbed = false;
-            return None;
+            return (None, !changed);
         }
-        let (same_state, changed) = self.compare(game, look);
         let quiet = same_state && !(read || awake || game.holds_input());
         let cap = lower(game.ctx().settings().frame_cap, background);
-        self.end_frame(quiet, changed, time, cap)
+        (self.end_frame(quiet, changed, time, cap), !changed)
     }
 
     /// Whether what `game` shows around its picture is as the last frame's,

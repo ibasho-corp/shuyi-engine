@@ -2,14 +2,16 @@
 //! rests a game, what wakes it, and the rate its frames carry.
 
 use alloc::rc::Rc;
-use core::cell::Cell as Shared;
+use core::cell::{Cell as Shared, RefCell};
 
 use proptest::prelude::*;
 use shuyi_assets::anim::{AnimationClip, ClipFrame};
 use shuyi_assets::image::{ImageId, ImageInfo, ImageRect, ImageTable};
 use shuyi_assets::{ContentError, hot::Reload};
 use shuyi_core::Pos;
+use shuyi_ui::frame::Veil;
 use shuyi_ui::frame::glyph_buffer::{Cell, Layer, Rect, Sprite};
+use shuyi_ui::frame::painted::{Painted, PaintedId, PaintedTable};
 use shuyi_ui::grid::{TileMotion, TilePhase};
 use shuyi_ui::input::{Chord, Key};
 use shuyi_ui::screen::{FrameInput, Screen, Transition};
@@ -30,6 +32,9 @@ struct Controls {
     awake: Shared<bool>,
     /// The frame's first cell, put there by hand.
     glyph: Shared<Option<char>>,
+    veil: Shared<Option<Veil>>,
+    /// The frame's pictures, put there by hand.
+    pictures: RefCell<PaintedTable>,
 }
 
 struct Scene {
@@ -70,6 +75,11 @@ impl Screen<Toy> for Scene {
         if let Some(glyph) = glyph.or(self.controls.glyph.get()) {
             buf.set(0, 0, Cell::new(glyph, white, black));
         }
+        if let Some(veil) = self.controls.veil.get() {
+            buf.set_veil(Some(veil));
+        }
+        buf.pictures_mut()
+            .clone_from(&self.controls.pictures.borrow());
         if self.controls.water.get() {
             for (x, y) in (0..8).flat_map(|x| (0..4).map(move |y| (x, y))) {
                 let shown = self
@@ -165,10 +175,100 @@ fn a_still_game_rests_from_its_set_frame_on() {
 }
 
 #[test]
-fn a_policy_of_never_never_rests_and_keeps_no_copy() {
+fn a_policy_of_never_never_rests() {
     let mut run = Run::new(Rest::NEVER);
     assert_eq!(run.frames(200), [None; 200]);
-    assert!(run.app.resting.last.is_none());
+}
+
+impl Run {
+    /// One frame: whether it says it repeats the last.
+    fn repeats(&mut self) -> bool {
+        self.frame();
+        self.platform.repeats()
+    }
+
+    fn pictures(&self, change: impl FnOnce(&mut PaintedTable)) {
+        change(&mut self.controls.pictures.borrow_mut());
+    }
+}
+
+/// At rest or not, and whether the game may rest at all.
+#[test]
+fn a_frame_with_the_last_ones_picture_says_it_repeats_it() {
+    for policy in [Rest::DEFAULT, Rest::NEVER] {
+        let mut run = Run::new(policy);
+        assert!(!run.repeats(), "the first");
+        assert!((0..200).all(|_| run.repeats()), "{policy:?}");
+        run.controls.glyph.set(Some('x'));
+        assert!(!run.repeats(), "another cell");
+        assert!(run.repeats());
+        // Input alone changes no pixel.
+        run.platform
+            .push_input(&[RawInputEvent::PointerMoved { x: 9, y: 9 }]);
+        assert!(run.repeats());
+        let veil = Veil::new(Rgb::new(0, 0, 0), 9);
+        run.controls.veil.set(Some(veil));
+        assert!(!run.repeats(), "a veil");
+        assert!(run.repeats());
+        run.controls.every_ms.set(Some(10));
+        assert!((0..20).all(|_| !run.repeats()), "motion");
+    }
+}
+
+/// A picture taken out and put in again starts its revisions over, so its
+/// revision alone would hide its new pixels.
+#[test]
+fn a_picture_put_in_again_at_the_same_revision_doesnt_repeat() {
+    const ID: PaintedId = PaintedId::new("plasma");
+    let picture = |value: u8| {
+        let mut picture = Painted::rgba(4, 4);
+        picture.pixels_mut().fill(value);
+        picture
+    };
+    let mut run = Run::new(Rest::NEVER);
+    run.repeats();
+    run.pictures(|table| _ = table.insert(ID, picture(1)));
+    assert!(!run.repeats(), "put in");
+    assert!(run.repeats());
+    run.pictures(|table| {
+        let old = table.remove(ID).map(|old| old.revision());
+        assert_eq!(Some(table.insert(ID, picture(2)).revision()), old);
+    });
+    assert!(!run.repeats(), "other pixels at the same revision");
+    assert!(run.repeats());
+    run.pictures(|table| _ = table.remove(ID));
+    assert!(!run.repeats(), "taken out");
+}
+
+/// A file read again may be a font or a picture at the same place.
+#[test]
+fn a_reload_doesnt_repeat() {
+    let mut run = Run::new(Rest::NEVER);
+    run.repeats();
+    assert!(run.repeats());
+    let layer =
+        shuyi_assets::Layer::owned("files".to_owned(), [].into()).unwrap_or_else(|e| panic!("{e}"));
+    run.platform.change_file(layer, "map.txt", Vec::new());
+    assert!(!run.repeats());
+    assert!(run.repeats());
+}
+
+#[test]
+fn a_game_paused_without_focus_quit_or_shown_again_repeats_its_frame() {
+    let mut run = Run::new(Rest::NEVER);
+    run.controls.every_ms.set(Some(10));
+    run.app
+        .set_background(shuyi_ui::settings::Background::KEEP_RUNNING.paused());
+    assert!(!run.repeats());
+    run.app.present_again(&mut run.platform);
+    assert!(run.platform.repeats(), "shown again");
+    assert!(!run.repeats(), "it moves");
+    run.platform.push_system(SystemEvent::FocusLost);
+    assert!((0..5).all(|_| run.repeats()), "paused");
+    run.platform.push_system(SystemEvent::FocusGained);
+    assert!(!run.repeats(), "it moves on");
+    run.platform.push_system(SystemEvent::QuitRequested);
+    assert!((0..5).all(|_| run.repeats()), "quit");
 }
 
 /// Rests a run, disturbs it with `wake` for one frame, and counts the frames

@@ -22,6 +22,10 @@
 //! uploaded the first frame a sprite draws it, and again in a frame
 //! whose page changed.
 //!
+//! A frame equal to the last one ([`Renderer::draw_again`]) isn't painted
+//! again on native: its picture is kept in a texture at the first repeat,
+//! and shown from it as one quad (`repeats`, ticket 4629).
+//!
 //! A picture's pixels come from `pixels`: a PNG decoded by macroquad, any
 //! other file by the formats of `Formats::standard()`, those whose feature
 //! of `shuyi-assets` the game turns on (JPEG, WebP, QOI, JPEG XL). The
@@ -44,6 +48,7 @@ use shuyi_ui::frame::painted::{PaintedSprite, PaintedTable};
 use crate::image_textures::{ImageTextures, Missing, Read, Recolour};
 use crate::painted::PaintedTextures;
 use crate::pictures::{Fresh, Remake, src_fits};
+use crate::repeats::{Repeats, Step};
 use crate::window::view;
 
 mod masks;
@@ -75,6 +80,22 @@ fn paint_choice(paint: Paint) -> (Option<Recolour>, Rgb) {
         // image's own colours.
         _ => (None, white),
     }
+}
+
+/// Whether a frame equal to the last one is shown from a texture: not on
+/// the web.
+const KEEPS_FRAMES: bool = !cfg!(target_arch = "wasm32");
+
+/// What a frame's pixels hang on besides its buffer and the textures: a
+/// frame where any of it differs is painted again.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct WindowSide {
+    /// The window in physical pixels.
+    window: (u32, u32),
+    dpi: f32,
+    /// Where the console is in it, and at what scale.
+    placed: Placement,
+    clear: Rgb,
 }
 
 /// Which solid cells get their background drawn.
@@ -127,6 +148,15 @@ pub struct Renderer {
     /// into at twice the size, kept between frames
     /// ([`draw_backdrop`](Self::draw_backdrop)).
     half: Stretch,
+    /// Whether the frame is the last one again.
+    repeats: Repeats<WindowSide>,
+    /// The window's picture of a repeated frame at a whole scale, as big as
+    /// the window: made at the first repeat, and given back when the
+    /// window's size changes. One at a fraction is in `stretch`.
+    kept: Stretch,
+    /// Whether the frame being drawn lacks a picture whose file gave
+    /// nothing yet: the next one reads it again.
+    unread: bool,
     /// What decodes a picture that isn't a PNG ([`pixels`]).
     formats: Formats,
     /// The surface being drawn on and its camera, for the masks.
@@ -174,6 +204,9 @@ impl Renderer {
             scale: ScaleMode::Integer,
             stretch: Stretch::default(),
             half: Stretch::nearest(),
+            repeats: Repeats::default(),
+            kept: Stretch::nearest(),
+            unread: false,
             formats,
             pass: Pass::Window,
             masks: Masks::default(),
@@ -189,6 +222,7 @@ impl Renderer {
     /// font's picture takes `font`, the game's atlas now. An image's
     /// recoloured copies are made again as sprites next need them.
     pub(crate) fn remake(&mut self, fresh: Vec<Fresh<Image>>, font: &FontAtlasDef) {
+        self.repeats.forget();
         for Fresh {
             remake,
             decoded,
@@ -242,25 +276,82 @@ impl Renderer {
     /// scene inside its window, then the console over it, whose
     /// see-through cells have no background.
     pub fn draw(&mut self, buf: &GlyphBuffer) {
+        self.draw_step(buf, false);
+    }
+
+    /// Draws `buf`, equal to the one drawn last: the same pixels as
+    /// [`draw`](Self::draw), shown from a texture where nothing else
+    /// changed either (the window, the scale, the clear colour, a picture
+    /// or the font). What is drawn over the frame is drawn again by who
+    /// draws it.
+    pub fn draw_again(&mut self, buf: &GlyphBuffer) {
+        self.draw_step(buf, true);
+    }
+
+    /// Whether the last frame drawn was shown from a texture, for a check
+    /// of [`draw_again`](Self::draw_again).
+    #[cfg(feature = "capture")]
+    pub fn shows_kept(&self) -> bool {
+        self.repeats.is_kept()
+    }
+
+    /// [`draw`](Self::draw), or [`draw_again`](Self::draw_again) if `same`.
+    fn draw_step(&mut self, buf: &GlyphBuffer, same: bool) {
         let dpi = screen_dpi_scale();
+        let window = physical(view::size(), dpi);
         let placed = placement(buf.spec(), self.scale, view::size(), dpi);
+        let whole = placed.is_whole(frame_of(buf.spec()));
+        self.kept.keep_only(whole.then_some(window));
+        let on = WindowSide {
+            window,
+            dpi,
+            placed,
+            clear: self.clear,
+        };
+        let step = self.repeats.next(same && KEEPS_FRAMES, on);
+        match (step, whole) {
+            (Step::Keep | Step::Shown, false) => {
+                // The last frame was painted into it, at this size.
+                view::clear(BLACK);
+                self.stretch.show_placed(placed, dpi);
+                return;
+            }
+            (Step::Keep, true) if self.kept.shows_as_is() => self.keep_whole(buf, placed, window),
+            (Step::Shown, true) if self.kept.shows_as_is() => {}
+            _ => return self.paint(buf, placed, window, dpi),
+        }
+        #[allow(clippy::cast_precision_loss)] // whole pixels of a window
+        let size = vec2(window.0 as f32 / dpi, window.1 as f32 / dpi);
+        let params = DrawTextureParams {
+            dest_size: Some(size),
+            ..Default::default()
+        };
+        self.kept.show((0.0, 0.0), params);
+    }
+
+    /// Paints `buf` at the whole scale of `placed` into the kept texture,
+    /// as big as the `window`: what it draws past the console (a shake, a
+    /// moved glyph) is in it too.
+    fn keep_whole(&mut self, buf: &GlyphBuffer, placed: Placement, window: (u32, u32)) {
+        let target = self.kept.target_of(window);
+        self.pass = Pass::Target(target.clone());
+        self.pass.set();
+        clear_background(color(self.clear));
+        self.draw_whole(buf, placed, (window, 1.0), Surface::Target(&target));
+        self.end_paint();
+        self.pass = Pass::Window;
+        self.pass.set();
+    }
+
+    /// Paints `buf` into the `window` (physical pixels, `dpi` to the
+    /// camera's unit), at `placed`.
+    fn paint(&mut self, buf: &GlyphBuffer, placed: Placement, window: (u32, u32), dpi: f32) {
         let frame = frame_of(buf.spec());
         if placed.is_whole(frame) {
             view::clear(color(self.clear));
-            let window = physical(view::size(), dpi);
-            for bar in bars(placed, window) {
-                let [x, y, w, h] = in_units(bar, dpi);
-                draw_rectangle(x, y, w, h, BLACK);
-            }
-            #[allow(clippy::cast_precision_loss)] // whole pixels of a window
-            let fit = Layout {
-                scale: placed.draw_scale,
-                offset_x: placed.x as f32,
-                offset_y: placed.y as f32,
-            };
-            let window_h = (view::size().1 * dpi).round();
+            let height = (view::size().1 * dpi).round();
             self.pass = Pass::Window;
-            self.draw_frame(buf, &fit, dpi, Surface::Window { height: window_h });
+            self.draw_whole(buf, placed, (window, dpi), Surface::Window { height });
         } else {
             view::clear(BLACK);
             let mut stretch = core::mem::take(&mut self.stretch);
@@ -275,8 +366,40 @@ impl Renderer {
             });
             self.stretch = stretch;
         }
+        self.end_paint();
+    }
+
+    /// A buffer is painted: lets go of the textures it didn't use, and of
+    /// its picture if a file of it is still to be read.
+    fn end_paint(&mut self) {
         self.painted.end_frame();
         self.masks.end_frame();
+        if core::mem::take(&mut self.unread) {
+            self.repeats.forget();
+        }
+    }
+
+    /// Draws the bars around the console and `buf` in it, `placed` at a
+    /// whole scale in the `window`, on `surface`, `dpi` physical pixels to
+    /// the camera's unit.
+    fn draw_whole(
+        &mut self,
+        buf: &GlyphBuffer,
+        placed: Placement,
+        (window, dpi): ((u32, u32), f32),
+        surface: Surface<'_>,
+    ) {
+        for bar in bars(placed, window) {
+            let [x, y, w, h] = in_units(bar, dpi);
+            draw_rectangle(x, y, w, h, BLACK);
+        }
+        #[allow(clippy::cast_precision_loss)] // whole pixels of a window
+        let fit = Layout {
+            scale: placed.draw_scale,
+            offset_x: placed.x as f32,
+            offset_y: placed.y as f32,
+        };
+        self.draw_frame(buf, &fit, dpi, surface);
     }
 
     /// Draws `buf` with its top-left corner and scale `fit` (in physical
@@ -579,6 +702,7 @@ impl Renderer {
         let texture = match self.images.texture(sprite.image, recolour, upload) {
             Ok(texture) => texture,
             Err(missing) => {
+                self.unread |= missing == Missing::NotRead;
                 match missing {
                     Missing::Undecodable(Some(e)) => {
                         log::warn!(target: "assets", "image {path}: {e}");
@@ -888,6 +1012,46 @@ mod tests {
             paint_choice(Paint::Shaded(light)),
             (Some(Recolour::Shaded(light)), white)
         );
+    }
+
+    /// What the window and the renderer add to an equal buffer, each
+    /// changed alone; the next frame is kept again.
+    #[test]
+    fn a_change_of_the_window_or_the_clear_colour_alone_ends_a_repeat() {
+        let on = WindowSide {
+            window: (1280, 720),
+            dpi: 1.0,
+            placed: placed(0, 0, 1280, 720),
+            clear: Rgb::new(0, 0, 0),
+        };
+        let (mut scaled, mut moved) = (on, on);
+        scaled.placed.draw_scale += 1;
+        moved.placed.x += 1;
+        let changes = [
+            (
+                "the window's size",
+                WindowSide {
+                    window: (1280, 721),
+                    ..on
+                },
+            ),
+            ("its DPI", WindowSide { dpi: 1.25, ..on }),
+            ("the scale", scaled),
+            ("the placement", moved),
+            (
+                "the clear colour",
+                WindowSide {
+                    clear: Rgb::new(0, 0, 1),
+                    ..on
+                },
+            ),
+        ];
+        for (what, changed) in changes {
+            let mut repeats = Repeats::default();
+            let steps = [on, on, on, changed, changed].map(|side| repeats.next(true, side));
+            let (direct, keep) = (Step::Direct, Step::Keep);
+            assert_eq!(steps, [direct, keep, Step::Shown, direct, keep], "{what}");
+        }
     }
 
     fn placed(x: i32, y: i32, w: u32, h: u32) -> Placement {
