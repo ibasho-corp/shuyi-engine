@@ -27,6 +27,7 @@ fn fixture(name: &str) -> Ran {
         _ => unreachable!("no fixture {name}"),
     };
     Ran {
+        code: None,
         ok: name == "pass",
         stdout: stdout.to_string(),
         stderr: stderr.to_string(),
@@ -35,6 +36,7 @@ fn fixture(name: &str) -> Ran {
 
 fn answer(ok: bool, stdout: &str, stderr: &str) -> Ran {
     Ran {
+        code: None,
         ok,
         stdout: stdout.to_string(),
         stderr: stderr.to_string(),

@@ -10,8 +10,10 @@
 //! A press keeps the actions held as it went down
 //! ([`PointerInput::held`]): a shift-click is a click with a game's
 //! Shift-like action held (ADR-0213). The other mouse buttons are keys
-//! ([`Key::MouseRight`](shuyi_assets::keymap::Key::MouseRight)), bound to
-//! actions in the keymap.
+//! ([`Key::MouseRight`]), bound to
+//! actions in the keymap. The right button is also the pointer's secondary
+//! click, a press and a release on the same hit area with no action bound
+//! ([`PointerInput::secondary_clicked`], ADR-0274).
 //!
 //! The pointer's timings are the reader's, never a screen's, so a replay
 //! sees what the player saw. A press held over the hit area it began on
@@ -26,7 +28,7 @@
 //! hit area the pointer can click, an arrow elsewhere, or what a screen
 //! asked for ([`Ctx::set_cursor`](crate::Ctx::set_cursor)).
 
-use shuyi_assets::keymap::{ActionSet, RepeatDef};
+use shuyi_assets::keymap::{ActionSet, Key, RepeatDef};
 use shuyi_assets::target::Input;
 
 use super::repeat::HeldRepeat;
@@ -140,6 +142,41 @@ pub struct PointerInput {
     /// over the same widget's same item: a press on one row and a release
     /// on another is no click.
     pub clicked: Option<Hit>,
+    /// The secondary click: on the release of the right mouse button, the
+    /// hit area its press began on, if the release is over the same
+    /// widget's same item, as [`clicked`](Self::clicked) is for the
+    /// primary button. No action is bound to it, so a screen that reads it
+    /// opens an item's menu in a game with no action of its own. A touch
+    /// and the middle and side buttons never give it.
+    ///
+    /// The two presses are apart: neither changes the other's
+    /// [`clicked`](Self::clicked), [`repeats`](Self::repeats),
+    /// [`double_clicked`](Self::double_clicked),
+    /// [`down_at`](Self::down_at) or [`held`](Self::held). The right button
+    /// is still a key as well: an action a keymap binds `MouseRight` to is
+    /// pressed as the button goes down, so a screen that reads both decides
+    /// which it uses.
+    ///
+    /// There is no Shift, Ctrl or Alt field: a shift-click is an action
+    /// the keymap binds `Shift` to, read from [`held`](Self::held)
+    /// (ADR-0213). `held` is the primary press's alone; with a secondary
+    /// click, read the action from the frame's held actions
+    /// ([`FrameInput::is_held`](super::FrameInput::is_held)).
+    ///
+    /// ```
+    /// use shuyi_ui::RawInputEvent::{Down, PointerMoved, Up};
+    /// use shuyi_ui::frame::glyph_buffer::Rect;
+    /// use shuyi_ui::frame::hit::{Hit, WidgetKey};
+    /// use shuyi_ui::input::{Chord, Key, Pointer};
+    ///
+    /// let row = |_, _| Some(Hit::new(Rect::new(0, 0, 80, 16), WidgetKey(0), 2));
+    /// let right = Chord::plain(Key::MouseRight);
+    /// let events = [PointerMoved { x: 1, y: 1 }, Down(right), Up(right.key)];
+    /// let input = Pointer::default().frame(&events, row).unwrap();
+    /// assert_eq!(input.secondary_clicked.and_then(|hit| hit.item()), Some(2));
+    /// assert_eq!(input.clicked, None);
+    /// ```
+    pub secondary_clicked: Option<Hit>,
     /// The wheel's whole notches this frame, positive away from the
     /// player.
     pub wheel: i32,
@@ -297,6 +334,9 @@ pub struct Pointer {
     /// The press held: where it began, the hit area there, and the
     /// actions held as it went down.
     press: Option<Press>,
+    /// The hit area the right button's press held began on: none while it
+    /// is up, or when it went down on no hit area.
+    secondary: Option<Hit>,
     /// The last press that may be a double click's first, and how long
     /// ago it began.
     first: Option<First>,
@@ -356,6 +396,11 @@ impl Pointer {
         self.frame_after(0, events, held, hit_at)
     }
 
+    /// Whether a press is held, the primary's or the right button's.
+    pub(crate) fn is_pressed(&self) -> bool {
+        self.press.is_some() || self.secondary.is_some()
+    }
+
     /// Says when a press held repeats and what a double click is, from the
     /// next frame on: [`Game`](crate::Game) gives its keymap's repeat and
     /// its platform's double click. [`PointerTiming::DEFAULT`] until then.
@@ -412,11 +457,19 @@ impl Pointer {
                     if let Some(press) = self.press.take() {
                         input.released = true;
                         released = Some(press);
-                        let here = self.at.and_then(|(x, y)| hit_at(x, y));
-                        input.clicked = press
-                            .hit
-                            .filter(|h| here.is_some_and(|o| h.same_target(&o)));
+                        input.clicked = self.click_of(press.hit, &hit_at);
                     }
+                }
+                RawInputEvent::Down(chord) if chord.key == Key::MouseRight => {
+                    // As the primary's: a second without a release is
+                    // dropped, and so is one with no place.
+                    if self.secondary.is_none() {
+                        self.secondary = self.at.and_then(|(x, y)| hit_at(x, y));
+                    }
+                }
+                RawInputEvent::Up(Key::MouseRight) => {
+                    let from = self.secondary.take();
+                    input.secondary_clicked = self.click_of(from, &hit_at);
                 }
                 RawInputEvent::Wheel(notches) => {
                     input.wheel = input.wheel.saturating_add(notches);
@@ -431,7 +484,9 @@ impl Pointer {
         // Before the frame with no pointer leaves: a press held as the
         // pointer left is off its hit area, and its repeat starts again.
         input.repeats = self.repeats(elapsed_us, over);
-        if self.at.is_none() && !input.pressed && !input.released {
+        let pressed_or_let_go =
+            input.pressed || input.released || input.secondary_clicked.is_some();
+        if self.at.is_none() && !pressed_or_let_go {
             return None;
         }
         input.at = self.at.unwrap_or(self.last);
@@ -441,6 +496,13 @@ impl Pointer {
             .or(self.press)
             .map_or(ActionBits::EMPTY, |p| p.held);
         Some(input)
+    }
+
+    /// The click a release makes of a press that began on `from`: `from`,
+    /// if the pointer is over the same widget's same item.
+    fn click_of(&self, from: Option<Hit>, hit_at: impl Fn(i32, i32) -> Option<Hit>) -> Option<Hit> {
+        let here = self.at.and_then(|(x, y)| hit_at(x, y));
+        from.filter(|h| here.is_some_and(|o| h.same_target(&o)))
     }
 
     /// Whether a press at `at` on `hit` is a double click's second, which
@@ -492,13 +554,24 @@ impl Pointer {
         self.at
     }
 
-    /// Forgets the press held (its release is then no click), the press a
-    /// double click waits on and the pointer's place: until it moves again
+    /// Forgets the presses held and the press a double click waits on, but not
+    /// the pointer's place: for a game resumed from a suspend, in which the
+    /// release may have come unheard.
+    pub(crate) fn let_go(&mut self) {
+        self.press = None;
+        self.secondary = None;
+        self.first = None;
+    }
+
+    /// Forgets the presses held, the primary's and the right button's (a
+    /// release is then no click), the press a double click waits on and the
+    /// pointer's place: until it moves again
     /// there is no pointer. For a window that lost the focus, which hears
     /// no release.
     pub fn forget(&mut self) {
         self.at = None;
         self.press = None;
+        self.secondary = None;
         self.first = None;
     }
 }
@@ -510,7 +583,8 @@ mod tests {
     use crate::frame::hit::WidgetKey;
     use crate::prelude::*;
     use RawInputEvent::{PointerDown, PointerLeft, PointerUp, Wheel};
-    use shuyi_assets::keymap::UiAction;
+    use proptest::prelude::*;
+    use shuyi_assets::keymap::{Chord, UiAction};
 
     fn moved(x: i32, y: i32) -> RawInputEvent {
         RawInputEvent::PointerMoved { x, y }
@@ -926,6 +1000,184 @@ mod tests {
         assert_eq!(p.place(), Some((5, 20)));
         p.frame(&[PointerLeft], rows);
         assert_eq!(p.place(), None);
+    }
+
+    const RIGHT_DOWN: RawInputEvent = RawInputEvent::Down(Chord::plain(Key::MouseRight));
+    const RIGHT_UP: RawInputEvent = RawInputEvent::Up(Key::MouseRight);
+
+    /// The row a frame's secondary click is on, and its primary click's.
+    fn clicks(input: Option<PointerInput>) -> (Option<u32>, Option<u32>) {
+        let input = input.unwrap_or_default();
+        let item = |hit: Option<Hit>| hit.and_then(|h| h.item());
+        (item(input.secondary_clicked), item(input.clicked))
+    }
+
+    #[test]
+    fn the_right_button_clicks_on_its_release_over_the_hit_its_press_began_on() {
+        let mut p = Pointer::default();
+        let got = frames(
+            &mut p,
+            &[
+                &[moved(5, 20), RIGHT_DOWN],
+                &[moved(9, 21)],
+                &[RIGHT_UP],
+                &[],
+            ],
+        );
+        let got: Vec<_> = got.into_iter().map(clicks).collect();
+        assert_eq!(
+            got,
+            [(None, None), (None, None), (Some(1), None), (None, None)]
+        );
+        // Both in one frame.
+        let one = p.frame(&[moved(5, 2), RIGHT_DOWN, RIGHT_UP], rows);
+        assert_eq!(clicks(one), (Some(0), None));
+        let one = one.unwrap();
+        assert!(!one.pressed && !one.released && one.down_at.is_none());
+        // And one that leaves in the same frame keeps its click.
+        let left = p.frame(&[moved(5, 20), RIGHT_DOWN, RIGHT_UP, PointerLeft], rows);
+        assert_eq!(clicks(left), (Some(1), None));
+    }
+
+    /// Either button's press is held until its release, and let go of whole
+    /// where the release may have come unheard; the place stays.
+    #[test]
+    fn a_press_of_either_button_is_held_until_it_is_let_go() {
+        for (down, up) in [(PointerDown, PointerUp), (RIGHT_DOWN, RIGHT_UP)] {
+            let mut p = Pointer::default();
+            assert!(!p.is_pressed());
+            p.frame(&[moved(5, 2), down], rows);
+            assert!(p.is_pressed());
+            p.frame(&[up], rows);
+            assert!(!p.is_pressed());
+            p.frame(&[down], rows);
+            p.let_go();
+            assert!(!p.is_pressed());
+            assert_eq!(p.place(), Some((5, 2)));
+            assert_eq!(clicks(p.frame(&[up], rows)), (None, None));
+        }
+    }
+
+    #[test]
+    fn a_right_press_let_go_elsewhere_is_no_click() {
+        let mut p = Pointer::default();
+        p.frame(&[moved(5, 2), RIGHT_DOWN], rows);
+        assert_eq!(
+            clicks(p.frame(&[moved(5, 20), RIGHT_UP], rows)),
+            (None, None)
+        );
+        // Over nothing, and outside the frame.
+        p.frame(&[moved(5, 2), RIGHT_DOWN], rows);
+        assert_eq!(
+            clicks(p.frame(&[moved(5, 40), RIGHT_UP], rows)),
+            (None, None)
+        );
+        p.frame(&[moved(5, 2), RIGHT_DOWN], rows);
+        assert_eq!(p.frame(&[PointerLeft, RIGHT_UP], rows), None);
+        // From nothing to a row, and a press with no place.
+        p.frame(&[moved(5, 40), RIGHT_DOWN], rows);
+        assert_eq!(
+            clicks(p.frame(&[moved(5, 2), RIGHT_UP], rows)),
+            (None, None)
+        );
+        p.frame(&[PointerLeft, RIGHT_DOWN], rows);
+        assert_eq!(
+            clicks(p.frame(&[moved(5, 2), RIGHT_UP], rows)),
+            (None, None)
+        );
+    }
+
+    #[test]
+    fn a_second_right_press_without_a_release_is_dropped() {
+        let mut p = Pointer::default();
+        p.frame(&[moved(5, 2), RIGHT_DOWN, moved(5, 20), RIGHT_DOWN], rows);
+        assert_eq!(clicks(p.frame(&[RIGHT_UP], rows)), (None, None));
+    }
+
+    #[test]
+    fn the_middle_button_gives_no_click() {
+        let mut p = Pointer::default();
+        let middle = Chord::plain(Key::MouseMiddle);
+        let down = RawInputEvent::Down(middle);
+        let got = p.frame(&[moved(5, 2), down, RawInputEvent::Up(middle.key)], rows);
+        assert_eq!(clicks(got), (None, None));
+        // Its press is no right press: the right button's release after it
+        // clicks nothing.
+        assert_eq!(clicks(p.frame(&[down, RIGHT_UP], rows)), (None, None));
+    }
+
+    #[test]
+    fn a_right_click_leaves_a_held_primary_press_as_it_was() {
+        let mut p = Pointer::default();
+        let shift = ActionBits::of(&[UiAction::Left]);
+        p.frame_holding(&[moved(5, 2), PointerDown], &[shift], rows);
+        assert_eq!(after(&mut p, 300, &[]).repeats, 1);
+        let right = after(&mut p, 55, &[RIGHT_DOWN]);
+        assert_eq!((right.repeats, right.held), (1, shift));
+        let right = after(&mut p, 55, &[RIGHT_UP]);
+        assert_eq!((right.repeats, right.held), (1, shift));
+        assert_eq!(right.down_at, Some((5, 2)));
+        assert_eq!(clicks(Some(right)), (Some(0), None));
+        let left = after(&mut p, 1, &[PointerUp]);
+        assert_eq!(left.held, shift);
+        assert_eq!(clicks(Some(left)), (None, Some(0)));
+    }
+
+    #[test]
+    fn a_right_press_is_forgotten_with_the_focus() {
+        let mut p = Pointer::default();
+        p.frame(&[moved(5, 2), RIGHT_DOWN], rows);
+        p.forget();
+        assert_eq!(
+            clicks(p.frame(&[moved(5, 2), RIGHT_UP], rows)),
+            (None, None)
+        );
+    }
+
+    /// An event of any kind the pointer reads, over the two rows and off
+    /// them.
+    fn any_event() -> impl Strategy<Value = RawInputEvent> {
+        prop_oneof![
+            (0..40_i32, 0..48_i32).prop_map(|(x, y)| moved(x, y)),
+            Just(PointerLeft),
+            Just(PointerDown),
+            Just(PointerUp),
+            Just(RIGHT_DOWN),
+            Just(RIGHT_UP),
+            Just(RawInputEvent::Down(Chord::plain(Key::MouseMiddle))),
+            (-2..3_i32).prop_map(Wheel),
+            (-2..3_i32).prop_map(RawInputEvent::WheelX),
+        ]
+    }
+
+    proptest! {
+        /// Taking the right button's events out of any script changes no
+        /// other field. A frame with no pointer but a secondary click is
+        /// there for the click alone.
+        #[test]
+        fn the_right_button_changes_only_the_secondary_click(
+            script in prop::collection::vec(
+                (0..500_u64, prop::collection::vec(any_event(), 0..6)),
+                0..12,
+            ),
+        ) {
+            let (mut with, mut without) = (Pointer::default(), Pointer::default());
+            for (ms, events) in script {
+                let left: Vec<RawInputEvent> = events
+                    .iter()
+                    .copied()
+                    .filter(|&e| e != RIGHT_DOWN && e != RIGHT_UP)
+                    .collect();
+                let a = with.frame_after(ms * 1000, &events, &[], rows);
+                let b = without.frame_after(ms * 1000, &left, &[], rows);
+                prop_assert_eq!(b.and_then(|p| p.secondary_clicked), None);
+                let only_the_click = b.is_none() && clicks(a).0.is_some();
+                if !only_the_click {
+                    let a = a.map(|p| PointerInput { secondary_clicked: None, ..p });
+                    prop_assert_eq!(a, b);
+                }
+            }
+        }
     }
 
     #[test]

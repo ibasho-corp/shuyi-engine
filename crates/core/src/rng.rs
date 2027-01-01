@@ -191,7 +191,9 @@ pub trait RandomSource {
     ///   distribution's own weights (near exact); a larger one from a
     ///   normal approximation with a skew correction.
     ///
-    /// No draw when `n` is 0.
+    /// The odds count as [`chance`](Self::chance)'s: at or above 1 every
+    /// try succeeds, with the draws of any odds, and a `den` of 0 gives 0.
+    /// No draw when `n` or `den` is 0.
     ///
     /// ```
     /// use shuyi_core::{RandomSource, SimRng};
@@ -200,10 +202,6 @@ pub trait RandomSource {
     /// let found = SimRng::stream(2026, "away").binomial(1_000_000, 1, 1_000);
     /// assert!((800..1_200).contains(&found));
     /// ```
-    ///
-    /// # Panics
-    ///
-    /// When `den` is 0 or `num` is above `den`.
     fn binomial(&mut self, n: u64, num: u32, den: u32) -> u64 {
         binomial::binomial(self, n, num, den)
     }

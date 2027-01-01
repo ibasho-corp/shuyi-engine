@@ -35,7 +35,7 @@ None of them checks that every widget can be reached.
 **What Shuyi has today.**
 - Focus inside one widget only: `ListCursor` (2307) under `Menu`
   (`crates/ui/src/widgets/menu.rs`), the question widget's answers
-  (2309), and 2354's `GridCursor` (planned).
+  (2309), and 2354's `GridCursor`.
 - `Menu::step` always wraps (`self.cursor.step(down, true, …)`, line
   310), so a menu never gives Up or Down away. `Menu::handle` reads only
   Up, Down, Confirm and Cancel (lines 260 to 270), so Left and Right
@@ -51,7 +51,7 @@ None of them checks that every widget can be reached.
   (`crates/ui/src/screen.rs`), focus included: Hello, Grid's controls
   test says so (`examples/hello-grid/tests/it/controls.rs`, line 49).
   Giving the focus back after an overlay needs nothing new.
-- **Planned:** 2329 solves a tree of `Node`s into a `Layout`, a map from
+- **From 2329 (done):** `shuyi_ui::layout` solves a tree of `Node`s into a `Layout`, a map from
   each `NodeKey` to its rectangle, in whole cells or pixels, `no_std`;
   it says nothing about focus. 2330 builds a `DocScreen` from a
   `.ui.ron` that "hands focus between menus with the UI actions", with
@@ -59,7 +59,7 @@ None of them checks that every widget can be reached.
 
 **Why it matters.** On a pad, the Steam Deck and the Playdate there is
 no pointer to fall back on, and ADR-0008 §3 wants the default controls
-to reach all content. Once 2329 and 2330 put widgets side by side (a
+to reach all content. Once 2330 puts widgets side by side (a
 shop's list and its buy panel, an inventory beside a
 character's stats, tabs over a page), each direction must pick the next
 widget, and without this each screen hand-codes it. A list beside a
@@ -170,11 +170,10 @@ None.
    nothing moves when the focus does. **From 3297 (done):** the
    `menu::text` look (`menu/text.rs`) paints an inactive menu the same
    way, and its `size` doesn't change with it either.
-   **Either order with 2371:** if 2371 is done, `menu::glyph::paint`
-   takes a `WidgetLook`: an inactive menu leaves out the look's focus
-   bar and note in `WidgetLook::GLYPH` and `WidgetLook::ONE_BIT` alike,
-   with a snapshot of each; if not, nothing to do (2371 does it for its
-   one-bit look, its clause says so).
+   **From 2371 (done):** `menu::glyph::paint_in` takes a `WidgetLook`: an
+   inactive menu leaves out the look's focus bar and note in
+   `WidgetLook::GLYPH` and `WidgetLook::ONE_BIT` alike, with a snapshot of
+   each.
 4. **Asking a screen**, for tests and later tools:
    `Screen::widget_focus(&self) -> Option<&Focus>`, defaulted to `None`
    (a defaulted method breaks no game); `ScreenStack::widget_focus()`
@@ -187,11 +186,9 @@ None.
    `Focus::at()` names, and a menu with `MenuView::active` false has
    none, with a test; if not, nothing to do (2322 does it, its clause
    says so).
-5. **`UiAction::dir`.** **Either order with 2354:** whichever lands
-   first adds `UiAction::dir(self) -> Option<Dir>` to
-   `crates/assets/src/keymap/action_set.rs`, and the other uses it.
-   **Either order with 3206:** if 3206 is done, `UiAction::dir`
-   exists: use it; if not, add it here (3206 then uses it).
+5. **`UiAction::dir`. From 2354 (done):** `UiAction::dir(self) ->
+   Option<Dir>` exists in `crates/assets/src/keymap/action_set.rs`:
+   use it.
 6. **The pointer. From 2405 (done):** `PointerInput`
    (`crates/ui/src/input/pointer.rs`), `WidgetKey` and `Hit`
    (`crates/ui/src/frame/hit.rs`), `Menu::keyed` and `Menu::point`
@@ -254,13 +251,12 @@ None.
    `Layout`, its rectangle type), `widgets/menu.rs`, `menu/view.rs` and
    `menu/glyph.rs`, `menu/text.rs`, `screen.rs`, `game.rs`,
    `crates/platform/src/harness.rs` and `crates/ui/tests/it/main.rs`.
-   Read 2405's `input/pointer.rs` and `frame/hit.rs`. Check whether
-   2354 is done.
+   Read 2405's `input/pointer.rs` and `frame/hit.rs`.
 2. Write `FocusNode`, `FocusMap` and `FocusError` in
    `crates/ui/src/focus.rs`, declare the module in `lib.rs`, with unit
    and property tests.
 3. Write `Focus`: `pass`, the way back, `set` and `rebuild`.
-4. Add `UiAction::dir` (unless 2354 added it), `Menu::without_wrap`,
+4. Add `Menu::without_wrap`,
    `MenuView::active` and the inactive look, with a snapshot.
 5. Add `Screen::widget_focus`, the stack's, the game's and the Harness's
    methods. Write the integration test in `crates/ui/tests/it/focus.rs`

@@ -197,22 +197,20 @@ None.
   own `GameData` with its manifest (as Hello, Grid does) and says that
   music on the short path waits for 2384 (2384 adds that section and
   the recipe).
-- **Either order with 4071:** if 4071 is done, move the sound and music
-  rows of `site/data/how-do-i.toml` from `skill/shuyi-new-game#sounds`
-  and `games-and-screens.md#the-context` to `shuyi-audio`'s sections,
-  and change the two tests in `crates/cli/src/contract/docs/tests.rs`
-  that name the old target; if not, point the rows there all the same,
-  and 4071 keeps them.
+- **From 4071 (done):** move the sound and music rows of
+  `site/data/how-do-i.toml` from `skill/shuyi-new-game#sounds` and
+  `games-and-screens.md#the-context` to `shuyi-audio`'s sections, and
+  change the tests that name the old target (two in
+  `crates/cli/src/contract/docs/tests.rs`, one in
+  `crates/cli/tests/it/binary.rs`), and the sound questions of `evals/discovery.ron`.
 - **From 4316 (done):** `shuyi-save` and the save recipe keep a typed save
   with `shuyi::ui::storage::KeptSave` (`read`, `write`, and
   `allow_overwrite` when the player starts over) and check it with
   `shuyi::assets::ron::check_saved_forms`, as the book's saves chapter
   does. The `shuyi-test` skill already shows the test: link it.
-- **Either order with 2110:** if 2110 is done, `shuyi-save` teaches its
-  migration chain and golden fixtures, and a `save_migrate` recipe
-  shows one step; if not, `shuyi-save` says a save of another version is
-  refused today and that migrations wait for 2110 (2110 adds that
-  section and the recipe).
+- **From 2110 (done):** `shuyi-save` teaches the migration chain
+  (`SaveFormat::OLDEST` and `upgrade`, ADR-0287) and its golden fixtures,
+  and a `save_migrate` recipe shows one step.
 - No change to any engine crate's public API. A recipe that finds a gap
   writes a ticket (the `write-ticket` skill) and is left out.
 

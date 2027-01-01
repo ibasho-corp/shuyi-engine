@@ -1,0 +1,6 @@
+---
+source: examples/hello-grid/tests/it/onebit.rs
+expression: playdate_png(&h)
+extension: png
+snapshot_kind: binary
+---

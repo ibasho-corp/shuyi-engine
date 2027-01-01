@@ -154,6 +154,44 @@ fn its_sprites_take_every_setting() {
 }
 
 #[test]
+fn it_holds_runs_a_backend_must_part() {
+    // An added rectangle between two added sprites, and sprites in two
+    // masks in turn, no mark between them.
+    let card = build();
+    let over: Vec<Item> = items(&card)
+        .into_iter()
+        .filter(|item| item.layer() == Layer::Over)
+        .collect();
+    let added = |item: &Item| match item {
+        Item::Sprite(sprite) => sprite.blend == Blend::Add,
+        _ => false,
+    };
+    assert!(over.windows(3).any(|run| {
+        let between = matches!(&run[1], Item::Rect(rect) if rect.blend == Blend::Add);
+        added(&run[0]) && between && added(&run[2])
+    }));
+    let inside = |item: &Item| match item {
+        Item::Sprite(sprite) => match sprite.masking {
+            Masking::Inside(mask) => Some(mask.index()),
+            _ => None,
+        },
+        _ => None,
+    };
+    let in_turn = [Some(0), Some(1), Some(0), Some(1)];
+    assert!(
+        over.windows(4)
+            .any(|run| run.iter().map(inside).eq(in_turn))
+    );
+    // Each bar shows in its own mask, gold.
+    let image = card.painter().render(&card.buffer, 1);
+    let gold = Some([250, 200, 60, 255]);
+    for (x, y) in [(46, 203), (94, 203), (46, 211), (94, 211)] {
+        let shown = (y..y + 5).any(|y| (x..x + 32).any(|x| image.pixel(x, y) == gold));
+        assert!(shown, "no gold from ({x}, {y})");
+    }
+}
+
+#[test]
 fn its_cells_take_every_setting() {
     let card = build();
     let buf = &card.buffer;
@@ -455,4 +493,38 @@ fn its_sorted_sprites_are_kept_in_their_keys_order() {
     // Some keyed by a base's foot: the foot isn't always the bottom of
     // `dest`.
     assert!(sprites.iter().any(|s| s.foot() != s.dest.y + s.dest.h - 1));
+}
+
+#[test]
+fn the_large_card_is_its_frame_at_the_first_size_drawn_twice_as_big() {
+    let large = build_large();
+    assert_eq!(large.buffer.glyph_scale(), 2);
+    assert_eq!(large.buffer.pixel_bounds(), build().buffer.pixel_bounds());
+    // The first row: each glyph on each background, 16 cells.
+    for (x, bg) in (0..16).zip(BACKGROUNDS.iter().flat_map(|bg| [bg; 4])) {
+        let cell = large.buffer.get(x, 0).unwrap();
+        let i = nth(x);
+        assert_eq!((cell.glyph, cell.bg), (GLYPHS[i % 4], *bg), "{x}");
+        assert_eq!(cell.fg, FOREGROUNDS[i % 5], "{x}");
+    }
+    let painter = large.painter();
+    // Every pixel is a pixel of the same frame at the font's own size: the
+    // caps' boxes, the second strike, the run's outline and shadow too.
+    for scale in 1..=3_u8 {
+        let first = ConsoleSpec::text(16, 7);
+        let by = u16::from(scale);
+        let spec = ConsoleSpec {
+            cell_w: first.cell_w * by,
+            cell_h: first.cell_h * by,
+            ..first
+        };
+        let small = large_frame(first, 1, &large.table);
+        let big = large_frame(spec, scale, &large.table);
+        assert!(!big.texts()[0].cut);
+        let expected = painter.render(&small, scale.into());
+        assert!(painter.render(&big, 1) == expected, "at scale {scale}");
+        if scale == 2 {
+            assert_eq!(big, large.buffer);
+        }
+    }
 }

@@ -34,7 +34,6 @@ use macroquad::prelude::*;
 use shuyi_assets::font::{FALLBACK_GLYPH, FontAtlasDef};
 use shuyi_assets::format::{AssetPath, DecodeCx, Formats};
 use shuyi_assets::image::{self as assets_image, ImageId, ImageRect, PNG_SIGNATURE};
-use shuyi_assets::lighting::Light;
 use shuyi_ui::frame::Rgb;
 use shuyi_ui::frame::console::{ConsoleSpec, Layout, Placement, ScaleMode, frame_of, place};
 use shuyi_ui::frame::glyph_buffer::{
@@ -42,34 +41,24 @@ use shuyi_ui::frame::glyph_buffer::{
 };
 use shuyi_ui::frame::painted::{PaintedSprite, PaintedTable};
 
-use crate::image_textures::{ImageTextures, Missing, Read};
+use crate::image_textures::{ImageTextures, Missing, Read, Recolour};
 use crate::painted::PaintedTextures;
 use crate::pictures::{Fresh, Remake, src_fits};
+use crate::window::view;
 
 mod masks;
 mod target;
 
-use masks::{Masks, Pass, Ready, edge_reach, material_for};
-pub(crate) use target::Stretch;
+use masks::{Masks, Pass, edge_reach, material_for};
 use target::Target;
+#[cfg(any(feature = "link", feature = "capture"))]
+pub(crate) use target::screen_data;
+pub(crate) use target::{Stretch, viewport_camera};
 
 /// The colour of what is missing: the fallback glyph drawn for a glyph the
 /// atlas lacks, and the rectangle drawn for a sprite whose image has no
 /// texture.
 const MISSING_COLOR: Color = MAGENTA;
-
-/// A recoloured copy of an image, for a sprite that isn't painted in the
-/// image's own colours.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum Recolour {
-    /// Every pixel white, as see-through as it was: drawn tinted, it is
-    /// the picture's silhouette in one colour ([`Paint::Solid`]).
-    Silhouette,
-    /// Every pixel grey and darker ([`Paint::Dimmed`]).
-    Dimmed,
-    /// Every pixel as it is in a light ([`Paint::Shaded`]).
-    Shaded(Light),
-}
 
 /// The recoloured copy a sprite painted `paint` is drawn from (`None`:
 /// the image's own texture), and the colour it is multiplied by, before
@@ -119,12 +108,9 @@ pub struct Renderer {
     clear: Rgb,
     /// Missing glyphs already logged, so each is reported once.
     warned: HashSet<char>,
-    /// The images' textures, each made the first frame a sprite draws it.
+    /// The images' textures and their recoloured copies, each made the
+    /// first frame a sprite draws it.
     images: ImageTextures<Texture2D>,
-    /// The recoloured copies made so far: each is made the first time a
-    /// sprite needs it, from its image's file. `None` if that can't be
-    /// decoded.
-    recoloured: HashMap<(ImageId, Recolour), Option<Texture2D>>,
     /// Images without a texture already logged, so each is reported once.
     warned_images: HashSet<ImageId>,
     /// The size of each image made again since the start, for what its
@@ -182,7 +168,6 @@ impl Renderer {
             clear,
             warned: HashSet::new(),
             images: ImageTextures::new(read),
-            recoloured: HashMap::new(),
             warned_images: HashSet::new(),
             remade: HashMap::new(),
             painted: PaintedTextures::new(),
@@ -220,7 +205,6 @@ impl Renderer {
                 Remake::Image(id) => {
                     self.images.replace(id, texture, bytes);
                     self.remade.insert(id, (decoded.width, decoded.height));
-                    self.recoloured.retain(|(image, _), _| *image != id);
                     self.warned_images.remove(&id);
                 }
             }
@@ -249,32 +233,38 @@ impl Renderer {
     /// its [`draw_scale`](Placement::draw_scale) into a texture first
     /// (a render target kept between frames), then stretched into its rectangle.
     ///
+    /// No rectangle is painted for the clear colour: at a whole scale the
+    /// window is cleared to it and the bars around the console are
+    /// painted black; at a fraction the texture is cleared to it, and the
+    /// window black.
+    ///
     /// With a backdrop the order is: the clear colour, the
     /// scene inside its window, then the console over it, whose
     /// see-through cells have no background.
     pub fn draw(&mut self, buf: &GlyphBuffer) {
         let dpi = screen_dpi_scale();
-        let placed = placement(
-            buf.spec(),
-            self.scale,
-            (screen_width(), screen_height()),
-            dpi,
-        );
-        clear_background(BLACK);
+        let placed = placement(buf.spec(), self.scale, view::size(), dpi);
         let frame = frame_of(buf.spec());
         if placed.is_whole(frame) {
+            view::clear(color(self.clear));
+            let window = physical(view::size(), dpi);
+            for bar in bars(placed, window) {
+                let [x, y, w, h] = in_units(bar, dpi);
+                draw_rectangle(x, y, w, h, BLACK);
+            }
             #[allow(clippy::cast_precision_loss)] // whole pixels of a window
             let fit = Layout {
                 scale: placed.draw_scale,
                 offset_x: placed.x as f32,
                 offset_y: placed.y as f32,
             };
-            let window_h = (screen_height() * dpi).round();
+            let window_h = (view::size().1 * dpi).round();
             self.pass = Pass::Window;
             self.draw_frame(buf, &fit, dpi, Surface::Window { height: window_h });
         } else {
+            view::clear(BLACK);
             let mut stretch = core::mem::take(&mut self.stretch);
-            stretch.draw(frame, placed, dpi, |target| {
+            stretch.draw(frame, placed, dpi, color(self.clear), |target| {
                 let fit = Layout {
                     scale: placed.draw_scale,
                     offset_x: 0.0,
@@ -290,7 +280,8 @@ impl Renderer {
     }
 
     /// Draws `buf` with its top-left corner and scale `fit` (in physical
-    /// pixels), on `surface`: the clear colour, the backdrop, the layers,
+    /// pixels), on `surface`, already cleared to the clear colour where the
+    /// console is: the backdrop, the layers,
     /// and last the frame's veil, one rectangle over the console in its
     /// colour at `alpha / 255` (ADR-0230). The backdrop and the layers are
     /// moved by the frame's [shake](GlyphBuffer::shake), times the scale.
@@ -299,17 +290,9 @@ impl Renderer {
         #[allow(clippy::cast_precision_loss)] // scale is small
         let scale = fit.scale as f32 / dpi;
         let (offset_x, offset_y) = (fit.offset_x / dpi, fit.offset_y / dpi);
-        draw_rectangle(
-            offset_x,
-            offset_y,
-            f32::from(buf.width()) * f32::from(buf.spec().cell_w) * scale,
-            f32::from(buf.height()) * f32::from(buf.spec().cell_h) * scale,
-            color(self.clear),
-        );
         let pictures = buf.pictures();
-        // A shake moves the backdrop's window and the layers, not the clear
-        // rectangle or the veil: what moves past the console is drawn over
-        // the black around it.
+        // A shake moves the backdrop's window and the layers, not the veil:
+        // what moves past the console is drawn over the black around it.
         let shaken = shaken(fit, buf.shake());
         if let Some(backdrop) = buf.backdrop() {
             self.draw_backdrop(backdrop, pictures, &shaken, surface);
@@ -475,10 +458,11 @@ impl Renderer {
                 offset_x + x as f32 * cell_w + f32::from(style.dx) * scale,
                 offset_y + y as f32 * cell_h + f32::from(style.dy) * scale,
             );
+            let apart = f32::from(buf.glyph_scale()) * scale;
             for strike in 0..strikes {
                 draw_texture_ex(
                     &self.texture,
-                    px + f32::from(strike) * scale,
+                    px + f32::from(strike) * apart,
                     py,
                     fg,
                     DrawTextureParams {
@@ -497,6 +481,12 @@ impl Renderer {
     /// size of one of its pixels, `unit` physical pixels to the camera's
     /// one. A half-step nine-slice's part is laid out in whole physical
     /// pixels ([`Sprite::on_screen`]), as `frame-png` lays it out.
+    ///
+    /// Each item binds the material that draws it, the default one
+    /// included, and none gives it back: macroquad ignores a bind of the
+    /// material in use, so neighbours alike share a draw call, where one
+    /// given back between them starts another. The default is given back
+    /// once, after the last, for what is drawn next.
     fn draw_items(
         &mut self,
         (buf, pictures): (&GlyphBuffer, &PaintedTable),
@@ -535,19 +525,23 @@ impl Renderer {
                 // One rectangle a run of whole console pixels, by
                 // `frame::shape`'s rules, so the window equals `frame-png`.
                 #[allow(clippy::cast_precision_loss)] // console pixels < 2^21
-                Item::Gizmo(gizmo) => gizmo.for_each_run(|row, x0, x1| {
-                    draw_rectangle(
-                        origin.0 + x0 as f32 * scale,
-                        origin.1 + row as f32 * scale,
-                        (x1 - x0) as f32 * scale,
-                        scale,
-                        color(gizmo.color),
-                    );
-                }),
+                Item::Gizmo(gizmo) => {
+                    gl_use_default_material();
+                    gizmo.for_each_run(|row, x0, x1| {
+                        draw_rectangle(
+                            origin.0 + x0 as f32 * scale,
+                            origin.1 + row as f32 * scale,
+                            (x1 - x0) as f32 * scale,
+                            scale,
+                            color(gizmo.color),
+                        );
+                    });
+                }
                 // A kind of item this backend doesn't know yet draws nothing.
                 _ => {}
             }
         }
+        gl_use_default_material();
     }
 
     /// Draws the visible part of `sprite` (its `clip`) at `(x, y)`, `size`
@@ -572,39 +566,31 @@ impl Renderer {
                     picture.1
                 );
             }
-            draw_rectangle(x, y, size.x, size.y, MISSING_COLOR);
+            draw_missing((x, y), size);
             return;
         }
         let (recolour, tint) = paint_choice(sprite.paint);
         let path = sprite.image.path();
         let formats = &self.formats;
-        let upload = |bytes: &[u8]| decode(formats, path, bytes).map(|image| texture_of(&image));
-        if let Err(missing) = self.images.texture(sprite.image, upload) {
-            match missing {
-                Missing::Undecodable(Some(e)) => {
-                    log::warn!(target: "assets", "image {path}: {e}");
-                }
-                Missing::NotRead if self.warned_images.insert(sprite.image) => {
-                    log::warn!(target: "assets", "image {path}: nothing read yet");
-                }
-                _ => {}
-            }
-            draw_rectangle(x, y, size.x, size.y, MISSING_COLOR);
-            return;
-        }
-        let texture = match recolour {
-            None => self.images.get(sprite.image),
-            Some(recolour) => {
-                let source = self.images.source(sprite.image);
-                self.recoloured
-                    .entry((sprite.image, recolour))
-                    .or_insert_with(|| recoloured(formats, path, source?, recolour))
-                    .as_ref()
-            }
+        let upload = |bytes: &[u8], recolour| match recolour {
+            None => upload(formats, path, bytes),
+            Some(recolour) => recoloured(formats, path, bytes, recolour),
         };
-        let Some(texture) = texture else {
-            draw_rectangle(x, y, size.x, size.y, MISSING_COLOR);
-            return;
+        let texture = match self.images.texture(sprite.image, recolour, upload) {
+            Ok(texture) => texture,
+            Err(missing) => {
+                match missing {
+                    Missing::Undecodable(Some(e)) => {
+                        log::warn!(target: "assets", "image {path}: {e}");
+                    }
+                    Missing::NotRead if self.warned_images.insert(sprite.image) => {
+                        log::warn!(target: "assets", "image {path}: nothing read yet");
+                    }
+                    _ => {}
+                }
+                draw_missing((x, y), size);
+                return;
+            }
         };
         let [sx, sy, sw, sh] = sprite.clipped_src();
         // Darker as the sprite's brightness has it (game ADR-0075).
@@ -617,19 +603,11 @@ impl Renderer {
         };
         let way = material_for(sprite.blend, sprite.masking);
         let reach = edge_reach(sprite.masking, scale, unit);
-        let own = match self.masks.ready(way, &self.pass, reach) {
-            Ready::Skip => return,
-            Ready::Default => false,
-            Ready::With(material) => {
-                gl_use_material(material);
-                true
-            }
-        };
+        if !self.masks.ready(way, &self.pass, reach).bind() {
+            return;
+        }
         let tint = Color::from_rgba(tint.r, tint.g, tint.b, sprite.opacity);
         draw_texture_ex(texture, x, y, tint, params.clone());
-        if own {
-            gl_use_default_material();
-        }
         self.masks.leave(sprite.masking, texture, (x, y), &params);
     }
 
@@ -637,14 +615,9 @@ impl Renderer {
     /// at its opacity, meeting what is under it as its blend says.
     fn draw_rect(&mut self, rect: &Overlay, (x, y, size): (f32, f32, Vec2)) {
         let way = material_for(rect.blend, Masking::Free);
-        let own = match self.masks.ready(way, &self.pass, 0.0) {
-            Ready::With(material) => {
-                gl_use_material(material);
-                true
-            }
-            // A rectangle is never masked: nothing skips it.
-            Ready::Default | Ready::Skip => false,
-        };
+        if !self.masks.ready(way, &self.pass, 0.0).bind() {
+            return;
+        }
         let c = rect.color;
         draw_rectangle(
             x,
@@ -653,9 +626,6 @@ impl Renderer {
             size.y,
             Color::from_rgba(c.r, c.g, c.b, rect.opacity),
         );
-        if own {
-            gl_use_default_material();
-        }
     }
 
     /// Draws the visible part of `painted` (its `clip`) at `(x, y)`, `size`
@@ -671,7 +641,7 @@ impl Renderer {
         size: Vec2,
     ) {
         let Some(picture) = pictures.get(painted.picture) else {
-            draw_rectangle(x, y, size.x, size.y, MISSING_COLOR);
+            draw_missing((x, y), size);
             return;
         };
         let (width, height) = picture.size();
@@ -685,6 +655,7 @@ impl Renderer {
             texture.update_from_bytes(width.into(), height.into(), rgba);
         };
         let texture = self.painted.texture(painted.picture, picture, make, update);
+        gl_use_default_material();
         let [sx, sy, sw, sh] = painted.clipped_src();
         let bright = painted.brightness;
         draw_texture_ex(
@@ -731,6 +702,14 @@ impl Renderer {
     }
 }
 
+/// Draws what stands for an item whose picture is missing at `(x, y)`,
+/// `size` big: a [`MISSING_COLOR`] rectangle, laid over whatever the
+/// item's blend and masking.
+fn draw_missing((x, y): (f32, f32), size: Vec2) {
+    gl_use_default_material();
+    draw_rectangle(x, y, size.x, size.y, MISSING_COLOR);
+}
+
 /// Where a `spec` console goes, scaled as `mode`, in a window `logical`
 /// pixels big at a DPI factor of `dpi`, in the physical pixels
 /// [`Renderer::draw`] places it in (the window is `high_dpi`). The pointer
@@ -761,6 +740,35 @@ pub(crate) fn physical(logical: (f32, f32), dpi: f32) -> (u32, u32) {
         px
     };
     (whole(logical.0), whole(logical.1))
+}
+
+/// The bars of a `window` (physical pixels) around the console `placed`
+/// in it, each `[x, y, w, h]`: left and right over the window's height,
+/// then top and bottom between them. A side the console reaches, or passes,
+/// has none. With the console's part of the window they cover each pixel
+/// once.
+fn bars(placed: Placement, (width, height): (u32, u32)) -> impl Iterator<Item = [u32; 4]> {
+    // The console's edges held inside the window.
+    let edge = |at: i64, end: u32| u32::try_from(at.clamp(0, i64::from(end))).unwrap_or(end);
+    let (x, y) = (i64::from(placed.x), i64::from(placed.y));
+    let (left, right) = (edge(x, width), edge(x + i64::from(placed.w), width));
+    let (top, bottom) = (edge(y, height), edge(y + i64::from(placed.h), height));
+    let between = right - left;
+    [
+        [0, 0, left, height],
+        [right, 0, width - right, height],
+        [left, 0, between, top],
+        [left, bottom, between, height - bottom],
+    ]
+    .into_iter()
+    .filter(|&[_, _, w, h]| w > 0 && h > 0)
+}
+
+/// A rectangle of physical pixels in the camera's units, `dpi` pixels to
+/// one.
+fn in_units(rect: [u32; 4], dpi: f32) -> [f32; 4] {
+    #[allow(clippy::cast_precision_loss)] // whole pixels of a window
+    rect.map(|px| px as f32 / dpi)
 }
 
 /// What a frame is drawn on: the window, `height` physical pixels tall, or
@@ -826,14 +834,14 @@ pub(crate) fn upload(formats: &Formats, path: &str, bytes: &[u8]) -> Result<Text
 }
 
 /// A texture of the picture file at `path` ([`pixels`]) recoloured as
-/// `recolour`, or `None` if it can't be decoded.
+/// `recolour`, or why it can't be decoded.
 fn recoloured(
     formats: &Formats,
     path: &str,
     bytes: &[u8],
     recolour: Recolour,
-) -> Option<Texture2D> {
-    let mut picture = decode(formats, path, bytes).ok()?;
+) -> Result<Texture2D, String> {
+    let mut picture = decode(formats, path, bytes)?;
     for pixel in picture.bytes.as_chunks_mut::<4>().0 {
         let own = Rgb::new(pixel[0], pixel[1], pixel[2]);
         let rgb = match recolour {
@@ -843,7 +851,7 @@ fn recoloured(
         };
         pixel[..3].copy_from_slice(&[rgb.r, rgb.g, rgb.b]);
     }
-    Some(texture_of(&picture))
+    Ok(texture_of(&picture))
 }
 
 /// `c` as macroquad's colour.
@@ -858,6 +866,8 @@ fn source_rect(r: ImageRect) -> Rect {
 
 #[cfg(test)]
 mod tests {
+    use shuyi_assets::lighting::Light;
+
     use super::*;
 
     #[test]
@@ -878,6 +888,79 @@ mod tests {
             paint_choice(Paint::Shaded(light)),
             (Some(Recolour::Shaded(light)), white)
         );
+    }
+
+    fn placed(x: i32, y: i32, w: u32, h: u32) -> Placement {
+        let mut placed = place(ScaleMode::Integer, (1, 1), (1, 1));
+        (placed.x, placed.y, placed.w, placed.h) = (x, y, w, h);
+        placed
+    }
+
+    #[test]
+    fn a_side_with_room_beside_the_console_gets_one_bar() {
+        let of = |placed, window| bars(placed, window).collect::<Vec<_>>();
+        assert_eq!(
+            of(placed(3, 0, 10, 6), (16, 6)),
+            [[0, 0, 3, 6], [13, 0, 3, 6]]
+        );
+        assert_eq!(
+            of(placed(0, 2, 10, 6), (10, 11)),
+            [[0, 0, 10, 2], [0, 8, 10, 3]]
+        );
+        assert_eq!(
+            of(placed(1, 1, 8, 6), (10, 8)),
+            [[0, 0, 1, 8], [9, 0, 1, 8], [1, 0, 8, 1], [1, 7, 8, 1]]
+        );
+        assert_eq!(of(placed(0, 0, 10, 6), (10, 6)), [[0; 4]; 0]);
+        // A window too small for the console crops it: no bar.
+        assert_eq!(of(placed(-3, -2, 16, 10), (10, 6)), [[0; 4]; 0]);
+    }
+
+    #[test]
+    fn a_bar_is_drawn_in_the_cameras_units() {
+        assert_eq!(in_units([0, 5, 10, 35], 1.25), [0.0, 4.0, 8.0, 28.0]);
+    }
+
+    /// Every console in every small window, past its edges too.
+    #[test]
+    fn the_bars_and_the_console_cover_every_pixel_once() {
+        let sides = || {
+            (0..=5_u32).flat_map(|side| {
+                (-3..=7_i32).flat_map(move |at| (0..=9_u32).map(move |len| (side, at, len)))
+            })
+        };
+        // The two axes meet only in the top and bottom bars: every case of
+        // one axis against a few of the other.
+        let few = [(0, 0, 0), (4, 1, 2), (5, -2, 9), (3, 4, 2)];
+        for one in sides() {
+            for other in few {
+                for ((width, x, w), (height, y, h)) in [(one, other), (other, one)] {
+                    let placed = placed(x, y, w, h);
+                    let all: Vec<_> = bars(placed, (width, height)).collect();
+                    for (px, py) in (0..width).flat_map(|px| (0..height).map(move |py| (px, py))) {
+                        let inside = |at: u32, from: i32, len: u32| {
+                            let at = i64::from(at) - i64::from(from);
+                            (0..i64::from(len)).contains(&at)
+                        };
+                        let console = inside(px, x, w) && inside(py, y, h);
+                        let covered = all
+                            .iter()
+                            .filter(|&&[bx, by, bw, bh]| {
+                                (bx..bx + bw).contains(&px) && (by..by + bh).contains(&py)
+                            })
+                            .count();
+                        assert_eq!(
+                            covered,
+                            usize::from(!console),
+                            "({px}, {py}) of {width}x{height}, {placed:?}"
+                        );
+                    }
+                    for [bx, by, bw, bh] in all {
+                        assert!(bw > 0 && bh > 0 && bx + bw <= width && by + bh <= height);
+                    }
+                }
+            }
+        }
     }
 
     /// A fixture of the picture formats' tests, by file name.

@@ -27,6 +27,7 @@ use crate::text::c_string;
 unsafe extern "C" {
     fn pd_log(text: *const c_char);
     fn pd_millis() -> c_uint;
+    fn pd_epoch(millis: *mut c_uint) -> c_uint;
     fn pd_elapsed() -> c_float;
     fn pd_buttons(current: *mut c_uint, pushed: *mut c_uint);
     fn pd_crank_change() -> c_float;
@@ -167,6 +168,12 @@ impl Sdk for Device {
 
     fn millis(&self) -> u32 {
         unsafe { pd_millis() }
+    }
+
+    fn epoch_millis(&self) -> Option<u64> {
+        let mut millis: c_uint = 0;
+        let seconds = unsafe { pd_epoch(&raw mut millis) };
+        Some(u64::from(seconds) * 1000 + u64::from(millis))
     }
 
     /// `getElapsedTime`, seconds as a float since the game started (nothing

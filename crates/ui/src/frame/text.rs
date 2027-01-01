@@ -3,7 +3,8 @@
 //! and a shadow. Integers only.
 //!
 //! The text becomes glyphs in one function, [`shape`]: the font's
-//! character map, then its kerning. Everything after it places glyphs
+//! character map, then its kerning. A run looks for a character its font
+//! lacks in the font's fallbacks ([`Face::fallbacks`]). Everything after it places glyphs
 //! only from their [`advance`](ShapedGlyph::advance),
 //! [`offset`](ShapedGlyph::offset) and [`cluster`](ShapedGlyph::cluster),
 //! never from the text's order, so a shaper or right-to-left text can
@@ -39,7 +40,7 @@
 
 use crate::prelude::*;
 
-use shuyi_assets::font::{FALLBACK_GLYPH, Face, FontId, GlyphRef, ProportionalFont};
+use shuyi_assets::font::{FALLBACK_GLYPH, Face, FontId, Glyph, GlyphRef, ProportionalFont};
 
 use crate::frame::color::Rgb;
 use crate::frame::glyph_buffer::{Layer, PxRect, Rect};
@@ -133,14 +134,18 @@ pub enum TextAlign {
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Hash)]
 #[non_exhaustive]
 pub struct ShapedGlyph {
-    /// The font's glyph.
+    /// The glyph, in the font of its [`face`](Self::face).
     pub glyph: GlyphRef,
+    /// The face it is from: 0 is the run's own, `n` the `n`th of its
+    /// [`fallbacks`](Face::fallbacks), counted from 1.
+    pub face: u16,
     /// The byte offset in the text of the characters it came from.
     pub cluster: u32,
     /// How far the pen moves after it, in pixels, the kerning with the
     /// next glyph added.
     pub advance: i32,
-    /// From the pen and the line's top to the glyph's rectangle, in pixels.
+    /// From the pen and the line's top to the glyph's rectangle, in pixels:
+    /// in a run of several faces, moved down to the line's one baseline.
     pub offset: (i32, i32),
 }
 
@@ -152,13 +157,13 @@ pub struct TextLayout {
     /// top-left. A glyph with no pixels (a space) isn't drawn.
     pub glyphs: Vec<(ShapedGlyph, PxRect)>,
     /// What the run covers, from its top-left: every line's box (its width
-    /// by the line height) and every glyph's rectangle, one pixel bigger
+    /// by the run's line height, [`layout`]) and every glyph's rectangle, one pixel bigger
     /// all round with an outline, and stretched by the shadow's offset.
     pub rect: PxRect,
     /// Whether lines were dropped past [`TextStyle::max_lines`].
     pub cut: bool,
-    /// The characters the font lacks, each once, in the text's order:
-    /// drawn as the font's [`FALLBACK_GLYPH`], or not at all if it lacks
+    /// The characters the font and its fallbacks lack, each once, in the
+    /// text's order: drawn as the font's [`FALLBACK_GLYPH`], or not at all if it lacks
     /// that too.
     pub missing: Vec<char>,
 }
@@ -167,43 +172,139 @@ pub struct TextLayout {
 /// character the font has as its glyph, the kerning between two glyphs
 /// added to the first's advance. A character the font lacks is its
 /// [`FALLBACK_GLYPH`], or nothing if it lacks that too; `\n` is no glyph.
-/// The one place text becomes glyphs.
+/// One font alone: a run looks in its face's fallbacks too ([`layout`]).
 pub fn shape(font: &ProportionalFont, text: &str) -> Vec<ShapedGlyph> {
-    shaped(font, text).0
+    shaped(font, |_| None, text).0
 }
 
-/// [`shape`], and the characters the font lacks, each once.
-fn shaped(font: &ProportionalFont, text: &str) -> (Vec<ShapedGlyph>, Vec<char>) {
+/// A character's glyph: the number of its face ([`ShapedGlyph::face`]), that
+/// face's font, and the glyph.
+type Found<'a> = (u16, &'a ProportionalFont, GlyphRef);
+
+/// `c`'s glyph in the first of `face`'s fallbacks that has it.
+fn fallback(face: &Face, c: char) -> Option<Found<'_>> {
+    (1..=u16::MAX)
+        .zip(face.fallbacks())
+        .find_map(|(n, f)| Some((n, &f.font, f.font.glyph(c)?)))
+}
+
+/// The face `shaped` is from in a run of `face`, and its glyph there.
+#[inline]
+pub(crate) fn drawn<'a>(face: &'a Face, shaped: &ShapedGlyph) -> Option<(&'a Face, &'a Glyph)> {
+    let of = nth(face, shaped.face)?;
+    Some((of, of.font.get(shaped.glyph)?))
+}
+
+/// The face numbered `n` ([`ShapedGlyph::face`]) of a run of `face`.
+#[inline]
+fn nth(face: &Face, n: u16) -> Option<&Face> {
+    match n.checked_sub(1) {
+        None => Some(face),
+        Some(n) => face.fallbacks().nth(usize::from(n)),
+    }
+}
+
+/// How far a line reaches above and below its baseline, in pixels of the
+/// font.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub(crate) struct LineBox {
+    /// From the line's top to its baseline.
+    pub(crate) above: i32,
+    /// From its baseline to the next line's top.
+    below: i32,
+}
+
+impl LineBox {
+    /// A line of `font` alone: its `line_height`.
+    fn of(font: &ProportionalFont) -> Self {
+        let above = i32::from(font.baseline);
+        Self {
+            above,
+            below: i32::from(font.line_height) - above,
+        }
+    }
+
+    /// The smallest that holds both, their baselines on one line.
+    pub(crate) fn join(self, other: Self) -> Self {
+        Self {
+            above: self.above.max(other.above),
+            below: self.below.max(other.below),
+        }
+    }
+
+    /// The line's height.
+    pub(crate) fn height(self) -> i32 {
+        self.above + self.below
+    }
+
+    /// A line of a run of `face` whose glyphs are `glyphs`: its own font's,
+    /// joined by each fallback's that a glyph is from.
+    fn around(face: &Face, glyphs: &[ShapedGlyph]) -> Self {
+        let mut line = Self::of(&face.font);
+        let mut last = 0;
+        for g in glyphs {
+            if g.face != last {
+                last = g.face;
+                if let Some(of) = nth(face, last) {
+                    line = line.join(Self::of(&of.font));
+                }
+            }
+        }
+        line
+    }
+}
+
+/// The line `text` takes in `face`, as [`layout`] spaces its lines.
+pub(crate) fn line_box(face: &Face, text: &str) -> LineBox {
+    if face.fallbacks().len() == 0 {
+        return LineBox::of(&face.font);
+    }
+    let (glyphs, _) = shaped(&face.font, |c| fallback(face, c), text);
+    LineBox::around(face, &glyphs)
+}
+
+/// [`shape`], a character `font` lacks looked for with `fallback`, and the
+/// characters neither has, each once.
+fn shaped<'a>(
+    font: &'a ProportionalFont,
+    fallback: impl Fn(char) -> Option<Found<'a>>,
+    text: &str,
+) -> (Vec<ShapedGlyph>, Vec<char>) {
     let mut glyphs: Vec<ShapedGlyph> = Vec::with_capacity(text.len());
     let mut missing = Vec::new();
-    let mut previous: Option<GlyphRef> = None;
+    let mut previous: Option<(u16, GlyphRef)> = None;
+    let own = |c| font.glyph(c).map(|glyph| (0, font, glyph));
     for (at, c) in text.char_indices() {
         if c == '\n' {
             previous = None;
             continue;
         }
-        let found = font.glyph(c).or_else(|| {
+        let found = own(c).or_else(|| fallback(c)).or_else(|| {
             if !missing.contains(&c) {
                 missing.push(c);
             }
-            font.glyph(FALLBACK_GLYPH)
+            own(FALLBACK_GLYPH)
         });
-        let Some(glyph) = found else {
+        let Some((face, of, glyph)) = found else {
             continue;
         };
-        let Some(drawn) = font.get(glyph) else {
+        let Some(drawn) = of.get(glyph) else {
             continue;
         };
-        if let (Some(before), Some(last)) = (previous, glyphs.last_mut()) {
-            last.advance += i32::from(font.kerning(before, glyph));
+        // No kerning between two faces.
+        if let (Some((before_face, before)), Some(last)) = (previous, glyphs.last_mut())
+            && before_face == face
+        {
+            last.advance += i32::from(of.kerning(before, glyph));
         }
         glyphs.push(ShapedGlyph {
             glyph,
+            face,
             cluster: u32::try_from(at).unwrap_or(u32::MAX),
             advance: i32::from(drawn.advance),
             offset: (i32::from(drawn.offset.0), i32::from(drawn.offset.1)),
         });
-        previous = Some(glyph);
+        previous = Some((face, glyph));
     }
     (glyphs, missing)
 }
@@ -219,19 +320,39 @@ struct Line {
 /// [`max_width`](TextStyle::max_width), at the last space that fits (a
 /// word wider than it cut between its letters), each line aligned, the
 /// lines past [`max_lines`](TextStyle::max_lines) dropped.
+///
+/// A character the font lacks is drawn from the first of the face's
+/// [`fallbacks`](Face::fallbacks) that has it, with no kerning beside a
+/// glyph of another face. The glyphs of every face sit on one baseline, and
+/// the run's lines are as far apart as its own font and the fallbacks it
+/// draws from need: the font's `line_height` for a run that uses none.
 pub fn layout(face: &Face, text: &str, style: &TextStyle) -> TextLayout {
-    let font = &face.font;
-    let (glyphs, missing) = shaped(font, text);
+    layout_scaled(face, text, style, 1)
+}
+
+/// [`layout`] with each pixel of the font `scale` console pixels wide and
+/// high (0 counts as 1), as a frame at a bigger text size draws the run
+/// ([`GlyphBuffer::glyph_scale`](crate::frame::GlyphBuffer::glyph_scale)):
+/// its glyphs, advances, line height, outline and shadow grow. Its
+/// [`max_width`](TextStyle::max_width) doesn't: a bigger run wraps sooner.
+pub fn layout_scaled(face: &Face, text: &str, style: &TextStyle, scale: u8) -> TextLayout {
+    let scale = i32::from(scale.max(1));
+    let (mut glyphs, missing) = shaped(&face.font, |c| fallback(face, c), text);
+    let line_box = LineBox::around(face, &glyphs);
+    for g in &mut glyphs {
+        let above = nth(face, g.face).map_or(0, |of| i32::from(of.font.baseline));
+        let down = g.offset.1 + line_box.above - above;
+        g.advance = g.advance.saturating_mul(scale);
+        g.offset = (g.offset.0 * scale, down * scale);
+    }
     let is_space = |g: &ShapedGlyph| {
         text.get(byte(g.cluster)..)
             .is_some_and(|t| t.starts_with(' '))
     };
     // A glyph's own advance: the kerning with the next glyph left out, as
     // at the end of a line.
-    let own = |g: &ShapedGlyph| {
-        font.get(g.glyph)
-            .map_or(g.advance, |d| i32::from(d.advance))
-    };
+    let own =
+        |g: &ShapedGlyph| drawn(face, g).map_or(g.advance, |(_, d)| i32::from(d.advance) * scale);
     let max_width = style.max_width.map(i32::from);
     let mut lines: Vec<Line> = Vec::new();
     // A paragraph's glyphs: those whose cluster lies between two `\n`.
@@ -258,8 +379,8 @@ pub fn layout(face: &Face, text: &str, style: &TextStyle) -> TextLayout {
     }
     let widest = lines.iter().map(|l| l.width).max().unwrap_or(0);
     let room = max_width.unwrap_or(widest);
-    let line_height = i32::from(font.line_height);
-    let mut placed = Vec::new();
+    let line_height = line_box.height() * scale;
+    let mut placed = Vec::with_capacity(glyphs.len());
     let mut bounds: Option<PxRect> = None;
     for (row, line) in (0_i32..).zip(&lines) {
         let left = match style.align {
@@ -271,12 +392,12 @@ pub fn layout(face: &Face, text: &str, style: &TextStyle) -> TextLayout {
         bounds = Some(union(bounds, Rect::new(left, top, line.width, line_height)));
         let mut pen = left;
         for shaped in &glyphs[line.glyphs.clone()] {
-            if let Some(glyph) = font.get(shaped.glyph) {
+            if let Some((_, glyph)) = drawn(face, shaped) {
                 let rect = Rect::new(
                     pen.saturating_add(shaped.offset.0),
                     top.saturating_add(shaped.offset.1),
-                    px(glyph.rect.w),
-                    px(glyph.rect.h),
+                    px(glyph.rect.w).saturating_mul(scale),
+                    px(glyph.rect.h).saturating_mul(scale),
                 );
                 if !rect.is_empty() {
                     bounds = Some(union(bounds, rect));
@@ -289,14 +410,14 @@ pub fn layout(face: &Face, text: &str, style: &TextStyle) -> TextLayout {
     let mut rect = bounds.unwrap_or(Rect::new(0, 0, 0, 0));
     if style.outline.is_some() {
         rect = Rect::new(
-            rect.x.saturating_sub(1),
-            rect.y.saturating_sub(1),
-            rect.w.saturating_add(2),
-            rect.h.saturating_add(2),
+            rect.x.saturating_sub(scale),
+            rect.y.saturating_sub(scale),
+            rect.w.saturating_add(2 * scale),
+            rect.h.saturating_add(2 * scale),
         );
     }
     if let Some(shadow) = style.shadow {
-        let by = (i32::from(shadow.dx), i32::from(shadow.dy));
+        let by = (i32::from(shadow.dx) * scale, i32::from(shadow.dy) * scale);
         rect = union(Some(rect), moved(rect, by));
     }
     TextLayout {
@@ -311,6 +432,11 @@ pub fn layout(face: &Face, text: &str, style: &TextStyle) -> TextLayout {
 /// top-left: [`layout`]'s [`rect`](TextLayout::rect).
 pub fn measure(face: &Face, text: &str, style: &TextStyle) -> PxRect {
     layout(face, text, style).rect
+}
+
+/// [`measure`] at a glyph scale ([`layout_scaled`]).
+pub fn measure_scaled(face: &Face, text: &str, style: &TextStyle, scale: u8) -> PxRect {
+    layout_scaled(face, text, style, scale).rect
 }
 
 /// The byte ranges of `text` between its `\n`s.

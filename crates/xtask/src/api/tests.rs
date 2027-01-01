@@ -25,6 +25,7 @@ fn fixture(name: &str) -> Ran {
         _ => unreachable!("no fixture {name}"),
     };
     Ran {
+        code: None,
         ok: name == "pass",
         stdout: stdout.to_string(),
         stderr: stderr.to_string(),
@@ -33,6 +34,7 @@ fn fixture(name: &str) -> Ran {
 
 fn ok(stdout: &str) -> Ran {
     Ran {
+        code: None,
         ok: true,
         stdout: stdout.to_string(),
         stderr: String::new(),
@@ -41,6 +43,7 @@ fn ok(stdout: &str) -> Ran {
 
 fn failed(stderr: &str) -> Ran {
     Ran {
+        code: None,
         ok: false,
         stdout: String::new(),
         stderr: stderr.to_string(),
@@ -476,6 +479,7 @@ fn the_summary_line_says_which_version_is_asked() {
         ),
     ] {
         let ran = Ran {
+            code: None,
             ok: false,
             stdout: stdout.to_string(),
             stderr: stderr.to_string(),
@@ -1172,6 +1176,7 @@ fn a_failed_toolchain_list_is_a_missing_nightly() {
     let fake = Fake::new(&root).with_tools().answer(
         "head: rustup toolchain list",
         Ok(Ran {
+            code: None,
             ok: false,
             stdout: format!("{NIGHTLY}\n"),
             stderr: String::new(),
@@ -1918,6 +1923,7 @@ fn a_feature_new_in_the_head_is_listed_there_and_its_items_are_added() {
 /// What `cargo semver-checks` prints on the removed function `item`.
 fn removed(item: &str) -> Ran {
     Ran {
+        code: None,
         ok: false,
         stdout: format!(
             "\n--- failure function_missing: pub fn removed or renamed ---\n\n\
@@ -1987,6 +1993,7 @@ const CONFIGURATIONS: &[(&str, &[&str])] = &[
             "parts",
             "json",
             "csv",
+            "workbook",
             "fuzz",
         ],
     ),

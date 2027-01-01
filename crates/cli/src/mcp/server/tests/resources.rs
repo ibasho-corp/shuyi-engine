@@ -43,7 +43,12 @@ fn both_protocols_declare_the_resources_and_2026_07_28_the_skills() {
     );
     assert!(capabilities["extensions"][EXTENSION].is_object(), "{found}");
     let instructions = found["result"]["instructions"].as_str().unwrap();
-    for uri in ["shuyi://learn/", "skill://", "shuyi://schema/"] {
+    for uri in [
+        "shuyi://learn/",
+        "shuyi://guides/",
+        "skill://",
+        "shuyi://schema/",
+    ] {
         assert!(instructions.contains(uri), "{uri}");
     }
     // The skills' methods are the extension's, on 2026-07-28 alone; and

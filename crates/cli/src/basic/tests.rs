@@ -7,11 +7,16 @@ use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
 use shuyi_ui::{Ctx, FrameInput, Screen, Transition};
 
 use shuyi_core::tick::{TickRecord, TickSim};
+use shuyi_core::{HashError, StateHash};
 
 use super::*;
 use crate::frame_png::Step;
 
+mod formats;
+mod importers;
 mod refused;
+mod screens;
+mod tables;
 
 include!("../../../ui/src/basic/template_files.rs");
 
@@ -54,7 +59,7 @@ type Data = BasicData<UiAction>;
 /// A screen that prints its text's subtitle and quits on Cancel.
 struct Hello;
 
-impl Screen<Data> for Hello {
+impl<T: std::fmt::Debug + 'static> Screen<BasicData<UiAction, T>> for Hello {
     fn name(&self) -> &'static str {
         "hello"
     }
@@ -63,7 +68,11 @@ impl Screen<Data> for Hello {
         Some(vec![UiAction::Cancel])
     }
 
-    fn update(&mut self, _: &mut Ctx<Data>, input: &FrameInput<UiAction>) -> Transition<Data> {
+    fn update(
+        &mut self,
+        _: &mut Ctx<BasicData<UiAction, T>>,
+        input: &FrameInput<UiAction>,
+    ) -> Transition<BasicData<UiAction, T>> {
         if input.actions.contains(&UiAction::Cancel) {
             Transition::Quit
         } else {
@@ -71,7 +80,7 @@ impl Screen<Data> for Hello {
         }
     }
 
-    fn draw(&self, ctx: &Ctx<Data>, buf: &mut GlyphBuffer) {
+    fn draw(&self, ctx: &Ctx<BasicData<UiAction, T>>, buf: &mut GlyphBuffer) {
         let text = ctx.palette.engine(shuyi_ui::frame::EngineColor::Text);
         let bg = ctx.palette.engine(shuyi_ui::frame::EngineColor::Background);
         buf.print(0, 0, ctx.text("title.subtitle"), text, bg);
@@ -140,6 +149,41 @@ fn check_fails_on_a_colour_written_twice() {
     assert_eq!(
         error.message,
         "the key \"wall\" is written twice, here and on line 3: keep one"
+    );
+}
+
+/// The blank template's files, with a theme and a font that don't read.
+static BROKEN_FOLDERS: &[(&str, &[u8])] = &[
+    ("en.ron", EN),
+    ("font/atlas.png", ATLAS_PNG),
+    ("font/atlas.ron", ATLAS_RON),
+    (
+        "fonts/title.fnt",
+        b"info face=x\ncommon lineHeight=9 base=7 scaleW=8\n\
+          page id=0 file=title.png\nchars count=1\n\
+          char id=65 x=left y=0 width=1 height=1 xoffset=0 yoffset=0 xadvance=1\n",
+    ),
+    ("fonts/title.png", ATLAS_PNG),
+    ("keymap.ron", KEYMAP),
+    ("palette.ron", PALETTE),
+    ("themes/night.ron", b"{\n    \"text\": 7,\n}"),
+];
+
+#[test]
+fn check_fails_on_a_broken_theme_and_a_broken_font_with_their_lines() {
+    use crate::contract::check::{CheckInput, check};
+    let answer = check(&tools(BROKEN_FOLDERS), &CheckInput::default());
+    assert!(!answer.ok);
+    let errors = &answer.result.unwrap().errors;
+    let places: Vec<(&str, Option<u32>)> =
+        errors.iter().map(|e| (e.file.as_str(), e.line)).collect();
+    assert_eq!(
+        places,
+        [
+            ("files/themes/night.ron", Some(2)),
+            ("files/fonts/title.fnt", Some(5)),
+        ],
+        "{errors:?}"
     );
 }
 
@@ -238,6 +282,34 @@ fn the_controls_are_the_keymap_and_the_first_screen() {
     assert!(tools(BROKEN).controls().is_some_and(|c| c.is_err()));
 }
 
+/// The scale said with `BasicGame::scale`, `integer` until said, is what
+/// the check compares each target's with.
+#[test]
+fn the_scale_is_what_the_game_says() {
+    use crate::contract::check::{CheckInput, targets};
+    use shuyi_ui::frame::console::ScaleMode;
+    let passes = |game: BasicGame<UiAction>, scale: &str| {
+        let ron = format!(
+            r#"(targets: {{"desktop": (frame: (384, 384), scale: {scale}, text_px: 16)}})"#
+        );
+        let config = crate::project::Config::parse(&ron).unwrap_or_else(|e| panic!("{e:?}"));
+        let input = CheckInput {
+            target: Some("desktop".to_owned()),
+            ..CheckInput::default()
+        };
+        let tools = BasicTools::new(game);
+        targets(&config, std::path::Path::new("."), &input, Some(&tools)).ok
+    };
+    let game = || {
+        let app = shuyi_platform::AppInfo::new("Demo", "com.example.demo", "0.1.0");
+        BasicGame::<UiAction>::new(app, Layer::table("files", GOOD), |_| Box::new(Hello))
+    };
+    assert!(passes(game(), "integer"));
+    assert!(!passes(game(), "fit"));
+    assert!(passes(game().scale(ScaleMode::Fit), "fit"));
+    assert!(!passes(game().scale(ScaleMode::Fit), "integer"));
+}
+
 /// ADR-0246: the tools tell the check what the game says of controllers.
 /// A game that takes none passes a target with a keyboard and is refused
 /// one without, though its keymap has buttons.
@@ -267,6 +339,10 @@ fn the_controls_say_whether_the_game_takes_a_controller() {
     );
     // The same game taking one: the Deck needs a table of buttons.
     assert_eq!(fit(game, "steam-deck"), [FitRule::NoLayout]);
+    // A game that takes no pointer says so to the check too.
+    assert_eq!(fit(game, "android"), [FitRule::NoLayout]);
+    assert_eq!(fit(game.no_pointer(), "android"), [FitRule::TouchOnly]);
+    assert_eq!(fit(game.no_pointer(), "desktop"), []);
 }
 
 #[test]
@@ -320,7 +396,7 @@ fn its_pack_holds_its_private_files_and_reads_back_as_them() {
     let english = pack.bytes("en.ron").unwrap_or_default();
     let has = |words: &[u8]| english.windows(words.len()).any(|w| w == words);
     assert!(has(b"Private"), "{english:?}");
-    assert!(!has(b"{{name}}"), "{english:?}");
+    assert!(!has(b"Demo"), "{english:?}");
     assert_eq!(pack.file("text/only.txt").as_deref(), Some("only private"));
     assert!(pack.has("palette.ron"), "the public files are there too");
     assert_eq!(
@@ -426,8 +502,8 @@ impl TickSim for Sum {
         vec![Said::Counted(self.0)]
     }
 
-    fn hash(&self) -> u64 {
-        self.0
+    fn hash(&self) -> Result<StateHash, HashError> {
+        Ok(StateHash(self.0))
     }
 }
 
@@ -527,6 +603,44 @@ fn the_events_are_the_stages_in_order_each_as_its_debug_text() {
     h.wait(0.05);
     assert!(worded.events_of(&h)[0].ends_with(" counted"));
     assert_eq!(BasicTools::new(staged(GOOD)).events_of(&h), [""; 0]);
+}
+
+/// A tick game whose state refuses to serialize.
+#[derive(Debug)]
+struct Sealed;
+
+impl serde::Serialize for Sealed {
+    fn serialize<S: serde::Serializer>(&self, _: S) -> Result<S::Ok, S::Error> {
+        Err(serde::ser::Error::custom("sealed"))
+    }
+}
+
+impl TickSim for Sealed {
+    type Event = Said;
+
+    fn step(&mut self, _: &shuyi_core::tick::TickInput) -> Vec<Said> {
+        Vec::new()
+    }
+
+    fn hash(&self) -> Result<StateHash, HashError> {
+        shuyi_core::state_hash(self)
+    }
+}
+
+#[test]
+fn replay_fails_with_the_message_of_a_state_that_cant_be_hashed() {
+    use crate::contract::replay::{ReplayInput, replay};
+    let dir = std::env::temp_dir().join(format!("shuyi-sealed-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let tools = BasicTools::new(staged(GOOD)).with_replay(|_, _| Ok(Sealed), |_| None::<Said>);
+    let record = TickRecord::new(staged(GOOD).made(), 1);
+    std::fs::write(dir.join("r.ron"), ron::to_string(&record).unwrap()).unwrap();
+    let answer = replay(&tools, &dir, &ReplayInput::new("r.ron"));
+    assert!(!answer.ok);
+    assert_eq!(
+        answer.error.as_deref(),
+        Some("step 0: the state could not be hashed: sealed")
+    );
 }
 
 #[test]

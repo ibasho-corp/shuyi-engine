@@ -8,6 +8,8 @@
 use core::fmt::Debug;
 use core::hash::Hash;
 
+use shuyi_core::Dir;
+
 use super::{Chord, Key};
 
 /// What the generic widgets (a menu), the Key bindings screen and the debug
@@ -38,6 +40,14 @@ pub enum UiAction {
     /// While the game is paused, run one update of it: the debug view's
     /// step (ADR-0153). Only with debug tools on.
     DebugStep,
+    /// Save what is focused as a file the player keeps (the profiles
+    /// screen's export, ADR-0277).
+    Export,
+    /// Bring a file the player keeps back in (the profiles screen's
+    /// import, ADR-0277).
+    Import,
+    /// Open the folder the saves are in (the profiles screen's, ADR-0277).
+    OpenFolder,
 }
 
 impl UiAction {
@@ -50,6 +60,28 @@ impl UiAction {
     /// [`DebugStep`]: Self::DebugStep
     pub fn is_debug(self) -> bool {
         matches!(self, Self::Debug | Self::DebugPause | Self::DebugStep)
+    }
+
+    /// The direction it moves: of [`Up`](Self::Up), [`Down`](Self::Down),
+    /// [`Left`](Self::Left) and [`Right`](Self::Right), else `None`.
+    pub fn dir(self) -> Option<Dir> {
+        match self {
+            Self::Up => Some(Dir::Up),
+            Self::Down => Some(Dir::Down),
+            Self::Left => Some(Dir::Left),
+            Self::Right => Some(Dir::Right),
+            _ => None,
+        }
+    }
+
+    /// The action that moves `dir`: [`dir`](Self::dir)'s inverse.
+    pub const fn of_dir(dir: Dir) -> Self {
+        match dir {
+            Dir::Up => Self::Up,
+            Dir::Down => Self::Down,
+            Dir::Left => Self::Left,
+            Dir::Right => Self::Right,
+        }
     }
 }
 
@@ -213,6 +245,9 @@ impl ActionSet for UiAction {
             Self::Debug => "Debug",
             Self::DebugPause => "DebugPause",
             Self::DebugStep => "DebugStep",
+            Self::Export => "Export",
+            Self::Import => "Import",
+            Self::OpenFolder => "OpenFolder",
         }
     }
 
@@ -223,11 +258,11 @@ impl ActionSet for UiAction {
 
     /// The six must keep a key: the game can't be played without one.
     fn is_required(self) -> bool {
-        !self.is_debug()
+        Self::ALL.contains(&self)
     }
 
     fn is_rebindable(self) -> bool {
-        !self.is_debug()
+        Self::ALL.contains(&self)
     }
 
     fn group(self) {}
@@ -272,6 +307,24 @@ mod tests {
     }
 
     #[test]
+    fn only_the_four_directions_have_one() {
+        assert_eq!(UiAction::Up.dir(), Some(Dir::Up));
+        assert_eq!(UiAction::Down.dir(), Some(Dir::Down));
+        assert_eq!(UiAction::Left.dir(), Some(Dir::Left));
+        assert_eq!(UiAction::Right.dir(), Some(Dir::Right));
+        for action in [UiAction::Confirm, UiAction::Cancel, UiAction::Debug] {
+            assert_eq!(action.dir(), None, "{action:?}");
+        }
+    }
+
+    #[test]
+    fn of_dir_is_the_inverse() {
+        for dir in [Dir::Up, Dir::Down, Dir::Left, Dir::Right] {
+            assert_eq!(UiAction::of_dir(dir).dir(), Some(dir));
+        }
+    }
+
+    #[test]
     fn the_six_moves_are_the_set_and_debug_is_not() {
         assert_eq!(
             UiAction::ALL,
@@ -309,6 +362,19 @@ mod tests {
         assert_eq!(UiAction::for_ui(UiAction::Debug), None);
         assert!(!UiAction::Debug.is_required() && !UiAction::Debug.is_rebindable());
         assert!(!UiAction::Debug.is_repeatable());
+        // The three of the profiles screen (ADR-0277) are a game's to map:
+        // none is in the six, so no keymap file must name one.
+        for (action, name) in [
+            (UiAction::Export, "Export"),
+            (UiAction::Import, "Import"),
+            (UiAction::OpenFolder, "OpenFolder"),
+        ] {
+            assert_eq!(action.name(), name);
+            assert_eq!(UiAction::from_name(name), None, "not in ALL");
+            assert_eq!(action.ui(), Some(action));
+            assert!(!action.is_debug() && !action.is_required() && !action.is_rebindable());
+            assert!(!action.is_repeatable());
+        }
         for (action, name) in [
             (UiAction::DebugPause, "DebugPause"),
             (UiAction::DebugStep, "DebugStep"),

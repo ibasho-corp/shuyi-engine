@@ -2,7 +2,10 @@
 //! PR that changes the contract's schemas (`crates/cli/schemas/`) in a way
 //! that breaks a client raises `contract::VERSION`
 //! (`crates/cli/src/contract.rs`) by exactly one over the base's, and a PR
-//! whose schemas break nothing leaves it as it is. Two PRs that each
+//! whose schemas break nothing leaves it as it is. A raise adds one line to
+//! `versions.json`, and any other change adds none (ADR-0320), so two PRs
+//! that break nothing share no line, and two that each raise it meet there.
+//! Two PRs that each
 //! raised it from 37 to 38 both passed on their own; on the merge ref, the
 //! second's is the base's again, and its breaks then ask for 39.
 //! `cargo xtask api` runs it against its base, and records the breaks as
@@ -26,7 +29,8 @@ pub const FILE: &str = "crates/cli/src/contract.rs";
 /// The folder of the contract's schemas.
 pub const SCHEMAS: &str = "crates/cli/schemas";
 
-/// The file of `SCHEMAS` that is no schema.
+/// The file of `SCHEMAS` that is no schema: a line for each raise of the
+/// version.
 const VERSIONS: &str = "versions.json";
 
 /// What the check found: the breaks from the base's schemas to the
@@ -60,7 +64,23 @@ pub fn check(root: &Path, base: &str, runner: &dyn Runner) -> Checked {
         _ => Vec::new(),
     };
     let error = match (base_version, head) {
-        (Some(base), Some(head)) => compare(base, head, &breaks).err(),
+        (Some(from), Some(to)) => compare(from, to, &breaks)
+            .and_then(|()| {
+                let path = format!("{SCHEMAS}/{VERSIONS}");
+                let Some(old) = show(root, base, &path, runner) else {
+                    return Ok(());
+                };
+                let new = fs::read_to_string(root.join(&path)).map_err(|e| {
+                    format!("{path}: {e}; take {base}'s file (`git checkout {base} -- {path}`)")
+                })?;
+                let raised = (to != from).then_some(to);
+                compare_lines(
+                    &lines_in(&old).map_err(|e| format!("{base}'s {path}: {e}"))?,
+                    &lines_in(&new).map_err(|e| format!("{path}: {e}"))?,
+                    raised,
+                )
+            })
+            .err(),
         _ => None,
     };
     Checked { breaks, error }
@@ -121,6 +141,57 @@ fn is_json(name: &str) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case("json"))
 }
 
+/// The lines of a `versions.json`'s `text`: each a version and its
+/// fingerprint.
+fn lines_in(text: &str) -> Result<Vec<(u64, String)>, String> {
+    let lines: Vec<Value> = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    lines
+        .iter()
+        .map(|line| {
+            let version = line.get("version").and_then(Value::as_u64);
+            let fingerprint = line.get("fingerprint").and_then(Value::as_str);
+            version
+                .zip(fingerprint.map(str::to_owned))
+                .ok_or_else(|| format!("no version and fingerprint in {line}"))
+        })
+        .collect()
+}
+
+/// The rule of `versions.json` (ADR-0320): the base's lines stay as they
+/// are, a version `raised` adds one after them, and with none raised nothing
+/// is added.
+fn compare_lines(
+    base: &[(u64, String)],
+    head: &[(u64, String)],
+    raised: Option<u32>,
+) -> Result<(), String> {
+    let file = format!("{SCHEMAS}/{VERSIONS}");
+    let Some(added) = head.strip_prefix(base) else {
+        return Err(format!(
+            "{file}: the base's lines are not all there, first and unchanged (ADR-0320): merge \
+             `main`, take its file, and add a line after them only if this PR raises `VERSION`"
+        ));
+    };
+    match (raised, added) {
+        (None, []) => Ok(()),
+        (None, _) => Err(format!(
+            "{file}: {} line(s) added, and `VERSION` isn't raised. Only a raise adds a line \
+             (ADR-0320): take `main`'s file (`git checkout origin/main -- {file}`)",
+            added.len()
+        )),
+        (Some(version), [(line, fingerprint)])
+            if *line == u64::from(version) && base.iter().all(|(_, old)| old != fingerprint) =>
+        {
+            Ok(())
+        }
+        (Some(version), _) => Err(format!(
+            "{file}: `VERSION` is raised to {version}, which adds exactly one line, of version \
+             {version} and a fingerprint no other line has (ADR-0320): `cargo shuyi schema --out \
+             {SCHEMAS}` prints it"
+        )),
+    }
+}
+
 /// The number of `pub const VERSION: u32 = N;` in `text`.
 pub fn version_in(text: &str) -> Option<u32> {
     text.lines().find_map(|line| {
@@ -141,16 +212,16 @@ pub fn compare(base: u32, head: u32, breaks: &[String]) -> Result<(), String> {
         return Err(format!(
             "{FILE}: `VERSION` goes from {base} to {head}; a break raises it by one, to {next}, \
              and any other change leaves it at {base}. Another PR may have raised it first: \
-             set it to {next} if this PR's schemas break a client, else to {base}; move this \
-             PR's `schemas/versions.json` line to that version, and fix the PR body and \
+             set it to {next} if this PR's schemas break a client, with its line in \
+             `schemas/versions.json`, else to {base} with no line, and fix the PR body and \
              completion notes that name {head}"
         ));
     }
     if breaks.is_empty() && head == next {
         return Err(format!(
             "{FILE}: `VERSION` goes from {base} to {head}, and nothing in the schemas breaks a \
-             client (ADR-0150): leave it at {base}, and give this PR's `schemas/versions.json` \
-             line version {base}"
+             client (ADR-0150): leave it at {base}, and add no line to \
+             `schemas/versions.json`"
         ));
     }
     if !breaks.is_empty() && head == base {
@@ -160,7 +231,7 @@ pub fn compare(base: u32, head: u32, breaks: &[String]) -> Result<(), String> {
         });
         return Err(format!(
             "the contract's schemas break a client, and `VERSION` is still {base} (ADR-0150): \
-             raise it to {next}, give this PR's `schemas/versions.json` line version {next}, \
+             raise it to {next}, add a line of version {next} to `schemas/versions.json`, \
              and write a `Breaking: shuyi-cli: contract: …` line in the ticket's completion \
              notes. Better, make the change so that it breaks nothing. The breaks:{listed}"
         ));
@@ -170,8 +241,11 @@ pub fn compare(base: u32, head: u32, breaks: &[String]) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::*;
-    use crate::api::Ran;
+    use crate::api::{Ran, System};
+    use crate::ci_reuse::{git, scratch};
 
     fn a_break() -> Vec<String> {
         vec!["run.output.json: frames: the field is gone".to_owned()]
@@ -227,8 +301,10 @@ mod tests {
         assert!(version_in(&text).is_some());
     }
 
-    /// Answers `git show` of the version's file with `version`, and of a
-    /// schema with the head's own, but `scene.output.json` with `scene`;
+    /// Answers `git show` of the version's file with `version`, of
+    /// `versions.json` with the head's, less its last line when `version` is
+    /// one lower, and of a schema with the head's own, but
+    /// `scene.output.json` with `scene`;
     /// `git ls-tree` with the head's schemas' names.
     struct Base {
         version: Option<String>,
@@ -240,6 +316,7 @@ mod tests {
             let dir = repo_root().join(SCHEMAS);
             let answer = |text: Option<String>| Ran {
                 ok: text.is_some(),
+                code: None,
                 stdout: text.unwrap_or_default(),
                 stderr: String::new(),
             };
@@ -254,12 +331,20 @@ mod tests {
                 return Ok(answer(self.version.clone()));
             }
             let name = path.rsplit('/').next().unwrap_or_default();
+            let text = fs::read_to_string(dir.join(name)).ok();
+            if name == VERSIONS
+                && self.version.as_deref().and_then(version_in) == Some(head_version() - 1)
+            {
+                let mut lines: Vec<Value> = serde_json::from_str(&text.unwrap()).unwrap();
+                lines.pop();
+                return Ok(answer(Some(Value::from(lines).to_string())));
+            }
             if name == "scene.output.json"
                 && let Some(scene) = &self.scene
             {
                 return Ok(answer(Some(scene.to_string())));
             }
-            Ok(answer(fs::read_to_string(dir.join(name)).ok()))
+            Ok(answer(text))
         }
     }
 
@@ -355,5 +440,181 @@ mod tests {
             error.contains(&format!("leave it at {}", head - 1)),
             "{error}"
         );
+    }
+
+    /// No file clashes.
+    const NONE: [&str; 0] = [];
+
+    /// A scratch repository with a contract of two operations at version
+    /// 62, on `main`.
+    struct Contract {
+        dir: PathBuf,
+    }
+
+    impl Drop for Contract {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.dir);
+        }
+    }
+
+    impl Contract {
+        fn new() -> Self {
+            let contract = Self { dir: scratch() };
+            git(&contract.dir, &["init", "-q", "-b", "main"]);
+            git(&contract.dir, &["config", "core.autocrlf", "false"]);
+            fs::create_dir_all(contract.dir.join(SCHEMAS)).unwrap();
+            fs::create_dir_all(contract.dir.join("crates/cli/src")).unwrap();
+            contract.version(62);
+            contract.lines(&[(61, "aa"), (62, "bb"), (62, "cc")]);
+            contract.answers("run", &["frames", "ok"]);
+            contract.answers("check", &["errors", "ok"]);
+            contract.commit();
+            contract
+        }
+
+        fn version(&self, version: u32) {
+            fs::write(self.dir.join(FILE), self::version(version)).unwrap();
+        }
+
+        /// Writes `versions.json` as the checked-in one is laid out.
+        fn lines(&self, lines: &[(u32, &str)]) {
+            let lines: Vec<Value> = lines
+                .iter()
+                .map(|(v, f)| serde_json::json!({ "version": v, "fingerprint": f }))
+                .collect();
+            let text = serde_json::to_string_pretty(&lines).unwrap() + "\n";
+            fs::write(self.dir.join(SCHEMAS).join(VERSIONS), text).unwrap();
+        }
+
+        /// The schema of `op`'s answer, with these fields.
+        fn answers(&self, op: &str, fields: &[&str]) {
+            let fields: serde_json::Map<String, Value> = fields
+                .iter()
+                .map(|f| ((*f).to_owned(), serde_json::json!({ "type": "integer" })))
+                .collect();
+            let schema = serde_json::json!({ "type": "object", "properties": fields });
+            let text = serde_json::to_string_pretty(&schema).unwrap() + "\n";
+            let name = format!("{op}.output.json");
+            fs::write(self.dir.join(SCHEMAS).join(name), text).unwrap();
+        }
+
+        fn commit(&self) {
+            git(&self.dir, &["add", "-A"]);
+            git(&self.dir, &["commit", "-q", "-m", "step"]);
+        }
+
+        fn branch(&self, name: &str) {
+            git(&self.dir, &["switch", "-q", "-c", name, "main"]);
+        }
+
+        /// The error of the working tree against `base`, if any.
+        fn error(&self, base: &str) -> Option<String> {
+            check(&self.dir, base, &System).error
+        }
+
+        /// Merges `branch` into `main`: the files that clash.
+        fn merge(&self, branch: &str) -> Vec<String> {
+            git(&self.dir, &["switch", "-q", "main"]);
+            let args = [
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "commit.gpgsign=false",
+                "merge",
+                "-q",
+                "--no-ff",
+                "-m",
+                "merge",
+                branch,
+            ];
+            System.run(&self.dir, "git", &args).unwrap();
+            git(&self.dir, &["diff", "--name-only", "--diff-filter=U"])
+                .lines()
+                .map(str::to_owned)
+                .collect()
+        }
+    }
+
+    #[test]
+    fn two_changes_that_break_nothing_merge_with_no_shared_line() {
+        let contract = Contract::new();
+        contract.branch("one");
+        contract.answers("run", &["frames", "more", "ok"]);
+        contract.commit();
+        assert_eq!(contract.error("main"), None);
+        contract.branch("two");
+        contract.answers("check", &["also", "errors", "ok"]);
+        contract.commit();
+        assert_eq!(contract.error("main"), None);
+
+        assert_eq!(contract.merge("one"), NONE);
+        // The second merges as it is, and passes against the new `main`.
+        assert_eq!(contract.merge("two"), NONE);
+        assert_eq!(contract.error("HEAD^1"), None);
+        let schemas = schemas_in(&contract.dir.join(SCHEMAS)).unwrap();
+        assert!(schemas["run.output.json"]["properties"]["more"].is_object());
+        assert!(schemas["check.output.json"]["properties"]["also"].is_object());
+    }
+
+    #[test]
+    fn two_raises_clash_in_their_lines() {
+        let contract = Contract::new();
+        let old = [(61, "aa"), (62, "bb"), (62, "cc")];
+        for (branch, op, fingerprint) in [("one", "run", "dd"), ("two", "check", "ee")] {
+            contract.branch(branch);
+            contract.answers(op, &["ok"]);
+            let error = contract.error("main").expect("a break with no raise");
+            assert!(error.contains("raise it to 63"), "{error}");
+            contract.version(63);
+            let error = contract.error("main").expect("a raise with no line");
+            assert!(error.contains("adds exactly one line"), "{error}");
+            contract.lines(&[&old[..], &[(63, fingerprint)]].concat());
+            assert_eq!(contract.error("main"), None);
+            contract.commit();
+        }
+        assert_eq!(contract.merge("one"), NONE);
+        assert_eq!(contract.merge("two"), [format!("{SCHEMAS}/{VERSIONS}")]);
+    }
+
+    #[test]
+    fn a_changed_line_a_lost_file_and_a_broken_one_fail() {
+        let contract = Contract::new();
+        let path = contract.dir.join(SCHEMAS).join(VERSIONS);
+        fs::write(&path, "[{\"version\": 62}]").unwrap();
+        let error = contract.error("main").unwrap();
+        assert!(error.contains("no version and fingerprint"), "{error}");
+        fs::remove_file(&path).unwrap();
+        let error = contract.error("main").unwrap();
+        assert!(error.contains("take main's file"), "{error}");
+    }
+
+    #[test]
+    fn only_a_raise_adds_a_line_and_the_old_ones_stay() {
+        let line = |version: u64, fingerprint: &str| (version, fingerprint.to_owned());
+        let base = [line(61, "aa"), line(62, "bb")];
+        let with = |added: &[(u64, String)]| [&base[..], added].concat();
+        assert_eq!(compare_lines(&base, &base, None), Ok(()));
+        assert_eq!(
+            compare_lines(&base, &with(&[line(63, "cc")]), Some(63)),
+            Ok(())
+        );
+
+        let error = compare_lines(&base, &with(&[line(62, "cc")]), None).unwrap_err();
+        assert!(error.contains("1 line(s) added"), "{error}");
+        for lost in [&base[..1], &base[1..], &[line(61, "aa"), line(62, "cc")]] {
+            let error = compare_lines(&base, lost, None).unwrap_err();
+            assert!(error.contains("not all there"), "{error}");
+        }
+        for added in [
+            &[][..],
+            &[line(62, "cc")],
+            &[line(63, "bb")],
+            &[line(63, "cc"), line(63, "dd")],
+        ] {
+            let error = compare_lines(&base, &with(added), Some(63)).unwrap_err();
+            assert!(error.contains("adds exactly one line"), "{error}");
+        }
     }
 }

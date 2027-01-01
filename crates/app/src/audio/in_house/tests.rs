@@ -4,6 +4,9 @@
 use std::time::{Duration, Instant};
 
 use shuyi_platform::audio::player::RATE_ONE;
+use shuyi_sound::read_all;
+
+use super::outbox::NOTHING;
 
 use super::*;
 
@@ -11,7 +14,7 @@ const RATE: u32 = 48_000;
 
 /// A stereo 16-bit WAV at `RATE` of `frames` frames, left counting up from 1, right
 /// counting down from -1.
-fn wav(frames: i16) -> Vec<u8> {
+pub(super) fn wav(frames: i16) -> Vec<u8> {
     wav_at(RATE, frames)
 }
 
@@ -62,7 +65,9 @@ fn left(side: &mut AudioSide, frames: usize) -> Vec<i16> {
 }
 
 fn effect(backend: &mut InHouse, bytes: &[u8]) -> Clip {
-    backend.load_effect(bytes).unwrap_or_else(|e| panic!("{e}"))
+    backend
+        .load_effect("", bytes)
+        .unwrap_or_else(|e| panic!("{e}"))
 }
 
 /// A track of `bytes`, as `poll_music` makes one.
@@ -141,7 +146,7 @@ fn copies_stop_alone_and_volumes_reach_one() {
     assert!(
         backend
             .engine()
-            .remote
+            .outbox
             .is_playing(b.unwrap_or_else(|| panic!("played")))
     );
 }
@@ -184,9 +189,9 @@ fn with_every_voice_busy_a_sound_is_skipped_and_said_and_what_plays_goes_on() {
 #[test]
 fn a_file_that_is_neither_format_is_an_error_not_a_crash() {
     let (mut backend, _side) = backend();
-    let refused = backend.load_effect(b"not a sound");
+    let refused = backend.load_effect("", b"not a sound");
     assert_eq!(refused.err().as_deref(), Some(UNREAD));
-    let refused = backend.load_effect(b"RIFF too short");
+    let refused = backend.load_effect("", b"RIFF too short");
     assert!(refused.is_err());
     assert!(Track::new("bad.ogg", b"OggS is all it has".to_vec()).is_err());
 }
@@ -248,7 +253,7 @@ fn a_track_run_dry_by_a_burst_of_the_mix_is_heard_again() {
     });
     let voice = playing.unwrap_or_else(|| panic!("played"));
     assert!(
-        backend.engine().remote.is_playing(voice),
+        backend.engine().outbox.is_playing(voice),
         "its voice plays on"
     );
 }
@@ -291,7 +296,7 @@ fn a_stopped_track_gives_its_stream_back_and_a_new_one_can_start() {
             engine.collect();
             engine.sweep();
             engine.collect();
-            engine.live.is_empty() && engine.away == 0
+            engine.live.is_empty() && engine.outbox.away() == 0
         });
     }
     assert!(backend.said.is_empty(), "{:?}", backend.said);
@@ -416,88 +421,105 @@ fn two_cues_of_one_file_share_its_place_and_nothing_else() {
 }
 
 #[test]
-fn a_file_the_browser_refuses_is_the_players_warning_and_the_others_play() {
+fn a_missing_and_a_damaged_file_give_one_warning_each_and_the_rest_play() {
     use shuyi_assets::audio::{AudioManifest, CreditRef, SoundCue};
+    use shuyi_platform::audio::SoundRequest;
     use shuyi_platform::audio::player::Player;
-    /// Refuses every file but a WAV, at once.
-    struct Strict(Vec<bool>);
-    impl vets::Browser for Strict {
-        fn ask(&mut self, bytes: &[u8]) -> u32 {
-            self.0.push(bytes.starts_with(b"RIFF"));
-            u32::try_from(self.0.len() - 1).unwrap_or(u32::MAX)
-        }
-        fn answer(&self, number: u32) -> Option<bool> {
-            self.0.get(usize::try_from(number).ok()?).copied()
-        }
-    }
-    let bytes = wav(3);
-    let read = |file: &str| {
-        Some(match file {
-            "good.wav" => std::borrow::Cow::Owned(bytes.clone()),
-            // As much of an Ogg file as the library is ever given.
-            _ => std::borrow::Cow::Borrowed(&b"OggS"[..]),
-        })
+    let read = |file: &str| match file {
+        "good.wav" => Some(wav(3).into()),
+        // As much of an Ogg file as the library is ever given.
+        "bad.ogg" => Some(b"OggS"[..].into()),
+        "worse.flac" => Some(b"no FLAC file"[..].into()),
+        _ => None,
     };
     let files = Files::new(&read, &|file| file.to_owned(), &|_| false, "music");
     let mut manifest = AudioManifest::default();
-    for (id, file) in [("bad", "bad.ogg"), ("good", "good.wav")] {
+    for file in ["bad.ogg", "good.wav", "missing.wav", "worse.flac"] {
         let cue = SoundCue::new(vec![file.to_owned()], 100, CreditRef::Own);
-        manifest.sounds.insert(id.to_owned(), cue);
+        manifest.sounds.insert(file.to_owned(), cue);
     }
-    let (mut backend, _side) = backend();
-    let mut browser = Strict(Vec::new());
-    let names = ["bad.ogg", "good.wav"];
-    backend.vets.ask(names, &files, &mut browser);
-    backend.vets.poll(&files, &mut browser);
-    let (music, voice) = ("music".to_owned(), "voice".to_owned());
-    let load = Player::load(&mut backend, manifest, &files, music, voice);
-    let mut player = block_on(load);
+    let (mut backend, mut side) = backend();
+    let mut player = Player::unloaded(manifest, "music".to_owned(), "voice".to_owned());
+    until(&mut side, "the sounds never loaded", |_| {
+        block_on(player.load_waiting(&mut backend, &files, 8)) == 0
+    });
+    let mut warnings = player.take_warnings();
+    warnings.sort();
+    assert_eq!(warnings.len(), 3, "{warnings:?}");
+    assert!(warnings[0].starts_with("sound \"bad.ogg\": bad.ogg: "));
     assert_eq!(
-        player.take_warnings(),
-        ["sound \"bad\": bad.ogg: not a readable OGG, WAV, FLAC or MP3 file"]
+        warnings[1],
+        format!("sound \"missing.wav\": missing.wav: {ABSENT}")
     );
+    assert!(warnings[2].contains("not a readable FLAC file"));
     assert_eq!(backend.banked.keys().collect::<Vec<_>>(), ["good.wav"]);
+    player.play(
+        &mut backend,
+        &[SoundRequest::sound("good.wav", 1.0)],
+        &[],
+        0.0,
+    );
+    assert_eq!(left(&mut side, 4), [1, 2, 3, 0]);
 }
 
-/// A game's hook may hand over other bytes, or none, the next time it is asked for a
-/// file: the bank gets those the browser read, and nothing it didn't.
+/// A browser that reads every file, at once.
+pub(super) struct Reads;
+
+impl vets::Browser for Reads {
+    fn ask(&mut self, _bytes: &[u8]) -> u32 {
+        0
+    }
+    fn answer(&self, _number: u32) -> Option<bool> {
+        Some(true)
+    }
+}
+
+/// A game's hook may hand over other bytes the next time it is asked for a file: the
+/// bank gets those the browser read.
 #[test]
 fn the_bank_gets_the_very_bytes_the_browser_read() {
-    /// Reads every file, at once.
-    struct Reads;
-    impl vets::Browser for Reads {
-        fn ask(&mut self, _bytes: &[u8]) -> u32 {
-            0
-        }
-        fn answer(&self, _number: u32) -> Option<bool> {
-            Some(true)
-        }
-    }
     let reads = Cell::new(0);
-    let read = |file: &str| {
+    let read = |_: &str| {
         reads.set(reads.get() + 1);
-        match (file, reads.get()) {
-            ("late.wav", 1) => None,
-            ("late.wav", _) => Some(wav(3).into()),
-            (_, 1) => Some(wav(2_000).into()),
-            _ => Some(b"RIFF, and nothing a library reads".into()),
-        }
+        Some(match reads.get() {
+            1 => wav(2_000).into(),
+            _ => b"RIFF, and nothing a library reads"[..].into(),
+        })
     };
     let files = Files::new(&read, &|file| file.to_owned(), &|_| false, "music");
     let (mut backend, mut side) = backend();
-    backend.vets.ask(["changes.wav"], &files, &mut Reads);
-    // As the browser's answer comes, with no other read of the file.
-    backend.vets.poll(&files, &mut Reads);
+    backend.coming = Some(Box::new(|| false));
+    until(&mut side, "the file never loaded", |_| {
+        backend.load_ahead(&["changes.wav"], &files);
+        !backend.still_arriving("changes.wav", &files)
+    });
     let clip = block_on(backend.load_sound_file("changes.wav", &files));
     let clip = clip.unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(reads.get(), 1);
     backend.play(&clip, 1.0, false);
     assert_eq!(left(&mut side, 3), [1, 2, 3]);
-    // One that came after the last look at it isn't loaded unasked.
-    reads.set(0);
-    backend.vets.ask(["late.wav"], &files, &mut Reads);
-    let late = block_on(backend.load_sound_file("late.wav", &files));
-    assert_eq!(late.err().as_deref(), Some(ABSENT));
+}
+
+/// Before any sound is there, and once.
+#[test]
+fn the_output_opens_when_told_and_once() {
+    let opened = Arc::new(Mutex::new(0));
+    let count = Arc::clone(&opened);
+    let mut backend = InHouse {
+        open_with: Some((
+            RATE,
+            Box::new(move |config, fill| {
+                *count.lock().unwrap() += 1;
+                (Output::null(config, fill), None)
+            }),
+        )),
+        ..InHouse::default()
+    };
+    assert_eq!(*opened.lock().unwrap(), 0);
+    backend.open_output();
+    assert_eq!(*opened.lock().unwrap(), 1);
+    effect(&mut backend, &wav(3));
+    assert_eq!(*opened.lock().unwrap(), 1);
 }
 
 /// An output whose device wakes late calls back seconds after a track was started,
@@ -673,7 +695,11 @@ fn a_sound_removed_stops_and_gives_its_place_back() {
     assert_eq!(left(&mut side, 2), [0, 0]);
     let engine = backend.engine();
     engine.collect();
-    assert_eq!(engine.away, 0, "the bank's sound came back to be freed");
+    assert_eq!(
+        engine.outbox.away(),
+        0,
+        "the bank's sound came back to be freed"
+    );
     // Its place in the bank is free for the next.
     let again = backend
         .add_sound(&samples(3))
@@ -963,14 +989,15 @@ fn a_region_far_into_a_long_file_is_gone_round_by_a_seek_exactly() {
 }
 
 /// Ticket 2203's fixtures: 50 ms of a tone, stereo FLAC and mono MP3, at 44.1 kHz.
-const FLAC: &[u8] = include_bytes!("../../../../assets/tests/fixtures/formats/tone.flac");
-const MP3: &[u8] = include_bytes!("../../../../assets/tests/fixtures/formats/tone.mp3");
+pub(super) const FLAC: &[u8] =
+    include_bytes!("../../../../assets/tests/fixtures/formats/tone.flac");
+pub(super) const MP3: &[u8] = include_bytes!("../../../../assets/tests/fixtures/formats/tone.mp3");
 const MP3_UNTAGGED: &[u8] =
     include_bytes!("../../../../assets/tests/fixtures/formats/tone-untagged.mp3");
 
 /// The samples of the WAV `decode_to_wav` makes of `bytes`, named `name`: the
 /// whole file decoded apart from the streams (ticket 2234).
-fn decoded_to_wav(name: &str, bytes: &[u8]) -> Vec<i16> {
+pub(super) fn decoded_to_wav(name: &str, bytes: &[u8]) -> Vec<i16> {
     let wav = shuyi_assets::audio::decode_to_wav(name, bytes)
         .unwrap_or_else(|| panic!("{name} is decoded"))
         .unwrap_or_else(|e| panic!("{e}"));
@@ -1151,7 +1178,7 @@ fn the_feeder_says_whether_its_thread_was_raised() {
 /// to many sounds each frame does while no callback drains it (ticket 3371).
 fn fill_queue(backend: &mut InHouse, voice: Option<VoiceId>) {
     let voice = voice.unwrap_or_else(|| panic!("played"));
-    let remote = &backend.engine().remote;
+    let remote = backend.engine().outbox.remote();
     let mut sent = 0;
     while remote.fade_to(voice, UNITY, VOLUME_RAMP_MS).is_ok() {
         sent += 1;
@@ -1179,7 +1206,7 @@ fn a_stop_the_full_queue_refused_is_applied_once_the_callback_drains_it() {
     assert!(
         !backend
             .engine()
-            .remote
+            .outbox
             .is_playing(playing.unwrap_or_else(|| panic!("played")))
     );
 }
@@ -1245,58 +1272,42 @@ fn a_kept_stop_of_a_voice_whose_place_was_played_again_stops_nothing() {
     assert_eq!(left(&mut side, 2), [1, 2], "the new voice plays on");
 }
 
-/// Every command to a voice goes through the kept queue, so that a full queue only
-/// delays it (ticket 3371): none is sent to the mixer's queue but by `deliver`, and
-/// none it doesn't keep is sent at all.
+/// A play waits its turn behind a stop kept before it, which it would overtake were
+/// the queue to find room between the two.
 #[test]
-fn every_command_to_a_voice_goes_through_what_keeps_it() {
-    let backend = include_str!("../in_house.rs");
-    for (call, times) in [
-        ("remote.stop(", 1),
-        ("remote.pause(", 1),
-        ("remote.resume(", 1),
-        ("remote.fade_to(", 1),
-        ("remote.set_volume(", 0),
-        ("remote.set_balance(", 0),
-    ] {
-        assert_eq!(backend.matches(call).count(), times, "{call}");
-    }
-}
-
-/// A play would overtake a stop still kept, were the queue to find room between
-/// the two: it waits its turn like any later command, refused and said, and goes
-/// once what was kept has gone.
-#[test]
-fn a_play_is_refused_while_a_command_sent_before_it_is_kept() {
+fn a_play_waits_behind_a_command_kept_before_it() {
     let (mut backend, mut side) = backend();
     let clip = effect(&mut backend, &wav(100));
     let playing = backend.play(&clip, 1.0, true);
     assert_eq!(left(&mut side, 1), [1]);
     fill_queue(&mut backend, playing);
     backend.stop_playing(playing);
-    assert_eq!(backend.play(&clip, 1.0, true), None);
-    assert_eq!(backend.said, [QUEUE_FULL]);
-    let track = stream(wav(4));
-    assert_eq!(backend.play(&track, 1.0, false), None, "a track the same");
-    assert_eq!(backend.said, [QUEUE_FULL, QUEUE_FULL]);
-    left(&mut side, 1);
     let again = backend.play(&clip, 1.0, true);
-    assert!(again.is_some(), "the stop went first, then the play");
+    assert!(again.is_some(), "its voice at once");
+    assert_eq!(backend.engine().outbox.waiting(), ["stop", "play"]);
+    assert_eq!(backend.reached(&again), Some(false));
+    assert_eq!(left(&mut side, 1), [2], "both waited");
+    assert_eq!(backend.reached(&again), Some(false), "not sent yet");
+    backend.frame(true);
+    backend.frame(false);
+    assert_eq!(backend.reached(&again), Some(false), "sent, not taken");
     assert_eq!(
         left(&mut side, 2),
         [1, 2],
-        "the old voice stopped, the new one plays"
+        "the old one stopped, the new plays"
     );
+    assert_eq!(backend.reached(&again), Some(true));
+    assert!(backend.said.is_empty(), "{:?}", backend.said);
 }
 
 /// How many places of the bank are free: each reserved, counted and freed again.
 fn free_sounds(engine: &mut Engine) -> usize {
     let mut taken = Vec::new();
-    while let Ok(sound) = engine.remote.reserve_sound() {
+    while let Ok(sound) = engine.outbox.remote().reserve_sound() {
         taken.push(sound);
     }
     for sound in &taken {
-        engine.remote.release_sound(*sound);
+        engine.outbox.remote().release_sound(*sound);
     }
     taken.len()
 }
@@ -1304,163 +1315,483 @@ fn free_sounds(engine: &mut Engine) -> usize {
 /// How many stream slots are free, as [`free_sounds`] counts the bank's places.
 fn free_streams(engine: &mut Engine) -> usize {
     let mut taken = Vec::new();
-    while let Ok(stream) = engine.remote.reserve_stream() {
+    while let Ok(stream) = engine.outbox.remote().reserve_stream() {
         taken.push(stream);
     }
     for stream in &taken {
-        engine.remote.release_stream(*stream);
+        engine.outbox.remote().release_stream(*stream);
     }
     taken.len()
 }
 
-/// The mixer seated and every voice busy with a looped sound, then sounds added
-/// with no callback until `away` boxes are away, as before a device's first
+/// Adds sounds with no callback until every box is away, as before a device's first
 /// callback or while the output is held (ticket 3372).
-fn every_voice_busy_and_boxes_away(backend: &mut InHouse, side: &mut AudioSide, away: usize) {
-    let clip = effect(backend, &wav(100));
-    assert!(backend.play(&clip, 1.0, true).is_some());
-    assert_eq!(left(side, 1), [1], "the mixer is seated");
-    for _ in 1..VOICES {
-        assert!(backend.play(&clip, 1.0, true).is_some());
-    }
-    while backend.engine().away < away {
-        backend
-            .add_sound(&samples(1))
-            .unwrap_or_else(|e| panic!("{e}"));
+fn every_box_away(backend: &mut InHouse) {
+    while backend.engine().outbox.away() < JOBS {
+        let added = backend.add_sound(&samples(1));
+        added.unwrap_or_else(|e| panic!("{e}"));
     }
 }
 
-#[test]
-fn a_tracks_slot_refused_its_take_while_every_box_is_away_comes_back_later() {
-    let (mut backend, mut side) = backend();
-    every_voice_busy_and_boxes_away(&mut backend, &mut side, JOBS - 1);
-    let track = stream(wav(4));
-    // Its stream takes the last box; no voice is free, and its take finds no box.
-    assert_eq!(backend.play(&track, 1.0, false), None);
-    assert_eq!(backend.said, ["no voice is free"]);
-    let engine = backend.engine();
-    assert_eq!(engine.away, JOBS);
-    assert_eq!(engine.emptying.len(), 1, "the take is kept");
-    assert_eq!(
-        free_streams(engine),
-        STREAMS - 1,
-        "its slot is held meanwhile"
-    );
-    // The late callback sends the boxes back; a frame's close gives the take; the
-    // next callback runs it, and a call collects it.
-    left(&mut side, 1);
+/// A frame of the game's that asks nothing, then a callback of `frames`: left.
+fn round(backend: &mut InHouse, side: &mut AudioSide, frames: usize) -> Vec<i16> {
     backend.frame(true);
     backend.frame(false);
-    assert!(
-        backend.engine().emptying.is_empty(),
-        "given at the frame's close"
-    );
+    left(side, frames)
+}
+
+#[test]
+fn a_tracks_slot_whose_take_finds_no_box_comes_back_later() {
+    let (mut backend, mut side) = backend();
+    let track = stream(wav(4));
+    backend.play(&track, 1.0, true);
     left(&mut side, 1);
+    backend.stop(&track);
+    // The boxes that came back so far are counted, and then all are away.
+    every_box_away(&mut backend);
+    left(&mut side, 1);
+    let engine = backend.engine();
+    // The voice is over; the callback had the boxes, but none is counted back yet.
+    engine.sweep();
+    assert_eq!(engine.outbox.waiting(), ["take"]);
+    assert_eq!(free_streams(engine), STREAMS - 1, "held meanwhile");
+    round(&mut backend, &mut side, 1);
+    assert_eq!(backend.engine().outbox.waiting(), NOTHING, "given");
     backend.tidy();
     let engine = backend.engine();
-    assert_eq!(engine.away, 0);
+    assert_eq!(engine.outbox.away(), 0);
     assert_eq!(free_streams(engine), STREAMS, "its slot came back");
-    assert_eq!(backend.said, ["no voice is free"], "nothing else said");
+    assert!(backend.said.is_empty(), "{:?}", backend.said);
 }
 
 #[test]
 fn a_sound_removed_while_every_box_is_away_leaves_the_bank_later() {
     let (mut backend, mut side) = backend();
-    every_voice_busy_and_boxes_away(&mut backend, &mut side, JOBS - 1);
-    let gone = backend
-        .add_sound(&samples(1))
-        .unwrap_or_else(|e| panic!("{e}"));
+    let first = effect(&mut backend, &wav(1));
+    backend.play(&first, 1.0, false);
+    let gone = backend.add_sound(&samples(1));
+    let gone = gone.unwrap_or_else(|e| panic!("{e}"));
+    every_box_away(&mut backend);
     let free = free_sounds(backend.engine());
-    assert_eq!(backend.engine().away, JOBS);
     backend.remove_sound(gone);
-    assert!(backend.said.is_empty(), "nothing said while it waits");
     let engine = backend.engine();
-    assert_eq!(engine.emptying.len(), 1, "the removal is kept");
+    assert_eq!(engine.outbox.waiting(), ["removal"]);
     assert_eq!(free_sounds(engine), free, "its place is held meanwhile");
     // The late callback; a call that gives the removal; a callback that runs it;
     // a call that collects it.
     left(&mut side, 1);
     backend.tidy();
-    assert!(
-        backend.engine().emptying.is_empty(),
-        "given at the next call"
-    );
+    assert_eq!(backend.engine().outbox.waiting(), NOTHING, "given");
     left(&mut side, 1);
     backend.tidy();
     let engine = backend.engine();
-    assert_eq!(engine.away, 0);
+    assert_eq!(engine.outbox.away(), 0);
     assert_eq!(free_sounds(engine), free + 1, "its place came back");
     assert!(backend.said.is_empty(), "{:?}", backend.said);
 }
 
-/// The stream a kept job empties, or the sound.
-fn emptied(job: &Job) -> String {
-    match job {
-        Job::Take(stream, _) => format!("{stream:?}"),
-        Job::Unsound(sound, _) => format!("{sound:?}"),
-        Job::Start(_) | Job::Sound(..) | Job::Stream(..) => panic!("fills no place"),
-    }
+/// Samples of `level` all through, left and right, `frames` frames of them.
+fn steady(level: i16, frames: usize) -> Samples {
+    let samples = Samples::new(RATE, 2, vec![level; frames * 2]);
+    samples.unwrap_or_else(|e| panic!("{e}"))
 }
 
-#[test]
-fn the_jobs_that_empty_a_place_are_given_oldest_first_and_stop_at_a_refusal() {
-    let (mut engine, mut side) = sides(RATE);
-    engine.seat();
-    while engine.give(Job::Start(None)).is_ok() {}
-    let first = engine
-        .remote
-        .reserve_stream()
-        .unwrap_or_else(|_| panic!("a slot"));
-    let second = engine
-        .remote
-        .reserve_sound()
-        .unwrap_or_else(|_| panic!("a place"));
-    engine.empty(Job::Take(first, None));
-    engine.empty(Job::Unsound(second, None));
-    let kept = |engine: &Engine| engine.emptying.iter().map(emptied).collect::<Vec<_>>();
-    assert_eq!(kept(&engine), [format!("{first:?}"), format!("{second:?}")]);
-    // Every box back, then all but one away again: the oldest goes, the next waits.
-    left(&mut side, 1);
-    engine.collect();
-    while engine.away < JOBS - 1 {
-        assert!(engine.give(Job::Start(None)).is_ok());
-    }
-    engine.give_emptying();
-    assert_eq!(kept(&engine), [format!("{second:?}")]);
-    // A later one goes after it, never before.
-    let third = engine
-        .remote
-        .reserve_stream()
-        .unwrap_or_else(|_| panic!("a slot"));
-    engine.empty(Job::Take(third, None));
-    assert_eq!(kept(&engine), [format!("{second:?}"), format!("{third:?}")]);
-    left(&mut side, 1);
-    engine.give_emptying();
-    assert!(engine.emptying.is_empty());
-    left(&mut side, 1);
-    engine.collect();
-    assert_eq!(free_streams(&mut engine), STREAMS);
-    assert_eq!(free_sounds(&mut engine), SOUNDS);
+/// What has no room as the game goes on asking.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Jam {
+    /// The mixer's queue of commands.
+    Queue,
+    /// The boxes of jobs: every one is away.
+    Boxes,
+    /// The stream slots: every one waits for the audio thread to give it back.
+    Slots,
 }
 
-/// Every job that empties a place goes through what keeps it while every box is
-/// away (ticket 3372): none is given where a refusal would be dropped or only said.
-#[test]
-fn every_job_that_empties_a_place_goes_through_what_keeps_it() {
-    let backend = include_str!("../in_house.rs");
-    for job in ["Job::Take(", "Job::Unsound("] {
-        let mut made = 0;
-        for line in backend.lines().filter(|line| line.contains(job)) {
-            // A match's arm names it; any other line makes one.
-            if line.contains("=>") {
-                continue;
+/// Fills `jam`, with no callback to empty it. `voice` plays at full volume.
+fn fill(backend: &mut InHouse, jam: Jam, voice: Option<VoiceId>) {
+    match jam {
+        Jam::Queue => fill_queue(backend, voice),
+        Jam::Boxes => every_box_away(backend),
+        Jam::Slots => {
+            for _ in 0..STREAMS {
+                let track = stream(steady(1, 9).to_wav());
+                assert!(backend.play(&track, 1.0, true).is_some());
+                backend.stop(&track);
             }
-            assert!(
-                line.contains(&format!(".empty({job}")),
-                "{job} made outside `Engine::empty`: {line}"
-            );
-            made += 1;
         }
-        assert!(made > 0, "{job} is made somewhere");
+    }
+}
+
+/// The class's guard (tickets 3371, 3372 and 3373): whatever is full, every call of
+/// the backend's that reaches the engine answers as it does with room, and what it
+/// asked is done once the output calls back. Each sound plays one level all through, a
+/// power of two, so that the mix's level says which are heard and how loud.
+#[test]
+fn whatever_has_no_room_nothing_asked_is_refused_and_all_of_it_happens() {
+    for jam in [Jam::Queue, Jam::Boxes, Jam::Slots] {
+        everything_asked_while_full(jam);
+    }
+}
+
+fn everything_asked_while_full(jam: Jam) {
+    let (mut backend, mut side) = backend();
+    let backend = &mut backend;
+    let mut sound = |level: i16| effect(backend, &steady(level, 9).to_wav());
+    let (held, stopped, all_stopped) = (sound(1), sound(2), sound(4));
+    let (paused, resumed) = (sound(8), sound(16));
+    let (quieter, all_quieter) = (sound(64), sound(256));
+    let removed = backend.add_sound(&SharedSamples::new(steady(512, 9)));
+    let removed = removed.unwrap_or_else(|e| panic!("{e}"));
+    let holding = backend.play(&held, 1.0, true);
+    let stopping = backend.play(&stopped, 1.0, true);
+    backend.play(&all_stopped, 1.0, true);
+    let pausing = backend.play(&paused, 1.0, true);
+    let resuming = backend.play(&resumed, 1.0, true);
+    assert_eq!(backend.pause(&resuming), Ok(()));
+    let quietening = backend.play(&quieter, 1.0, true);
+    backend.play(&all_quieter, 1.0, true);
+    backend.play(&removed, 1.0, true);
+    let before = 1 + 2 + 4 + 8 + 64 + 256 + 512;
+    assert_eq!(
+        left(&mut side, 2),
+        [before; 2],
+        "{jam:?}: all but the paused"
+    );
+    backend.tidy();
+    fill(backend, jam, holding);
+    let free = free_sounds(backend.engine());
+
+    // A frame that asks everything, the output not calling back.
+    backend.frame(true);
+    let loaded = block_on(backend.load_sound(&steady(1024, 9).to_wav()));
+    let read = |_: &str| Some(std::borrow::Cow::Owned(steady(2048, 9).to_wav()));
+    let files = Files::new(&read, &|file| file.to_owned(), &|_| false, "music");
+    let from_file = block_on(backend.load_sound_file("filed.wav", &files));
+    let added = backend.add_sound(&SharedSamples::new(steady(4096, 9)));
+    let (Ok(loaded), Ok(from_file), Ok(added)) = (loaded, from_file, added) else {
+        panic!("{jam:?}: a load was refused");
+    };
+    let looped = stream(steady(8192, 20_000).to_wav());
+    let once = stream(steady(32, 20_000).to_wav());
+    let started = [
+        backend.play(&loaded, 1.0, true),
+        backend.play(&from_file, 1.0, true),
+        backend.play(&added, 1.0, true),
+        backend.play(&looped, 1.0, true),
+        backend.play(&once, 1.0, false),
+    ];
+    let dropped = backend.play(&loaded, 1.0, true);
+    backend.stop_playing(stopping);
+    backend.stop(&all_stopped);
+    assert_eq!(backend.pause(&pausing), Ok(()));
+    assert_eq!(backend.resume(&resuming), Ok(()));
+    backend.set_playing_volume(&quietening, 0.5);
+    backend.set_volume(&all_quieter, 0.5);
+    backend.remove_sound(removed);
+    backend.stop_playing(dropped);
+    backend.frame(false);
+    for playing in &started {
+        assert!(playing.is_some(), "{jam:?}: {:?}", backend.said);
+        assert_eq!(backend.reached(playing), Some(false), "{jam:?}");
+    }
+    assert!(dropped.is_some(), "{jam:?}");
+    assert!(backend.said.is_empty(), "{jam:?}: {:?}", backend.said);
+
+    // It calls back: past the volumes' ramp, short of a track's ring.
+    for _ in 0..12 {
+        round(backend, &mut side, 64);
+    }
+    let after = 1 + 16 + 64 / 2 + 256 / 2 + 1024 + 2048 + 4096 + 8192 + 32;
+    assert_eq!(round(backend, &mut side, 2), [after; 2], "{jam:?}");
+    for playing in &started {
+        assert_eq!(backend.reached(playing), Some(true), "{jam:?}");
+    }
+    backend.tidy();
+    let engine = backend.engine();
+    assert_eq!(engine.outbox.waiting(), NOTHING, "{jam:?}");
+    for (voice, on) in [(stopping, false), (pausing, true), (dropped, false)] {
+        let voice = voice.unwrap_or_else(|| panic!("played"));
+        assert_eq!(engine.outbox.is_playing(voice), on, "{jam:?}");
+    }
+    assert_eq!(engine.outbox.away(), 0, "{jam:?}: every box came back");
+    assert_eq!(free_streams(engine), STREAMS - 2, "{jam:?}: two tracks");
+    assert_eq!(
+        free_sounds(engine),
+        free - 3 + 1,
+        "{jam:?}: one was removed"
+    );
+    assert_eq!(backend.resume(&pausing), Ok(()));
+    assert_eq!(left(&mut side, 1), [after + 8], "{jam:?}: paused, not lost");
+    assert!(backend.said.is_empty(), "{jam:?}: {:?}", backend.said);
+}
+
+/// Every track changed for the next before the output calls back once: the last plays,
+/// and no more than its own start waits, however many there were.
+#[test]
+fn track_changes_past_the_slots_during_one_wake_leave_the_last_playing() {
+    let (mut backend, mut side) = backend();
+    let mut old: Option<Clip> = None;
+    let changes = i16::try_from(STREAMS + 3).unwrap_or(0);
+    for level in 1..=changes {
+        let track = stream(steady(level, 20_000).to_wav());
+        if let Some(old) = old.replace(track) {
+            backend.stop(&old);
+        }
+        let playing = old
+            .as_ref()
+            .and_then(|track| backend.play(track, 1.0, true));
+        assert!(playing.is_some(), "{level}: {:?}", backend.said);
+        backend.frame(true);
+        backend.frame(false);
+        let waits = usize::from(usize::try_from(level).unwrap_or(0) > STREAMS);
+        let waiting = backend.engine().outbox.waiting();
+        assert_eq!(waiting, vec!["track"; waits], "{level}");
+    }
+    // Those dropped before they were sent gave their voices back.
+    let mut free = Vec::new();
+    while let Ok(voice) = backend.engine().outbox.reserve_voice() {
+        free.push(voice);
+    }
+    assert_eq!(free.len(), VOICES - STREAMS - 1);
+    for voice in free {
+        backend.engine().outbox.remote().release_voice(voice);
+    }
+    for _ in 0..4 {
+        round(&mut backend, &mut side, 8);
+    }
+    assert_eq!(round(&mut backend, &mut side, 2), [changes; 2]);
+    let engine = backend.engine();
+    engine.turn();
+    assert_eq!((engine.live.len(), engine.outbox.away()), (1, 0));
+    assert_eq!(free_streams(engine), STREAMS - 1);
+    assert!(backend.said.is_empty(), "{:?}", backend.said);
+}
+
+/// Each slot on its way back is for one start: past them it is the real limit, as it
+/// would be with callbacks.
+#[test]
+fn a_track_is_refused_only_while_the_others_going_on_need_every_slot() {
+    let (mut backend, mut side) = backend();
+    let tracks: Vec<_> = (0..=STREAMS)
+        .map(|_| stream(steady(1, 20_000).to_wav()))
+        .collect();
+    for track in &tracks[..STREAMS] {
+        assert!(backend.play(track, 1.0, true).is_some());
+    }
+    left(&mut side, 1);
+    assert_eq!(backend.play(&tracks[STREAMS], 1.0, true), None);
+    assert_eq!(backend.said, ["no stream is free"]);
+    backend.stop(&tracks[0]);
+    let waits = backend.play(&tracks[STREAMS], 1.0, true);
+    assert!(waits.is_some(), "for the slot of the one stopped");
+    assert_eq!(backend.play(&tracks[0], 1.0, true), None);
+    assert_eq!(backend.said, ["no stream is free"; 2]);
+    for _ in 0..4 {
+        round(&mut backend, &mut side, 8);
+    }
+    let all = i16::try_from(STREAMS).unwrap_or(0);
+    assert_eq!(round(&mut backend, &mut side, 1), [all]);
+    assert_eq!(backend.reached(&waits), Some(true));
+}
+
+/// A full queue or every box away is never said as a limit, and a limit still is.
+#[test]
+fn every_voice_busy_and_a_full_bank_are_said_whatever_else_is_full() {
+    let (mut backend, mut side) = backend();
+    let clip = effect(&mut backend, &steady(1, 9).to_wav());
+    let first = backend.play(&clip, 1.0, true);
+    left(&mut side, 1);
+    fill_queue(&mut backend, first);
+    every_box_away(&mut backend);
+    for _ in 1..VOICES {
+        assert!(backend.play(&clip, 1.0, true).is_some());
+    }
+    assert!(backend.said.is_empty(), "{:?}", backend.said);
+    assert_eq!(backend.play(&clip, 1.0, true), None);
+    let track = stream(wav(4));
+    assert_eq!(backend.play(&track, 1.0, true), None);
+    let said = ["no voice is free: a sound was skipped", "no voice is free"];
+    assert_eq!(backend.said, said);
+    for _ in 0..free_sounds(backend.engine()) {
+        assert!(backend.add_sound(&samples(1)).is_ok());
+    }
+    let full = backend.add_sound(&samples(1)).err();
+    assert_eq!(full.as_deref(), Some("the bank of sounds is full"));
+    // Each turn takes as many boxes as there are.
+    for _ in 0..=SOUNDS / JOBS {
+        round(&mut backend, &mut side, 1);
+    }
+    let engine = backend.engine();
+    engine.turn();
+    assert_eq!(engine.outbox.waiting(), NOTHING);
+    let all = i16::try_from(VOICES).unwrap_or(0);
+    assert_eq!(left(&mut side, 1), [all], "every play came");
+}
+
+/// Everything ran on the mixer while it was here, so its own box is the first thing the
+/// outbox is given; and were it refused, it would wait, never be dropped.
+#[test]
+fn the_mixers_own_box_goes_first_and_is_never_dropped() {
+    let (mut backend, _side) = backend();
+    let clip = effect(&mut backend, &wav(3));
+    let outbox = &backend.engine().outbox;
+    assert_eq!((outbox.away(), outbox.waiting().len()), (0, 0));
+    backend.play(&clip, 1.0, false);
+    assert_eq!(backend.engine().outbox.away(), 1);
+
+    let (mut backend, mut side) = self::backend();
+    let clip = effect(&mut backend, &wav(3));
+    while backend.engine().outbox.away() < JOBS {
+        backend.engine().outbox.give(Job::Start(None));
+    }
+    backend.play(&clip, 1.0, false);
+    assert_eq!(backend.engine().outbox.waiting(), ["mixer", "play"]);
+    assert_eq!(left(&mut side, 1), [0], "no mixer yet");
+    assert_eq!(round(&mut backend, &mut side, 4), [1, 2, 3, 0]);
+}
+
+/// A pack whose sounds lie last, as the web's page streams it: opened with only its
+/// first folder arrived, and the sounds loaded then, as `run_app` starts a game.
+mod streamed {
+    use std::collections::BTreeMap;
+
+    use shuyi_assets::audio::{AudioManifest, CreditRef, SoundCue};
+    use shuyi_assets::bundle::Bundle;
+    use shuyi_assets::pack::{Content, Index, PackInfo, write_first};
+    use shuyi_platform::SoundRequest;
+    use shuyi_platform::audio::player::Player;
+
+    use super::*;
+    use crate::pack_file::stream::Stream;
+
+    /// Each cue and its file: `no`'s is in no pack.
+    const CUES: [(&str, &str); 4] = [
+        ("a", "sfx/a.wav"),
+        ("b", "sfx/b.wav"),
+        ("c", "sfx/c.wav"),
+        ("no", "sfx/no.wav"),
+    ];
+
+    struct Started {
+        backend: InHouse,
+        side: AudioSide,
+        player: Player<InHouse>,
+        bundle: Bundle,
+        stream: &'static Stream,
+        /// The bytes of the pack still to come.
+        rest: Vec<u8>,
+    }
+
+    /// Calls `load` with the sounds as `bundle` holds them now.
+    fn with_files<T>(bundle: &Bundle, load: impl FnOnce(&Files<'_>) -> T) -> T {
+        let read = |file: &str| bundle.bytes(file);
+        let shown = |file: &str| file.to_owned();
+        load(&Files::new(&read, &shown, &|_| false, "music"))
+    }
+
+    impl Started {
+        fn new() -> Self {
+            let mut info = PackInfo::default();
+            info.stamp = "demo 1".to_owned();
+            let logo = Content::Raw(b"logo".to_vec());
+            let mut files = BTreeMap::from([("title/logo.txt".to_owned(), logo)]);
+            let mut manifest = AudioManifest::default();
+            for (cue, file) in CUES {
+                if cue != "no" {
+                    files.insert(file.to_owned(), Content::Raw(wav(3)));
+                }
+                let sound = SoundCue::new(vec![file.to_owned()], 100, CreditRef::Own);
+                manifest.sounds.insert(cue.to_owned(), sound);
+            }
+            let pack = write_first(&info, &["title"], &files);
+            let index = Index::read(&pack, "demo 1").unwrap();
+            let title = index.file_range("title/logo.txt").unwrap().end;
+            let (first, rest) = pack.split_at(usize::try_from(title).unwrap());
+            let stream: &'static Stream = Box::leak(Box::new(Stream::new(pack.len())));
+            stream.push(first);
+            let bundle = Bundle::new(vec![index.into_layer("files", stream)]);
+            assert!(bundle.arrived("title") && !bundle.arrived("sfx"));
+            let (mut backend, side) = backend();
+            backend.coming = Some(Box::new(|| !stream.over()));
+            let folder = "none".to_owned();
+            let player = with_files(&bundle, |files| {
+                let load = Player::load(
+                    &mut backend,
+                    manifest,
+                    files,
+                    folder.clone(),
+                    folder.clone(),
+                );
+                block_on(load)
+            });
+            Self {
+                backend,
+                side,
+                player,
+                bundle,
+                stream,
+                rest: rest.to_vec(),
+            }
+        }
+
+        /// What a frame loads: how many still wait.
+        fn load_late(&mut self) -> usize {
+            let (player, backend) = (&mut self.player, &mut self.backend);
+            with_files(&self.bundle, |files| {
+                block_on(player.load_waiting(backend, files, 2))
+            })
+        }
+
+        /// What comes out of a frame that asks for each cue once.
+        fn hear(&mut self) -> Vec<i16> {
+            let asked = CUES.map(|(cue, _)| SoundRequest::sound(cue, 1.0));
+            self.player.play(&mut self.backend, &asked, &[], 0.0);
+            left(&mut self.side, 4)
+        }
+    }
+
+    #[test]
+    fn sounds_that_arrive_after_the_start_play_from_then_on() {
+        let mut game = Started::new();
+        assert_eq!(game.load_late(), 4);
+        assert_eq!(game.hear(), [0; 4], "none is there");
+        assert_eq!(game.player.take_warnings(), Vec::<String>::new());
+        game.stream.push(&game.rest);
+        // The first frame asks the browser, and each after loads two at the most, of
+        // those the thread has decoded by then.
+        let mut banked = vec![0];
+        let start = Instant::now();
+        while game.load_late() > 0 {
+            banked.push(game.backend.banked.len());
+            assert!(start.elapsed() < Duration::from_secs(20), "{banked:?}");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert_eq!(banked[1], 0);
+        let steps = banked.windows(2).map(|pair| pair[1] - pair[0]);
+        assert!(steps.max() <= Some(2), "{banked:?}");
+        assert_eq!(game.backend.banked.len(), 3);
+        assert_eq!(game.hear(), [3, 6, 9, 0]);
+        // The file that is in no pack is said once, now that no more comes.
+        assert_eq!(
+            game.player.take_warnings(),
+            ["sound \"no\": sfx/no.wav: not in the asset bundle"]
+        );
+        assert_eq!(game.load_late(), 0);
+        assert_eq!(game.player.take_warnings(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_stream_that_breaks_gives_one_warning_for_each_file() {
+        let mut game = Started::new();
+        assert_eq!(game.load_late(), 4);
+        assert_eq!(game.player.take_warnings(), Vec::<String>::new());
+        game.stream.fail("demo.pack: network error".to_owned());
+        assert_eq!(game.load_late(), 2);
+        assert_eq!(game.load_late(), 0);
+        assert_eq!(game.load_late(), 0);
+        let each =
+            CUES.map(|(cue, file)| format!("sound \"{cue}\": {file}: not in the asset bundle"));
+        assert_eq!(game.player.take_warnings(), each);
+        assert_eq!(game.hear(), [0; 4]);
     }
 }

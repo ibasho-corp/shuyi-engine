@@ -119,6 +119,46 @@ fn a_summary_spreads_each_part_of_the_frame() {
 }
 
 #[test]
+fn the_input_latency_spreads_over_the_records_that_have_one() {
+    let mut records = [1, 2, 3].map(|frame| record(frame, 1200, &[("ai", 800)]));
+    let none = summary(&records).unwrap();
+    assert_eq!(none.input, None);
+    assert!(!text(&none).contains("input"), "{}", text(&none));
+    records[1].input_us = Some(16_900);
+    records[2].input_us = Some(51_200);
+    let some = summary(&records).unwrap();
+    assert_eq!(
+        some.input,
+        Some(Spread {
+            p50: 16_900,
+            p99: 51_200,
+            worst: 51_200,
+            mean: 34_050
+        })
+    );
+    assert_eq!(
+        text(&some),
+        "perf: 3 frames, frame p50 1.2 ms p99 1.2 ms worst 1.2 ms; \
+         input p50 16.9 ms worst 51.2 ms; span ai 0.8 ms mean\n"
+    );
+}
+
+#[test]
+fn a_line_has_its_input_latency_only_where_one_was_measured() {
+    let mut pressed = record(2, 900, &[]);
+    pressed.input_us = Some(51_200);
+    let text = lines(&[record(1, 1000, &[]), pressed.clone()]);
+    let (plain, input) = text.trim_end().split_once('\n').unwrap();
+    assert!(!plain.contains("input"), "{plain}");
+    assert!(input.ends_with(r#""input_us":51200}"#), "{input}");
+    // A line without it, as every line was before it, reads as `None`.
+    let back: PerfLine = serde_json::from_str(plain).unwrap();
+    assert_eq!(back, PerfLine::Frame(record(1, 1000, &[])));
+    let back: PerfLine = serde_json::from_str(input).unwrap();
+    assert_eq!(back, PerfLine::Frame(pressed));
+}
+
+#[test]
 fn a_summary_of_no_records_is_none() {
     assert_eq!(summary(&[]), None);
 }

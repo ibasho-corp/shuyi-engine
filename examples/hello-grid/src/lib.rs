@@ -83,6 +83,7 @@ use shuyi::prelude::Embedded;
 #[cfg(feature = "std")]
 use shuyi::prelude::Layer;
 use shuyi::prelude::Look;
+use shuyi::prelude::Screen;
 use shuyi::prelude::audio::{AudioManifest, ClipVariant};
 use shuyi::prelude::grid::{GridMap, Lighting, MapText, SpriteSkin};
 use shuyi::prelude::text::{Font, FontAtlasDef, FontAtlasRon, Lang, SourceText};
@@ -628,12 +629,17 @@ fn ctx_of(loaded: Result<Hello, Vec<ContentError>>, seed: u64) -> Ctx<Hello> {
 
 /// The game on `ctx`, at its title, its Debug action opening the debug menu.
 pub fn game(ctx: Ctx<Hello>) -> Game<Hello> {
+    game_at(ctx, Box::new(screens::Title::new()))
+}
+
+/// [`game`], at the screen `first`.
+pub fn game_at(ctx: Ctx<Hello>, first: Box<dyn Screen<Hello>>) -> Game<Hello> {
     let mut hooks = GameHooks::default();
     hooks.debug = Some(ScreenHook::new(DebugMenuScreen::<Hello>::NAME, |ctx| {
         Box::new(DebugMenuScreen::new(ctx, Vec::new()))
     }));
     hooks.debug_screens = &[DebugMenuScreen::<Hello>::NAME];
-    Game::new(ctx, Box::new(screens::Title::new()), hooks)
+    Game::new(ctx, first, hooks)
 }
 
 /// The game's title: the window's, and its loading card's.

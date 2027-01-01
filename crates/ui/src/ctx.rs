@@ -12,9 +12,15 @@
 //! ([`Ctx::module_state`]), put there by its
 //! [`install`](crate::module::Module::install) and listed.
 
+mod faults;
+
+pub use faults::{TextFault, TextSource};
+
+use self::faults::Filled;
 use crate::prelude::*;
 use alloc::collections::{BTreeMap, BTreeSet};
 use core::any::Any;
+use core::cell::RefCell;
 use core::fmt::Debug;
 
 use shuyi_assets::audio::AudioManifest;
@@ -24,13 +30,15 @@ use shuyi_assets::hot::Reload;
 use shuyi_assets::keymap::{ActionSet, KeymapDef, Layout};
 use shuyi_assets::lang::{GridPage, Lang, LangCode, best_match};
 use shuyi_assets::message;
+use shuyi_assets::message::numbers::{NumberStyle, Style};
 use shuyi_assets::palette::PaletteDef;
 use shuyi_assets::voice::{ClipVariant, Playable};
+use shuyi_core::{AwayFor, WallTime};
 
 use crate::audio::{AudioConfig, AudioQueue, MusicClock, SoundGroups, pick_from_pool};
 use crate::debug::gizmo::DebugView;
 use crate::frame::color::{ColorSet, EngineColor, Palette, Rgb};
-use crate::frame::console::{ConsoleSpec, ScaleMode};
+use crate::frame::console::{ConsoleSpec, ScaleMode, TextSize};
 use crate::frame::draw::{FOCUS_FRAME, FocusRow, PANEL_FRAME, PanelFrame, PanelKind, PanelLook};
 use crate::frame::flash::Flash;
 use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
@@ -55,6 +63,8 @@ use crate::storage::{Storage, StorageError};
 use crate::system_keyboard::SystemKeyboard;
 use crate::text::{Args, StyledText, ToArg};
 use crate::widgets::WidgetKinds;
+use crate::widgets::WidgetLook;
+use crate::work::{WorkSlice, WorkTime};
 
 /// [`Storage`] key under which the player's key and controller-button
 /// bindings are saved ([`PlayerKeys::to_ron`]).
@@ -103,6 +113,13 @@ pub trait GameData: Debug + Sized + 'static {
     /// The settings the game adds to the engine's, and their saved form.
     type Settings: GameSettings;
 
+    /// Whether a web build asks the browser to keep the game's storage: by
+    /// default it does, once, at the first write. A browser may otherwise
+    /// clear a site's saves when the disk runs low. Most answer on their own;
+    /// Firefox asks the player. A game that wants no such question says
+    /// `false`. Nothing off the web. A game on the short path always asks.
+    const PERSIST_STORAGE: bool = true;
+
     /// The screen text by key, in every language.
     fn lang(&self) -> &Lang;
 
@@ -119,6 +136,19 @@ pub trait GameData: Debug + Sized + 'static {
     /// The console the game starts on ([`Ctx::console`]).
     fn console(&self) -> ConsoleSpec;
 
+    /// The text sizes the player picks from
+    /// ([`OptionRow::text_size`](crate::screens::options::OptionRow::text_size)),
+    /// the first the one a new player has: each the
+    /// [`console`](Self::console)'s frame with its cells that many times
+    /// bigger and as many fewer ([`TextSize::on`]). By default the
+    /// console's own size alone. Sprites and rectangles, placed in pixels,
+    /// stay as they are, so lay every screen out from the buffer's size. A
+    /// one-bit screen has the console's own size whatever this gives
+    /// ([`Ctx::text_sizes`]).
+    fn text_sizes(&self) -> Vec<TextSize> {
+        vec![OWN_SIZE]
+    }
+
     /// The proportional fonts the game draws text runs in, by id
     /// ([`GlyphBuffer::add_text`], ADR-0178). A game builds its table once,
     /// from the image table it hands the platform as `Look::images`
@@ -132,6 +162,23 @@ pub trait GameData: Debug + Sized + 'static {
     /// By default the game has one palette: always `None`.
     fn theme_def(&self, theme: <Self::Settings as GameSettings>::Theme) -> Option<&PaletteDef> {
         let _ = theme;
+        None
+    }
+
+    /// The names of the themes the player picks by name
+    /// ([`Settings::named_theme`]), beside the palette the game starts
+    /// with, in the order a row lists them
+    /// ([`OptionRow::theme`](crate::screens::options::OptionRow::theme)).
+    /// By default none. On the short path, the game's `themes/` files.
+    fn named_themes(&self) -> Vec<&str> {
+        Vec::new()
+    }
+
+    /// The palette of the theme [`named_themes`](Self::named_themes) calls
+    /// `name`; `None` for a name it lacks, and the game then draws with the
+    /// palette it has with no theme picked by name.
+    fn named_theme(&self, name: &str) -> Option<&PaletteDef> {
+        let _ = name;
         None
     }
 
@@ -159,6 +206,19 @@ pub trait GameData: Debug + Sized + 'static {
     /// target with no keyboard. A button the keymap file still binds
     /// keeps acting: the engine takes nothing away (ADR-0246).
     fn takes_controller(&self) -> bool {
+        true
+    }
+
+    /// Whether the game takes a pointer (a mouse, or a finger on a touch
+    /// screen): `true` by default. A game played with keys or a controller
+    /// alone answers `false` (on the short path, `BasicGame::no_pointer`
+    /// says it). [`Game`](crate::Game) then leaves every pointer event out
+    /// before anything reads it: moves, the primary button, the wheel and
+    /// the other mouse buttons' keys. A click ends no wait for a key,
+    /// picks nothing and shows no hand. `shuyi check --target` refuses such
+    /// a game a touch-screen target that has neither a keyboard nor a table
+    /// of buttons (ADR-0288).
+    fn takes_pointer(&self) -> bool {
         true
     }
 
@@ -215,6 +275,24 @@ pub trait GameData: Debug + Sized + 'static {
     /// line's only clip.
     fn voice_variant(&self) -> Self::Voice {
         Self::Voice::default()
+    }
+
+    /// The language whose voice clips play, from the player's settings and
+    /// the language text is shown in ([`Ctx::effective_lang`]): a game may
+    /// follow the text, or keep a setting of its own for the voices. The
+    /// platform asks each frame, and reads that language's voice folder
+    /// when the answer changes: the voice playing stops, and the clips
+    /// loaded ahead are let go. Without a folder for it the wider
+    /// language's is read (`pt` for `pt-BR`), never the source language's
+    /// unless the game names it; without any, the game has no voices.
+    /// `None`, the default, plays the one folder the game gives its
+    /// backend.
+    fn voice_lang(
+        &self,
+        _settings: &Settings<Self::Settings>,
+        _shown: &LangCode,
+    ) -> Option<LangCode> {
+        None
     }
 
     /// The clips that may be played, from the text of the voice manifest
@@ -287,6 +365,12 @@ pub trait GameData: Debug + Sized + 'static {
     /// frame for its lines ([`named_look`]: [`nine_slice`](Self::nine_slice)'s
     /// `"panel"` or `"focus"`), so a game frames every engine box by
     /// naming one picture; with no frame named, the engine's lines.
+    ///
+    /// To follow one of the player's settings, keep it in
+    /// [`apply_settings`](Self::apply_settings), which hands them over as
+    /// they load and as they are previewed, changed or restored, and read
+    /// it here. A value from outside the settings (the game's skin set,
+    /// say) is read here itself, not kept in a copy.
     fn panel_look(&self, kind: PanelKind, look: PanelLook) -> PanelLook {
         let _ = kind;
         named_look(self, look)
@@ -348,6 +432,9 @@ pub fn named_look<G: GameData>(game: &G, look: PanelLook) -> PanelLook {
 /// The fonts of a game that has none ([`GameData::fonts`]).
 static NO_FONTS: FontTable = FontTable::new();
 
+/// The one text size of a game that offers no other: its console's own.
+const OWN_SIZE: TextSize = TextSize::new("options.value.normal", 1);
+
 /// Whether screens show their idle motion ([`Ctx::idle_motion`]): a
 /// switch the platform turns on, and tests leave off. A screen's idle
 /// decoration reads [`Ctx::shows_idle_motion`], which is off too while the
@@ -404,6 +491,16 @@ struct SessionState {
     save: bool,
 }
 
+/// Whether the game was asked to stay awake ([`Ctx::keep_awake`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Awake {
+    /// It may rest.
+    #[default]
+    No,
+    /// It was asked to.
+    Asked,
+}
+
 /// The autoload, or singleton: resources shared by every screen, the
 /// engine's, and the game's in [`game`](Self::game).
 ///
@@ -419,7 +516,7 @@ struct SessionState {
 /// use shuyi_ui::frame::{ConsoleSpec, EngineColor};
 /// use shuyi_ui::{BasicData, Ctx};
 ///
-/// # const EN: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/en.ron");
+/// # const EN: &[u8] = include_bytes!("basic/template_en.ron");
 /// # const ATLAS_PNG: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.png");
 /// # const ATLAS_RON: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.ron");
 /// # const KEYMAP: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/keymap.ron");
@@ -453,8 +550,13 @@ pub struct Ctx<G: GameData> {
     pub palette: Palette,
     /// The console the frame is drawn on: the game's
     /// ([`GameData::console`]) unless a front end sets its own before the
-    /// [`Game`](crate::Game) starts.
+    /// [`Game`](crate::Game) starts, at the text size the player picked:
+    /// the game changes it with
+    /// [`Settings::text_size`], so a screen reads it each time and never
+    /// keeps it.
     pub console: ConsoleSpec,
+    /// How many times its size the font is drawn on `console`.
+    glyph_scale: u8,
     /// Which characters take two cells of the console: those the font
     /// atlas has wide, where no language says more. Nothing is wide here;
     /// the platform sets the atlas's when the game has loaded
@@ -520,6 +622,9 @@ pub struct Ctx<G: GameData> {
     frame_cap_serial: u32,
     /// The platform's last report of its pacing; `None` until one.
     pacing: Option<Pacing>,
+    /// Whether the game was asked to stay awake since the platform last
+    /// took it ([`keep_awake`](Self::keep_awake)).
+    awake: Awake,
     /// Whether debug tools are offered: the Debug action
     /// ([`GameHooks::debug`](crate::GameHooks::debug)) and whatever else
     /// the game offers only to developers. On in debug builds and with the
@@ -580,6 +685,12 @@ pub struct Ctx<G: GameData> {
     /// milliseconds it is [`clock_ms`](Self::clock_ms), the clock a clip
     /// plays on.
     pub clock_s: f64,
+    /// The system's time, if the platform gives it
+    /// ([`wall_time`](Self::wall_time)).
+    wall_time: Option<WallTime>,
+    /// How long a frame may run work cut in slices, if the platform says
+    /// ([`work_time`](Self::work_time)).
+    work_slice: Option<WorkSlice>,
     /// Whether a screen waits for a key press before going on (and before
     /// playing music). Off here; the platform sets
     /// [`KeyPrompt::Waiting`], and `Game` moves it on to
@@ -645,6 +756,10 @@ pub struct Ctx<G: GameData> {
     /// The flash asked for since `Game` last took one
     /// ([`flash`](Self::flash)).
     flash: Option<Flash>,
+    /// The faults of the text asked for, while a tool collects them
+    /// ([`collect_text_faults`](Self::collect_text_faults)). A cell, as
+    /// [`text`](Self::text) takes `&self`.
+    faults: RefCell<Option<Vec<TextFault>>>,
 }
 
 /// Where the layout in use came from ([`Ctx::layout`]).
@@ -678,6 +793,7 @@ impl<G: GameData> Ctx<G> {
         let lang = game.lang().source_lang().code.clone();
         let mut ctx = Self {
             console: game.console(),
+            glyph_scale: 1,
             widths: CellWidths::NARROW,
             lang_widths: lang_widths(game.lang(), &CellWidths::NARROW),
             game,
@@ -695,6 +811,7 @@ impl<G: GameData> Ctx<G> {
             settings,
             frame_cap_serial: 0,
             pacing: None,
+            awake: Awake::No,
             debug_tools: crate::DEBUG_TOOLS,
             session: SessionState::default(),
             file_requests: Vec::new(),
@@ -708,6 +825,8 @@ impl<G: GameData> Ctx<G> {
             music_seed: DEFAULT_MUSIC_SEED,
             music_picks: 0,
             clock_s: 0.0,
+            wall_time: None,
+            work_slice: None,
             key_prompt: KeyPrompt::Off,
             crank_docked: false,
             platform: PlatformFacts::default(),
@@ -722,6 +841,7 @@ impl<G: GameData> Ctx<G> {
             transition_look: None,
             shakes: Vec::new(),
             flash: None,
+            faults: RefCell::new(None),
         };
         if ctx.default_layout().is_some() {
             ctx.resolve_layout();
@@ -754,6 +874,92 @@ impl<G: GameData> Ctx<G> {
     #[must_use]
     pub fn clock_ms(&self) -> u64 {
         crate::ease::millis_f64(self.clock_s)
+    }
+
+    /// The text sizes the player picks from here: the game's
+    /// ([`GameData::text_sizes`]), or the console's own alone on a one-bit
+    /// screen ([`PlatformFacts::screen`]), whose cells can't grow, and for
+    /// a game that gives none.
+    pub fn text_sizes(&self) -> Vec<TextSize> {
+        if self.platform.screen == ScreenColor::OneBit {
+            return vec![OWN_SIZE];
+        }
+        let mut sizes = self.game.text_sizes();
+        if sizes.is_empty() {
+            sizes.push(OWN_SIZE);
+        }
+        sizes
+    }
+
+    /// How many console pixels wide and high a pixel of the font is now, at
+    /// the text size the player picked: the frame's
+    /// ([`GlyphBuffer::glyph_scale`](crate::frame::GlyphBuffer::glyph_scale)),
+    /// for a widget that measures a text run before it has the frame to
+    /// draw it in ([`measure_scaled`](crate::frame::text::measure_scaled)).
+    pub fn glyph_scale(&self) -> u8 {
+        self.glyph_scale
+    }
+
+    /// Puts the console at the text size the player picked, the first one
+    /// if there is none so far down the list, given the console at its own
+    /// size, `own`: whether that changed it.
+    pub(crate) fn use_text_size(&mut self, own: ConsoleSpec) -> bool {
+        let sizes = self.text_sizes();
+        let picked = sizes.get(usize::from(self.settings.text_size));
+        let size = picked.or(sizes.first()).copied().unwrap_or(OWN_SIZE);
+        let before = (self.console, self.glyph_scale);
+        (self.console, self.glyph_scale) = size.on(own);
+        before != (self.console, self.glyph_scale)
+    }
+
+    /// The system's time now, for a save to hold when it was written
+    /// (ADR-0275), so the next load knows the time away
+    /// ([`away_since`](Self::away_since)). `None` where the platform gives
+    /// none: the test Harness and the tools until they are given one, so
+    /// every run of them is the same. A session record keeps it.
+    ///
+    /// The player may set it, and it may go back: nothing on the screen is
+    /// timed by it ([`clock_ms`](Self::clock_ms) is for that), and rules
+    /// never see it.
+    #[must_use]
+    pub fn wall_time(&self) -> Option<WallTime> {
+        self.wall_time
+    }
+
+    /// Gives the context the system's time: the platform's part, each frame.
+    pub fn set_wall_time(&mut self, now: Option<WallTime>) {
+        self.wall_time = now;
+    }
+
+    /// The time this frame has for work cut in slices, from now
+    /// ([`TimedTurns::update`](crate::TimedTurns::update) takes it): none
+    /// past the first slice where the platform gives none, as in the test
+    /// Harness, the tools and a run being recorded or played back, so they
+    /// do the same work in the same frames every time.
+    #[must_use]
+    pub fn work_time(&self) -> WorkTime {
+        self.work_slice.map_or(WorkTime::none(), WorkSlice::start)
+    }
+
+    /// Says how long a frame may run work cut in slices: the platform's
+    /// part, each frame.
+    pub fn set_work_slice(&mut self, slice: Option<WorkSlice>) {
+        self.work_slice = slice;
+    }
+
+    /// How long the player was away, for a game that has just loaded a save
+    /// written at `written`: whole seconds, at most `limit_seconds` (the
+    /// game's data says it). The game hands it to its rules as one command,
+    /// once, and saves again with the new time.
+    ///
+    /// It is 0 when nothing is known (no `written` in the save, or no clock
+    /// here), and when the clock was set back.
+    #[must_use]
+    pub fn away_since(&self, written: Option<WallTime>, limit_seconds: u64) -> AwayFor {
+        match (self.wall_time, written) {
+            (Some(now), Some(written)) => now.away_since(written, limit_seconds),
+            _ => AwayFor(0),
+        }
     }
 
     /// Which characters take two cells of the console, for a screen that
@@ -866,6 +1072,22 @@ impl<G: GameData> Ctx<G> {
         self.game.panel_look(kind, look)
     }
 
+    /// The look the engine's painters draw in on this screen
+    /// ([`PlatformFacts::screen`]): [`WidgetLook::ONE_BIT`] on a black and
+    /// white one, else [`WidgetLook::GLYPH`].
+    ///
+    /// ```
+    /// use shuyi_ui::widgets::WidgetLook;
+    /// // The toy's screen has colours.
+    /// assert_eq!(shuyi_ui::toy::ctx().widget_look(), WidgetLook::GLYPH);
+    /// ```
+    pub const fn widget_look(&self) -> WidgetLook {
+        match self.platform.screen {
+            ScreenColor::OneBit => WidgetLook::ONE_BIT,
+            ScreenColor::Color => WidgetLook::GLYPH,
+        }
+    }
+
     /// The picture frame the game names for a box drawn in `style`
     /// ([`GameData::nine_slice`]): `"focus"` for
     /// [`BoxStyle::Double`], falling back to `"panel"`, which every other
@@ -919,6 +1141,14 @@ impl<G: GameData> Ctx<G> {
         written
     }
 
+    /// [`widths`](Self::widths) as a frame with this context's
+    /// [key caps](Self::key_caps) measures text: with a cap's extra cells
+    /// and the arrow cluster's picture's. What a screen wraps or lines up
+    /// styled text with before it has the frame.
+    pub fn frame_widths(&self) -> CellWidths {
+        KeyCaps::frame_widths(self.widths().clone(), self.key_caps().as_ref())
+    }
+
     /// How the frame draws a key's name in styled text: as the game's key
     /// caps ([`GameData::key_caps`]) in the palette's colours, placed by
     /// the font's ink ([`widths`](Self::widths)); `None` where the game
@@ -929,12 +1159,8 @@ impl<G: GameData> Ctx<G> {
         if self.platform.screen == ScreenColor::OneBit && !style.one_bit {
             return None;
         }
-        Some(KeyCaps::new(
-            style,
-            &self.palette,
-            self.widths(),
-            self.console,
-        ))
+        let caps = KeyCaps::new(style, &self.palette, self.widths(), self.console);
+        Some(caps.with_glyph_scale(self.glyph_scale))
     }
 
     /// Sets the font atlas's widths, which [`widths`](Self::widths) are
@@ -943,6 +1169,16 @@ impl<G: GameData> Ctx<G> {
     pub(crate) fn set_widths(&mut self, widths: CellWidths) {
         self.lang_widths = lang_widths(self.game.lang(), &widths);
         self.widths = widths;
+    }
+
+    /// Takes the game's languages again after the game changed them
+    /// ([`GameData::lang`]), as a reload does: the widths of each
+    /// language's text ([`widths`](Self::widths)), and the language in use
+    /// ([`lang`](Self::lang)), which a language new among them may be: the
+    /// player's pick, else the game's at start.
+    pub fn refresh_languages(&mut self) {
+        self.lang_widths = lang_widths(self.game.lang(), &self.widths);
+        self.pick_lang();
     }
 
     /// Asks the game to start over at the screen `first` makes, on this
@@ -1078,11 +1314,31 @@ impl<G: GameData> Ctx<G> {
     /// ([`Lang::chain`]) made from today's source text, else the source's.
     ///
     /// A key the source lacks is a bug in the screen: it panics in debug
-    /// builds, and shows as the key itself in release builds.
+    /// builds, and shows as the key itself in release builds, and while
+    /// faults are collected
+    /// ([`collect_text_faults`](Self::collect_text_faults)).
     pub fn text<'a>(&'a self, key: &'a str) -> &'a str {
         let lang = self.game.lang();
-        debug_assert!(lang.has(key), "text key not in the source text: {key:?}");
+        self.check_key(lang, key);
         lang.text(self.effective_lang(), key)
+    }
+
+    /// The engine's text `key`, or `mark` in a game whose source text
+    /// lacks it: a control added to a screen that games already ship shows
+    /// a glyph there until the game adds the text.
+    pub(crate) fn text_or<'a>(&'a self, key: &'a str, mark: &'a str) -> &'a str {
+        if self.game.lang().has(key) {
+            self.text(key)
+        } else {
+            mark
+        }
+    }
+
+    /// Whether a click or a tap can reach a screen: the platform has a
+    /// pointer or a touch screen, and the game takes them
+    /// ([`GameData::takes_pointer`]).
+    pub(crate) fn pointer_reaches(&self) -> bool {
+        (self.platform.pointer || self.platform.touch) && self.game.takes_pointer()
     }
 
     /// [`text`](Self::text) with its placeholders filled in: each `{name}`
@@ -1105,8 +1361,43 @@ impl<G: GameData> Ctx<G> {
     /// rules, with `device`, `target` and the player's keys.
     pub fn fill_text(&self, text: &str, lang: &str, args: &Args<'_>) -> String {
         let form = message::Form::of(text);
-        self.fill_styled(&form, lang, self.help_keys(), args, &[])
+        let (of, keys) = (Filled::Text(text), self.help_keys());
+        self.fill_styled(of, &form, lang, keys, args, &[], &[])
             .plain()
+    }
+
+    /// `value` as a number in the language text is shown in
+    /// ([`effective_lang`](Self::effective_lang)), for one with no message
+    /// around it: a table's cell, a stack's count. It is what
+    /// `{n, number, …}` of the same style writes in a message, cut toward
+    /// zero and never rounded ([`Numbers::write`]).
+    ///
+    /// ```text
+    /// let gold = ctx.number(1_234_567, NumberStyle::CompactShort); // 1.2M
+    /// let price = Arg::Scaled { raw: 1_250, digits: 2 };
+    /// let price = ctx.number(price, NumberStyle::Decimals(2)); // 12.50
+    /// ```
+    ///
+    /// [`Numbers::write`]: shuyi_assets::message::numbers::Numbers::write
+    pub fn number(&self, value: impl ToArg, style: NumberStyle) -> String {
+        self.styled(&value, style.into())
+    }
+
+    /// `seconds` as a duration in the language text is shown in, in its two
+    /// largest units (`1h 05m`): what `{t, duration}` writes in a message.
+    /// Seconds with decimals ([`Arg::Scaled`](message::Arg::Scaled)) show a
+    /// tenth under a minute (`4.2s`), cut.
+    pub fn duration(&self, seconds: impl ToArg) -> String {
+        self.styled(&seconds, Style::Duration)
+    }
+
+    /// `value` in `style`, in the language text is shown in.
+    fn styled(&self, value: &dyn ToArg, style: Style) -> String {
+        let lang = self.effective_lang().as_str();
+        let numbers = self.game.lang().numbers_in(lang);
+        let mut text = String::new();
+        value.with_arg_ref(&mut |value| text = numbers.write(value, style));
+        text
     }
 
     /// What `label` says to the player: a key's text filled in by
@@ -1160,22 +1451,43 @@ impl<G: GameData> Ctx<G> {
         key_args: &Args<'_>,
     ) -> StyledText {
         let lang = self.game.lang();
-        debug_assert!(lang.has(key), "text key not in the source text: {key:?}");
+        self.check_key(lang, key);
         let (form, code) = lang.form_in(self.effective_lang(), key);
-        self.fill_styled(&form, code, keys, args, key_args)
+        self.fill_styled(Filled::Key(key), &form, code, keys, args, key_args, &[])
+    }
+
+    /// [`text_styled`](Self::text_styled), with each value of `key_spans`
+    /// put in as its spans, roles kept: keys a screen built itself, such as
+    /// two actions' keys as `w/s`. A name `key_spans` has is filled from it
+    /// before the game's own
+    /// ([`key_text_styled`](crate::GameData::key_text_styled)); a space in
+    /// a span becomes a no-break space, so it stays on one line.
+    pub fn text_styled_with_spans(
+        &self,
+        key: &str,
+        key_spans: &[(&str, &StyledText)],
+    ) -> StyledText {
+        let lang = self.game.lang();
+        self.check_key(lang, key);
+        let (form, code) = lang.form_in(self.effective_lang(), key);
+        let keys = self.help_keys();
+        self.fill_styled(Filled::Key(key), &form, code, keys, &[], &[], key_spans)
     }
 
     /// `form`, a text in language `lang`, filled as
     /// [`text_styled_with_keys`](Self::text_styled_with_keys) fills a
     /// key's: `args`, then the built-in `device` and `target`, then
-    /// `key_args` and the names `keys` has.
+    /// `key_args`, `key_spans` and the names `keys` has.
+    #[allow(clippy::too_many_arguments)]
     fn fill_styled(
         &self,
+        of: Filled<'_>,
         form: &message::Form<'_>,
         lang: &str,
         keys: HelpKeys<'_, G::Action>,
         args: &Args<'_>,
         key_args: &Args<'_>,
+        key_spans: &[(&str, &StyledText)],
     ) -> StyledText {
         let device = self.device.message_value();
         let target = self.platform.target.as_str();
@@ -1187,7 +1499,34 @@ impl<G: GameData> Ctx<G> {
                 _ => None,
             })
         };
-        let lookup = |name: &str| self.game.key_text_styled(name, keys);
+        // The names the screen passed, and the plurals with no number:
+        // read only while faults are collected.
+        let mut passed: Vec<&str> = Vec::new();
+        let mut uncounted = Vec::new();
+        if self.collects_faults() {
+            passed.extend(args.iter().chain(key_args).map(|&(name, _)| name));
+            passed.extend(key_spans.iter().map(|&(name, _)| name));
+            let chosen_by =
+                |name: &str| value(name).or_else(|| crate::text::value_of(key_args, name));
+            uncounted = self.plurals_with_no_number(form, of, chosen_by, &passed);
+        }
+        // Asked for a name no argument fills: one it can't name either is
+        // left as written.
+        let lookup = |name: &str| {
+            let given = key_spans.iter().find(|(arg, _)| *arg == name);
+            let found = given
+                .map(|&(_, spans)| spans.clone())
+                .or_else(|| self.game.key_text_styled(name, keys));
+            if found.is_none() && self.collects_faults() && !uncounted.contains(&name) {
+                self.fault(TextFault::Unfilled {
+                    source: of.source(),
+                    placeholder: name.to_owned(),
+                    given: passed.iter().map(|&name| name.to_owned()).collect(),
+                });
+            }
+            found
+        };
+        let lang = (lang, self.game.lang().numbers_in(lang));
         crate::text::fill_form(form, lang, value, key_args, lookup)
     }
 
@@ -1238,7 +1577,7 @@ impl<G: GameData> Ctx<G> {
     }
 
     /// Whether `code` is the game's debug language ([`GameData::debug_lang`]).
-    fn is_debug_lang(&self, code: &LangCode) -> bool {
+    pub(crate) fn is_debug_lang(&self, code: &LangCode) -> bool {
         self.game.debug_lang() == Some(code.as_str())
     }
 
@@ -1246,9 +1585,7 @@ impl<G: GameData> Ctx<G> {
     /// source ([`SourceLang::name`](shuyi_assets::lang::SourceLang::name)),
     /// then every pack in tag order
     /// ([`LangInfo::name`](shuyi_assets::lang::LangInfo::name)). The
-    /// debug language only with [`debug_tools`](Self::debug_tools). A game
-    /// that labels a machine translation builds its own row on it
-    /// ([`RowValue::names`](crate::screens::options::RowValue::names)).
+    /// debug language only with [`debug_tools`](Self::debug_tools).
     pub fn languages_offered(&self) -> Vec<(LangCode, String)> {
         let lang = self.game.lang();
         let source = lang.source_lang();
@@ -1342,6 +1679,30 @@ impl<G: GameData> Ctx<G> {
                 Playable::default()
             }
         };
+    }
+
+    /// Takes the voice manifest of another language in place of the one
+    /// there is, or `None` when it has no voices: the voice playing stops
+    /// and the clips loaded ahead or kept are let go, as they are the
+    /// other language's. A screen that keeps a set names it again
+    /// ([`keep_voices`](Self::keep_voices)).
+    pub fn replace_voice_manifest(&mut self, source: Option<&str>) {
+        if self.has_voices() {
+            self.audio.stop_voice();
+            self.audio.preload_voices(Vec::new());
+            self.audio.keep_voices(Vec::new());
+        }
+        self.voices = Playable::default();
+        if let Some(source) = source {
+            self.set_voice_manifest(source);
+        }
+    }
+
+    /// The language the game wants its voices in now
+    /// ([`GameData::voice_lang`]); `None` for the one folder it gives its
+    /// backend.
+    pub fn voice_lang(&self) -> Option<LangCode> {
+        self.game.voice_lang(&self.settings, self.effective_lang())
     }
 
     /// The clip `line` would play now, if voices are on and it has one
@@ -1819,7 +2180,7 @@ impl<G: GameData> Ctx<G> {
             self.pick_lang();
         }
         self.game.apply_settings(&self.settings, Some(&before));
-        if self.settings.theme != before.theme {
+        if self.settings.theme != before.theme || self.settings.named_theme != before.named_theme {
             self.apply_theme();
         }
         true
@@ -1937,6 +2298,41 @@ impl<G: GameData> Ctx<G> {
         self.pacing = Some(pacing);
     }
 
+    /// Keeps the game from resting in this frame
+    /// ([`Rest`](crate::frame_cap::Rest)): it shows frames at the frame cap,
+    /// though nothing on the screen moves and nobody touches it. Call it in
+    /// each frame it matters:
+    ///
+    /// - while a timer runs that must fire on time (at rest it may fire up
+    ///   to one rest period late), or a slow motion plays that must stay
+    ///   smooth;
+    /// - in every frame of a real-time stage, whose picture may hold still
+    ///   while its world moves.
+    ///
+    /// A game that is never at rest says so once, with
+    /// [`GameSettings::REST`].
+    ///
+    /// ```
+    /// use shuyi_ui::{Ctx, GameData};
+    ///
+    /// /// The seconds left on a bomb's fuse, `dt` later.
+    /// fn burn<G: GameData>(ctx: &mut Ctx<G>, fuse: f32, dt: f32) -> f32 {
+    ///     if fuse > 0.0 {
+    ///         ctx.keep_awake();
+    ///     }
+    ///     (fuse - dt).max(0.0)
+    /// }
+    /// ```
+    pub fn keep_awake(&mut self) {
+        self.awake = Awake::Asked;
+    }
+
+    /// Whether [`keep_awake`](Self::keep_awake) was called since the last
+    /// call of this: for the platform's `App`, once a frame.
+    pub fn take_keep_awake(&mut self) -> bool {
+        core::mem::take(&mut self.awake) == Awake::Asked
+    }
+
     /// The frame cap changed: it takes the next serial.
     fn next_frame_cap_serial(&mut self) {
         self.frame_cap_serial = self.frame_cap_serial.saturating_add(1);
@@ -1987,12 +2383,31 @@ impl<G: GameData> Ctx<G> {
         core::mem::take(&mut self.file_requests)
     }
 
+    /// The palette of the color theme in the settings: the one picked by
+    /// name, else the game's theme's, if it has one.
+    fn theme_in_use(&self) -> Option<&PaletteDef> {
+        let named = self.settings.named_theme.as_deref();
+        named
+            .and_then(|name| self.game.named_theme(name))
+            .or_else(|| self.game.theme_def(self.settings.theme))
+    }
+
     /// Builds [`palette`](Self::palette) from the color theme in the
     /// settings. Keeps the palette if the theme has none, or one that
-    /// lacks colors.
+    /// lacks colors; a game with themes by name goes back to its first
+    /// palette instead.
     fn apply_theme(&mut self) {
-        let def = self.game.theme_def(self.settings.theme);
-        if let Some(palette) = def.and_then(|d| Palette::new::<G::Colors>(d).ok()) {
+        if self.theme_in_use().is_some() || !self.game.named_themes().is_empty() {
+            self.refresh_palette();
+        }
+    }
+
+    /// Builds [`palette`](Self::palette) again from the game's data, which
+    /// reloaded: the color theme's in the settings, else the game's first.
+    /// Keeps the palette if that lacks colors.
+    pub(crate) fn refresh_palette(&mut self) {
+        let def = self.theme_in_use().unwrap_or(self.game.palette_def());
+        if let Ok(palette) = Palette::new::<G::Colors>(def) {
             self.palette = palette;
         }
     }
@@ -2007,17 +2422,23 @@ impl<G: GameData> Ctx<G> {
 
     /// Loads the settings from `storage`: the defaults if none are saved,
     /// and for each part that can't be read ([`Settings::read`]) its
-    /// defaults, with a warning. A volume saved at its
+    /// defaults, with a warning. Fullscreen's default is how the window
+    /// opened ([`PlatformFacts::window_mode`](crate::PlatformFacts)). A volume saved at its
     /// group's default is dropped, so it is the default. A layout saved under the
     /// game's old key is taken over ([`saved_layout`](Self::saved_layout)).
     /// The language in use is set from them ([`lang`](Self::lang)).
     fn load_settings(&mut self) {
         let cap_before = self.settings.frame_cap;
+        let fullscreen = self.platform.window_mode == crate::WindowMode::Fullscreen;
+        let new = Settings {
+            fullscreen,
+            ..Settings::default()
+        };
         let (settings, unread) = match self.storage.read(SETTINGS_KEY) {
-            Ok(Some(text)) => Settings::read(&text),
-            Ok(None) => (Settings::default(), Vec::new()),
+            Ok(Some(text)) => Settings::read_over(&text, fullscreen),
+            Ok(None) => (new, Vec::new()),
             // check-text: not player text (a warning for the log)
-            Err(e) => (Settings::default(), vec![format!("can't be read: {e}")]),
+            Err(e) => (new, vec![format!("can't be read: {e}")]),
         };
         self.settings = settings;
         for why in unread {

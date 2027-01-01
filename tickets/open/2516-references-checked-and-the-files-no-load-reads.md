@@ -252,7 +252,10 @@ No API break: a new module, a new `Bundle` method and a new answer field
 only inside `collecting`. The game's next pin bump needs no change; its
 tools get the report through `bake`. Say so in the PR.
 
-- **Either order with 3848:** if 3848 is done, move its `RowRef` onto this ticket's collect-then-resolve pass (`refs::collecting`), so both report through one error list; if not, nothing to do (3848 shares this pass when it lands).
+- **From 3848 (done):** nothing to share. A `RowRef` names a row, not a
+  file, and `TableLoader::finish` finds each by serializing the rows once
+  every file is read (ADR-0270 §2), so `refs::collecting` is this ticket's
+  own.
 
 **Out (do not do):**
 - references to an entry inside a table (an id that names a row, not a

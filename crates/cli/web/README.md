@@ -50,13 +50,17 @@ itself, so a game needs no copy of its own.
   between Rust and JS as JS objects, which `player-files.js`,
   `page-files.js` and `pack-file.js` use. Vendored, see below.
 - `storage.js`: saves, a miniquad JS plugin over the browser's
-  `localStorage`, behind `shuyi-app`'s `WebStorage`. The engine's own code,
+  `localStorage`, and IndexedDB for saves that outgrow it, behind `shuyi-app`'s `WebStorage`. The engine's own code,
   not vendored. See below.
 - `gamepad.js`: controllers, a miniquad JS plugin over the browser's
   Gamepad API. The engine's own code, not vendored. See below.
 - `mouse.js`: the mouse's back and forward buttons, a miniquad JS plugin
   over the canvas's mouse events, which miniquad's bundle reads as one
   button. The engine's own code, not vendored. See below.
+- `lifecycle.js`: the page hidden, left and shown again, a miniquad JS
+  plugin over the browser's `visibilitychange`, `pagehide` and `pageshow`,
+  which suspends the game so its save lands. The engine's own code, not
+  vendored. See below.
 - `languages.js`: the system's languages, a miniquad JS plugin over the
   browser's `navigator.languages`, which a game picks its first language
   from. The engine's own code, not vendored. See below.
@@ -220,7 +224,8 @@ version of the crate and update this note. It comes in Dependabot's
 ## The engine's own `storage.js`
 
 - Written from MDN's Web Storage API pages (`Window.localStorage`, and
-  `Storage`'s `getItem`, `setItem`, `removeItem`, `key` and `length`) and
+  `Storage`'s `getItem`, `setItem`, `removeItem`, `key` and `length`), its
+  IndexedDB API and `StorageManager` pages, and
   its `TextEncoder` and `TextDecoder` pages (ticket 3033, ADR-0021 §2). It
   replaced the vendored `quad-storage.js`.
 - It and `crates/app/src/storage/web.rs` list the same `shuyi_storage_*`
@@ -234,12 +239,23 @@ version of the crate and update this note. It comes in Dependabot's
   "ask again with one this big".
 - **`localStorage` that throws** (storage turned off, a sandboxed frame,
   the quota full) never throws through the frame: each function answers a
-  code below 0 (`-2` blocked, `-3` full, `-4` anything else; `-1` is "no
-  such key"), and the game gets a `StorageError::Backend` saying which, and
+  code below 0 (`-2` blocked, `-3` full, `-4` anything else, `-5` too large
+  for `localStorage`, `-6` saves this page can't read; `-1` is "no such
+  key"), and the game gets a `StorageError::Backend` saying which, and
   plays on.
-- **Writes are synchronous:** `setItem` and `removeItem` run inside the
-  call, so a save made in a `pagehide` or `visibilitychange` handler is
-  kept.
+- **Writes to `localStorage` are synchronous:** `setItem` and `removeItem`
+  run inside the call, so a save made in a `pagehide` or
+  `visibilitychange` handler is kept.
+- **Saves that outgrow it** (a value over `LIMIT`, 1 MB, or a full
+  `localStorage`) move to IndexedDB, once
+  ([ADR-0278](../../../docs/adr/0278-web-saves-move-to-indexeddb-when-they-outgrow-localstorage.md)
+  has the layout, the order of the writes and what a failure does).
+  `index.html` starts the game through `shuyi_storage_ready`, once the
+  database is read, or after five seconds.
+- **It asks the browser to keep the storage**
+  (`navigator.storage.persist()`) at the first write, once for the site,
+  unless `GameData::PERSIST_STORAGE` is `false`, and logs the answer. It
+  reads `navigator.storage.estimate()` before the game starts.
 - Keys are stored as they always were, the game's prefix and the key
   (`<name>/<key>`), so saves made through `quad-storage` still load.
 - `index.html` loads it after `mq_js_bundle.js` (it calls the bundle's
@@ -317,7 +333,7 @@ version of the crate and update this note. It comes in Dependabot's
 - **Before the game starts:** `index.html` preloads `%WASM%` in its head
   (`<link rel="preload" as="fetch" crossorigin>`, the fetch miniquad's
   `load` makes, so `load` takes it over), and ends with
-  `shuyi_fetch_pack("%PACK%", function () { load("%WASM%?v=%BUILD%"); })`,
+  `shuyi_fetch_pack("%PACK%", function () { shuyi_storage_ready(function () { load("%WASM%?v=%BUILD%"); }); })`,
   once `shuyiShell.start` allows it. With no
   name the game starts at once; otherwise once the pack's header and index
   have arrived (the header's bytes 20 to 24 are the index's length), or
@@ -372,6 +388,38 @@ version of the crate and update this note. It comes in Dependabot's
   wherever it happens (`mouseup` on the window). `index.html` cancels the
   browser's history step on their release over the canvas.
 - `index.html` loads it after `mq_js_bundle.js` and before `load(...)`.
+
+## The engine's own `lifecycle.js`
+
+- Queues a code for `crates/app/src/lifecycle/web.rs`, which takes them
+  with `shuyi_lifecycle_poll()` (0 when none waits) and gives the game
+  `SystemEvent::Suspend` (1: the tab is hidden, or the page is left) and
+  `SystemEvent::Resume` (2: it is shown again, or is back from the
+  back-forward cache). Leaving a page fires both `pagehide` and
+  `visibilitychange`: only the first counts. The two files must list the
+  same functions, codes and plugin version: `shuyi-cli`'s tests fail
+  otherwise.
+- **A suspend runs one frame inside the browser's event**
+  (`wasm_exports.frame()`), due or not. A hidden tab gets no animation
+  frame, and the browser may drop it without another event, so a suspend
+  left for the next frame would come too late. The game's hook saves in
+  that frame, before the event returns.
+- **So a save must start inside the event.** `storage.js` writes
+  `localStorage` inside the call. Once the saves are in IndexedDB, it puts
+  what waits in a transaction of its own on the same event, after this
+  frame, and the browser finishes that one unless it is killed.
+- While the game loads, the frame may not reach the game: the code waits
+  for the first that does. A game that stopped on an error
+  (`data-shuyi="error"`) gets no frame, so it saves nothing broken. What
+  the frame throws is logged with `console.error`.
+- A tab closed by the system without `pagehide` or `visibilitychange` (a
+  crash, the power) saves nothing.
+- `index.html` loads it after `mq_js_bundle.js`, before `load(...)`, and
+  before `storage.js`: a page's listeners run in the order they were
+  added, so what `storage.js` does on the same events comes after the
+  game's save.
+- Its cases are in `tools/web-check/js-tests/index.html`, and
+  `check.py lifecycle` checks it in a game (*Checked in CI*, below).
 
 ## The engine's own `net.js`
 
@@ -573,10 +621,11 @@ with [`tools/web-check/check.py`](../../../tools/web-check/check.py)
 every console message, page error and failed request (a status of 400 or
 more, `/favicon.ico` aside). In order:
 
-1. `check.py fixtures`: the six pages in `tools/web-check/fixtures/`
+1. `check.py fixtures`: the eight pages in `tools/web-check/fixtures/`
    must fail, naming a console error, a missing `.wasm`, a canvas of
    one colour, a right click that opens the browser's menu, frames that go
-   black after the first picture and a sound the browser never answers about.
+   black after the first picture, a sound the browser never answers about, a
+   frame of 200 ms and a sound output opened late.
 2. `check.py js-tests crates/cli/web` (ticket 3598): the shell's JS tests,
    [`tools/web-check/js-tests/index.html`](../../../tools/web-check/js-tests/index.html),
    served at `/js-tests/` beside this folder's files. The page loads each
@@ -584,7 +633,8 @@ more, `/favicon.ico` aside). In order:
    `wasm_memory`, a fake `WebSocket`) and logs a line a case, `js-test: ok
    <name>` or `js-test: FAIL <name>: <why>`, then `js-test: done`. A
    `FAIL`, a console error, a page error, a failed request or no `done`
-   fails it. Only `net.js` has cases so far; a plugin gets its own when a
+   fails it. `net.js`, `mouse.js` and `storage.js` have cases (`storage.js` over
+   the browser's own storage); a plugin gets its own when a
    ticket changes it. Plain JS, with no npm and no framework. The job runs
    the checker's `unittest`s first: `test_js_coverage.py` (V8's ranges to
    lines, and lcov) and `test_check.py` (no request leaves the folders the
@@ -598,8 +648,7 @@ more, `/favicon.ico` aside). In order:
    cancels them, as the game binds those buttons (ticket 2415,
    [ADR-0213](../../../docs/adr/0213-the-mouses-other-buttons-and-the-modifiers-are-keys.md)).
    It fails too while the browser hasn't answered about a sound it was asked
-   to decode, 20 seconds after that: a game that waits for the answer shows
-   its last picture and steps nothing.
+   to decode, 20 seconds after that: such a sound never plays.
    With `--no-black` it also reads the canvas after each frame that painted
    it, and fails on one of a single colour in the three seconds after the
    first picture, or in the first ten such frames if they take longer
@@ -632,10 +681,25 @@ more, `/favicon.ico` aside). In order:
    other frame runs the game and paints, and the others paint nothing. A
    key and a mouse button pressed and let go between two of the game's
    frames do what they do frames apart, in their order; a resize is painted
-   in the next frame, due or not; and a wasm without the export runs in
+   in the next frame, due or not; the title left alone rests (ticket 3345),
+   so one frame in three runs and paints until a key; and a wasm without the export runs in
    every frame. A copy whose loop doesn't ask must fail. It picks the
    cap, and a button for Confirm, in the game's saved settings and keys
    (`DUE_SAVED`), so a change of their saved form changes it.
+8. `check.py lifecycle` on Hello, Grid's debug build (ticket 3043), which
+   logs the system's events. It hides the page and shows it, then leaves it
+   and comes back, with the browser's own events made by hand: the game
+   must hear `Suspend` before each event returns, and `Resume` once after.
+   A copy whose plugin runs no frame must fail.
+9. `check.py boot --max-frame 50` on Snake with 40 made sound files, six of
+   them 40 s long (`tools/web-check/many_sounds.py`, ticket 4634): the game
+   runs while they load. After the game's first frame, the first with more
+   colours than the loading card's two, no frame may hold the page for over
+   50 ms, no two may start over 250 ms apart, and the sound output may not
+   open. A page that is only too slow is opened again in a new browser, three
+   times in all, and fails if it is so each time (ticket 4751): a slow machine
+   of GitHub's leaves gaps in which the game does nothing. The step's log has
+   the first frame's own time, the longest frame and the longest gap.
 
 The `web-tutorial` job (ticket 3502,
 [ADR-0224](../../../docs/adr/0224-the-tutorials-web-builds-boot-in-a-job-of-their-own.md))

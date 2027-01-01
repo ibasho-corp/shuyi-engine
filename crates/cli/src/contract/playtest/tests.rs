@@ -7,6 +7,8 @@ use shuyi_core::bots::playtest::{Check, Found, Tried};
 use super::*;
 use crate::contract::fake::{Fake, FakePlaytest, fake_checks, stamp};
 
+mod workflow;
+
 fn args(items: &[&str]) -> Vec<String> {
     items.iter().map(|s| (*s).into()).collect()
 }
@@ -87,6 +89,8 @@ fn the_arguments_name_the_stage_the_entrants_the_tries_and_the_threads() {
         }],
         history: Some("kept".to_owned()),
         no_history: false,
+        merge: Vec::new(),
+        part: None,
     };
     assert_eq!(parsed.input, want);
     assert_eq!(parsed.report, Some(PathBuf::from("out.json")));
@@ -103,6 +107,16 @@ fn the_arguments_name_the_stage_the_entrants_the_tries_and_the_threads() {
             .input
             .every_stage
     );
+    // `--merge` takes the files up to the next flag, and needs one.
+    let parsed = parse_args(&args(&["--merge", "a.json", "b.json", "--brief"]), &[]).unwrap();
+    assert_eq!(parsed.input.merge, args(&["a.json", "b.json"]));
+    assert!(parsed.brief);
+    for bad in [&["--merge"][..], &["--merge", "--brief"]] {
+        assert_eq!(
+            parse_args(&args(bad), &[]).unwrap_err(),
+            "--merge needs a value"
+        );
+    }
     // Nothing given: every number is the game's.
     assert_eq!(parse_args(&[], &[]).unwrap(), PlaytestArgs::default());
     assert_eq!(
@@ -326,9 +340,23 @@ fn the_report_is_the_same_on_any_number_of_threads() {
         let answer = playtest(&game, &input(25, |i| i.threads = Some(threads)));
         answer.result.unwrap().remove(0)
     };
+    // What is made of each entrant's tries, but for the time they took.
+    let tallies = |of: &PlaytestOutput| {
+        let timeless = |mut p: Played| {
+            p.seconds_per_try = 0.0;
+            format!("{p:?}")
+        };
+        of.entrants
+            .iter()
+            .cloned()
+            .map(timeless)
+            .collect::<Vec<_>>()
+    };
     let one = report(1);
     for threads in [2, 4, 7, 64] {
-        assert_eq!(report(threads).report, one.report, "{threads} threads");
+        let many = report(threads);
+        assert_eq!(many.report, one.report, "{threads} threads");
+        assert_eq!(tallies(&many), tallies(&one), "{threads} threads");
     }
     assert!(!one.report.blocked);
     assert!(matches!(

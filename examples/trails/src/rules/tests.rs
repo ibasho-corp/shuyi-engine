@@ -155,7 +155,11 @@ fn a_press_turns_the_rider_and_a_press_straight_back_is_ignored() {
 fn of_two_presses_in_a_move_the_last_wins_unless_it_is_straight_back() {
     let mut round = round(ROOM);
     let both = |a: Dir, b: Dir| {
-        let seat = SeatInput::new(vec![action_of(a), action_of(b)], Vec::new(), Vec::new());
+        let seat = SeatInput::new(
+            [a, b].map(|d| UiAction::of_dir(d).id()).to_vec(),
+            Vec::new(),
+            Vec::new(),
+        );
         TickInput::new(vec![seat])
     };
     round.step(&both(Dir::Up, Dir::Down));
@@ -390,14 +394,6 @@ fn an_arena_needs_a_spawn_for_each_seat_on_floor_and_to_fit() {
     assert!(error(nine).contains("9 spawns"));
 }
 
-#[test]
-fn the_direction_actions_map_both_ways() {
-    for dir in Dir::ALL {
-        assert_eq!(dir_of(action_of(dir)), Some(dir));
-    }
-    assert_eq!(dir_of(UiAction::Confirm.id()), None);
-}
-
 /// Offline rounds of `rows` with one player, seeded 1.
 fn offline(rows: &str) -> Offline {
     Offline::new(&arena(rows), &tuning(true), 1, 1).unwrap_or_else(|e| panic!("{e}"))
@@ -496,11 +492,11 @@ fn offline_with_no_players_is_all_bots_and_the_same_seed_plays_the_same() {
     let play = |seed| {
         let mut game =
             Offline::new(&arena(ROOM), &tuning(true), seed, 0).unwrap_or_else(|e| panic!("{e}"));
-        let hashes: Vec<u64> = (0..400)
+        let hashes: Vec<_> = (0..400)
             .map(|_| {
                 // A press of seat 0 does nothing: it is a bot.
                 game.step(&seat0(Some(Dir::Up)));
-                game.hash()
+                game.hash().unwrap()
             })
             .collect();
         (hashes, game.players(), game.wins().to_vec())

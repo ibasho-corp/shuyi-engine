@@ -161,6 +161,13 @@
           "description": "Whether it holds.",
           "type": "boolean"
         },
+        "waived": {
+          "description": "What of it the game waived ([`Ship::not_ours`]): the part itself,\nwhich then isn't checked, or `rebinding` on `settings`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Waived"
+          }
+        },
         "why": {
           "description": "Why it doesn't.",
           "type": [
@@ -204,6 +211,25 @@
       "additionalProperties": false,
       "required": [
         "scenarios"
+      ]
+    },
+    "Waived": {
+      "description": "A part, or half of one, the game says it has none of.",
+      "type": "object",
+      "properties": {
+        "part": {
+          "description": "Its name in `ship.not_ours`: `win`, `rebinding`.",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why, in the game's words.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "part",
+        "reason"
       ]
     }
   }

@@ -16,8 +16,11 @@ use crate::alloc_prelude::*;
 use alloc::collections::{BTreeMap, VecDeque};
 use alloc::{format, vec};
 
+use core::time::Duration;
 #[cfg(feature = "std")]
 use shuyi_assets::bundle::Layer;
+
+use shuyi_core::WallTime;
 use shuyi_ui::audio::{Gain, MusicCommand, SharedSamples, SoundId};
 use shuyi_ui::frame::Rgb;
 use shuyi_ui::frame::console::ScaleMode;
@@ -29,6 +32,7 @@ use shuyi_ui::perf::{
 };
 use shuyi_ui::player_files::Folder;
 use shuyi_ui::storage::{MemoryStorage, Storage};
+use shuyi_ui::work::WorkSlice;
 use shuyi_ui::{PlatformFacts, RawInputEvent, StoragePlace};
 
 use crate::app::Card;
@@ -574,8 +578,14 @@ pub struct HeadlessPlatform {
     facts: PlatformFacts,
     /// The clock it gives to measure frames with, if a test set one.
     clock: Option<PerfClock>,
+    /// The system's time, until `App` has read it.
+    wall_time: Option<WallTime>,
+    /// How long the computer slept, until `App` has read it.
+    slept: Duration,
     /// The slice a frame runs a load in steps for, if a test set one.
     load_slice: Option<LoadSlice>,
+    /// The time a frame has for work cut in slices, if a test set one.
+    work_slice: Option<WorkSlice>,
     /// Where its memory readings come from.
     memory: Memory,
     /// How many times `App` asked for the memory.
@@ -593,6 +603,9 @@ pub struct HeadlessPlatform {
     loading: Option<(u32, u32)>,
     /// The frame cap the last of them asked for, and its serial.
     frame_cap: Option<(FrameCap, u32)>,
+    /// The rate the last of them rests at.
+    rest: Option<u16>,
+    background_cap: Option<FrameCap>,
     /// The reload errors the last of them asked to show.
     reload_errors: Vec<String>,
     /// The files that change at the next ask ([`change_file`](Self::change_file)).
@@ -667,7 +680,10 @@ impl HeadlessPlatform {
             facts: PlatformFacts::default()
                 .with_storage_place(StoragePlace::Folder(MEMORY_FOLDER.to_owned())),
             clock: None,
+            wall_time: None,
+            slept: Duration::ZERO,
             load_slice: None,
+            work_slice: None,
             memory: Memory::None,
             memory_calls: 0,
             scopes: None,
@@ -676,6 +692,8 @@ impl HeadlessPlatform {
             last: None,
             loading: None,
             frame_cap: None,
+            rest: None,
+            background_cap: None,
             reload_errors: Vec::new(),
             #[cfg(feature = "std")]
             changes: Vec::new(),
@@ -703,11 +721,15 @@ impl HeadlessPlatform {
     }
 
     /// Queues one frame of a session record: its system events, its input,
+    /// the system's time if the game's count of it starts there, how long
+    /// the computer slept before it,
     /// and what the sound device and the system keyboard answer in it.
     pub fn push_frame(&mut self, frame: &FrameRecord) {
         self.files.playing = true;
         self.system.extend_from_slice(&frame.system);
         self.push_input(&frame.input);
+        self.wall_time = frame.wall;
+        self.slept = Duration::from_millis(frame.slept.unwrap_or(0));
         self.speaker.play_recorded(frame);
         self.recorded_keyboard
             .get_or_insert_default()
@@ -797,6 +819,27 @@ impl HeadlessPlatform {
     pub fn with_load_slice(mut self, slice: LoadSlice) -> Self {
         self.load_slice = Some(slice);
         self
+    }
+
+    /// The same backend giving each frame `slice` for work cut in slices
+    /// ([`Platform::work_slice`]), in a run neither recorded nor hashed.
+    /// Without it, a frame does one slice.
+    #[must_use]
+    pub fn with_work_slice(mut self, slice: WorkSlice) -> Self {
+        self.work_slice = Some(slice);
+        self
+    }
+
+    /// The system's time is `now` at the next frame, and goes on with the
+    /// frames ([`Platform::wall_time`]). Until it is set, there is none.
+    pub fn set_wall_time(&mut self, now: WallTime) {
+        self.wall_time = Some(now);
+    }
+
+    /// The computer slept for `time` before the next frame
+    /// ([`Platform::time_slept`]), beside what it slept already.
+    pub fn sleep(&mut self, time: Duration) {
+        self.slept = self.slept.saturating_add(time);
     }
 
     /// Gives `clock` to measure frames with from now on, or none. `App`
@@ -928,6 +971,19 @@ impl HeadlessPlatform {
         self.frame_cap
     }
 
+    /// The rate the last presented frame rests at ([`Frame::rest`]): `None`
+    /// while the game isn't at rest.
+    pub fn rest(&self) -> Option<u16> {
+        self.rest
+    }
+
+    /// The last presented frame's cap for a window without focus
+    /// ([`Frame::background_cap`]): `None` with the focus, or with no such
+    /// cap.
+    pub fn background_cap(&self) -> Option<FrameCap> {
+        self.background_cap
+    }
+
     /// The sound device.
     pub fn speaker(&self) -> &Speaker {
         &self.speaker
@@ -952,6 +1008,8 @@ impl Platform for HeadlessPlatform {
     fn present(&mut self, frame: &Frame<'_>) {
         self.presented += 1;
         self.frame_cap = Some((frame.frame_cap, frame.frame_cap_serial));
+        self.rest = frame.rest;
+        self.background_cap = frame.background_cap;
         self.reload_errors.clear();
         self.reload_errors.extend_from_slice(frame.reload_errors);
         Presented::keep(&mut self.last, frame);
@@ -999,8 +1057,20 @@ impl Platform for HeadlessPlatform {
         self.clock
     }
 
+    fn wall_time(&mut self) -> Option<WallTime> {
+        self.wall_time.take()
+    }
+
+    fn time_slept(&mut self) -> Duration {
+        core::mem::take(&mut self.slept)
+    }
+
     fn load_slice(&self) -> Option<LoadSlice> {
         self.load_slice
+    }
+
+    fn work_slice(&self) -> Option<WorkSlice> {
+        self.work_slice
     }
 
     fn memory_scopes(&self) -> Option<MemoryScopes> {

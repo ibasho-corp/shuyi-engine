@@ -34,7 +34,7 @@ use crate::grid::skin::{
     GridSkin, Looks, MapColors, TerrainGlyphs, Terrains, UnitPainter, WalkSpeeds,
 };
 use crate::grid::sprite::SpriteSkin;
-use crate::grid::{Camera, Cursor, steer, walk};
+use crate::grid::{Viewport, steer, walk};
 use crate::screen::{FrameInput, Screen, Transition};
 use shuyi_assets::keymap::{ActionSet, UiAction};
 
@@ -446,8 +446,8 @@ pub struct Walk {
 /// the cursor steers its path; Confirm on a tile it can reach walks it
 /// there at the skin's pace; Cancel puts it down.
 ///
-/// `#[non_exhaustive]` (ADR-0039): its fields change (3206 gives it a
-/// `Viewport`), so it is built with [`Field::new`] or [`Field::glyphs`].
+/// `#[non_exhaustive]` (ADR-0039): its fields may change, so it is built
+/// with [`Field::new`] or [`Field::glyphs`].
 #[non_exhaustive]
 pub struct Field {
     /// The skin it is painted with.
@@ -458,10 +458,8 @@ pub struct Field {
     pub map: Map<TerrainId>,
     /// The pieces: yours first.
     pub pieces: Vec<Piece>,
-    /// The cursor.
-    pub cursor: Cursor,
-    /// The camera.
-    pub camera: Camera,
+    /// The cursor and the camera.
+    pub viewport: Viewport,
     /// Your piece's reach and its path, while it is picked up.
     pub selected: Option<(Reach, Vec<Pos>)>,
     /// A piece walking, if one is.
@@ -477,7 +475,7 @@ impl core::fmt::Debug for Field {
         f.debug_struct("Field")
             .field("skin", &self.skin.name())
             .field("pieces", &self.pieces)
-            .field("cursor", &self.cursor.pos)
+            .field("cursor", &self.viewport.cursor.pos)
             .finish_non_exhaustive()
     }
 }
@@ -489,16 +487,13 @@ impl Field {
             Piece::new(1, 'y', Pos::new(2, 3)),
             Piece::new(2, 'f', Pos::new(3, 4)),
         ];
-        let cursor = Cursor::new(pieces[0].pos);
-        let view = skin.view_tiles(AREA);
-        let camera = Camera::centered_on(cursor.pos, FIELD.0, FIELD.1, view);
+        let viewport = Viewport::new(pieces[0].pos, FIELD, skin.view_tiles(AREA));
         Self {
             skin,
             painter,
             map: field_map(),
             pieces,
-            cursor,
-            camera,
+            viewport,
             selected: None,
             walking: None,
             clock_ms: 0,
@@ -546,7 +541,7 @@ impl Field {
     /// What the field shows, in a view the skin fits in [`AREA`].
     pub fn scene(&self) -> MapScene<Piece> {
         let view = self.skin.view_tiles(AREA);
-        let mut scene = MapScene::new(self.camera.origin, view);
+        let mut scene = MapScene::new(self.viewport.camera.origin, view);
         scene.set_terrain(|pos| self.map.get(pos).copied());
         if let Some((reach, path)) = &self.selected {
             scene.tint(reach.tiles().iter(), MOVE);
@@ -556,15 +551,14 @@ impl Field {
             let mut shown = *piece;
             if let Some(walk) = self.walking.as_ref().filter(|w| w.piece == i) {
                 let tiles = walk.t * self.skin.walk().normal;
-                let at = walk::steps(walk.path.len(), tiles);
-                shown.pos = walk.path.get(at).copied().unwrap_or(piece.pos);
+                shown.pos = walk::tile_at(&walk.path, tiles).unwrap_or(piece.pos);
             }
             scene.push_unit(shown);
         }
         if self.walking.is_none() {
             scene.cursor = Some(CursorView {
-                pos: self.cursor.pos,
-                brightness: self.cursor.brightness(),
+                pos: self.viewport.cursor.pos,
+                brightness: self.viewport.cursor.brightness(),
                 style: CursorStyle::Corners,
             });
         }
@@ -610,13 +604,10 @@ impl Field {
     /// Moves the cursor `dir`, steering the path while a piece is picked
     /// up.
     fn step(&mut self, dir: Dir) {
-        if !self.cursor.step(dir, FIELD.0, FIELD.1) {
+        if !self.viewport.step(dir) {
             return;
         }
-        let view = self.skin.view_tiles(AREA);
-        self.camera
-            .follow(self.cursor.pos, FIELD.0, FIELD.1, view, Camera::MARGIN);
-        let to = self.cursor.pos;
+        let to = self.viewport.cursor.pos;
         if let Some((reach, path)) = &mut self.selected {
             let legal = |path: &[Pos]| {
                 path.windows(2).all(|w| Pos::manhattan(w[0], w[1]) == 1)
@@ -629,7 +620,7 @@ impl Field {
 
     /// Confirm: picks your piece up, or sets it walking to the cursor.
     fn confirm(&mut self) {
-        let at = self.cursor.pos;
+        let at = self.viewport.cursor.pos;
         match self.selected.take() {
             None if at == self.pieces[0].pos => {
                 let reach = self.reach();
@@ -660,7 +651,7 @@ impl Screen<Toy> for Field {
 
     fn update(&mut self, ctx: &mut ToyCtx, input: &FrameInput<Action>) -> Transition<Toy> {
         let dt = input.dt();
-        self.cursor.tick(dt);
+        self.viewport.tick(dt);
         // Decoration holds still while idle motion doesn't show (`MapScene::clock_ms`).
         if ctx.shows_idle_motion() {
             self.clock_ms = ctx.clock_ms();
@@ -668,7 +659,7 @@ impl Screen<Toy> for Field {
         if let Some(walk) = &mut self.walking {
             walk.t += dt;
             let tiles = walk.t * self.skin.walk().normal;
-            if walk::steps(walk.path.len(), tiles) + 1 >= walk.path.len() {
+            if walk::arrived(walk.path.len(), tiles) {
                 let end = walk.path.last().copied();
                 let piece = walk.piece;
                 self.walking = None;
@@ -680,13 +671,13 @@ impl Screen<Toy> for Field {
         }
         for &action in &input.actions {
             match action.ui() {
-                Some(UiAction::Up) => self.step(Dir::Up),
-                Some(UiAction::Down) => self.step(Dir::Down),
-                Some(UiAction::Left) => self.step(Dir::Left),
-                Some(UiAction::Right) => self.step(Dir::Right),
                 Some(UiAction::Confirm) => self.confirm(),
                 Some(UiAction::Cancel) => self.selected = None,
-                _ => {}
+                ui => {
+                    if let Some(dir) = ui.and_then(UiAction::dir) {
+                        self.step(dir);
+                    }
+                }
             }
         }
         Transition::None
@@ -717,7 +708,7 @@ impl Screen<Toy> for Field {
     /// clock: `cursor 4,7`, `piece 2,3 picked up`, `clock 250 ms`.
     fn debug_readout(&self, _: &ToyCtx) -> Vec<String> {
         let at = |p: Pos| format!("{},{}", p.x, p.y);
-        let mut lines = vec![format!("cursor {}", at(self.cursor.pos))];
+        let mut lines = vec![format!("cursor {}", at(self.viewport.cursor.pos))];
         if let Some(piece) = self.pieces.first() {
             // check-text: not player text (debug tools are English only)
             let doing = if self.walking.is_some() {
@@ -739,7 +730,8 @@ impl Screen<Toy> for Field {
         let pieces: Vec<(u32, Pos)> = self.pieces.iter().map(|p| (p.id, p.pos)).collect();
         let path = self.selected.as_ref().map(|(_, path)| path);
         let walk = self.walking.as_ref().map(|w| (w.piece, &w.path));
-        let state = (pieces, self.cursor.pos, self.camera.origin, path, walk);
+        let port = &self.viewport;
+        let state = (pieces, port.cursor.pos, port.camera.origin, path, walk);
         shuyi_core::state_hash(&(state, self.clock_ms)).ok()
     }
 

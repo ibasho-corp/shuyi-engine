@@ -45,7 +45,7 @@ fn every_screen_a_tour_of_the_game_opens_is_one_the_check_knows() {
     let mut h = crate::title(1);
     // Options, then its Key bindings, and back; the profiles (the menu
     // keeps its focus); the stage, its scene skipped, and leaving it.
-    h.keys("Down Enter Down Down Down Down Enter Escape Escape");
+    h.keys("Down Enter Down Down Down Down Down Enter Escape Escape");
     h.keys("Down Enter Escape");
     h.keys("Up Up Enter Escape Escape");
     let opened: Vec<&str> = h.screen_log().iter().flat_map(|(_, s)| s.clone()).collect();
@@ -65,7 +65,7 @@ fn every_screen_a_tour_of_the_game_opens_is_one_the_check_knows() {
 }
 
 #[test]
-fn check_target_checks_the_controls_with_the_games_tools() {
+fn check_target_checks_the_controls_and_the_scale_with_the_games_tools() {
     let project =
         Project::load(Path::new(env!("CARGO_MANIFEST_DIR"))).unwrap_or_else(|e| panic!("{e}"));
     let mut input = CheckInput::default();
@@ -73,7 +73,7 @@ fn check_target_checks_the_controls_with_the_games_tools() {
     let answer = targets(&project.config, &project.root, &input, Some(&HelloTools));
     assert!(answer.ok, "{answer:?}");
     assert!(
-        !answer.limits.iter().any(|l| l.contains("controls aren't")),
+        !(answer.limits.iter()).any(|l| l.contains("controls aren't") || l.contains("scale isn't")),
         "{:?}",
         answer.limits
     );

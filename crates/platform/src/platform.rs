@@ -9,6 +9,7 @@ use core::time::Duration;
 use shuyi_assets::font::FontAtlasDef;
 use shuyi_assets::image::ImageTable;
 pub use shuyi_assets::target::Color;
+use shuyi_core::WallTime;
 use shuyi_ui::frame::Rgb;
 use shuyi_ui::frame::console::ScaleMode;
 use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
@@ -18,6 +19,7 @@ use shuyi_ui::input::CursorShape;
 use shuyi_ui::perf::{HeapSnapshot, MemoryReading, MemoryScopes, PerfClock};
 use shuyi_ui::player_files::Folder;
 use shuyi_ui::storage::Storage;
+use shuyi_ui::work::WorkSlice;
 use shuyi_ui::{PlatformFacts, RawInputEvent};
 
 use crate::app::Card;
@@ -234,6 +236,26 @@ pub struct Frame<'a> {
     /// The serial of the cap's latest change: the backend reports it with
     /// the cap it applied.
     pub frame_cap_serial: u32,
+    /// The frames a second to show while the game is at rest
+    /// ([`Rest`](shuyi_ui::frame_cap::Rest)), never over
+    /// [`frame_cap`](Self::frame_cap) or
+    /// [`background_cap`](Self::background_cap): `None` while it isn't. A backend that
+    /// paces its frames paces the next ones to this rate, says so in its
+    /// report ([`Pacing::resting`](shuyi_ui::frame_cap::Pacing::resting)),
+    /// and once it is `None` again shows the next frame without waiting for
+    /// the rest's. One that runs at a fixed rate ignores it.
+    pub rest: Option<u16>,
+    /// The game's cap for a window without focus
+    /// ([`Background::frame_cap`](shuyi_ui::settings::Background::frame_cap)),
+    /// on a game's frame while the window has none; else `None`. A backend
+    /// that paces takes the lower of this and
+    /// [`frame_cap`](Self::frame_cap), where
+    /// [`FrameCap::Off`] is no limit, and keeps the serial: it reports the
+    /// cap it applied with
+    /// [`Pacing::background`](shuyi_ui::frame_cap::Pacing::background) set
+    /// if that is this one. When this is `None` again, the next frame is
+    /// due at once.
+    pub background_cap: Option<FrameCap>,
     /// The errors of the hot reloads that failed, each with its file and
     /// line ([`Ctx::reload_errors`](shuyi_ui::Ctx::reload_errors)): a
     /// backend with a debug overlay shows them at the top of the frame. In
@@ -283,6 +305,8 @@ impl<'a> Frame<'a> {
             fullscreen: false,
             frame_cap: FrameCap::DEFAULT,
             frame_cap_serial: 0,
+            rest: None,
+            background_cap: None,
             reload_errors: &[],
             loading: None,
             scale: ScaleMode::Integer,
@@ -439,6 +463,26 @@ pub trait Platform {
         None
     }
 
+    /// The system's time now (ADR-0275): what a save holds of when it was
+    /// written, and a load works out the time away from. `App` asks at each
+    /// frame's start, but while a load waits, and goes on counting by the
+    /// frame clock until an answer is more than a second from its count (the
+    /// device slept, the player set the clock). So `None` says nothing new,
+    /// and a backend that always answers it (the default) has no such time:
+    /// a game on it was away for 0 seconds.
+    fn wall_time(&mut self) -> Option<WallTime> {
+        None
+    }
+
+    /// How long the computer slept since the last call, where the clock
+    /// [`App::frame`](crate::App::frame) is given stops during a sleep; zero
+    /// (the default) where that clock goes on, or where nothing tells. `App`
+    /// asks once a frame, and tells the running game that time as missed
+    /// ([`Away`](crate::Away)), in whole milliseconds. It never makes a step.
+    fn time_slept(&mut self) -> Duration {
+        Duration::ZERO
+    }
+
     /// How long one frame may run a game's load in steps for
     /// ([`Start::in_steps`](crate::Start::in_steps)), on a device whose
     /// system ends a game whose frame runs too long (the Playdate's, after
@@ -447,6 +491,17 @@ pub trait Platform {
     /// (the default): all the steps run in one frame, as on a PC or the
     /// web, where a long frame only shows the card longer.
     fn load_slice(&self) -> Option<LoadSlice> {
+        None
+    }
+
+    /// How long one frame of the running game may spend on work cut in
+    /// slices ([`Ctx::work_time`](shuyi_ui::Ctx::work_time)), such as the
+    /// hours a player was away: long enough to be done soon, short enough
+    /// that the frame still comes in time. Asked in every such frame, in
+    /// every build. A run being recorded or hashed takes none, since a
+    /// playback's clock differs. `None` (the default): one slice of the work
+    /// a frame.
+    fn work_slice(&self) -> Option<WorkSlice> {
         None
     }
 
@@ -586,6 +641,7 @@ mod tests {
             (frame.frame_cap, frame.frame_cap_serial),
             (FrameCap::Fps(60), 0)
         );
+        assert_eq!(frame.background_cap, None);
     }
 
     #[test]

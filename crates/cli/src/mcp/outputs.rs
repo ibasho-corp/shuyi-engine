@@ -146,6 +146,9 @@ pub(crate) fn path_fields(op: Op, session: bool) -> &'static [(&'static str, Pat
                 ("entrants[]", NotAPath),
                 // The history's folder, a run's file written in it.
                 ("history", Writes),
+                // Reports, read.
+                ("merge[]", Reads),
+                ("part", NotAPath),
                 ("stage", NotAPath),
             ],
             start!("start"),
@@ -198,7 +201,11 @@ fn more_fields(op: Op, session: bool) -> &'static [(&'static str, PathRole)] {
         // It writes inside the game's voice folder, a fixed path.
         (Op::Voice, _) => rows![[("only", NotAPath)]],
         (Op::Explain, _) => rows![[("code", NotAPath)]],
-        (Op::Docs, _) => rows![[("kinds[]", NotAPath), ("query", NotAPath)]],
+        (Op::Docs, _) => rows![[
+            ("kinds[]", NotAPath),
+            ("query", NotAPath),
+            ("read", NotAPath)
+        ]],
         (Op::Changes, _) => rows![[
             // A file or a URL, read.
             ("feed", Reads),

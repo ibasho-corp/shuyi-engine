@@ -18,7 +18,7 @@ Then, on either, install Rust and the linker (`shuyi setup` without `--yes` list
 shuyi setup --yes
 ```
 
-Then start with *Quick start*, under *The book*. Each code block in the book is built and tested with the engine at the same commit.
+Then start with the topic *Start here*, under *The docs by topic*. Each code block in the book is built and tested with the engine at the same commit.
 
 An agent moving a game to a newer engine starts at *The change feed*, under *Changes*: it lists each signature and behaviour that changed since the game's `Cargo.lock` commit, and how the code moves over each break.
 

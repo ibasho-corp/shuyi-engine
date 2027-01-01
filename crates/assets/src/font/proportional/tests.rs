@@ -1,5 +1,6 @@
 //! A proportional font's tests: its checks, one case each, and how layout
 //! reads it (`glyph`, `get`, `kerning`), on the tiny fixture.
+use crate::error::messages;
 use proptest::prelude::*;
 
 use super::*;
@@ -113,7 +114,7 @@ fn pages_are_found_beside_the_font_file() {
             &DecodeCx::in_bundle(files),
         )
         .unwrap_err();
-    let shown: Vec<String> = errors.iter().map(ToString::to_string).collect();
+    let shown: Vec<String> = messages(&errors);
     assert_eq!(
         shown,
         [
@@ -260,7 +261,7 @@ fn outline_pages_are_read_beside_the_font_file_at_their_pages_size() {
         let file = AssetPath::in_bundle(files, "o.ron");
         format
             .read(&file, &ron(v), &DecodeCx::in_bundle(files))
-            .map_err(|e| e.iter().map(ToString::to_string).collect::<Vec<_>>())
+            .map_err(|e| messages(&e))
     };
     let read = |files| read_at(6, files);
     let png = crate::image::png_header;

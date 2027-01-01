@@ -160,3 +160,122 @@ fn each_pages_outline_page_is_found_beside_the_font() {
     let cells = table.insert_cells("fonts/cells", &atlas, page);
     assert_eq!(table.get(cells).unwrap().outlines, [None]);
 }
+
+/// A table of three cell fonts of one character each, `a`, `b` and `c`, on
+/// one page, and their ids.
+fn three() -> (FontTable, [FontId; 3]) {
+    let images = images(&["fonts/o_0.png"]);
+    let page = images.id("fonts/o_0.png").unwrap();
+    let mut table = FontTable::new();
+    let ids = [("fonts/a", 'a'), ("fonts/b", 'b'), ("fonts/c", 'c')].map(|(id, c)| {
+        let atlas = FontAtlasDef::new(8, 16, BTreeMap::from([(c, 0)]), 1);
+        table.insert_cells(id, &atlas, page)
+    });
+    (table, ids)
+}
+
+/// The characters of each fallback of `id`, in order.
+fn fallbacks(table: &FontTable, id: FontId) -> Vec<Vec<char>> {
+    let face = table.get(id).unwrap();
+    let chars = |f: &Face| f.font.glyphs.keys().copied().collect();
+    face.fallbacks().map(chars).collect()
+}
+
+/// Whether the first fallback of `of` is the table's own face of `id`, not
+/// a copy.
+fn shares(table: &FontTable, of: FontId, id: FontId) -> bool {
+    Arc::ptr_eq(&table.faces[of.0].fallbacks[0].face, &table.faces[id.0])
+}
+
+#[test]
+fn a_fonts_fallbacks_are_kept_in_order_and_shared() {
+    let (mut table, [a, b, c]) = three();
+    assert_eq!(table.get(a).unwrap().fallbacks().len(), 0);
+    table.set_fallbacks(a, &[c, b]).unwrap();
+    assert_eq!(fallbacks(&table, a), [['c'], ['b']]);
+    assert_eq!(fallbacks(&table, b), Vec::<Vec<char>>::new());
+    assert!(shares(&table, a, c));
+    // Set again, the new list takes the old one's place.
+    table.set_fallbacks(a, &[b]).unwrap();
+    assert_eq!(fallbacks(&table, a), [['b']]);
+    // A fallback given fallbacks of its own is still one font, not two.
+    table.set_fallbacks(b, &[c]).unwrap();
+    assert!(shares(&table, a, b));
+    assert!(shares(&table, b, c));
+    table.set_fallbacks(a, &[]).unwrap();
+    assert_eq!(fallbacks(&table, a), Vec::<Vec<char>>::new());
+}
+
+#[test]
+fn two_fonts_may_fall_back_to_each_other() {
+    let (mut table, [a, b, _]) = three();
+    table.set_fallbacks(a, &[b]).unwrap();
+    table.set_fallbacks(b, &[a]).unwrap();
+    assert_eq!(fallbacks(&table, a), [['b']]);
+    assert_eq!(fallbacks(&table, b), [['a']]);
+    // The order they were set in makes no other table.
+    let (mut other, _) = three();
+    other.set_fallbacks(b, &[a]).unwrap();
+    other.set_fallbacks(a, &[b]).unwrap();
+    assert_eq!(table, other);
+}
+
+#[test]
+fn tables_with_other_fallbacks_are_not_equal() {
+    let (mut table, [a, b, c]) = three();
+    let mut other = table.clone();
+    table.set_fallbacks(a, &[b]).unwrap();
+    assert_ne!(table, other);
+    // Setting one table's leaves its clone as it was.
+    assert_eq!(fallbacks(&other, a), Vec::<Vec<char>>::new());
+    other.set_fallbacks(a, &[c]).unwrap();
+    assert_ne!(table, other);
+    // The same id with another font, page or outline page behind it.
+    let of = |face: Face| Fallback {
+        id: b,
+        face: Arc::new(face),
+    };
+    let same = || Face::clone(&table.faces[b.0]);
+    assert_eq!(of(same()), of(same()));
+    let mut face = same();
+    face.font.line_height += 1;
+    assert_ne!(of(face), of(same()));
+    let mut face = same();
+    face.pages.clear();
+    assert_ne!(of(face), of(same()));
+    let mut face = same();
+    face.outlines.clear();
+    assert_ne!(of(face), of(same()));
+}
+
+#[test]
+fn a_fallback_the_table_lacks_or_the_font_itself_is_an_error() {
+    let (mut table, [a, b, _]) = three();
+    table.set_fallbacks(a, &[b]).unwrap();
+    let before = table.clone();
+    // An id of another table.
+    let stranger = FontId("fonts/stranger");
+    let error = table.set_fallbacks(a, &[a, b, stranger]).unwrap_err();
+    assert_eq!(error.file, "fonts/a");
+    assert_eq!(
+        error.message,
+        "it can't fall back so: fonts/a is the font itself, the font table has no fonts/stranger"
+    );
+    let error = table.set_fallbacks(stranger, &[b]).unwrap_err();
+    assert_eq!(error.file, "fonts/stranger");
+    assert_eq!(error.message, "the font table has no such font");
+    assert_eq!(table, before);
+}
+
+#[test]
+fn a_replaced_font_keeps_its_fallbacks_and_is_the_fallback_of_the_same_fonts() {
+    let (mut table, [a, b, c]) = three();
+    table.set_fallbacks(a, &[b]).unwrap();
+    table.set_fallbacks(b, &[c]).unwrap();
+    let atlas = FontAtlasDef::new(8, 16, BTreeMap::from([('d', 0)]), 1);
+    let page = table.get(b).unwrap().pages[0];
+    assert_eq!(table.insert_cells("fonts/b", &atlas, page), b);
+    assert_eq!(fallbacks(&table, a), [['d']]);
+    assert_eq!(fallbacks(&table, b), [['c']]);
+    assert!(shares(&table, a, b));
+}

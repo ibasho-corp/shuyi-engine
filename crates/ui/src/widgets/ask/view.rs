@@ -14,11 +14,11 @@ use crate::text::StyledText;
 pub struct AskView<T> {
     /// The question.
     pub text: String,
-    /// The answers, in order; none for a question answered by its keys
-    /// alone ([`keys`](Self::keys)).
+    /// The answers, in order. A yes/no's are for the pointer: one is
+    /// focused only while the pointer is over it.
     pub answers: Vec<AnswerView<T>>,
     /// The line naming the keys that answer (a yes/no's "f yes / d no"),
-    /// shown instead of the answers, each key in a key span.
+    /// shown under the answers, each key in a key span.
     pub keys: Option<StyledText>,
     /// The key the skin records the question's hit areas under (its box
     /// and its answers): the question's own ([`Ask::keyed`](super::Ask::keyed)).
@@ -39,7 +39,7 @@ impl<T> AskView<T> {
 }
 
 impl<T: Copy> AskView<T> {
-    /// The answer in focus, if answers are shown.
+    /// The answer in focus, if one is.
     pub fn focused(&self) -> Option<T> {
         self.answers.iter().find(|a| a.focused).map(|a| a.answer)
     }

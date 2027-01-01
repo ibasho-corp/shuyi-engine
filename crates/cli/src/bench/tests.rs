@@ -710,7 +710,7 @@ fn a_target_the_game_lists_but_doesnt_support_yet_isnt_gated() {
         .collect();
     assert_eq!(ids, ["desktop"]);
     assert_eq!(plan.limits, ["switch isn't supported yet: not gated"]);
-    assert_eq!(plan.scenarios.len(), 2);
+    assert_eq!(plan.scenarios.len(), 3);
     let none = Project {
         root: toy(),
         config: crate::project::Config::default(),
@@ -766,4 +766,20 @@ fn help_is_asked_in_an_options_place_never_as_a_value() {
         let error = parse_args(&args(&[name])).unwrap_err();
         assert!(error.contains("needs a value"), "{name}: {error}");
     }
+}
+
+#[test]
+fn bench_builds_with_its_own_profile_alone() {
+    let named = GameProgram {
+        package: "game".to_owned(),
+        profile: Some("bots".to_owned()),
+        ..GameProgram::default()
+    };
+    let args = build_args(&named);
+    assert_eq!(args[..3], ["build", "--profile", PROFILE]);
+    assert_eq!(args.iter().filter(|a| *a == "--profile").count(), 1);
+    assert!(!args.contains(&"bots".to_owned()), "{args:?}");
+    let assertions = format!("profile.{PROFILE}.debug-assertions=true");
+    assert!(args.contains(&assertions), "{args:?}");
+    assert_eq!(args[args.len() - 2..], ["-p", "game"]);
 }

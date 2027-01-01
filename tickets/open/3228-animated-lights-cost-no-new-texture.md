@@ -200,16 +200,15 @@ None.
   in its key, and add a frame of 600 sprites of one image in 600 lights,
   expected at one draw call besides the clear rectangle's; if not,
   nothing to do (3341 builds both frames on the light material).
-- **Either order with 4185:** if 4185 is done, bind the light material
-  through its bind before every item (macroquad ignores a bind of the
-  pipeline in use). The light is in the vertices, so no uniform goes
-  through its set-only-when-changed check, and the bullet above that
-  `draw_items` switches material only on change is already true. If not, do
-  that bullet here, and 4185 brings the added, multiplied and masked items
-  onto it. Why it matters: today `draw_sprite` and `draw_rect`
-  (`crates/app/src/render.rs`, about lines 620-658) give the default
-  material back after every blended item, and a change of pipeline breaks
-  the batch.
+- **From 4185 (done):** each item binds its own material and none gives it
+  back until the layer's last (macroquad ignores a bind of the pipeline in
+  use), so the bullet above that `draw_items` switches material only on
+  change is already true: bind the light material the same way. The light
+  is in the vertices, so no uniform goes through `Told`, the
+  set-only-when-changed check of `render/masks.rs`. The recoloured copies
+  are in `ImageTextures` (`crates/app/src/image_textures.rs`), which
+  remembers the last texture it gave: whatever drops a copy, the cap here
+  too, clears `last`, or a dropped copy's texture stays alive in it.
 - **For the game:** no API change. A `Shaded` sprite's window pixels may
   move by up to 2 per channel; the raster and every snapshot are
   unchanged. The completion notes get a `Behaviour:` line:

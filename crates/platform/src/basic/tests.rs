@@ -3,6 +3,7 @@
 //! and every problem of broken files.
 
 use shuyi_assets::keymap::{Layout, UiAction};
+use shuyi_assets::lang::LangCode;
 use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
 use shuyi_ui::settings::Settings;
 use shuyi_ui::{FrameInput, Transition};
@@ -21,6 +22,8 @@ use crate::harness::{FRAME_DT, Harness};
 use crate::headless::{HeadlessPlatform, Presented};
 use crate::platform::Millis;
 
+/// The formats a game adds, and its own part's pictures.
+mod formats;
 /// Its pack arriving in parts, as a web page streams it.
 mod streamed;
 
@@ -222,6 +225,18 @@ fn its_modules_are_installed_in_its_game_and_its_harness() {
     assert_eq!(game.harness().ctx().module_state::<u8>(), Some(&7));
 }
 
+#[test]
+fn a_game_at_another_screen_has_its_modules_and_no_reload() {
+    let game = demo(GOOD).modules(one_marker);
+    let ctx = game.ctx().unwrap_or_else(|e| panic!("{e}"));
+    let started = game
+        .game_at(ctx, Box::new(Hello))
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(started.screens(), ["hello"]);
+    let names: Vec<&str> = started.modules().iter().map(|m| m.name).collect();
+    assert_eq!(names, ["marker"]);
+}
+
 /// A game whose own part is a greeting it reads from its files.
 type Greeted = BasicData<UiAction, String>;
 
@@ -339,7 +354,7 @@ fn its_background_and_its_hook_reach_its_start() {
     let start = demo(GOOD).start();
     assert_eq!((start.background, start.on_system.is_some()), (None, false));
     let app = unfocused(&demo(GOOD));
-    assert_eq!(app.background(), Background::KEEP_RUNNING);
+    assert_eq!(app.background(), <() as GameSettings>::BACKGROUND);
     assert!(!app.is_paused() && !app.has_quit());
 
     let paused = Background::KEEP_RUNNING.paused();
@@ -392,10 +407,62 @@ fn its_scale_is_its_cards_its_first_frames_and_the_restored_one() {
     assert_eq!(scales(&filled, Integer), [Fit, Fit, Integer, Fit]);
 }
 
+/// A game's own settings, which say it fills the window.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+struct Filled {
+    dots: bool,
+}
+
+impl GameSettings for Filled {
+    type Theme = ();
+    const DEFAULT_SCALE: ScaleMode = ScaleMode::Fit;
+}
+
+/// The first screen of a game whose settings are [`Filled`].
+struct Blank;
+
+impl Screen<BasicData<UiAction, (), Filled>> for Blank {
+    fn name(&self) -> &'static str {
+        "blank"
+    }
+
+    fn update(
+        &mut self,
+        _: &mut Ctx<BasicData<UiAction, (), Filled>>,
+        _: &FrameInput<UiAction>,
+    ) -> Transition<BasicData<UiAction, (), Filled>> {
+        Transition::None
+    }
+
+    fn draw(&self, _: &Ctx<BasicData<UiAction, (), Filled>>, _: &mut GlyphBuffer) {}
+}
+
+#[test]
+fn a_game_says_its_scale_in_its_settings_or_in_its_builder_never_in_both() {
+    use ScaleMode::{Fit, Integer};
+    let game: BasicGame<UiAction, (), Filled> =
+        BasicGame::new(DEMO, Layer::table("files", GOOD), |_| Box::new(Blank));
+    assert_eq!(game.scale_mode(), Fit);
+    let ctx = game.ctx().unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(ctx.game.default_scale(), Fit);
+    assert_eq!(ctx.settings().game, Filled::default());
+    for here in [Integer, Fit] {
+        let errors = game.scale(here).data().unwrap_err();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert_eq!(
+            errors[0].to_string(),
+            format!(
+                "files: the scale is said twice: GameSettings::DEFAULT_SCALE is Fit and \
+                 BasicGame::scale is {here:?}; keep one"
+            )
+        );
+    }
+}
+
 #[test]
 fn its_harness_pauses_and_hears_the_system_as_its_start_says() {
     let mut h = demo(GOOD).harness();
-    assert_eq!(h.app().background(), Background::KEEP_RUNNING);
+    assert_eq!(h.app().background(), <() as GameSettings>::BACKGROUND);
     h.system(crate::SystemEvent::FocusLost);
     assert!(!h.app().is_paused() && !h.quit_requested());
 
@@ -730,4 +797,37 @@ fn files_that_couldnt_be_read_are_its_one_problem_and_its_pack_has_its_stamp() {
         unread.ctx().err().as_deref(),
         Some(format!("files: {why}").as_str())
     );
+}
+
+/// The blank template's files with an empty English pack: a game written
+/// in another language.
+static IN_FRENCH: &[(&str, &[u8])] = &[
+    ("en.ron", EN),
+    ("font/atlas.png", ATLAS_PNG),
+    ("font/atlas.ron", ATLAS_RON),
+    ("keymap.ron", KEYMAP),
+    ("lang/en/lang.ron", b"(name: \"English\", made_by: Machine)"),
+    ("lang/en/ui.ron", b"[]"),
+    ("palette.ron", PALETTE),
+];
+
+#[test]
+fn a_game_says_which_language_it_is_written_in_and_bakes_its_packs() {
+    fn french() -> SourceLang {
+        let code = LangCode::new("fr").unwrap_or_else(|| panic!("a tag"));
+        SourceLang::new(code, "Français")
+    }
+    // English until said: an `en` folder is then its own language twice.
+    assert!(demo(IN_FRENCH).data().is_err());
+    let game = demo(IN_FRENCH).written_in(french);
+    let data = game.data().unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(data.lang().source_lang(), &french());
+    assert_eq!(
+        game.bake().kinds(),
+        ["english", "palette", "font atlas", "language pack"]
+    );
+    let plain = demo(GOOD);
+    assert_eq!(plain.bake().kinds(), ["english", "palette", "font atlas"]);
+    let data = plain.data().unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(data.lang().source_lang(), &SourceLang::default());
 }

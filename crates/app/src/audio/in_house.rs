@@ -1,18 +1,22 @@
 //! The sound device (ADR-0066, ADR-0075): the shared player's rules over `shuyi-sound`'s mixer and `shuyi-sound-out`'s output.
 //!
-//! The mixer stays on the game's thread until the first play, so that sounds loading
-//! at the start go straight into its bank, and then moves to the callback, which only
+//! The mixer stays on the game's thread until the first play, so that sounds loaded
+//! before it go straight into its bank, and then moves to the callback, which only
 //! ever applies what comes and mixes. From there:
 //!
-//! - **Commands** go as words through the mixer's own queue ([`Remote`]). A stop, a
-//!   pause, a resume or a volume the queue has no room for, before a device's first
-//!   callback, waits here and goes first once it has (`kept`).
+//! - **Everything goes through one outbox** (`outbox`), which owns the way there. What
+//!   the audio thread has no room for, before a device's first callback or while the
+//!   output is held, waits in it and goes once there is, in the order the game asked:
+//!   nothing is dropped, nor refused for want of room.
+//! - **Commands** and plays go as words through the mixer's own queue
+//!   ([`Remote`](shuyi_sound::mix::queue::Remote)). A play has its voice at once, kept
+//!   or not.
 //! - **Sounds and streams** go through a hand-over of boxes, which the callback fills
 //!   in and sends back to be freed here: it allocates and frees nothing. This side
-//!   names their places ([`Remote::reserve_sound`]), so nothing waits on the audio
+//!   names their places (`Remote::reserve_sound`), so nothing waits on the audio
 //!   thread, and a play sent after its sound always finds it (`Inbox::apply_with`).
-//!   A job that empties a place, refused while every box is away, waits here and goes
-//!   once one comes back (`emptying`): a place is never lost to a late callback.
+//!   A track started while every slot is taken, but one is on its way back, waits for
+//!   that one.
 //! - **Music and voices** stream. A [`Feeding`] on a worker decodes ahead into a ring
 //!   a track's length doesn't change. It loops by starting its decoder again, so a
 //!   loop's way back is in the ring before the mix gets there; round a loop region,
@@ -25,35 +29,41 @@
 //! browser's own decoder first, which runs off the page's thread and refuses a corrupt
 //! file with an error, and only a file it read goes on. A file that it reads and a
 //! library panics on would still stop the program; the game's own files are all that
-//! get here. The sounds a game starts with are asked about together, before any is
-//! loaded (`vets`), as an answer takes a frame at least. A `.sfx.ron`, `.flac` or
-//! `.mp3` sound is never asked about: it reaches the mixer as a WAV the engine wrote.
+//! get here. Sound files are asked about ahead, several at once (`vets`), as an answer
+//! takes a frame at least; one whose bytes the page brings later is asked about once
+//! they are there. A `.sfx.ron`, `.flac` or `.mp3` sound is never asked about.
+//!
+//! **The bank loads while the game runs** (ADR-0303): on a thread of its own, and in
+//! the browser a few milliseconds of each frame ([`loader`]).
 
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use shuyi_assets::audio::{Files, LoopRegion, decode_to_wav};
+use shuyi_assets::audio::{Files, LoopRegion};
 use shuyi_platform::audio::player::{Backend, Looping};
 use shuyi_sound::flac::FlacSource;
-use shuyi_sound::mix::queue::{Inbox, Remote};
+use shuyi_sound::mix::queue::Inbox;
 use shuyi_sound::mix::stream::{self, Feeder, LoopedRegion};
 use shuyi_sound::mix::{
-    Config, Full, Mixer, Params, Region, SharedPcm, SoundId, StreamId, UNITY, VoiceId,
+    Config, Mixer, Params, Region, SharedPcm, SoundId, StreamId, UNITY, VoiceId,
 };
 use shuyi_sound::mp3::Mp3Source;
 use shuyi_sound::vorbis::{SEEK_LEAD, VorbisSource};
 use shuyi_sound::wav::WavSource;
-use shuyi_sound::{Channels, Error, Limits, Pcm, PcmFormat, Source, read_all};
+use shuyi_sound::{Channels, Error, Limits, Pcm, PcmFormat, Source};
 use shuyi_sound_out::{HandOut, HandTo, Output, OutputConfig, OutputError, handover};
 use shuyi_ui::audio::{Samples, SharedSamples};
 
 #[cfg(not(target_arch = "wasm32"))]
 use super::pending::Pending;
 
-mod kept;
-use kept::Kept;
+mod loader;
+use loader::{Decoding, Found, Loader};
+mod outbox;
+use outbox::{Command, Outbox};
 #[cfg(any(test, target_arch = "wasm32"))]
 mod vets;
 
@@ -91,10 +101,6 @@ const DEFAULT_RATE: u32 = 44_100;
 /// measured.
 const ASKS_THE_RATE: bool = !cfg!(windows);
 
-/// What a play is told while a stop, a pause or a volume sent before it still
-/// waits for room in the queue.
-const QUEUE_FULL: &str = "the sound queue is full: a sound was skipped";
-
 /// What a file of none of the kinds is told.
 const UNREAD: &str = "not a readable OGG, WAV, FLAC or MP3 file";
 
@@ -125,16 +131,14 @@ impl Kind {
     }
 }
 
-/// `bytes` decoded whole, for the bank.
-fn decode(bytes: &[u8]) -> Result<SharedPcm, String> {
-    let limits = Limits::default();
-    let pcm = match Kind::of(bytes)? {
-        Kind::Wav => WavSource::new(bytes, &limits).and_then(|mut s| read_all(&mut s, &limits)),
-        Kind::Ogg => VorbisSource::new(bytes, &limits).and_then(|mut s| read_all(&mut s, &limits)),
-        Kind::Flac => FlacSource::new(bytes, &limits).and_then(|mut s| read_all(&mut s, &limits)),
-        Kind::Mp3 => Mp3Source::new(bytes, &limits).and_then(|mut s| read_all(&mut s, &limits)),
-    };
-    pcm.map(SharedPcm::new).map_err(|e| e.to_string())
+/// Looks for the sound file `file`, which may be there later while more files are
+/// `coming`.
+fn look(file: &str, coming: bool, files: &Files<'_>) -> Found {
+    match (files.sound)(file) {
+        Some(bytes) => Found::Bytes(bytes),
+        None if coming => Found::Later,
+        None => Found::Failed(ABSENT),
+    }
 }
 
 /// `samples` a game made, as the bank holds them: copied as they are.
@@ -635,28 +639,21 @@ impl Drop for Worker {
     }
 }
 
-/// A stream playing: what ends its feeding, and takes it away, when its voice has ended.
+/// A track started: what ends its feeding, and empties its slot, when its voice is over.
 struct Live {
     voice: VoiceId,
-    stream: StreamId,
     stop: Arc<AtomicBool>,
+    /// Whether its voice was sent a stop: its slot is on its way back.
+    stopped: bool,
 }
 
 /// The mixer, the way to it and what feeds it.
 struct Engine {
-    remote: Remote,
+    /// The way to the audio thread, and what waits for room there.
+    outbox: Outbox,
     /// The mixer, until the first play.
     here: Option<Box<(Mixer, Inbox)>>,
-    jobs: HandTo<Job>,
     back: HandOut<Job>,
-    /// How many boxes are away.
-    away: usize,
-    /// What the queue refused, sent first once it has room.
-    kept: kept::Queue<VoiceId>,
-    /// Jobs that empty a place, refused while every box was away: given again,
-    /// oldest first, until they go. Each place has at most one, so they are at most
-    /// [`STREAMS`] and [`SOUNDS`] together.
-    emptying: VecDeque<Job>,
     live: VecDeque<Live>,
     feedings: Feedings,
     #[cfg(not(target_arch = "wasm32"))]
@@ -696,13 +693,9 @@ fn sides(rate: u32) -> (Engine, AudioSide) {
         reached: Arc::clone(&reached),
     };
     let engine = Engine {
-        remote,
+        outbox: Outbox::new(remote, to_audio),
         here: Some(Box::new((mixer, inbox))),
-        jobs: to_audio,
         back: from_audio,
-        away: 0,
-        kept: kept::Queue::default(),
-        emptying: VecDeque::new(),
         live: VecDeque::new(),
         #[cfg(not(target_arch = "wasm32"))]
         _worker: Worker::start(feedings.clone()),
@@ -718,119 +711,76 @@ fn sides(rate: u32) -> (Engine, AudioSide) {
     (engine, side)
 }
 
-/// `command`, through the mixer's queue.
-fn deliver(remote: &Remote, command: Kept<VoiceId>) -> Result<(), Full> {
-    match command {
-        Kept::Stop(voice) => remote.stop(voice),
-        Kept::Pause(voice) => remote.pause(voice),
-        Kept::Resume(voice) => remote.resume(voice),
-        Kept::Fade(voice, volume, millis) => remote.fade_to(voice, volume, millis),
-    }
-}
-
 impl Engine {
-    /// Sends `command` after what was kept, or keeps it while the queue has no
-    /// room: a stop the game sent is never lost to a device that wakes late.
-    fn send(&mut self, command: Kept<VoiceId>) {
-        let remote = &self.remote;
-        self.kept.send(command, |command| deliver(remote, command));
-    }
-
-    /// Sends what was kept, as far as the queue has room: whether nothing is kept
-    /// now.
-    fn flush(&mut self) -> bool {
-        let remote = &self.remote;
-        self.kept.flush(|command| deliver(remote, command))
-    }
-
-    /// Whether a play may go: not while a command sent before it is still kept,
-    /// which the play would overtake, as the queue may find room in between.
-    fn may_play(&mut self) -> Result<(), String> {
-        if self.flush() {
-            Ok(())
-        } else {
-            Err(QUEUE_FULL.to_owned())
-        }
-    }
-
-    /// Hands `job` over, or does it here while the mixer is here. With every box
-    /// away it is refused, and back it comes.
-    fn give(&mut self, mut job: Job) -> Result<(), Job> {
-        if let Some(here) = &mut self.here {
-            job.run(&mut here.0);
-            self.done(&job);
-            return Ok(());
+    /// Sends `command` to its voice, however late there is room for it.
+    fn send(&mut self, command: Command) {
+        if let Command::Stop(voice) = command {
+            for live in self.live.iter_mut().filter(|live| live.voice == voice) {
+                live.stopped = true;
+            }
         }
         self.collect();
-        if self.away >= JOBS {
-            return Err(job);
-        }
-        match self.jobs.send(Box::new(job)) {
-            Ok(()) => {
-                self.away += 1;
-                Ok(())
-            }
-            Err(job) => Err(*job),
-        }
+        self.outbox.send(command);
     }
 
-    /// Gives `job`, which empties a place, after those kept before it, or keeps it
-    /// until a box comes back: its place is freed when it does (`done`), however
-    /// late, and never lost.
-    fn empty(&mut self, job: Job) {
-        self.emptying.push_back(job);
-        self.give_emptying();
-    }
-
-    /// Gives the jobs that empty a place kept, oldest first, until one is refused.
-    fn give_emptying(&mut self) {
-        while let Some(job) = self.emptying.pop_front() {
-            if let Err(job) = self.give(job) {
-                self.emptying.push_front(job);
-                return;
-            }
+    /// Hands `job` over, however late there is a box for it, or does it here while the
+    /// mixer is here.
+    fn give(&mut self, mut job: Job) {
+        if let Some(here) = &mut self.here {
+            job.run(&mut here.0);
+            self.outbox.done(&job);
+            return;
         }
+        self.collect();
+        self.outbox.give(job);
     }
 
-    /// Frees what has come back, and the places of the streams taken out.
+    /// Frees what has come back, and the places emptied.
     fn collect(&mut self) {
         while let Some(job) = self.back.take() {
-            self.away = self.away.saturating_sub(1);
-            self.done(&job);
+            self.outbox.came_back(&job);
         }
     }
 
-    /// Frees the place a job emptied, now that the mixer has.
-    fn done(&mut self, job: &Job) {
-        match *job {
-            Job::Take(stream, _) => self.remote.release_stream(stream),
-            Job::Unsound(sound, _) => self.remote.release_sound(sound),
-            Job::Start(_) | Job::Sound(..) | Job::Stream(..) => {}
-        }
-    }
-
-    /// The mixer goes to the callback: from here commands reach it.
+    /// The mixer goes to the callback: from here everything goes through the outbox,
+    /// after it.
     fn seat(&mut self) {
-        if let Some(here) = self.here.take()
-            && self.jobs.send(Box::new(Job::Start(Some(here)))).is_ok()
-        {
-            self.away += 1;
+        if let Some(here) = self.here.take() {
+            self.outbox.give(Job::Start(Some(here)));
         }
     }
 
-    /// Ends the feeding of each stream whose voice has ended, and takes it away.
+    /// Ends the feeding of each track whose voice is over, and takes its stream out.
     fn sweep(&mut self) {
-        for _ in 0..self.live.len() {
-            let Some(live) = self.live.pop_front() else {
-                break;
-            };
-            if self.remote.is_playing(live.voice) {
-                self.live.push_back(live);
-                continue;
+        let outbox = &mut self.outbox;
+        self.live.retain(|live| {
+            let playing = outbox.is_playing(live.voice);
+            if !playing {
+                live.stop.store(true, Ordering::Release);
+                outbox.end_track(live.voice);
             }
-            live.stop.store(true, Ordering::Release);
-            self.empty(Job::Take(live.stream, None));
+            playing
+        });
+    }
+
+    /// What is left to do at any call and at each frame's close: the boxes back, the
+    /// tracks that ended, and what waited for either.
+    fn turn(&mut self) {
+        self.collect();
+        self.sweep();
+        self.outbox.flush();
+    }
+
+    /// A voice for a track, if a slot is free or on its way back for it: those of the
+    /// tracks that go on playing, and of those whose start still waits, are not.
+    fn reserve_track(&mut self) -> Result<VoiceId, String> {
+        let going_on = self.live.iter().filter(|live| !live.stopped).count();
+        if going_on >= STREAMS {
+            return Err("no stream is free".to_owned());
         }
+        self.outbox
+            .reserve_voice()
+            .map_err(|_| "no voice is free".to_owned())
     }
 }
 
@@ -918,9 +868,14 @@ pub struct InHouse {
     /// name one file share it. Never a sound the game made at run time, whose place
     /// is given back when it is removed.
     banked: BTreeMap<String, SoundId>,
-    /// What the browser said of the sound files it was asked about.
+    /// The sound files on their way to the bank.
+    loader: Loader,
+    /// The sound files the browser was asked about.
     #[cfg(any(test, target_arch = "wasm32"))]
     vets: vets::Vets,
+    /// Whether more of the game's files are still to come, as a test says.
+    #[cfg(test)]
+    coming: Option<Box<dyn Fn() -> bool>>,
     /// Why the output discards, for the probe's log, which has no logger.
     #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
     silent_because: Option<String>,
@@ -985,7 +940,7 @@ impl InHouse {
             }
             engine.output = Some(output);
             if self.framing {
-                engine.remote.hold();
+                engine.outbox.hold();
             }
             self.engine = Some(engine);
         }
@@ -995,82 +950,72 @@ impl InHouse {
         }
     }
 
-    /// Puts `bytes`, decoded, in the bank.
-    fn load_effect(&mut self, bytes: &[u8]) -> Result<Clip, String> {
-        self.effect(decode(bytes)?)
+    /// Opens the output now, if it isn't: a system or a browser may take a tenth of a
+    /// second or more over it, which the first sound to load would else spend in
+    /// whichever frame it is ready.
+    pub(crate) fn open_output(&mut self) {
+        self.engine();
+    }
+
+    /// Puts the sound file `file`, which holds `bytes`, in the bank, decoded here and
+    /// now.
+    fn load_effect(&mut self, file: &str, bytes: &[u8]) -> Result<Clip, String> {
+        let decoded = Decoding::new(file, Cow::Borrowed(bytes))?.run(|| false);
+        self.effect(decoded.ok_or(UNREAD)??)
     }
 
     /// `pcm` in the bank, as a sound to play.
     fn effect(&mut self, pcm: SharedPcm) -> Result<Clip, String> {
         let engine = self.engine();
         let id = engine
-            .remote
+            .outbox
             .reserve_sound()
             .map_err(|_| "the bank of sounds is full".to_owned())?;
-        if engine.give(Job::Sound(id, Some(pcm))).is_err() {
-            engine.remote.release_sound(id);
-            return Err("the sound queue is full".to_owned());
-        }
+        engine.give(Job::Sound(id, Some(pcm)));
         Ok(Clip::effect(id))
     }
 
     /// The sound file `file`, if it needn't be read: from its place in the bank, which
     /// the cues that name one file share, each with a rate and voices of its own; or
-    /// as the browser answered about it, from the very bytes it was asked about.
+    /// as it was decoded ahead.
     fn load_known(&mut self, file: &str) -> Option<Result<Clip, String>> {
         if let Some(id) = self.banked.get(file) {
             return Some(Ok(Clip::effect(*id)));
         }
+        let decoded = self.loader.decoded(file)?.clone();
+        let loaded = decoded.and_then(|pcm| self.effect(pcm));
+        self.keep(file, &loaded);
+        Some(loaded)
+    }
+
+    /// Notes the place in the bank of the sound file `file`, if it was `loaded`.
+    fn keep(&mut self, file: &str, loaded: &Result<Clip, String>) {
+        if let Ok(Clip::Effect { id, .. }) = loaded {
+            self.banked.insert(file.to_owned(), *id);
+            self.loader.forget(file);
+        }
+    }
+
+    /// Whether more of the game's files are still to come.
+    fn coming(&self) -> bool {
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = self;
+            crate::pack_file::streaming()
+        }
+        #[cfg(test)]
+        {
+            self.coming.as_ref().is_some_and(|coming| coming())
+        }
         #[cfg(not(any(test, target_arch = "wasm32")))]
         {
-            None
+            let _ = self;
+            false
         }
-        #[cfg(any(test, target_arch = "wasm32"))]
-        Some(match self.vets.take(file)? {
-            vets::Answer::Read(bytes) => {
-                let loaded = self.bank_file(file, &bytes);
-                if loaded.is_err() {
-                    self.vets.put_back(file, bytes);
-                }
-                loaded
-            }
-            vets::Answer::Refused => Err(UNREAD.to_owned()),
-            vets::Answer::Absent => Err(ABSENT.to_owned()),
-        })
     }
 
-    /// Puts the sound file `file`, which holds `bytes`, in the bank.
-    fn bank_file(&mut self, file: &str, bytes: &[u8]) -> Result<Clip, String> {
-        let clip = match decode_to_wav(file, bytes) {
-            Some(wav) => self.load_effect(&wav?)?,
-            None => self.load_effect(bytes)?,
-        };
-        if let Clip::Effect { id, .. } = &clip {
-            self.banked.insert(file.to_owned(), *id);
-        }
-        Ok(clip)
-    }
-
-    /// Asks the browser about each of the sound files `names` that needs its word.
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn ask_sounds<'a>(
-        &mut self,
-        names: impl IntoIterator<Item = &'a str>,
-        files: &Files<'_>,
-    ) {
-        self.vets.ask(names, files, &mut web::Page);
-    }
-
-    /// Takes what the browser answered: whether it still has a sound file to answer
-    /// about.
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn sounds_pending(&mut self, files: &Files<'_>) -> bool {
-        self.vets.poll(files, &mut web::Page);
-        self.vets.pending()
-    }
-
-    /// Starts `track` from its first frame: its stream in the ring and the mixer, its
-    /// first frames decoded, so that it starts when asked.
+    /// Starts `track` from its first frame, its first frames decoded, so that it starts
+    /// when asked, or as soon as a slot on its way back is there for it.
     fn start_stream(
         &mut self,
         track: &Track,
@@ -1079,20 +1024,9 @@ impl InHouse {
     ) -> Result<VoiceId, String> {
         let source = track_source(track, region)?;
         let engine = self.engine();
-        engine.may_play()?;
         engine.seat();
+        let voice = engine.reserve_track()?;
         let (feeder, feed) = stream::feed(source.format(), FEED_FRAMES);
-        let stream = engine
-            .remote
-            .reserve_stream()
-            .map_err(|_| "no stream is free".to_owned())?;
-        if engine
-            .give(Job::Stream(stream, Some(Box::new(feed))))
-            .is_err()
-        {
-            engine.remote.release_stream(stream);
-            return Err("the sound queue is full".to_owned());
-        }
         let stop = Arc::new(AtomicBool::new(false));
         let mut feeding = Feeding::new(feeder, source, Arc::clone(&stop), Arc::clone(&track.name));
         // Its first frames now, and the worker takes it from there.
@@ -1101,15 +1035,11 @@ impl InHouse {
         } else {
             engine.feedings.retire(&feeding);
         }
-        let Ok(voice) = engine.remote.play_stream(stream, params) else {
-            stop.store(true, Ordering::Release);
-            engine.empty(Job::Take(stream, None));
-            return Err("no voice is free".to_owned());
-        };
+        engine.outbox.start_track(voice, Box::new(feed), params);
         engine.live.push_back(Live {
             voice,
-            stream,
             stop,
+            stopped: false,
         });
         Ok(voice)
     }
@@ -1120,10 +1050,7 @@ impl InHouse {
         let Some(engine) = &mut self.engine else {
             return;
         };
-        let _ = engine.flush();
-        engine.collect();
-        engine.give_emptying();
-        engine.sweep();
+        engine.turn();
         let problems = engine.feedings.take_problems();
         for problem in problems {
             self.say(&problem);
@@ -1140,13 +1067,13 @@ impl InHouse {
             .map_or((0, 0), Output::stats)
     }
 
-    /// How many commands the queue refused and were kept to be sent later, and the
-    /// most kept at once. For the probe's log.
+    /// How many hand-offs the audio thread had no room for and were kept to go later,
+    /// and the most kept at once. For the probe's log.
     #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
     pub fn output_kept(&self) -> (u32, usize) {
         self.engine
             .as_ref()
-            .map_or((0, 0), |engine| (engine.kept.kept, engine.kept.most))
+            .map_or((0, 0), |engine| engine.outbox.kept())
     }
 
     /// Why the output discards, if it does: the system's wouldn't open. For the probe's
@@ -1359,16 +1286,17 @@ impl Backend for InHouse {
         &mut self,
         bytes: &[u8],
     ) -> impl std::future::Future<Output = Result<Clip, String>> {
-        std::future::ready(self.load_effect(bytes))
+        std::future::ready(self.load_effect("", bytes))
     }
 
     #[cfg(target_arch = "wasm32")]
     async fn load_sound(&mut self, bytes: &[u8]) -> Result<Clip, String> {
         web::vetted(bytes).await?;
-        self.load_effect(bytes)
+        self.load_effect("", bytes)
     }
 
-    /// As by default, but once for a file that several cues name.
+    /// As by default, but once for a file that several cues name, and with nothing to
+    /// read or decode for one [`load_ahead`](Self::load_ahead) readied.
     #[cfg(not(target_arch = "wasm32"))]
     fn load_sound_file(
         &mut self,
@@ -1377,14 +1305,15 @@ impl Backend for InHouse {
     ) -> impl std::future::Future<Output = Result<Clip, String>> {
         std::future::ready(self.load_known(file).unwrap_or_else(|| {
             let bytes = (files.sound)(file).ok_or(ABSENT)?;
-            self.bank_file(file, &bytes)
+            let loaded = self.load_effect(file, &bytes);
+            self.keep(file, &loaded);
+            loaded
         }))
     }
 
-    /// As by default, but once for a file that several cues name, and a file played
-    /// from its own bytes at the browser's word: what it answered when it was asked
-    /// about them all ([`ask_sounds`](Self::ask_sounds)), with no wait, or, for a file
-    /// nobody asked about, what it answers now, frames later.
+    /// As by default, but once for a file that several cues name, and with nothing to
+    /// read or decode for one [`load_ahead`](Self::load_ahead) readied. Another waits
+    /// for the browser's word, frames later.
     #[cfg(target_arch = "wasm32")]
     async fn load_sound_file(&mut self, file: &str, files: &Files<'_>) -> Result<Clip, String> {
         if let Some(loaded) = self.load_known(file) {
@@ -1394,7 +1323,38 @@ impl Backend for InHouse {
         if !shuyi_assets::audio::decodes_to_wav(file) {
             web::vetted(&bytes).await?;
         }
-        self.bank_file(file, &bytes)
+        let loaded = self.load_effect(file, &bytes);
+        self.keep(file, &loaded);
+        loaded
+    }
+
+    /// Reads and decodes `wanted` ([`loader`]), on the web those the browser reads.
+    fn load_ahead(&mut self, wanted: &[&str], files: &Files<'_>) {
+        let coming = self.coming();
+        let banked = &self.banked;
+        let wanted = wanted.iter().filter(|file| !banked.contains_key(**file));
+        let wanted: Vec<&str> = wanted.copied().collect();
+        #[cfg(target_arch = "wasm32")]
+        let find = |file: &str| self.vets.find(file, coming, files, &mut web::Page);
+        // As on the web, for a test that says what is still to come.
+        #[cfg(test)]
+        let find = |file: &str| match self.coming {
+            Some(_) => self.vets.find(file, coming, files, &mut tests::Reads),
+            None => look(file, coming, files),
+        };
+        #[cfg(not(any(test, target_arch = "wasm32")))]
+        let find = |file: &str| look(file, coming, files);
+        self.loader.share(&wanted, find, crate::pacing::seconds);
+    }
+
+    /// One [`load_ahead`](Self::load_ahead) isn't done with, or on the web one the page
+    /// still streams.
+    fn still_arriving(&mut self, file: &str, files: &Files<'_>) -> bool {
+        !self.banked.contains_key(file)
+            && (self.loader.waits(file)
+                || (self.coming()
+                    && self.loader.decoded(file).is_none()
+                    && (files.sound)(file).is_none()))
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -1446,16 +1406,15 @@ impl Backend for InHouse {
                 let engine = self.engine();
                 engine.seat();
                 let params = if looped { params.looped() } else { params };
-                let played = engine.may_play().and_then(|()| {
-                    engine
-                        .remote
-                        .play(*id, params)
-                        .map_err(|_| "no voice is free: a sound was skipped".to_owned())
-                });
+                let played = engine
+                    .outbox
+                    .reserve_voice()
+                    .map_err(|_| "no voice is free: a sound was skipped".to_owned());
                 if let Ok(voice) = played {
-                    let remote = &mut engine.remote;
+                    let outbox = &mut engine.outbox;
+                    outbox.play(voice, *id, params);
                     let mut voices = voices.borrow_mut();
-                    voices.retain(|voice| remote.is_playing(*voice));
+                    voices.retain(|voice| outbox.is_playing(*voice));
                     voices.push(voice);
                 }
                 played
@@ -1512,13 +1471,13 @@ impl Backend for InHouse {
 
     fn set_playing_volume(&mut self, playing: &Option<VoiceId>, volume: f32) {
         if let (Some(voice), Some(engine)) = (playing, &mut self.engine) {
-            engine.send(Kept::Fade(*voice, level(volume), VOLUME_RAMP_MS));
+            engine.send(Command::Fade(*voice, level(volume), VOLUME_RAMP_MS));
         }
     }
 
     fn stop_playing(&mut self, playing: Option<VoiceId>) {
         if let (Some(voice), Some(engine)) = (playing, &mut self.engine) {
-            engine.send(Kept::Stop(voice));
+            engine.send(Command::Stop(voice));
         }
     }
 
@@ -1527,7 +1486,7 @@ impl Backend for InHouse {
         playing: &Option<VoiceId>,
     ) -> Result<(), shuyi_platform::audio::player::Unsupported> {
         if let (Some(voice), Some(engine)) = (playing, &mut self.engine) {
-            engine.send(Kept::Pause(*voice));
+            engine.send(Command::Pause(*voice));
         }
         Ok(())
     }
@@ -1537,7 +1496,7 @@ impl Backend for InHouse {
         playing: &Option<VoiceId>,
     ) -> Result<(), shuyi_platform::audio::player::Unsupported> {
         if let (Some(voice), Some(engine)) = (playing, &mut self.engine) {
-            engine.send(Kept::Resume(*voice));
+            engine.send(Command::Resume(*voice));
         }
         Ok(())
     }
@@ -1584,7 +1543,7 @@ impl Backend for InHouse {
     /// A play that found no voice plays nothing to wait for.
     fn reached(&mut self, playing: &Option<VoiceId>) -> Option<bool> {
         let engine = self.engine.as_ref()?;
-        Some(playing.is_none_or(|voice| engine.remote.reached(voice)))
+        Some(playing.is_none_or(|voice| engine.outbox.reached(voice)))
     }
 
     fn hold_output(&mut self, on: bool) {
@@ -1602,12 +1561,11 @@ impl Backend for InHouse {
         let mut silent = None;
         if let Some(engine) = &mut self.engine {
             if open {
-                engine.remote.hold();
+                engine.outbox.hold();
             } else {
-                // What the queue refused goes in this frame's, ahead of nothing.
-                let _ = engine.flush();
-                engine.give_emptying();
-                engine.remote.publish();
+                // What waited goes with this frame's.
+                engine.turn();
+                engine.outbox.publish();
                 // Given once by the output, at the frame after: the device it gave
                 // up, said whatever the game asks of the player (ticket 3350).
                 silent = engine.output.as_ref().and_then(Output::take_problem);
@@ -1624,9 +1582,8 @@ impl Backend for InHouse {
 
     fn remove_sound(&mut self, sound: Clip) {
         self.stop(&sound);
-        // With every box away, it waits for one to come back, and leaves the bank then.
         if let Clip::Effect { id, .. } = sound {
-            self.engine().empty(Job::Unsound(id, None));
+            self.engine().give(Job::Unsound(id, None));
         }
     }
 

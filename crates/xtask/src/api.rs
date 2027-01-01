@@ -147,6 +147,7 @@ pub const API_CRATES: &[ApiCrate] = &[
             "parts",
             "json",
             "csv",
+            "workbook",
             "fuzz",
         ]),
     },
@@ -362,6 +363,8 @@ const DIFF_LIMIT: usize = 200;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Ran {
     pub ok: bool,
+    /// Its exit code; `None` when a signal ended it.
+    pub code: Option<i32>,
     pub stdout: String,
     pub stderr: String,
 }
@@ -418,6 +421,7 @@ impl Runner for System {
             .map_err(|e| format!("`{program}` did not run ({e})"))?;
         Ok(Ran {
             ok: output.status.success(),
+            code: output.status.code(),
             stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
             stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
         })

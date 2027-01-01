@@ -81,6 +81,28 @@ pub fn steps(len: usize, tiles: f32) -> usize {
         .count()
 }
 
+/// The tile of `path` a walk is on once it has gone `tiles` tiles: the one
+/// [`steps`] steps along it, so a negative or NaN distance is its first
+/// tile. `None` for no path.
+pub fn tile_at(path: &[Pos], tiles: f32) -> Option<Pos> {
+    path.get(steps(path.len(), tiles)).copied()
+}
+
+/// Whether a walk of `len` tiles (its start among them) that has gone
+/// `tiles` tiles is on its last one; a negative or NaN distance counts as
+/// none, as [`steps`] has it. A path of one tile or none has arrived.
+pub fn arrived(len: usize, tiles: f32) -> bool {
+    steps(len, tiles) + 1 >= len
+}
+
+/// How many tiles a walk of `len` tiles entered going from `from_tiles` to
+/// `to_tiles` tiles, such as in one frame, for a sound on each: the
+/// [`steps`] between them, 0 if it went back. A negative or NaN distance
+/// counts as none.
+pub fn entered(len: usize, from_tiles: f32, to_tiles: f32) -> usize {
+    steps(len, to_tiles).saturating_sub(steps(len, from_tiles))
+}
+
 /// How a unit between two tiles of its walk looks.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Gait {
@@ -548,5 +570,36 @@ mod tests {
             prop_assert_eq!(gait(&path, end, PACE), None);
             prop_assert_eq!(path.get(steps(path.len(), end)), path.last());
         }
+
+        /// The progress helpers say what `steps` says, for any path and
+        /// distance, NaN and negative ones too.
+        #[test]
+        fn walk_progress_is_as_steps_has_it(
+            path in prop_oneof![9 => any_path(), 1 => Just(Vec::new())],
+            a in prop_oneof![9 => -2.0f32..16.0, 1 => Just(f32::NAN)],
+            b in prop_oneof![9 => -2.0f32..16.0, 1 => Just(f32::NAN)],
+        ) {
+            let len = path.len();
+            prop_assert_eq!(tile_at(&path, a), path.get(steps(len, a)).copied());
+            prop_assert_eq!(arrived(len, a), steps(len, a) + 1 >= len);
+            let between = steps(len, b).saturating_sub(steps(len, a));
+            prop_assert_eq!(entered(len, a, b), between);
+            if a > b {
+                prop_assert_eq!(entered(len, a, b), 0);
+            }
+        }
+    }
+
+    #[test]
+    fn a_walk_is_followed_to_its_end() {
+        let path = [p(0, 0), p(1, 0), p(2, 0)];
+        assert_eq!(tile_at(&path, 0.9), Some(p(0, 0)));
+        assert_eq!(tile_at(&path, 1.0), Some(p(1, 0)));
+        assert_eq!(tile_at(&[], 1.0), None);
+        assert!(!arrived(3, 1.9) && arrived(3, 2.0));
+        assert!(arrived(1, 0.0) && arrived(0, 0.0));
+        assert_eq!(entered(3, 0.5, 9.0), 2);
+        assert_eq!(entered(3, 9.0, 0.5), 0);
+        assert_eq!(entered(3, f32::NAN, 1.5), 1);
     }
 }

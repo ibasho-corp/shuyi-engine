@@ -1,0 +1,60 @@
+---
+source: crates/ui/src/screens/options/pointer_tests.rs
+expression: "small(&s, &c)"
+---
+┌─ Options ────────────────────────────────────────────────┐
+│ ◄ Back                                                   │
+│   Text speed                Normal                       │
+│   Speed                     Calm                         │
+│   Fullscreen                Off                          │
+│   Frame rate                60 FPS                       │
+│   Show frame rate           Off                          │
+│   Colors                    Day                          │
+│   Music volume           ◄  97    ►  Done  Cancel        │
+│   Sound volume              █████████▒  97               │
+│   Motion                    Full                         │
+│   Screen shake              ██████████ 100               │
+│   Flashing                  On                           │
+│                                                          │
+│   Layout                    Right-handed                 │
+│   Key bindings                                           │
+│   Language                  English                      │
+│   Locked                    -                            │
+│                                                          │
+│   Restore defaults                                       │
+└──────────────────────────────────────────────────────────┘
+                                                            
+                                                            
+             arrows change · f done · d cancel              
+--- colours ---
+aabbbbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+acccccccccccccccccccccccccccccccccccccccccccccccccccccccccca
+acccccccccccccccccccccccccccccccccccccccccccccccccccccccccca
+acccccccccccccccccccccccccccccccccccccccccccccccccccccccccca
+acccccccccccccccccccccccccccccccccccccccccccccccccccccccccca
+acccccccccccccccccccccccccccccccccccccccccccccccccccccccccca
+acccccccccccccccccccccccccccccccccccccccccccccccccccccccccca
+acccccccccccccccccccccccccccccccccccccccccccccccccccccccccca
+accddddddddddddddcccccccccbbbddddddbbbbbbbbbbbbbbbbbccccccca
+acccccccccccccccccccccccccccccccccccccccccccccccccccccccccca
+acccccccccccccccccccccccccccccccccccccccccccccccccccccccccca
+acccccccccccccccccccccccccccccccccccccccccccccccccccccccccca
+acccccccccccccccccccccccccccccccccccccccccccccccccccccccccca
+acccccccccccccccccccccccccccccccccccccccccccccccccccccccccca
+acccccccccccccccccccccccccccccccccccccccccccccccccccccccccca
+acccccccccccccccccccccccccccccccccccccccccccccccccccccccccca
+acccccccccccccccccccccccccccccccccccccccccccccccccccccccccca
+acccccccccccccccccccccccccccccccccccccccccccccccccccccccccca
+acccccccccccccccccccccccccccccccccccccccccccccccccccccccccca
+acccccccccccccccccccccccccccccccccccccccccccccccccccccccccca
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+eeeeeeeeeeeeefffffffffffffffffffffffffffffffffeeeeeeeeeeeeee
+--- legend ---
+a = fg:border bg:panel
+b = fg:highlight bg:panel
+c = fg:text bg:panel
+d = fg:panel bg:focus
+e = fg:text bg:background
+f = fg:text_dim bg:background

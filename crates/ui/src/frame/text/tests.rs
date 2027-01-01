@@ -1,7 +1,7 @@
 //! Layout's tests, on the tests' own font ([`test_font`]): one case each,
 //! then its properties.
 use super::*;
-use crate::frame::text::test_font::{self, face, face_without_fallback};
+use crate::frame::text::test_font::{self, face, face_falling_back, face_without_fallback};
 
 /// The test font's style, with `edit` applied.
 fn style(edit: impl FnOnce(&mut TextStyle)) -> TextStyle {
@@ -174,6 +174,116 @@ fn a_missing_glyph_is_skipped_without_a_fallback() {
     assert_eq!(placed.missing, ['Z']);
 }
 
+/// Each glyph of `text` in the font with fallbacks: the face it is from,
+/// and where it lands.
+fn placed(text: &str, style: &TextStyle) -> Vec<(u16, PxRect)> {
+    let glyphs = layout(&face_falling_back(), text, style).glyphs;
+    glyphs.iter().map(|(g, r)| (g.face, *r)).collect()
+}
+
+#[test]
+fn a_character_the_font_lacks_is_from_the_first_fallback_that_has_it() {
+    // `A` is in the font and the first fallback, `é` in both fallbacks,
+    // `ア` in the second alone.
+    let faces: Vec<u16> = placed("Aéア", &style(|_| {})).iter().map(|p| p.0).collect();
+    assert_eq!(faces, [0, 1, 2]);
+    // The fallbacks the other way round.
+    let (mut table, id) = test_font::fonts_falling_back(false);
+    let [accents, kana] = [test_font::ACCENTS, test_font::KANA].map(|f| table.id(f).unwrap());
+    table.set_fallbacks(id, &[kana, accents]).unwrap();
+    let turned = layout(table.get(id).unwrap(), "éñ", &style(|_| {}));
+    let faces: Vec<u16> = turned.glyphs.iter().map(|(g, _)| g.face).collect();
+    assert_eq!(faces, [1, 2]);
+    assert!(turned.missing.is_empty(), "{:?}", turned.missing);
+}
+
+#[test]
+fn glyphs_of_several_faces_sit_on_one_baseline_in_a_line_that_holds_them() {
+    // The accents reach 9 above the baseline: `A`, 6 high, starts 3 down.
+    assert_eq!(
+        placed("Aé\nA", &style(|_| {})),
+        [
+            (0, Rect::new(0, 3, 4, 6)),
+            (1, Rect::new(5, 2, 3, 7)),
+            (0, Rect::new(0, 15, 4, 6)),
+        ]
+    );
+    // The kana reach 5 below it and the font 6 above: lines 11 apart, more
+    // than either's own 8.
+    assert_eq!(
+        placed("アA\nA", &style(|_| {})),
+        [
+            (2, Rect::new(0, 5, 3, 1)),
+            (0, Rect::new(4, 0, 4, 6)),
+            (0, Rect::new(0, 11, 4, 6)),
+        ]
+    );
+    let all = measure(&face_falling_back(), "Aéア", &style(|_| {}));
+    assert_eq!(all, Rect::new(0, 0, 13, 9 + 5));
+}
+
+#[test]
+fn a_line_is_as_high_as_the_layout_makes_it() {
+    let face = face_falling_back();
+    for (text, above, height) in [("", 6, 8), ("AV", 6, 8), ("é", 9, 12), ("ア", 6, 11)] {
+        let line = line_box(&face, text);
+        assert_eq!((line.above, line.height()), (above, height), "{text}");
+        assert_eq!(measure(&face, text, &style(|_| {})).h, height, "{text}");
+    }
+    assert_eq!(line_box(&test_font::face(), "é").height(), 8);
+}
+
+#[test]
+fn glyphs_are_kerned_with_their_own_faces_alone() {
+    // Two of the accents 3 apart, kerned; `A` before and after them is the
+    // font's, 5 and 4 apart, though the accents kern an `A` of their own.
+    let xs: Vec<i32> = placed("AééA", &style(|_| {}))
+        .iter()
+        .map(|p| p.1.x)
+        .collect();
+    assert_eq!(xs, [0, 5, 8, 12]);
+}
+
+#[test]
+fn a_line_breaks_across_a_change_of_face() {
+    let wrapped = style(|s| s.max_width = Some(12));
+    // `Aé` is 9 wide; `Aé A` would end at 16, and `AAé` at 14.
+    let spots = |text| -> Vec<(i32, i32)> {
+        placed(text, &wrapped)
+            .iter()
+            .map(|p| (p.1.x, p.1.y))
+            .collect()
+    };
+    assert_eq!(spots("Aé A"), [(0, 3), (5, 2), (0, 15)]);
+    assert_eq!(spots("AAé"), [(0, 3), (5, 3), (0, 14)]);
+}
+
+#[test]
+fn a_character_no_face_has_is_the_fonts_own_question_mark() {
+    let placed = layout(&face_falling_back(), "éZZ", &style(|_| {}));
+    let faces: Vec<u16> = placed.glyphs.iter().map(|(g, _)| g.face).collect();
+    assert_eq!(faces, [1, 0, 0]);
+    assert_eq!(placed.missing, ['Z']);
+    // `shape` is of one font: a face's fallbacks aren't in it.
+    assert!(
+        shape(&face_falling_back().font, "éア")
+            .iter()
+            .all(|g| g.face == 0)
+    );
+}
+
+#[test]
+fn a_scaled_run_of_two_faces_keeps_one_baseline() {
+    let face = face_falling_back();
+    let small = layout(&face, "Aé\nA", &style(|_| {}));
+    let big = layout_scaled(&face, "Aé\nA", &style(|_| {}), 3);
+    let grown = |r: PxRect| Rect::new(r.x * 3, r.y * 3, r.w * 3, r.h * 3);
+    assert_eq!(big.rect, grown(small.rect));
+    for ((_, at), (_, first)) in big.glyphs.iter().zip(&small.glyphs) {
+        assert_eq!(*at, grown(*first));
+    }
+}
+
 #[test]
 fn the_rect_grows_for_an_outline_and_stretches_for_a_shadow() {
     let white = Rgb::new(255, 255, 255);
@@ -235,4 +345,34 @@ proptest! {
         });
         prop_assert_eq!(layout(&face(), &text, &style), layout(&face(), &text, &style));
     }
+}
+
+#[test]
+fn a_scaled_run_is_the_run_with_every_pixel_that_many_times_bigger() {
+    let run = style(|s| {
+        s.max_width = Some(12);
+        s.align = TextAlign::Right;
+        s.outline = Some(Rgb::new(0, 0, 0));
+        s.shadow = Some(Shadow::new(Rgb::new(9, 9, 9), 2, -1));
+    });
+    let small = layout(&face(), "AVj B", &run);
+    assert_eq!(layout_scaled(&face(), "AVj B", &run, 0), small);
+    for scale in 1..=3_u8 {
+        let by = i32::from(scale);
+        let grown = |r: PxRect| Rect::new(r.x * by, r.y * by, r.w * by, r.h * by);
+        let mut wide = run;
+        wide.max_width = Some(12 * u16::from(scale));
+        let big = layout_scaled(&face(), "AVj B", &wide, scale);
+        assert_eq!(big.rect, grown(small.rect));
+        assert_eq!(measure_scaled(&face(), "AVj B", &wide, scale), big.rect);
+        assert_eq!(big.glyphs.len(), small.glyphs.len());
+        for ((g, at), (own, first)) in big.glyphs.iter().zip(&small.glyphs) {
+            assert_eq!(*at, grown(*first));
+            assert_eq!(g.advance, own.advance * by);
+        }
+    }
+    // The width stays in the console's pixels: twice as big, `AB` breaks.
+    let narrow = style(|s| s.max_width = Some(12));
+    assert_eq!(layout(&face(), "AB", &narrow).rect.h, 8);
+    assert_eq!(layout_scaled(&face(), "AB", &narrow, 2).rect.h, 32);
 }

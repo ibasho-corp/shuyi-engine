@@ -15,6 +15,8 @@ completed:
 
 > **Parked** (Nick, 2026-11-22, `docs/decisions.md`): written by research 3034, whose research alone he unparked. The build waits for the MVP with the rest of the in-house platform layer (2026-10-19), and for 3079 through 3326.
 
+> **For 0.3.0** (Nick, 2026-12-30, `docs/decisions.md`, D-2026-12-30.8): the new renderer is in this release.
+
 ## Context
 
 3044 keeps the window's size and mode across launches, but miniquad
@@ -87,6 +89,10 @@ None.
   with the same call; if not, nothing to do (3330 sets it there).
 - **Leaving fullscreen on Linux:** `set_fullscreen(None)` on X11 and
   Wayland restores the last windowed size. Check on both.
+  **From 4640 (done):** a game may ask to open fullscreen the first time
+  (`Window::with_fullscreen`), and `shuyi-app` keeps Linux a window
+  (`Unrecorded::Linux`); once the backend can leave fullscreen there, it
+  opens as asked.
 
 **Out (do not do):**
 - The macroquad backend: it keeps 3044's behaviour, but for what 4616

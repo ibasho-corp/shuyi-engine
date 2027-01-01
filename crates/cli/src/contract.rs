@@ -30,7 +30,7 @@
 //! | `sfx <preset \| file>` | a sound effect from a preset or a `.sfx.ron` file: its text, length and peak; with `--out` its text written, with `--wav` the sound | [`sfx`] |
 //! | `explain [<code>]` | every problem code, or one code's page | [`explain`] |
 //! | `changes [--from <rev>] [--to <rev>] [--feed <file \| URL>]` | what changed in the engine since the game's pin (its `Cargo.lock`'s, or `--from`), from the engine's change feed: each entry's API lines, `Breaking:` and `Behaviour:` lines and migrations, with the call sites of each migration in the game's code | [`changes`] |
-//! | `docs <query>` | the engine's docs searched: Learn pages, skills, examples and problem codes, best first, and the "how do I" rows the query asks | [`docs`] |
+//! | `docs <query>` | the engine's docs searched: Learn pages, guides, modules, skills, examples and problem codes, best first, and the "how do I" rows the query asks | [`docs`] |
 //! | `clip [<out.gif>]` | a key script played headless, the frames of a span of the run, every `--stride` frames, written as a GIF | [`clip`] |
 //! | `compare [<out.gif>]` | the same replay played twice, a field of one of the game's RON files set to `--a`, then `--b`: the two clips side by side in one GIF, and the scene's numbers at the end | [`clip`] |
 //! | `attach <host:port>` | a running debug build over the live link: steps played as a player's input, then its screens, frame, log and window's picture | [`attach`] |
@@ -100,8 +100,7 @@ use codes::Code;
 /// The contract's version, in every answer (ADR-0150). It rises by one
 /// only when an input or an answer changes in a way that breaks a client
 /// (`cargo xtask contract` says when); a change that breaks none keeps
-/// it. Either way, the new schemas' fingerprint gets its line in
-/// `schemas/versions.json`.
+/// it. Only a raise adds a line to `schemas/versions.json` (ADR-0320).
 pub const VERSION: u32 = 62;
 
 /// An operation of the contract.
@@ -614,7 +613,8 @@ pub(crate) fn questions_schema() -> SchemaFile {
 }
 
 /// The fingerprint of `files`: a hash of their names and texts, which
-/// `schemas/versions.json` keeps for each [`VERSION`].
+/// `shuyi schema --out` prints. `schemas/versions.json` keeps the one each
+/// raise of [`VERSION`] was made with.
 pub fn fingerprint(files: &[SchemaFile]) -> String {
     let parts: Vec<(&str, &str)> = files
         .iter()
@@ -623,14 +623,15 @@ pub fn fingerprint(files: &[SchemaFile]) -> String {
     shuyi_core::state_hash(&parts).map_or_default(|hash| hash.to_string())
 }
 
-/// One line of `schemas/versions.json`: a version and its schemas'
-/// fingerprint.
+/// One line of `schemas/versions.json`: a version, and the fingerprint of
+/// the schemas that raised the contract to it. Up to version 62, a version
+/// has a line for each set of schemas it had (ADR-0320).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VersionLine {
     /// The contract's version.
     pub version: u32,
-    /// Its schemas' [`fingerprint`].
+    /// The [`fingerprint`] of the schemas that raised it.
     pub fingerprint: String,
 }
 

@@ -433,7 +433,6 @@ fn a_row_error_without_a_column_is_its_message() {
     assert_eq!(shown.to_string(), NESTED);
     let e = RowError::custom("no place").at("a.csv", 7);
     assert_eq!((e.line, e.message.as_str()), (Some(7), "no place"));
-    assert_eq!(to_u32(usize::MAX), u32::MAX);
 }
 
 proptest! {

@@ -8,7 +8,7 @@ use shuyi_assets::font::Face;
 use shuyi_assets::image::ImageId;
 
 use super::{GlyphBuffer, Item, Paint, PxRect, Rect, Sprite};
-use crate::frame::text::{TextStyle, layout};
+use crate::frame::text::{TextStyle, drawn, layout_scaled};
 
 /// A text run of a frame: its place in [`GlyphBuffer::texts`]. Cutting
 /// a frame may renumber its runs.
@@ -41,6 +41,11 @@ pub struct TextRun {
     /// ([`add_text_in`](GlyphBuffer::add_text_in)), or cut by a later [`fill_rect`](GlyphBuffer::fill_rect)
     /// or [`blit`](GlyphBuffer::blit).
     pub cut: bool,
+    /// The characters of its text that neither its font nor the font's
+    /// fallbacks ([`Face::fallbacks`]) have, each once, in the text's
+    /// order: drawn as the font's `?`, or not at all if it lacks that too.
+    /// A debug build logs them.
+    pub missing: Vec<char>,
 }
 
 /// A frame's text runs, by [`TextRunId`]: never empty where a buffer
@@ -55,15 +60,17 @@ impl Clone for TextRun {
             rect: self.rect,
             style: self.style,
             cut: self.cut,
+            missing: self.missing.clone(),
         }
     }
 
-    /// Keeps its text's memory.
+    /// Keeps its text's memory and its list's.
     fn clone_from(&mut self, source: &Self) {
         self.text.clone_from(&source.text);
         self.rect = source.rect;
         self.style = source.style;
         self.cut = source.cut;
+        self.missing.clone_from(&source.missing);
     }
 }
 
@@ -93,7 +100,7 @@ const AROUND: [(i32, i32); 8] = [
 impl GlyphBuffer {
     /// Draws `text` in `face`, the face of `style.font`, with its top-left
     /// at console pixel `at`, as `style` says: its glyphs laid out
-    /// ([`layout`]) and added as sprites ([`add_sprite`](Self::add_sprite),
+    /// ([`layout`](crate::frame::text::layout)) and added as sprites ([`add_sprite`](Self::add_sprite),
     /// so the buffer clips them) tagged with the run, first every glyph's
     /// shadow, then every glyph's outline, then the glyphs
     /// ([`Paint::Solid`] in `style.color`, or [`Paint::Image`] with none).
@@ -102,7 +109,11 @@ impl GlyphBuffer {
     /// [`outline_rect`](shuyi_assets::font::Glyph::outline_rect) on its
     /// page's outline page ([`Face::outlines`]), a pixel up and left of the
     /// glyph, or, on a page without one, the glyph at the eight places one
-    /// pixel away.
+    /// pixel away. At a bigger text size ([`glyph_scale`](Self::glyph_scale))
+    /// the run is as many times bigger from the same corner
+    /// ([`layout_scaled`]). A character the font lacks is drawn from the
+    /// face's [`fallbacks`](Face::fallbacks), its outline and shadow too,
+    /// and one they all lack is in the run's [`missing`](TextRun::missing).
     ///
     /// Gives the run's id, its [`TextRun`] kept in [`texts`](Self::texts),
     /// or `None` if nothing of it shows (no record is kept).
@@ -179,7 +190,9 @@ impl GlyphBuffer {
         style: &TextStyle,
         clip: PxRect,
     ) -> Option<TextRunId> {
-        let placed = layout(face, text, style);
+        let scale = self.glyph_scale();
+        let px = i32::from(scale);
+        let placed = layout_scaled(face, text, style, scale);
         let id = TextRunId(u32::try_from(self.texts().len()).ok()?);
         // Each glyph's page and pixels on it, and its outline's on its
         // outline page, found once for every pass.
@@ -187,9 +200,9 @@ impl GlyphBuffer {
             .glyphs
             .iter()
             .filter_map(|(shaped, rect)| {
-                let glyph = face.font.get(shaped.glyph)?;
+                let (of, glyph) = drawn(face, shaped)?;
                 let page = usize::from(glyph.page);
-                let outline = face
+                let outline = of
                     .outlines
                     .get(page)
                     .copied()
@@ -197,7 +210,7 @@ impl GlyphBuffer {
                     .zip(glyph.outline_rect())
                     .map(|(page, src)| (page, Rect::from(src)));
                 Some(Source {
-                    page: *face.pages.get(page)?,
+                    page: *of.pages.get(page)?,
                     src: Rect::from(glyph.rect),
                     rect: *rect,
                     outline,
@@ -227,7 +240,7 @@ impl GlyphBuffer {
             }
         };
         if let Some(shadow) = style.shadow {
-            let by = (i32::from(shadow.dx), i32::from(shadow.dy));
+            let by = (i32::from(shadow.dx) * px, i32::from(shadow.dy) * px);
             for s in &sources {
                 add(self, (s.page, s.src), to(s, by), Paint::Solid(shadow.color));
             }
@@ -238,10 +251,11 @@ impl GlyphBuffer {
             // a page without one.
             for s in &sources {
                 if let Some(source) = s.outline {
-                    add(self, source, grown(to(s, (-1, -1))), paint);
+                    add(self, source, grown(to(s, (-px, -px)), 2 * px), paint);
                 }
             }
-            for by in AROUND {
+            for (dx, dy) in AROUND {
+                let by = (dx * px, dy * px);
                 for s in sources.iter().filter(|s| s.outline.is_none()) {
                     add(self, (s.page, s.src), to(s, by), paint);
                 }
@@ -259,6 +273,7 @@ impl GlyphBuffer {
             rect: moved(placed.rect, at),
             style: *style,
             cut,
+            missing: placed.missing,
         });
         Some(id)
     }
@@ -398,10 +413,10 @@ struct Source {
     outline: Option<(ImageId, PxRect)>,
 }
 
-/// `r` two pixels wider and higher, saturating: where a glyph's outline
-/// goes, from a pixel up and left of the glyph.
-fn grown(r: PxRect) -> PxRect {
-    Rect::new(r.x, r.y, r.w.saturating_add(2), r.h.saturating_add(2))
+/// `r` made `by` wider and higher, saturating: where a glyph's outline
+/// goes, from a pixel of the font up and left of the glyph.
+fn grown(r: PxRect, by: i32) -> PxRect {
+    Rect::new(r.x, r.y, r.w.saturating_add(by), r.h.saturating_add(by))
 }
 
 /// `v` moved by `d`, held to `i32`'s ends.

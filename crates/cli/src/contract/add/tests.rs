@@ -115,6 +115,7 @@ fn what_it_did_is_said_for_people() {
         beside: None,
         install: Some("add the line".into()),
         formats: Some("call it".into()),
+        written: vec![],
     };
     assert_eq!(
         text(&output),
@@ -133,5 +134,30 @@ fn what_it_did_is_said_for_people() {
         "add: shuyi-alpha was already on: nothing changed\n  Rigid bodies,\n  for side view.\n\
          warning: the game already has shuyi-beta on, an alternative: two alternatives never \
          drive the same thing in one stage; see /e/README.md#beside-its-alternatives\n"
+    );
+}
+
+#[test]
+fn what_rules_did_is_said_for_people() {
+    let mut output = AddOutput {
+        module: "rules".into(),
+        feature: String::new(),
+        changed: true,
+        skill: None,
+        about: "The rules.".into(),
+        alternatives_on: vec![],
+        beside: None,
+        install: None,
+        formats: None,
+        written: vec!["crates/rules/Cargo.toml".into(), "shuyi.ron".into()],
+    };
+    assert_eq!(
+        text(&output),
+        "add: The rules.\n  crates/rules/Cargo.toml\n  shuyi.ron\n"
+    );
+    output.changed = false;
+    assert_eq!(
+        text(&output),
+        "add: crates/rules was there already: nothing changed\n"
     );
 }

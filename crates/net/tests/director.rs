@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use shuyi_core::tick::{ActionId, SeatInput, TickSim};
-use shuyi_core::{ContentHash, Made, SimRng};
+use shuyi_core::{ContentHash, Made, SimRng, StateHash};
 use shuyi_net::director::{Director, DirectorConfig, RoomId};
 use shuyi_net::room::testing::{DOWN, Dots, LEFT, OUT, RIGHT, UP};
 use shuyi_net::room::wire::{ClientMsg, Frame, Refusal};
@@ -15,7 +15,7 @@ use shuyi_net::{Channel, Faults, MemoryEndpoint, MemoryNetwork, NetEvent, PeerId
 
 /// Each room's sim's hash after each of its steps, by room, round and
 /// step.
-type Hashes = BTreeMap<(RoomId, u32, u32), u64>;
+type Hashes = BTreeMap<(RoomId, u32, u32), StateHash>;
 
 fn made() -> Made {
     Made::new("dots", ContentHash(0))
@@ -85,7 +85,10 @@ impl Server {
         for (id, room) in self.director.rooms() {
             let sim = room.sim();
             let round = room.stats().round;
-            self.hashes.insert((id, round, sim.steps), sim.hash());
+            self.hashes.insert(
+                (id, round, sim.steps),
+                sim.hash().unwrap_or_else(|e| panic!("{e}")),
+            );
         }
     }
 }
@@ -160,7 +163,7 @@ impl Player {
         if let (Some(room), Some(sim)) = (room, self.client.sim())
             && let Some(hash) = server.hashes.get(&(room, self.client.round(), sim.steps))
         {
-            self.equal.push(*hash == sim.hash());
+            self.equal.push(Ok(*hash) == sim.hash());
         }
     }
 

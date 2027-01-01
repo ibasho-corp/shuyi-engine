@@ -159,11 +159,12 @@ came, 0 for a dry one, with `margin_gap_ms` and `margin_took_ms`, the gap before
 that callback and how long the one before it ran: a long gap after a short run is
 the thread coming late, a long run the mix. Elsewhere the three are `null`.
 
-The same line's `kept` counts the commands the mixer's queue refused, full while no
-callback drained it, and that the backend kept to send once it had room, and
-`kept_most` the most kept at once (ticket 3371). A stop, a pause, a resume or a
-volume change is never lost to a device that wakes late, only late: a run whose
-`kept` isn't 0 sent commands faster than the callbacks took them.
+The same line's `kept` counts the hand-offs the audio thread had no room for, its queue
+or its boxes full, or every stream slot on its way back, while no callback drained
+them, and that the backend's outbox kept to send once there was, in order; `kept_most`
+is the most kept at once (tickets 3371 and 3373). A command, a play, a load or a removal
+is never lost to a device that wakes late, only late: a run whose `kept` isn't 0 asked
+faster than the callbacks took it.
 
 The feeder counts each track too (ticket 3320), in each run's `streams`
 line: `{"track", "stalled", "lowest"}` for each music or voice track since the probe

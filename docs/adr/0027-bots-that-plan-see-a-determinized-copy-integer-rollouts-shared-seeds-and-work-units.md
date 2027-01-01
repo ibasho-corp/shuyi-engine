@@ -10,6 +10,7 @@
 - **Extended by [ADR-0044](0044-a-planners-candidate-order-ranked-groups-in-the-core-and-the-tactics-order-in-the-kit.md)**
 - **Superseded by [ADR-0135](0135-the-bots-data-as-files.md):** §4 and §8 (their sentences on personas; with §4's sentence on a persona's settings)
 - **Extended by [ADR-0183](0183-pilots-for-tick-games.md):** (bots think in work units; pilots for tick games plan on clones that share the luck)
+- **Amended by [ADR-0310](0310-a-planning-bots-copies-are-checked-once-a-game-in-release.md):** §2 (which copies' lists are compared)
 <!-- /changed-by -->
 
 ## Context

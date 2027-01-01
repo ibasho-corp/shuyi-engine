@@ -38,7 +38,7 @@ scales the whole of it:
   MSDF out.
 - 2334 (done) lays text runs out as sprites. Its "pixel-placed UI" means
   pixels of the logical frame.
-- 2323 (parked) scales glyphs by whole numbers 1 to 3.
+- 2323 (done) scales glyphs by whole numbers 1 to 3.
 - Screens don't know the window's size: `PlatformFacts`
   (`crates/ui/src/platform_facts.rs`) holds facts constant for a run,
   and no `SystemEvent` (`crates/platform/src/platform.rs:249`) says the

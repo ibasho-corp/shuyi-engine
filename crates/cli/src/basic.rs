@@ -13,6 +13,13 @@
 //! ([`BasicTools::with_one_bit`]). A game with stages to playtest, turn bots
 //! or importers writes its own `GameTools` and calls these methods for the
 //! rest.
+//!
+//! `import` and `patch` read the game's files with
+//! [`GameTools::importers`]: the engine's standard kinds, the keymap of the
+//! game's actions, the English in `en.ron` and the engine's colours
+//! required of `palette.ron`, as the game loads them, with the formats
+//! of `BasicGame::formats`. Its own kinds, and formats only the tools read,
+//! are added by [`BasicTools::with_importers`].
 
 use std::collections::BTreeMap;
 use std::fmt::{self, Debug};
@@ -24,25 +31,32 @@ use serde::Serialize;
 use shuyi_assets::ContentError;
 use shuyi_assets::bundle::Layer;
 use shuyi_assets::font::FontAtlasDef;
-use shuyi_assets::keymap::ActionSet;
+use shuyi_assets::format::{AssetPath, DecodeCx, TextFormat};
+use shuyi_assets::keymap::{ActionSet, KeymapDef, KeymapRon};
+use shuyi_assets::lang::{English, EnglishRon};
 use shuyi_assets::onebit::PatternMapDef;
-use shuyi_assets::palette::PaletteDef;
+use shuyi_assets::palette::{PaletteDef, PaletteRon};
 use shuyi_core::Made;
 use shuyi_core::bots::playtest::Tries;
 use shuyi_core::tick::{TickRecord, TickSim};
 use shuyi_platform::BasicGame;
 use shuyi_platform::harness::Harness;
 use shuyi_platform::session::{SessionRecord, Stamps};
-use shuyi_ui::basic::{BasicData, FONT_PNG, PALETTE_RON};
+use shuyi_ui::basic::{BasicData, ENGLISH_RON, FONT_PNG, PALETTE_RON};
+use shuyi_ui::frame::EngineColor;
+use shuyi_ui::frame::console::ScaleMode;
 use shuyi_ui::input::fit::{Controls, GameControls, ScreenActions};
+use shuyi_ui::settings::GameSettings;
 use shuyi_ui::{GameData, IdleMotion, Screen};
 
+use crate::contract::import::Importers;
 use crate::contract::playtest::{DEFAULT_TRIES, PlaytestInput};
 use crate::contract::replay::{Record, ReplayRun, ticks};
 use crate::contract::session::{Headless, Scene, Session};
 use crate::frame_png::{Image, Painter, Script, Shot};
 use crate::game::{
-    GameArg, GameBake, GameLang, GameOption, GameTools, OneBitSkin, PlaytestPlan, unsupported,
+    DrawnScreen, GameArg, GameBake, GameLang, GameOption, GameTools, OneBitSkin, PlaytestPlan,
+    draw_each_screen, unsupported,
 };
 
 /// The pattern map a one-bit screen paints the skin with, beside
@@ -63,8 +77,8 @@ const SEED: [GameOption; 1] = [GameOption::new(
 type Kept<F> = Arc<F>;
 
 /// What the game says of a Harness: its scene, or its events.
-type Of<A, T, R> =
-    Kept<dyn Fn(&Harness<BasicData<A, T>>) -> R + Send + Sync + UnwindSafe + RefUnwindSafe>;
+type Of<A, T, P, R> =
+    Kept<dyn Fn(&Harness<BasicData<A, T, P>>) -> R + Send + Sync + UnwindSafe + RefUnwindSafe>;
 
 /// A tick record of the game replayed from its own part: the record's file
 /// and the record.
@@ -79,13 +93,44 @@ type Replays<T> = Kept<
 /// What makes the playtest's plan of the game's part.
 type PlanOf<T> = fn(&T) -> Result<PlaytestPlan, String>;
 
+/// A format that reads only a file named `name` as `named` does: any other
+/// is read by `others`, or, with none, isn't of the kind.
+struct ByName<F> {
+    name: &'static str,
+    named: F,
+    others: Option<F>,
+}
+
+impl<F: TextFormat> TextFormat for ByName<F> {
+    type Asset = F::Asset;
+
+    fn id(&self) -> &'static str {
+        self.named.id()
+    }
+
+    fn read(
+        &self,
+        file: &AssetPath,
+        text: &str,
+        cx: &DecodeCx<'_>,
+    ) -> Result<F::Asset, Vec<ContentError>> {
+        let format = if file.name() == self.name {
+            Some(&self.named)
+        } else {
+            self.others.as_ref()
+        };
+        // No errors of its own: every `.ron` file would list one.
+        format.map_or_else(|| Err(Vec::new()), |format| format.read(file, text, cx))
+    }
+}
+
 /// The tools of a game on the short path.
-pub struct BasicTools<A: ActionSet, T: Debug + 'static = ()> {
-    game: BasicGame<A, T>,
+pub struct BasicTools<A: ActionSet, T: Debug + 'static = (), P: GameSettings<Theme = ()> = ()> {
+    game: BasicGame<A, T, P>,
     /// The stage's scene ([`with_scene`](Self::with_scene)).
-    scene: Option<Of<A, T, Result<Scene, String>>>,
+    scene: Option<Of<A, T, P, Result<Scene, String>>>,
     /// The stage's events ([`with_events`](Self::with_events)).
-    events: Option<Of<A, T, Vec<String>>>,
+    events: Option<Of<A, T, P, Vec<String>>>,
     /// What sets the seed in the game's part ([`with_seed`](Self::with_seed)).
     seed: Option<fn(&mut T, u64)>,
     /// The tick record's replay ([`with_replay`](Self::with_replay)).
@@ -94,9 +139,11 @@ pub struct BasicTools<A: ActionSet, T: Debug + 'static = ()> {
     one_bit: Option<&'static str>,
     /// The playtest's plan and tries ([`with_playtest`](Self::with_playtest)).
     playtest: Option<(PlanOf<T>, Tries)>,
+    /// The game's own formats and kinds ([`with_importers`](Self::with_importers)).
+    importers: Option<fn(Importers) -> Importers>,
 }
 
-impl<A: ActionSet, T: Debug + 'static> Debug for BasicTools<A, T> {
+impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> Debug for BasicTools<A, T, P> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("BasicTools")
             .field("game", &self.game)
@@ -106,6 +153,7 @@ impl<A: ActionSet, T: Debug + 'static> Debug for BasicTools<A, T> {
             .field("replay", &self.replay.is_some())
             .field("one_bit", &self.one_bit)
             .field("playtest", &self.playtest.map(|(_, tries)| tries))
+            .field("importers", &self.importers.is_some())
             .finish()
     }
 }
@@ -116,10 +164,10 @@ fn in_lines(errors: &[ContentError]) -> String {
     lines.join("\n")
 }
 
-impl<A: ActionSet, T: Debug + 'static> BasicTools<A, T> {
+impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicTools<A, T, P> {
     /// The tools of `game`: with no scene, no events, no options, no replay
     /// and no one-bit look until the builder's methods give them.
-    pub fn new(game: BasicGame<A, T>) -> Self {
+    pub fn new(game: BasicGame<A, T, P>) -> Self {
         Self {
             game,
             scene: None,
@@ -128,6 +176,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicTools<A, T> {
             replay: None,
             one_bit: None,
             playtest: None,
+            importers: None,
         }
     }
 
@@ -140,7 +189,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicTools<A, T> {
     #[must_use]
     pub fn with_scene<S, D>(mut self, kind: &'static str, scene: fn(&S) -> (String, D)) -> Self
     where
-        S: Screen<BasicData<A, T>> + 'static,
+        S: Screen<BasicData<A, T, P>> + 'static,
         D: Serialize + JsonSchema + 'static,
     {
         self.scene = Some(Arc::new(move |h| {
@@ -206,7 +255,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicTools<A, T> {
         self.replay = Some(Arc::new(move |own, file, record| {
             let sim = first(own, record.seed())?;
             let outcome = |sim: &S| outcome(sim).map(|o| format!("{o:?}"));
-            Ok(ticks::<A, S>(file, sim, record, outcome))
+            ticks::<A, S>(file, sim, record, outcome)
         }));
         self
     }
@@ -234,18 +283,30 @@ impl<A: ActionSet, T: Debug + 'static> BasicTools<A, T> {
         self
     }
 
+    /// These tools, `import` and `patch` reading the game's own kinds too:
+    /// `add` registers its formats and kinds on top of the short path's
+    /// ([`GameTools::importers`]), as
+    /// `importers.formats.register(..)` and `importers.kind::<K>(summary)`.
+    /// A format given to `BasicGame::formats` is there already: only its
+    /// kind is left to add.
+    #[must_use]
+    pub fn with_importers(mut self, add: fn(Importers) -> Importers) -> Self {
+        self.importers = Some(add);
+        self
+    }
+
     /// The game in the Harness, at its first screen, with its background
     /// policy and its hook for the system's events (`BasicGame::harness_on`);
     /// or its files' problems, one per line, or the module that can't be
     /// installed.
-    pub fn harness(&self) -> Result<Harness<BasicData<A, T>>, String> {
+    pub fn harness(&self) -> Result<Harness<BasicData<A, T, P>>, String> {
         self.harness_with(None)
     }
 
     /// As [`harness`](Self::harness), its part's seed set to `seed` (the
     /// game's `--seed`); an error if the tools take no seed
     /// ([`with_seed`](Self::with_seed)).
-    pub fn harness_seeded(&self, seed: u64) -> Result<Harness<BasicData<A, T>>, String> {
+    pub fn harness_seeded(&self, seed: u64) -> Result<Harness<BasicData<A, T, P>>, String> {
         if self.seed.is_none() {
             return Err("the game's tools take no seed (BasicTools::seed)".to_owned());
         }
@@ -253,16 +314,16 @@ impl<A: ActionSet, T: Debug + 'static> BasicTools<A, T> {
     }
 
     /// The game in the Harness, its part's seed set to `seed` if given.
-    fn harness_with(&self, seed: Option<u64>) -> Result<Harness<BasicData<A, T>>, String> {
+    fn harness_with(&self, seed: Option<u64>) -> Result<Harness<BasicData<A, T, P>>, String> {
         self.harness_of_game(&self.game, seed)
     }
 
     /// `game` in the Harness, its part's seed set to `seed` if given.
     fn harness_of_game(
         &self,
-        game: &BasicGame<A, T>,
+        game: &BasicGame<A, T, P>,
         seed: Option<u64>,
-    ) -> Result<Harness<BasicData<A, T>>, String> {
+    ) -> Result<Harness<BasicData<A, T, P>>, String> {
         let mut ctx = game.ctx()?;
         if let (Some(set), Some(seed)) = (self.seed, seed) {
             set(&mut ctx.game.own, seed);
@@ -287,12 +348,12 @@ impl<A: ActionSet, T: Debug + 'static> BasicTools<A, T> {
     }
 
     /// The game in the Harness as `options` say ([`seed_of`](Self::seed_of)).
-    fn harness_of(&self, options: &[GameArg]) -> Result<Harness<BasicData<A, T>>, String> {
+    fn harness_of(&self, options: &[GameArg]) -> Result<Harness<BasicData<A, T, P>>, String> {
         self.harness_with(self.seed_of(options)?)
     }
 
     /// The scene of the stage in `h`, as `run` and `scene` answer it.
-    pub fn scene_of(&self, h: &Harness<BasicData<A, T>>) -> Result<Scene, String> {
+    pub fn scene_of(&self, h: &Harness<BasicData<A, T, P>>) -> Result<Scene, String> {
         match &self.scene {
             Some(scene) => scene(h),
             None => Err(format!(
@@ -304,7 +365,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicTools<A, T> {
 
     /// What happened in the rules of the stage in `h`, as a session's
     /// events say it: none without [`with_events`](Self::with_events).
-    pub fn events_of(&self, h: &Harness<BasicData<A, T>>) -> Vec<String> {
+    pub fn events_of(&self, h: &Harness<BasicData<A, T, P>>) -> Vec<String> {
         self.events
             .as_ref()
             .map_or_else(Vec::new, |events| events(h))
@@ -312,7 +373,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicTools<A, T> {
 
     /// A session of `harness`, with the stage's scene and events and the
     /// game's picture.
-    fn session_of(&self, harness: Harness<BasicData<A, T>>) -> Box<dyn Session> {
+    fn session_of(&self, harness: Harness<BasicData<A, T, P>>) -> Box<dyn Session> {
         let mut session =
             Headless::new(harness).with_picture(|h, scale| Self::picture(h, scale.unwrap_or(1)));
         if let Some(scene) = &self.scene {
@@ -330,7 +391,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicTools<A, T> {
     /// one-bit target.
     fn one_bit_skin(&self, map: &str) -> Result<OneBitSkin, String> {
         let bundle = self.game.bundle();
-        let formats = BasicData::<A, T>::formats();
+        let formats = self.game.format_set().map_err(|e| in_lines(&e))?;
         let palette = formats.load::<PaletteDef>(&bundle, PALETTE_RON);
         let patterns = formats.load::<PatternMapDef>(&bundle, map);
         Ok(OneBitSkin::new(
@@ -343,7 +404,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicTools<A, T> {
 
     /// The frame `h` shows, each console pixel `scale` × `scale` pixels,
     /// painted with the game's font and pictures.
-    pub fn picture(h: &Harness<BasicData<A, T>>, scale: u32) -> Result<Image, String> {
+    pub fn picture(h: &Harness<BasicData<A, T, P>>, scale: u32) -> Result<Image, String> {
         let ctx = h.ctx();
         let data = &ctx.game;
         let png = data.bundle.bytes(FONT_PNG).ok_or("no font atlas picture")?;
@@ -359,7 +420,9 @@ impl<A: ActionSet, T: Debug + 'static> BasicTools<A, T> {
     }
 }
 
-impl<A: ActionSet, T: Debug + 'static> GameTools for BasicTools<A, T> {
+impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> GameTools
+    for BasicTools<A, T, P>
+{
     /// `--seed N` if the tools take one ([`BasicTools::with_seed`]), else none.
     fn frame_options(&self) -> &[GameOption] {
         if self.seed.is_some() { &SEED } else { &[] }
@@ -463,6 +526,41 @@ impl<A: ActionSet, T: Debug + 'static> GameTools for BasicTools<A, T> {
         self.playtest.map_or(DEFAULT_TRIES, |(_, tries)| tries)
     }
 
+    /// The engine's standard kinds, and the game's keymap, English and
+    /// palette read as it loads them (`BasicData::formats`): the English
+    /// and the engine's colours by file name, `en.ron` and `palette.ron`.
+    /// Then the game's own: the formats it loads with
+    /// (`BasicGame::formats`), and [`BasicTools::with_importers`]'s.
+    fn importers(&self) -> Importers {
+        let mut importers = Importers::standard();
+        let colors = EngineColor::ALL.iter().map(|color| color.name());
+        // Each replaces the standard one of its kind, or is the first of
+        // its kind: none is refused.
+        let _ = importers.formats.replace(ByName {
+            name: PALETTE_RON,
+            named: PaletteRon::requiring(colors),
+            others: Some(PaletteRon::default()),
+        });
+        let _ = importers.formats.register(KeymapRon::<A>::new());
+        let _ = importers.formats.register(ByName {
+            name: ENGLISH_RON,
+            named: EnglishRon::new(),
+            others: None,
+        });
+        if let Some(add) = self.game.added_formats() {
+            // An error of `add` is the load's and the bake's to say
+            // (`BasicGame::format_set`): the importers have nowhere to.
+            let _ = add(&mut importers.formats);
+        }
+        let importers = importers
+            .kind::<KeymapDef<A>>(|keymap| format!("{} layout(s)", keymap.layouts.len()))
+            .kind::<English>(|english| format!("{} text(s)", english.0.len()));
+        match self.importers {
+            Some(add) => add(importers),
+            None => importers,
+        }
+    }
+
     /// `BasicGame::made`, which its session records carry.
     fn made(&self) -> Option<Made> {
         Some(self.game.made())
@@ -475,19 +573,43 @@ impl<A: ActionSet, T: Debug + 'static> GameTools for BasicTools<A, T> {
     }
 
     /// Its keymap and every screen it can show (`BasicGame::screens`), and
-    /// whether it takes a controller (`BasicGame::no_controller`).
+    /// whether it takes a controller (`BasicGame::no_controller`) and a
+    /// pointer (`BasicGame::no_pointer`).
     fn controls(&self) -> Option<Result<Box<dyn Controls>, String>> {
         let controls = self.game.ctx().map(|mut ctx| {
             let keymap = ctx.game.keymap_def().clone();
             let takes = ctx.game.takes_controller();
+            let pointer = ctx.game.takes_pointer();
             let screens = self.game.every_screen(&mut ctx);
             let game = screens.iter().fold(
-                GameControls::new(keymap).with_controller(takes),
+                GameControls::new(keymap)
+                    .with_controller(takes)
+                    .with_pointer(pointer),
                 |game, screen| game.with(ScreenActions::of(screen.as_ref())),
             );
             Box::new(game) as Box<dyn Controls>
         });
         Some(controls)
+    }
+
+    /// Each screen of `BasicGame::every_screen`, made on a context of its
+    /// own and drawn as the game's first screen, its modules installed
+    /// ([`draw_each_screen`]).
+    fn draw_screens(&self, each: &mut dyn FnMut(DrawnScreen<'_>)) -> Option<Result<(), String>> {
+        Some(draw_each_screen(
+            &mut || self.game.ctx(),
+            &|ctx| self.game.every_screen(ctx),
+            &|ctx, screen| {
+                let game = self.game.game_at(ctx, screen);
+                game.map_err(|e| e.to_string())
+            },
+            each,
+        ))
+    }
+
+    /// What the game says with `BasicGame::scale`, a whole scale until said.
+    fn scale(&self) -> Option<ScaleMode> {
+        Some(self.game.scale_mode())
     }
 
     /// Its palette and pattern map ([`BasicTools::with_one_bit`]), the same on
@@ -496,14 +618,14 @@ impl<A: ActionSet, T: Debug + 'static> GameTools for BasicTools<A, T> {
         self.one_bit.map(|map| self.one_bit_skin(map))
     }
 
-    /// Its files, baked as `BasicGame::bake` says and read back with
-    /// `BasicData::formats`, the same on every target.
+    /// Its files, baked as `BasicGame::bake` says and read back with its
+    /// formats (`BasicGame::format_set`), the same on every target.
     fn bake(&self, target: Option<&str>) -> Result<GameBake, String> {
         let _ = target;
         Ok(GameBake::new(
             self.game.bake(),
             self.game.bundle(),
-            BasicData::<A, T>::formats(),
+            self.game.format_set().map_err(|e| in_lines(&e))?,
         ))
     }
 }

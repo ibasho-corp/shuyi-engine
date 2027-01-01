@@ -1,0 +1,9 @@
+// A fixture of `bench`: the toy checks the ids of a table of 10,000 rows
+// and resolves its 20,000 references in frame 3. CI's `bench` job checks
+// that the frame stays within a desktop's budget of instructions.
+(
+    format_version: 1,
+    about: "the toy resolves a table of 10,000 rows in frame 3",
+    start: [(flag: "--resolve-rows", value: "10000")],
+    frames: 5,
+)

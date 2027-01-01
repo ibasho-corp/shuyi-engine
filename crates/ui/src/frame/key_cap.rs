@@ -134,6 +134,9 @@ pub struct KeyCaps {
     struck: bool,
     cell_w: i32,
     cell_h: i32,
+    /// How many console pixels a pixel of the font is
+    /// ([`with_glyph_scale`](Self::with_glyph_scale)).
+    scale: i32,
 }
 
 /// Where a cap goes, from its first cell's top-left corner.
@@ -182,7 +185,30 @@ impl KeyCaps {
             struck: style.bold && face.is_none(),
             cell_w: i32::from(spec.cell_w.max(1)),
             cell_h: i32::from(spec.cell_h.max(1)),
+            scale: 1,
         }
+    }
+
+    /// The same caps in a frame whose glyphs are drawn `scale` times their
+    /// size (0 counts as 1), in cells already that much bigger
+    /// ([`GlyphBuffer::with_glyph_scale`](crate::frame::GlyphBuffer::with_glyph_scale)):
+    /// the margin, the edge and the ink grow with them, so a cap takes as
+    /// many cells and looks the same, bigger.
+    #[must_use]
+    pub fn with_glyph_scale(mut self, scale: u8) -> Self {
+        self.scale = i32::from(scale.max(1));
+        self
+    }
+
+    /// How many console pixels a pixel of the font, and so the edge, is.
+    pub(crate) fn scale(&self) -> i32 {
+        self.scale
+    }
+
+    /// A cell's width and height in the font's pixels.
+    fn cell(&self) -> (i32, i32) {
+        let side = |px: i32| (px / self.scale).max(1);
+        (side(self.cell_w), side(self.cell_h))
     }
 
     /// The style it draws.
@@ -199,8 +225,9 @@ impl KeyCaps {
     /// name, the room a glyph inked across its whole cell (and a column
     /// more, bold struck twice) needs for its margin and edge on both sides.
     pub fn extra_cells(&self) -> u16 {
-        let widest = self.cell_w + i32::from(self.struck) + 2 * self.pad();
-        u16::try_from((widest + self.cell_w - 1) / self.cell_w - 1).unwrap_or(0)
+        let (cell_w, _) = self.cell();
+        let widest = cell_w + i32::from(self.struck) + 2 * self.pad();
+        u16::try_from((widest + cell_w - 1) / cell_w - 1).unwrap_or(0)
     }
 
     /// `name` as a cap draws it: one letter as its capital with
@@ -258,14 +285,16 @@ impl KeyCaps {
             .with_arrows_cells(caps.and_then(KeyCaps::arrows_cells))
     }
 
-    /// The margin and the edge: how far the box is outside the ink.
+    /// The margin and the edge: how far the box is outside the ink, in the
+    /// font's pixels.
     fn pad(&self) -> i32 {
         i32::from(self.style.margin_px) + 1
     }
 
     /// The leftmost and rightmost inked pixel of glyph `c`, `cells` cells
-    /// wide, from its first cell's left edge, as drawn.
+    /// wide, from its first cell's left edge, as drawn, in the font's.
     fn columns(&self, c: char, cells: i32) -> (i32, i32) {
+        let (cell_w, _) = self.cell();
         let px = |v: u32| i32::try_from(v).unwrap_or(0);
         let (left, right) = match (&self.ink, cells) {
             (Some(ink), 1) => {
@@ -275,9 +304,9 @@ impl KeyCaps {
             // A wide glyph: the capitals' margins, from its two cells.
             (Some(ink), _) => (
                 px(ink.capitals.left),
-                cells * self.cell_w - self.cell_w + px(ink.capitals.right),
+                cells * cell_w - cell_w + px(ink.capitals.right),
             ),
-            (None, _) => (0, cells * self.cell_w - 1),
+            (None, _) => (0, cells * cell_w - 1),
         };
         (left, right + i32::from(self.struck))
     }
@@ -287,9 +316,11 @@ impl KeyCaps {
     /// 1 px), from the first glyph's leftmost ink to the last one's
     /// rightmost, and centred in the name's cells and the extra ones;
     /// down, it is as far outside the capitals' ink if the line has room,
-    /// and centred in the line.
+    /// and centred in the line. Worked out in the font's pixels, then
+    /// scaled, so it is the same cap at every scale.
     pub(crate) fn layout(&self, name: &str, widths: &CellWidths) -> CapLayout {
-        let (cw, ch) = (self.cell_w, self.cell_h);
+        let (cw, ch) = self.cell();
+        let by = self.scale;
         let pad = self.pad();
         let mut at = 0;
         let mut ink: Option<(i32, i32)> = None;
@@ -313,10 +344,11 @@ impl KeyCaps {
         let box_y = (ch - box_h) / 2;
         // Rounded down, also when the ink is taller than the box.
         let gap_top = (box_h - 2 - ink_h).div_euclid(2);
-        let nudge = |v: i32| i8::try_from(v.clamp(i8::MIN.into(), i8::MAX.into())).unwrap_or(0);
+        let nudge =
+            |v: i32| i8::try_from((v * by).clamp(i8::MIN.into(), i8::MAX.into())).unwrap_or(0);
         CapLayout {
             extra,
-            frame: Rect::new(box_x, box_y, box_w, box_h),
+            frame: Rect::new(box_x * by, box_y * by, box_w * by, box_h * by),
             style: GlyphStyle::new(
                 nudge(box_x + pad - left),
                 nudge(box_y + 1 + gap_top - top),

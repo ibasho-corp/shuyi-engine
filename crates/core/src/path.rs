@@ -6,6 +6,13 @@
 //! [`PathOptions::with_topology`]). The game says what a tile costs with a
 //! cost function; the rules of who may stand where stay the game's.
 //!
+//! Where a step may be allowed one way and not back (a one-way passage, a
+//! door that opens from one side, a ledge to jump down), each search has a
+//! form that takes the rule for a step, `(from, to)`, in place of the cost
+//! of a tile: [`reachable_by`], [`reachable_with_stops_by`],
+//! [`walk_cost_by`], [`flow_field_by`] and [`find_path_by`] (and
+//! `GoalDistance::distance_by`, with the `bots` feature).
+//!
 //! An eight-way walk round a wall, cutting no corner:
 //!
 //! ```
@@ -53,6 +60,18 @@
 //!   the default: no cutting corners), at least one ([`Corners::OneOpen`])
 //!   or always ([`Corners::Always`]). A tile is open when it is inside the
 //!   grid and the cost function answers `Some` for it.
+//! - **A rule for steps.** `step(from, to)` answers what entering `to` from
+//!   `from` costs, or `None` when that step isn't allowed, and is always
+//!   asked the way the walker steps, also by the searches that start from
+//!   the goals. Both tiles are inside the grid. A cost function is the rule
+//!   that ignores `from`. A tile beside a diagonal is open when the rule
+//!   lets a walker step onto it from the diagonal's start, so a wall
+//!   between two tiles closes the corner. A diagonal is otherwise one step:
+//!   the rule is not asked about the two straight steps round it.
+//! - **Standing.** [`flow_field_by`] gives a tile a distance only when the
+//!   rule lets some neighbour step onto it (a goal always has 0): from the
+//!   rule alone, a tile nothing enters is a wall. [`reachable_by`] and
+//!   [`find_path_by`] walk from any start.
 //! - **Budget.** [`reachable`] keeps the tiles whose cheapest cost is at
 //!   most the budget.
 //! - **Determinism.** [`reachable`] and [`flow_field`] (and their `_on`
@@ -107,13 +126,14 @@ use crate::grid::{Dir8, Grid, Pos, TileSet};
 mod find;
 mod topology;
 
-pub use find::{Found, PathOptions, TilePath, find_path, search};
+pub use find::{Found, PathOptions, TilePath, find_path, find_path_by, search};
 pub use topology::{Corners, Diagonals, Topology};
 
 /// Where a walker can go from one tile on a budget, with the cheapest path
 /// to each tile. Built by [`reachable`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reach {
+    topology: Topology,
     origin: Pos,
     budget: u32,
     cost: Grid<Option<u32>>,
@@ -131,6 +151,11 @@ impl Reach {
     /// The budget the walk had.
     pub fn budget(&self) -> u32 {
         self.budget
+    }
+
+    /// How the walk stepped.
+    pub fn topology(&self) -> Topology {
+        self.topology
     }
 
     /// The cheapest cost to reach `pos`, or `None` if it is out of reach.
@@ -202,8 +227,41 @@ pub fn reachable_on(
     budget: u32,
     cost: impl Fn(Pos) -> Option<u32>,
 ) -> Reach {
-    let found = dijkstra(topology, width, height, [start], budget, |_| Some(0), cost);
+    reachable_by(topology, width, height, start, budget, |_, to| cost(to))
+}
+
+/// [`reachable_on`] with a rule for each step: `step(from, to)` is what
+/// entering `to` from `from` costs (`None`: that step isn't allowed), so a
+/// way may be open one way and not back. A step costs its weight times
+/// that. See the module docs for corners.
+///
+/// ```
+/// use shuyi_core::{Pos, Topology, reachable_by};
+///
+/// // A corridor with a ledge: from tile 1 a walker drops to tile 2, and
+/// // can't climb back.
+/// let step = |from: Pos, to: Pos| (!(from.x == 2 && to.x == 1)).then_some(1);
+/// let above = reachable_by(Topology::Square4, 4, 1, Pos::new(0, 0), 9, step);
+/// assert!(above.contains(Pos::new(3, 0)));
+/// let below = reachable_by(Topology::Square4, 4, 1, Pos::new(3, 0), 9, step);
+/// assert!(!below.contains(Pos::new(1, 0)));
+/// ```
+pub fn reachable_by(
+    topology: Topology,
+    width: u16,
+    height: u16,
+    start: Pos,
+    budget: u32,
+    step: impl Fn(Pos, Pos) -> Option<u32>,
+) -> Reach {
+    let board = Board {
+        topology,
+        width,
+        height,
+    };
+    let found = walk(board, start, budget, |_| true, step);
     Reach {
+        topology,
         origin: start,
         budget,
         cost: found.cost,
@@ -262,17 +320,29 @@ pub fn reachable_with_stops_on(
     cost: impl Fn(Pos) -> Option<u32>,
     stops: impl Fn(Pos) -> bool,
 ) -> Reach {
+    let by = |_: Pos, to: Pos| cost(to);
+    reachable_with_stops_by(topology, width, height, start, budget, by, stops)
+}
+
+/// [`reachable_with_stops_on`] with a rule for each step, as
+/// [`reachable_by`] takes it: a stopping tile is entered only from a
+/// neighbour the rule lets step onto it.
+pub fn reachable_with_stops_by(
+    topology: Topology,
+    width: u16,
+    height: u16,
+    start: Pos,
+    budget: u32,
+    step: impl Fn(Pos, Pos) -> Option<u32>,
+    stops: impl Fn(Pos) -> bool,
+) -> Reach {
     let may_leave = |pos: Pos| pos == start || !stops(pos);
-    let mut found = dijkstra(
+    let board = Board {
         topology,
         width,
         height,
-        [start],
-        budget,
-        |pos| may_leave(pos).then_some(0),
-        &cost,
-    );
-    let open = |q: Pos| inside(width, height, q) && cost(q).is_some();
+    };
+    let mut found = walk(board, start, budget, may_leave, &step);
     let mut stopping = TileSet::new(width, height);
     for pos in found.cost.positions() {
         let Some(&Some(total)) = found.cost.get(pos) else {
@@ -291,18 +361,19 @@ pub fn reachable_with_stops_on(
                 let Some(&Some(so_far)) = found.cost.get(from) else {
                     return false;
                 };
-                let step = topology
+                let open = |q: Pos| inside(width, height, q) && step(from, q).is_some();
+                let via = topology
                     .step_weight(from, pos, open)
-                    .zip(cost(pos))
-                    .and_then(|(weight, entry)| entry.checked_mul(weight))
-                    .and_then(|step| so_far.checked_add(step));
-                may_leave(from) && step == Some(total)
+                    .and_then(|weight| step(from, pos)?.checked_mul(weight))
+                    .and_then(|edge| so_far.checked_add(edge));
+                may_leave(from) && via == Some(total)
             });
         if let Some(slot) = found.prev.get_mut(pos) {
             *slot = entry;
         }
     }
     Reach {
+        topology,
         origin: start,
         budget,
         cost: found.cost,
@@ -400,6 +471,35 @@ pub fn walk_cost_on(
     cost: impl Fn(Pos) -> Option<u32>,
     stops: impl Fn(Pos) -> bool,
 ) -> Result<u32, StepError> {
+    walk_cost_by(topology, path, |_, to| cost(to), stops)
+}
+
+/// [`walk_cost_on`] with a rule for each step, as [`reachable_by`] takes
+/// it. A step the rule forbids is [`StepErrorKind::Closed`] at the tile
+/// stepped to. The rule is only asked about steps the path takes and, for a
+/// diagonal, the two beside it; it answers `None` off the map.
+///
+/// ```
+/// use shuyi_core::{Pos, StepErrorKind, Topology, walk_cost_by};
+///
+/// // A step to the left is forbidden.
+/// let step = |from: Pos, to: Pos| (to.x >= from.x).then_some(1);
+/// let there = [Pos::new(0, 0), Pos::new(1, 0)];
+/// let back = [Pos::new(1, 0), Pos::new(0, 0)];
+/// assert_eq!(walk_cost_by(Topology::Square4, &there, step, |_| false), Ok(1));
+/// let error = walk_cost_by(Topology::Square4, &back, step, |_| false).unwrap_err();
+/// assert_eq!((error.index, error.kind), (1, StepErrorKind::Closed));
+/// ```
+///
+/// # Errors
+///
+/// [`StepError`] at the first step that goes wrong, or for an empty path.
+pub fn walk_cost_by(
+    topology: Topology,
+    path: &[Pos],
+    step: impl Fn(Pos, Pos) -> Option<u32>,
+    stops: impl Fn(Pos) -> bool,
+) -> Result<u32, StepError> {
     if path.is_empty() {
         return Err(StepError {
             index: 0,
@@ -419,12 +519,12 @@ pub fn walk_cost_on(
         // The tile stepped to counts as open here, so that a closed one is
         // told apart from a tile out of step; it is never its own corner.
         let weight = topology
-            .step_weight(from, to, |q| q == to || cost(q).is_some())
+            .step_weight(from, to, |q| q == to || step(from, q).is_some())
             .ok_or(StepError {
                 index,
                 kind: StepErrorKind::NotAdjacent,
             })?;
-        let entry = cost(to).ok_or(StepError {
+        let entry = step(from, to).ok_or(StepError {
             index,
             kind: StepErrorKind::Closed,
         })?;
@@ -461,11 +561,70 @@ pub fn flow_field_on(
 ) -> Grid<Option<u32>> {
     // Searched from the goals outwards, so each step is a walk's step
     // backwards: from a tile to the neighbour a walker comes from. It pays
-    // for the tile walked onto, and the walker must be able to stand on the
-    // neighbour.
-    let found = dijkstra(topology, width, height, goals, u32::MAX, &cost, |pos| {
-        cost(pos).map(|_| 0)
-    });
+    // for the tile walked onto, asked once, and the walker must be able to
+    // stand on the neighbour.
+    let board = Board {
+        topology,
+        width,
+        height,
+    };
+    let found = dijkstra(
+        board,
+        goals,
+        u32::MAX,
+        &cost,
+        |_, onto, from| cost(from).map(|_| onto),
+        |_, _, beside| cost(beside).is_some(),
+    );
+    found.cost
+}
+
+/// [`flow_field_on`] with a rule for each step, as [`reachable_by`] takes
+/// it: how far each tile's walker is from the nearest of `goals`. The rule
+/// is asked the way the walker steps, towards the goals. A tile has a
+/// distance only when the rule lets some neighbour step onto it (a goal is
+/// always 0): from the rule alone, a tile nothing enters is a wall.
+///
+/// ```
+/// use shuyi_core::{Pos, Topology, flow_field_by};
+///
+/// // From tile 1 a walker drops to tile 2, and can't climb back.
+/// let step = |from: Pos, to: Pos| (!(from.x == 2 && to.x == 1)).then_some(1);
+/// let flow = flow_field_by(Topology::Square4, 4, 1, [Pos::new(0, 0)], step);
+/// assert_eq!(flow.get(Pos::new(1, 0)), Some(&Some(1)));
+/// assert_eq!(flow.get(Pos::new(2, 0)), Some(&None));
+/// ```
+pub fn flow_field_by(
+    topology: Topology,
+    width: u16,
+    height: u16,
+    goals: impl IntoIterator<Item = Pos>,
+    step: impl Fn(Pos, Pos) -> Option<u32>,
+) -> Grid<Option<u32>> {
+    let board = Board {
+        topology,
+        width,
+        height,
+    };
+    // Whether some neighbour may step onto `tile`, corners aside: a walker
+    // can stand there.
+    let stands = |tile: Pos| {
+        let entered =
+            |from: Pos| (inside(width, height, from) && step(from, tile).is_some()).then_some(());
+        topology
+            .steps_by(tile, |_, _| Some(()), entered)
+            .next()
+            .is_some()
+    };
+    let found = dijkstra(
+        board,
+        goals,
+        u32::MAX,
+        |_| Some(()),
+        // A walker on `from` steps onto `onto`, which the search expands.
+        |onto, (), from| step(from, onto).filter(|_| stands(from)),
+        |_, from, beside| step(from, beside).is_some(),
+    );
     found.cost
 }
 
@@ -476,21 +635,54 @@ struct Search {
     prev: Grid<Option<Pos>>,
 }
 
-/// The one Dijkstra over a grid (see the module docs): from every tile of
-/// `sources` at cost 0, a step of `topology` from a tile `a` to a tile `b`
-/// costs its weight times `leave(a) + enter(b)` (no step if either is
-/// `None`), and only costs within `budget` are kept. A tile is open, to
-/// step onto or for a diagonal to pass, when it is in bounds and `enter`
-/// answers `Some` for it.
-fn dijkstra(
+/// The grid a search walks.
+#[derive(Clone, Copy)]
+struct Board {
     topology: Topology,
     width: u16,
     height: u16,
+}
+
+/// The Dijkstra forwards from `start` by the rule `step(from, to)`, walking
+/// on only from the tiles `may_leave` keeps.
+fn walk(
+    board: Board,
+    start: Pos,
+    budget: u32,
+    may_leave: impl Fn(Pos) -> bool,
+    step: impl Fn(Pos, Pos) -> Option<u32>,
+) -> Search {
+    dijkstra(
+        board,
+        [start],
+        budget,
+        |pos| may_leave(pos).then_some(()),
+        |from, (), to| step(from, to),
+        |from, _, beside| step(from, beside).is_some(),
+    )
+}
+
+/// The one Dijkstra over a grid (see the module docs): from every tile of
+/// `sources` at cost 0, a step of the board's topology from an expanded
+/// tile `a` to a tile `b` costs its weight times `edge(a, left, b)` (no
+/// step if it is `None`), and only costs within `budget` are kept. `left`
+/// is `leave(a)`, asked once a tile; `None` there walks no further from
+/// `a`. `corner(a, b, q)` says whether `q`, a tile of the grid beside the
+/// diagonal from `a` to `b`, is open. The closures are asked in the
+/// search's direction: a search that walks backwards turns them round.
+fn dijkstra<L: Copy>(
+    board: Board,
     sources: impl IntoIterator<Item = Pos>,
     budget: u32,
-    leave: impl Fn(Pos) -> Option<u32>,
-    enter: impl Fn(Pos) -> Option<u32>,
+    leave: impl Fn(Pos) -> Option<L>,
+    edge: impl Fn(Pos, L, Pos) -> Option<u32>,
+    corner: impl Fn(Pos, Pos, Pos) -> bool,
 ) -> Search {
+    let Board {
+        topology,
+        width,
+        height,
+    } = board;
     let mut cost = Grid::filled(width, height, None);
     let mut prev = Grid::filled(width, height, None);
     let mut queue: BinaryHeap<Reverse<(u32, i32, i32)>> = BinaryHeap::new();
@@ -507,23 +699,27 @@ fn dijkstra(
         if !done.insert(pos) {
             continue; // A stale entry: `pos` was expanded at a lower cost.
         }
-        let Some(out) = leave(pos) else {
+        let Some(left) = leave(pos) else {
             continue;
         };
         // A corner is open whether or not it was expanded; a tile already
-        // expanded is never stepped onto, and `enter` isn't asked about it.
-        let corner = |q: Pos| (inside(width, height, q) && enter(q).is_some()).then_some(());
+        // expanded is never stepped onto, and `edge` isn't asked about it.
+        let beside =
+            |next: Pos, q: Pos| (inside(width, height, q) && corner(pos, next, q)).then_some(());
         let look = |q: Pos| {
             if !inside(width, height, q) || done.contains(q) {
                 return None;
             }
-            enter(q)
+            edge(pos, left, q)
         };
-        for (next, weight, entry) in topology.steps_by(pos, corner, look) {
-            let step = entry
-                .checked_add(out)
-                .and_then(|step| step.checked_mul(weight));
-            let Some(next_cost) = step
+        // A plain loop over the directions, not `steps_by`'s iterator,
+        // which compiles to about a third more instructions here.
+        for dir in Dir8::ALL {
+            let Some((next, weight, entry)) = topology.step_toward(pos, dir, &beside, &look) else {
+                continue;
+            };
+            let Some(next_cost) = entry
+                .checked_mul(weight)
                 .and_then(|step| c.checked_add(step))
                 .filter(|&total| total <= budget)
             else {

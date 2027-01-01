@@ -177,9 +177,13 @@ None.
 - **Either order with 2438** (a game that takes no pointer): if 2438 is
   done, `check` refuses a game that says both, naming the two statements;
   if not, nothing to do (2438 adds that refusal).
+- **From 2438 (done):** the other statement is
+  `GameData::takes_pointer` (`false` under `BasicGame::no_pointer`),
+  which `GameControls::with_pointer` carries to `check --target`
+  ([ADR-0288](../../docs/adr/0288-a-game-may-take-no-pointer.md)).
 
 **Out (do not do):**
-- Making each engine screen usable by the pointer alone: 4134 (the Back
+- Making each engine screen usable by the pointer alone: 4134, done (the Back
   mark, the yes/no answers, the volume box).
 - The ship bar's `settings` and `menus` parts for such a game: 4051.
 - Hiding the engine's help lines that name keys: they are text keys in

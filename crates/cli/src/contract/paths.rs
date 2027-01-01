@@ -402,6 +402,11 @@ mod tests {
         ),
         ("repos/host.rs", 1, "a temporary folder, on drop"),
         (
+            "skills/install.rs",
+            1,
+            "a game's `.claude/skills/shuyi-*`, the pack's copy, which `skills` writes anew",
+        ),
+        (
             "web.rs",
             3,
             "its staging folder, and what is in `web.dist` after `refuse_dist`",

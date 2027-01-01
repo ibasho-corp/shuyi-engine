@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en" data-shuyi="running">
+<head>
+<meta charset="utf-8">
+<title>A sound output opened late</title>
+</head>
+<body>
+<!-- check.py's fixture: a game that opens its sound output in its fifth
+     frame, not its first, which must fail `boot --max-frame` however quick. -->
+<canvas id="glcanvas" width="64" height="64"></canvas>
+<script>
+  const canvas = document.getElementById("glcanvas");
+  const context = canvas.getContext("2d");
+  for (const type of ["contextmenu", "mouseup"]) {
+    canvas.addEventListener(type, (event) => event.preventDefault());
+  }
+  let frame = 0;
+  function animation() {
+    frame += 1;
+    context.fillStyle = "#000000";
+    context.fillRect(0, 0, 64, 64);
+    context.fillStyle = "#ffffff";
+    context.fillRect(16, 16, 32, 32);
+    context.fillStyle = "#ff0000";
+    context.fillRect(24, 24, 16, 16);
+    if (frame === 5) new AudioContext();
+    requestAnimationFrame(animation);
+  }
+  requestAnimationFrame(animation);
+</script>
+</body>
+</html>

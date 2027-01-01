@@ -16,7 +16,8 @@
 //! uses them, with no skin trait of its own: [`skin`]'s docs.
 //!
 //! With them, the rest of a grid stage's look: the tile [`Camera`], the
-//! virtual [`Cursor`], a path that follows it ([`steer()`]) and how long a
+//! virtual [`Cursor`], both kept together on a map bigger than the screen
+//! ([`viewport`], [`Viewport`]), a path that follows it ([`steer()`]) and how long a
 //! unit's walk is shown, its frames standing and walking the engine's or a
 //! game's clips ([`walk`], [`UnitClips`]); and a whole map painted once to pan
 //! over ([`MapPicture`]). Anything new shown on a map goes in the scene
@@ -44,6 +45,7 @@ pub mod steer;
 #[cfg(test)]
 pub(crate) mod testing;
 pub mod threat;
+pub mod viewport;
 pub mod walk;
 
 pub use camera::Camera;
@@ -62,4 +64,5 @@ pub use skin::{
 };
 pub use sprite::SpriteSkin;
 pub use steer::steer;
+pub use viewport::{Viewport, cycle};
 pub use walk::{Facing, Gait, STANDING_FRAME, UnitClips};
