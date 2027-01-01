@@ -139,7 +139,7 @@ impl Screen<Toy> for DotStage {
     }
 
     fn state_hash(&self) -> Option<StateHash> {
-        Some(StateHash(self.dot.hash()))
+        self.dot.hash().ok()
     }
 
     /// The fixed steps run ([`TickDriver::steps`]) and where the dot is:

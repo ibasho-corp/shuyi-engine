@@ -7,6 +7,7 @@ use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
 use shuyi_ui::{Ctx, FrameInput, Screen, Transition};
 
 use shuyi_core::tick::{TickRecord, TickSim};
+use shuyi_core::{HashError, StateHash};
 
 use super::*;
 use crate::frame_png::Step;
@@ -501,8 +502,8 @@ impl TickSim for Sum {
         vec![Said::Counted(self.0)]
     }
 
-    fn hash(&self) -> u64 {
-        self.0
+    fn hash(&self) -> Result<StateHash, HashError> {
+        Ok(StateHash(self.0))
     }
 }
 
@@ -602,6 +603,44 @@ fn the_events_are_the_stages_in_order_each_as_its_debug_text() {
     h.wait(0.05);
     assert!(worded.events_of(&h)[0].ends_with(" counted"));
     assert_eq!(BasicTools::new(staged(GOOD)).events_of(&h), [""; 0]);
+}
+
+/// A tick game whose state refuses to serialize.
+#[derive(Debug)]
+struct Sealed;
+
+impl serde::Serialize for Sealed {
+    fn serialize<S: serde::Serializer>(&self, _: S) -> Result<S::Ok, S::Error> {
+        Err(serde::ser::Error::custom("sealed"))
+    }
+}
+
+impl TickSim for Sealed {
+    type Event = Said;
+
+    fn step(&mut self, _: &shuyi_core::tick::TickInput) -> Vec<Said> {
+        Vec::new()
+    }
+
+    fn hash(&self) -> Result<StateHash, HashError> {
+        shuyi_core::state_hash(self)
+    }
+}
+
+#[test]
+fn replay_fails_with_the_message_of_a_state_that_cant_be_hashed() {
+    use crate::contract::replay::{ReplayInput, replay};
+    let dir = std::env::temp_dir().join(format!("shuyi-sealed-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let tools = BasicTools::new(staged(GOOD)).with_replay(|_, _| Ok(Sealed), |_| None::<Said>);
+    let record = TickRecord::new(staged(GOOD).made(), 1);
+    std::fs::write(dir.join("r.ron"), ron::to_string(&record).unwrap()).unwrap();
+    let answer = replay(&tools, &dir, &ReplayInput::new("r.ron"));
+    assert!(!answer.ok);
+    assert_eq!(
+        answer.error.as_deref(),
+        Some("step 0: the state could not be hashed: sealed")
+    );
 }
 
 #[test]

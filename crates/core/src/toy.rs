@@ -16,7 +16,7 @@ use core::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::grid::Dir;
-use crate::hash::state_hash;
+use crate::hash::{HashError, StateHash, state_hash};
 use crate::tick::{ActionId, TickInput, TickSim};
 use crate::timer::Every;
 
@@ -150,9 +150,8 @@ impl TickSim for Dot {
         Vec::new()
     }
 
-    fn hash(&self) -> u64 {
-        // Integers and an enum: nothing here refuses to serialize.
-        state_hash(self).map_or(0, |hash| hash.0)
+    fn hash(&self) -> Result<StateHash, HashError> {
+        state_hash(self)
     }
 }
 

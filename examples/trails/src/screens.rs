@@ -451,7 +451,7 @@ impl Screen<Data> for Stage {
 
     /// The rules' state, in each frame's hash in a session record.
     fn state_hash(&self) -> Option<StateHash> {
-        Some(StateHash(self.offline.hash()))
+        self.offline.hash().ok()
     }
 
     fn as_any(&self) -> Option<&dyn Any> {

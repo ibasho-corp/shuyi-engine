@@ -3,6 +3,7 @@ use alloc::vec::Vec;
 
 use super::{LookaheadPilot, Pilot, RandomPilot};
 use crate::bots::playtest::bot_seed;
+use crate::hash::{HashError, StateHash, state_hash};
 use crate::tick::{ActionId, Move, SeatInput, TickInput, TickSim};
 use crate::toy::{Dot, LEFT, RIGHT, UP};
 
@@ -105,8 +106,8 @@ fn a_lookahead_pilot_of_another_seat_steps_its_clones_there() {
             self.0 += i64::from(input.seat(1).is_some_and(|s| !s.held.is_empty()));
             Vec::new()
         }
-        fn hash(&self) -> u64 {
-            self.0.unsigned_abs()
+        fn hash(&self) -> Result<StateHash, HashError> {
+            state_hash(&self.0)
         }
     }
     let mut pilot = LookaheadPilot::new(moves(), |s: &Second| s.0, 1).with_seat(1);

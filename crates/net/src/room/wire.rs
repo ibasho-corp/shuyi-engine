@@ -120,7 +120,8 @@ pub enum Frame {
         /// Every seat's input.
         inputs: TickInput,
         /// The sim's hash after the step, every
-        /// [`HASH_EVERY`](super::HASH_EVERY) steps.
+        /// [`HASH_EVERY`](super::HASH_EVERY) steps; none at one of them
+        /// when the room's sim couldn't be hashed, which ends the round.
         hash: Option<u64>,
     },
     /// The catch-up, on joining and on a [`ClientMsg::Resync`]: the

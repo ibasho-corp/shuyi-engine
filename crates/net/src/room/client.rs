@@ -5,10 +5,11 @@
 
 use std::collections::VecDeque;
 
+use shuyi_core::HashError;
 use shuyi_core::tick::{ActionId, SeatInput, TickSim};
 
 use super::wire::{ClientMsg, Frame, Roster, RoundStart, WireError};
-use super::{CATCH_UPS, Checked, FAR_BEHIND, Joined, RoomGame};
+use super::{CATCH_UPS, Checked, FAR_BEHIND, HASH_EVERY, Joined, RoomGame};
 
 /// The steps that wait before the buffer starts applying them, at the
 /// start and after it ran dry.
@@ -57,6 +58,13 @@ pub enum Advance {
     /// (a float, a `HashMap`'s order). One whose resyncs were all for
     /// falling behind is too slow for the room, not a different build.
     Desynced(Vec<u8>),
+    /// The client's sim couldn't be hashed at a step the room checks, so
+    /// nothing says whether it equals the room's. It sends nothing, as a
+    /// catch-up would build the same sim, and goes on with the frames: a
+    /// room of the same build fails at the same step and ends the round
+    /// ([`Outbox::failed`](super::Outbox::failed)). For the game to show
+    /// or log.
+    Failed(HashError),
     /// The server shuts down.
     Closed,
 }
@@ -77,7 +85,7 @@ pub enum Advance {
 /// - **The check:** a step whose hash differs from the sim's after it, or
 ///   whose number isn't the next, stops it: that `advance` returns
 ///   [`Advance::Resync`], and the next ones [`Advance::Waiting`] until the
-///   catch-up arrives.
+///   catch-up arrives. A sim that can't be hashed is [`Advance::Failed`].
 /// - **Far behind:** the queue holds at most [`FAR_BEHIND`] steps and
 ///   their frames. A step past them is dropped with every frame after it,
 ///   and the next `advance` resyncs as after a mismatch: the catch-up
@@ -236,10 +244,14 @@ impl<G: RoomGame> RoomClient<G> {
         }
         let take = if self.steps > BUFFER { 2 } else { 1 };
         for _ in 0..take {
-            if !self.apply_step() {
-                return self.resync();
+            match self.apply_step() {
+                Ok(true) => self.apply_news(),
+                Ok(false) => return self.resync(),
+                Err(error) => {
+                    self.apply_news();
+                    return Advance::Failed(error);
+                }
             }
-            self.apply_news();
         }
         Advance::Stepped(take)
     }
@@ -380,21 +392,26 @@ impl<G: RoomGame> RoomClient<G> {
     }
 
     /// Applies the step at the head of the queue: false when its number
-    /// isn't the next or its hash differs from the sim's after it.
-    fn apply_step(&mut self) -> bool {
+    /// isn't the next or its hash differs from the sim's after it, and an
+    /// error when the sim has no hash to check. A step the room checks but
+    /// sent no hash with is one whose sim it couldn't hash.
+    fn apply_step(&mut self) -> Result<bool, HashError> {
         let Some(Frame::Step { step, inputs, hash }) = self.queue.pop_front() else {
-            return true;
+            return Ok(true);
         };
         self.steps -= 1;
         let Some(sim) = self.sim.as_mut() else {
-            return true;
+            return Ok(true);
         };
         if step != self.step.wrapping_add(1) {
-            return false;
+            return Ok(false);
         }
         self.events.extend(sim.step(&inputs));
         self.step = step;
-        hash.is_none_or(|hash| hash == sim.hash())
+        if hash.is_none() && !step.is_multiple_of(HASH_EVERY) {
+            return Ok(true);
+        }
+        Ok(hash == Some(sim.hash()?.0))
     }
 }
 
