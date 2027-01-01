@@ -920,6 +920,42 @@ refused if the files of its zip that hold the sheet unpack to more than
 A control character Excel wrote as `_x000D_` stays as it is written.
 `.xls` and `.xlsb` are not read, and nothing writes a workbook.
 
+### Rows written once over a list
+
+`Ron::<T>::templated(lists)` (the id `ron-templated`, of `.ron` files) and
+`ron::parse_ron_templated` read a RON file in which an item of a list
+written `Over(<list>, <row>)` stands for one copy of `<row>` per entry of
+`<list>`, where the item stood (`shuyi_assets::ron_template`):
+
+```ron
+[
+    (id: "stone", name: "Stone"),
+    Over(["iron", "copper"], (id: "lump_{m}", name: "{M} lump")),
+]
+```
+
+- `<list>` is written in place, ids (`["iron"]`) or entries with string
+  fields (`[(id: "iron", tier: "1")]`), or is the name of a list given in
+  `Lists::with_list` (`"metals"`). A bare id written in place takes the
+  fields and display text of `Lists::with_entries`; with entries given, an
+  id that has none is an error.
+- In the row's strings, map keys among them, `{m}` is the entry's id, `{M}`
+  its display text (without one, the id with its first letter in capitals)
+  and `{m.<field>}` a field. `{{` and `}}` write a brace.
+- An `Over` inside a row is an error, as are a list that is neither, an
+  entry of another shape and an id a list has twice. An empty list makes no
+  copy. The copies of a file may take `ron_template::MAX_EXPANDED` bytes.
+- `Over` is reserved there: a game's own enum variant of that name can't
+  be an item of a list.
+- A problem is at the line and column the author wrote, and names the entry
+  (`(in the copy for "copper")`). A field a row leaves out is at the row's
+  first line. A file with no template reads as `Ron` reads it.
+- In a `Table`, a copy is placed on its row's line: an id two copies share
+  names both entries, and `Place::entry` says which made a row.
+
+The text is written out, on the tree `ron_text` reads, before the typed
+read, so an enum variant in a row stays one.
+
 ### Formats behind a feature
 
 JPEG, WebP, QOI and JPEG XL pictures, and FLAC and MP3 sounds, are
