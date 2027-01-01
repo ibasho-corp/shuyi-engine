@@ -178,8 +178,8 @@ mend, if it can't reproduce the problem itself, and after it.
       playing.
 - [ ] If it held: a person saw no old frame, no flicker and no line at an
       edge with Win+Shift+S, a notification and Alt+Tab. (not done: it
-      waits for the second sign-off of 4647 itself, which Nick gives before
-      its pull request merges; the first found old frames left)
+      waits for the third sign-off of 4647 itself, which Nick gives before
+      its pull request merges; the first two found old frames left)
 - [x] If it held: a full-screen picture is the screen's size to the pixel,
       and a click in each corner reaches the cell drawn there.
 - [x] **Guard:** a test fails if the window's rectangle or style in full
@@ -270,8 +270,34 @@ change.
   between showing them itself and composing them. Every window is now layered,
   which Windows always composes. Waiting for the compositor after each swap
   gave no step either and costs a frame; a copying pixel format didn't help.
-- **Cost of the hold:** the game stands for as long as Win and Shift are held
-  (2 s at most) and up to 3 s under the still. Its clock doesn't jump.
+- **That hold was not enough:** see the second sign-off.
+
+**The second sign-off (2026-12-31) didn't pass either,** with the snipping tool
+only, on a computer at 100 % of its processor. The player's log has seven
+openings: the game lost the focus 1.8 to 4.2 s after the keys. In the three slow
+ones the hold had ended at its fixed 2 s, and hundreds of frames ran before the
+still was taken over. Measured then, with every core busy, three openings:
+
+| After S | What the tool does |
+|---|---|
+| 0.06 to 0.09 s | its process starts |
+| 1.37 to 1.43 s | it makes its overlay, hidden |
+| 1.44 to 1.50 s | **it takes the still** |
+| 1.50 to 1.56 s | the game loses the focus |
+| 1.59 to 1.66 s | the still shows, 32 to 36 frames back at 240 Hz |
+
+- So the still is taken neither at the keys nor after the focus goes, but just
+  before. The hold now goes by the tool's process and its overlay window, not by
+  a time (`window/still.rs`): while it is coming, and a second once it is up.
+- **In the real game,** with the real tool, its own process paused to make it
+  slow, and the processor 72 to 99 % busy: the build of the second sign-off went
+  back 6 and 7 numbers as a tool opened 4.7 s after the keys; the new one never,
+  at 4.7 s (twice on each chip) and at 8.7 s (Intel). Without the pause it never
+  did either, in nine openings of 1.6 to 2.2 s.
+- **Cost:** the game stands while the tool opens and a second more: 2 to 3 s
+  here, about 5 s for the slowest seen, 13 s at most if the tool hangs, 1 s for
+  keys that open nothing. Its clock leaves that out. In a networked tick game 5 s
+  of silence give the seat to the bot, so a slow tool can cost it.
 
 **Not tried by anybody:** a second screen (this machine has one), scales of
 100, 125 and 150 % on a real screen (a test covers the arithmetic), an AMD
@@ -292,9 +318,10 @@ Guard: `a_window_that_fills_the_screen_is_never_exactly_the_screen` and
 rectangle, at its creation, at each move and after a switch);
 `only_this_module_asks_macroquad_for_the_windows_size_and_camera` (every
 reader of the size); the second also holds the window layered, in each mode;
-`the_snipping_tools_still_is_never_older_than_the_screen` (every rate and delay)
+`the_snipping_tools_still_is_never_older_than_the_screen` (every rate, and a
+tool that takes up to 11 s)
 Behaviour: shuyi-app: on Windows, a game in full screen stays in the desktop's composition: no flicker and no old frame of the game as an overlay opens, and perhaps a little more latency
-Behaviour: shuyi-app: on Windows, while the snipping tool opens (Win+Shift+S, Print Screen), the game stands on its last picture, for up to 3 seconds under the tool's still, and its clock leaves that time out
+Behaviour: shuyi-app: on Windows, while the snipping tool opens (Win+Shift+S, Print Screen), the game stands on its last picture until the tool has shown its still, and its clock leaves that time out
 Behaviour: shuyi-app: on Windows, the game's window is a layered one, fully opaque, so Windows always composes it
 Behaviour: shuyi-app: in a build with debug tools, `SHUYI_FRAMES=<file>` draws the frame's number and logs each picture shown
 Behaviour: shuyi-app: on Windows on a scaled display, the game is told the screen's exact size in full screen (2560 × 1600, where it was 2558 × 1599 at 175 %)

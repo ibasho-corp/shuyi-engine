@@ -1,28 +1,37 @@
 //! The picture held while Windows takes a still of the screen.
 //!
 //! The snipping tool (Win+Shift+S, Print Screen) covers the screen with a
-//! still it took a moment earlier. As measured, the still is about a tenth
-//! of a second old when it shows, over a windowed game as over one that
-//! fills the screen, so a game that went on showing new frames meanwhile
-//! jumps back by that much. Nothing in how a window presents changes it:
-//! the still is the tool's. So from the keys on, the game shows its last
-//! picture again and runs nothing, until the tool's window has been in
-//! front for long enough to be drawn: the still is then the picture that
-//! was on the screen.
+//! still it took a moment earlier, over a windowed game as over one that
+//! fills the screen: a game that went on showing new frames meanwhile jumps
+//! back. Nothing in how a window presents changes it: the still is the
+//! tool's. So the game shows its last picture again and runs nothing from
+//! before the still is taken until it shows.
 //!
-//! [`Still`] is given what the keys and the focus say and the time, and
-//! answers, so it is tested without a window; [`keys`] asks Windows.
+//! When that is, the tool alone decides. As measured with every core busy:
+//! its process starts within 0.1 s of the keys; over a second later (up to
+//! four, as one player's log shows) it makes its overlay, a hidden window;
+//! the still is taken 14 to 70 ms after that, and 55 to 70 ms before the
+//! tool takes the focus; then the overlay is shown, and the still 20 to
+//! 30 ms later. So neither a fixed time nor the focus tells. [`Still`] goes
+//! by what the tool does instead ([`Tool`]): from the keys it waits for its
+//! process, then as long as that is coming, and a little after its overlay
+//! is up. A tool opened with no keys is seen by its overlay alone.
+//!
+//! [`Still`] is given the signs and the time, and answers, so it is tested
+//! without a window; [`Signs`] reads them from Windows.
 
-/// How long, in seconds, to hold after the focus went to the tool: its
-/// still showed 0.25 to 1.3 s after that, as measured. Nobody sees the game
-/// under the still, so a long wait costs only the time the game stands.
-/// *Tunable.*
-const DRAWN_S: f64 = 3.0;
+/// How long to wait, in seconds, for the tool's process once its keys were
+/// pressed: 0.1 s as measured with every core busy. After that the keys
+/// were for something else. *Tunable.*
+const STARTS_S: f64 = 1.0;
 
-/// How long to wait, in seconds, for the tool to take the focus once its
-/// keys were pressed: 0.45 s as measured, longer for its first start.
-/// *Tunable.*
-const OPENS_S: f64 = 2.0;
+/// How long, in seconds, a tool that is coming may take to open before the
+/// game goes on without it: 4.2 s was the slowest seen. *Tunable.*
+const OPENS_S: f64 = 12.0;
+
+/// How long to hold, in seconds, once the tool's overlay is up: its still
+/// showed 0.03 s after that, as measured. *Tunable.*
+const DRAWN_S: f64 = 1.0;
 
 /// How long, in seconds, Win and Shift alone hold the picture: other
 /// shortcuts start with them. *Tunable.*
@@ -40,6 +49,20 @@ pub(crate) enum Keys {
     Asked,
 }
 
+/// What the snipping tool does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Tool {
+    /// Nothing: it isn't there, or has closed.
+    #[default]
+    Away,
+    /// Its process has started since the keys.
+    Starting,
+    /// It has made its overlay, and not shown it yet.
+    Opening,
+    /// Its overlay is over the screen.
+    Shown,
+}
+
 /// Whether the picture is held.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(crate) enum Still {
@@ -49,44 +72,44 @@ pub(crate) enum Still {
     Prefix(f64),
     /// The tool was asked for, at this time.
     Asked(f64),
-    /// The focus went to it, at this time.
-    Taking(f64),
-    /// Held long enough: live, until the keys are up.
+    /// It is coming, asked for or first seen at this time.
+    Coming(f64),
+    /// Its overlay is up, since this time.
+    Shown(f64),
+    /// Held long enough: live, until the keys are up and the tool away.
     Spent,
 }
 
 impl Still {
     /// Whether to show the last picture again at `now` (in seconds), with
-    /// the shortcuts' `keys` and the window's focus as they are.
-    pub(crate) fn holds(&mut self, now: f64, keys: Keys, focused: bool) -> bool {
-        *self = match (*self, keys, focused) {
-            (Self::Live, Keys::Prefix, true) => Self::Prefix(now),
-            (Self::Live | Self::Prefix(_), Keys::Asked, true) => Self::Asked(now),
-            (Self::Prefix(_) | Self::Asked(_), _, false) => Self::Taking(now),
-            (Self::Prefix(_), Keys::Up, true) | (Self::Spent, Keys::Up, _) => Self::Live,
+    /// the shortcuts' `keys` and the `tool` as they are.
+    pub(crate) fn holds(&mut self, now: f64, keys: Keys, tool: Tool) -> bool {
+        *self = match (*self, keys, tool) {
+            // Its overlay is the surest sign, whatever opened it.
+            (Self::Live | Self::Prefix(_), _, Tool::Opening) => Self::Coming(now),
+            (Self::Live | Self::Prefix(_) | Self::Asked(_) | Self::Coming(_), _, Tool::Shown) => {
+                Self::Shown(now)
+            }
+            (Self::Live | Self::Prefix(_), Keys::Asked, _) => Self::Asked(now),
+            (Self::Live, Keys::Prefix, _) => Self::Prefix(now),
+            (Self::Prefix(_), Keys::Up, _) | (Self::Spent, Keys::Up, Tool::Away) => Self::Live,
             (Self::Prefix(since), ..) if now - since >= PREFIX_S => Self::Spent,
-            (Self::Asked(since), ..) if now - since >= OPENS_S => Self::Spent,
-            // The player closed the tool: the game goes on at once.
-            (Self::Taking(_), _, true) => Self::Spent,
-            (Self::Taking(since), ..) if now - since >= DRAWN_S => Self::Spent,
+            (Self::Asked(since), _, Tool::Starting | Tool::Opening) => Self::Coming(since),
+            (Self::Asked(since), ..) if now - since >= STARTS_S => Self::Spent,
+            // It closed, or ended before it opened: the game goes on at once.
+            (Self::Coming(_) | Self::Shown(_), _, Tool::Away) => Self::Spent,
+            (Self::Coming(since), ..) if now - since >= OPENS_S => Self::Spent,
+            (Self::Shown(since), ..) if now - since >= DRAWN_S => Self::Spent,
             (as_it_was, ..) => as_it_was,
         };
         !matches!(self, Self::Live | Self::Spent)
     }
-}
 
-/// What the shortcuts' keys say now: a key pressed and let go since the
-/// last call counts, as a resting game asks only a few times a second.
-#[cfg(windows)]
-#[allow(unsafe_code)] // Asks Windows for the keys (game ADR-0034).
-pub(crate) fn keys() -> Keys {
-    use winapi::um::winuser::{GetAsyncKeyState, VK_LWIN, VK_RWIN, VK_SHIFT, VK_SNAPSHOT};
-    // SAFETY: takes a virtual-key code and only reads the keyboard's state.
-    let pressed = |key: i32| unsafe { GetAsyncKeyState(key) } != 0;
-    // Each is read each time, so a press is told once.
-    let [left, right, shift, s, print] =
-        [VK_LWIN, VK_RWIN, VK_SHIFT, i32::from(b'S'), VK_SNAPSHOT].map(pressed);
-    of([left || right, shift, s, print])
+    /// Whether the tool's process matters now: reading it takes a while.
+    #[cfg(windows)]
+    const fn awaits_process(self) -> bool {
+        matches!(self, Self::Asked(_) | Self::Coming(_))
+    }
 }
 
 /// What Win, Shift, S and Print Screen, pressed or not, say.
@@ -99,103 +122,190 @@ const fn of([win, shift, s, print]: [bool; 4]) -> Keys {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+#[cfg(windows)]
+pub(crate) use signs::Signs;
 
-    /// Plays Win+Shift+S over a game at `fps`: the tool takes the focus
-    /// `opens` seconds after S, its still `takes` after that, and shows it
-    /// `shows` after that. How many pictures the screen goes back then.
-    fn jump(fps: u32, opens: f64, takes: f64, shows: f64) -> u32 {
-        const S: f64 = 0.6;
-        let step = 1.0 / f64::from(fps);
-        let (mut still, mut picture, mut photo) = (Still::default(), 0, None);
-        let mut now = 0.0;
-        loop {
-            let focused = now < S + opens;
-            let keys = match now {
-                t if t < 0.5 || t > S + 0.1 => Keys::Up,
-                t if t < S => Keys::Prefix,
-                _ => Keys::Asked,
-            };
-            if now >= S + opens + takes && photo.is_none() {
-                photo = Some(picture);
-            }
-            if now >= S + opens + takes + shows {
-                return picture - photo.expect("taken before it shows");
-            }
-            if !still.holds(now, keys, focused) {
-                picture += 1;
-            }
-            now += step;
-        }
+/// The signs, read from Windows.
+#[cfg(windows)]
+#[allow(unsafe_code)] // Asks Windows for keys, windows, processes (game ADR-0034).
+mod signs {
+    use std::mem::size_of;
+    use std::ptr::{null, null_mut};
+
+    use winapi::shared::minwindef::FILETIME;
+    use winapi::shared::windef::HWND;
+    use winapi::um::handleapi::{CloseHandle, INVALID_HANDLE_VALUE};
+    use winapi::um::processthreadsapi::{GetProcessTimes, OpenProcess};
+    use winapi::um::sysinfoapi::GetSystemTimeAsFileTime;
+    use winapi::um::tlhelp32::{
+        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
+        TH32CS_SNAPPROCESS,
+    };
+    use winapi::um::winnt::PROCESS_QUERY_LIMITED_INFORMATION;
+    use winapi::um::winuser::{
+        FindWindowExW, GetAsyncKeyState, IsWindowVisible, VK_LWIN, VK_RWIN, VK_SHIFT, VK_SNAPSHOT,
+    };
+
+    use super::{Keys, Still, Tool, of};
+
+    /// The class of the tool's overlay (Windows 11's tool).
+    const OVERLAY: &str = "SnipOverlayRootWindow";
+
+    /// The tool's program.
+    const PROGRAM: &str = "SnippingTool.exe";
+
+    /// How many seconds apart the processes are read: it takes about 17 ms
+    /// with 800 of them.
+    const APART_S: f64 = 0.1;
+
+    /// How long before the keys were seen, in 100 ns, the tool's process
+    /// may have started: a resting game sees them late.
+    const SEEN_LATE: u64 = 10_000_000;
+
+    /// Reads the signs, and remembers what it needs between two reads.
+    #[derive(Debug, Default)]
+    pub(crate) struct Signs {
+        /// The overlay that was up: hidden again, it is closing.
+        shown: usize,
+        /// When the keys were first seen down, in the system's time.
+        asked: u64,
+        /// Whether the tool's process started since, and when that was
+        /// read.
+        started: (bool, f64),
     }
 
-    /// The guard of the whole class: whatever the rate and however long the
-    /// tool takes, its still is the picture that was on the screen.
-    #[test]
-    fn the_snipping_tools_still_is_never_older_than_the_screen() {
-        for fps in [20, 30, 60, 144, 240] {
-            for opens in [0.05, 0.45, 1.5] {
-                for takes in [0.0, 0.05, 0.3] {
-                    for shows in [0.0, 0.1, 0.25, 1.3, 2.5] {
-                        let back = jump(fps, opens, takes, shows);
-                        assert_eq!(back, 0, "{fps} fps, {opens} s, {takes} s, {shows} s");
-                    }
+    impl Signs {
+        /// The keys and the tool at `now`, in seconds, for `still`.
+        pub(crate) fn read(&mut self, now: f64, still: Still) -> (Keys, Tool) {
+            let keys = keys();
+            let tool = self.tool(now, still, OVERLAY, PROGRAM);
+            (keys, tool)
+        }
+
+        /// What the tool whose overlay has the class `overlay` and whose
+        /// process is `program` does.
+        pub(super) fn tool(
+            &mut self,
+            now: f64,
+            still: Still,
+            overlay: &str,
+            program: &str,
+        ) -> Tool {
+            if !still.awaits_process() {
+                (self.asked, self.started) = (system_time(), (false, now - APART_S));
+            } else if now - self.started.1 >= APART_S {
+                let since = self.asked.saturating_sub(SEEN_LATE);
+                self.started = (started_since(program, since), now);
+            }
+            match self.overlay(overlay) {
+                Tool::Away if self.started.0 => Tool::Starting,
+                tool => tool,
+            }
+        }
+
+        /// What the windows of the class `class` say.
+        fn overlay(&mut self, class: &str) -> Tool {
+            let class: Vec<u16> = class.encode_utf16().chain([0]).collect();
+            let (mut last, mut tool): (HWND, _) = (null_mut(), Tool::Away);
+            loop {
+                // SAFETY: a nul-terminated name, and the last window found
+                // or null.
+                last = unsafe { FindWindowExW(null_mut(), last, class.as_ptr(), null()) };
+                if last.is_null() {
+                    return tool;
+                }
+                // SAFETY: a window gone meanwhile reads as hidden.
+                if unsafe { IsWindowVisible(last) } != 0 {
+                    self.shown = last as usize;
+                    return Tool::Shown;
+                }
+                if last as usize != self.shown {
+                    tool = Tool::Opening;
                 }
             }
         }
     }
 
-    #[test]
-    fn a_shortcut_that_opens_nothing_lets_the_game_go_on() {
-        let mut still = Still::default();
-        assert!(still.holds(0.0, Keys::Prefix, true));
-        assert!(!still.holds(0.1, Keys::Up, true));
-        // Held down: for a while, and not again until they are up.
-        assert!(still.holds(1.0, Keys::Prefix, true));
-        assert!(!still.holds(1.0 + PREFIX_S, Keys::Prefix, true));
-        assert!(!still.holds(4.0, Keys::Asked, true));
-        assert!(!still.holds(4.1, Keys::Up, true));
-        // The tool never comes.
-        assert!(still.holds(5.0, Keys::Asked, true));
-        assert!(still.holds(5.1, Keys::Up, true));
-        assert!(!still.holds(5.0 + OPENS_S, Keys::Up, true));
+    /// What the shortcuts' keys say now: a key pressed and let go since the
+    /// last call counts, as a resting game asks only a few times a second.
+    fn keys() -> Keys {
+        // SAFETY: takes a virtual-key code and only reads the keyboard's
+        // state.
+        let pressed = |key: i32| unsafe { GetAsyncKeyState(key) } != 0;
+        // Each is read each time, so a press is told once.
+        let [left, right, shift, s, print] =
+            [VK_LWIN, VK_RWIN, VK_SHIFT, i32::from(b'S'), VK_SNAPSHOT].map(pressed);
+        of([left || right, shift, s, print])
     }
 
-    #[test]
-    fn the_game_goes_on_under_the_still_and_as_the_tool_closes() {
-        let mut still = Still::default();
-        assert!(still.holds(0.0, Keys::Asked, true));
-        assert!(still.holds(0.5, Keys::Up, false));
-        assert!(!still.holds(0.5 + DRAWN_S, Keys::Up, false));
-        assert!(!still.holds(5.0, Keys::Up, true));
-        // Closed at once.
-        assert!(still.holds(6.0, Keys::Asked, true));
-        assert!(still.holds(6.5, Keys::Up, false));
-        assert!(!still.holds(6.6, Keys::Up, true));
+    /// A time of the system's, in 100 ns.
+    const fn ticks(time: FILETIME) -> u64 {
+        (time.dwHighDateTime as u64) << 32 | time.dwLowDateTime as u64
     }
 
-    #[test]
-    fn a_window_without_the_focus_never_holds() {
-        let mut still = Still::default();
-        for keys in [Keys::Prefix, Keys::Asked] {
-            assert!(!still.holds(0.0, keys, false));
+    const NO_TIME: FILETIME = FILETIME {
+        dwLowDateTime: 0,
+        dwHighDateTime: 0,
+    };
+
+    /// The system's time, in 100 ns.
+    pub(super) fn system_time() -> u64 {
+        let mut time = NO_TIME;
+        // SAFETY: a `FILETIME` it may write.
+        unsafe { GetSystemTimeAsFileTime(&raw mut time) };
+        ticks(time)
+    }
+
+    /// Whether a running process of `program` started at `since` or later,
+    /// in the system's time.
+    pub(super) fn started_since(program: &str, since: u64) -> bool {
+        let program: Vec<u16> = program.encode_utf16().chain([0]).collect();
+        // SAFETY: a call with no pointer.
+        let list = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
+        if list == INVALID_HANDLE_VALUE {
+            return false;
         }
+        // SAFETY: an entry is plain numbers, its size set before it is used.
+        let mut entry: PROCESSENTRY32W = unsafe { std::mem::zeroed() };
+        entry.dwSize = u32::try_from(size_of::<PROCESSENTRY32W>()).unwrap_or(0);
+        // SAFETY: an open list, and an entry of the size it says.
+        let mut more = unsafe { Process32FirstW(list, &raw mut entry) } != 0;
+        let mut found = false;
+        while more && !found {
+            found = entry.szExeFile.starts_with(&program)
+                && start_of(entry.th32ProcessID).is_some_and(|start| start >= since);
+            // SAFETY: as above.
+            more = unsafe { Process32NextW(list, &raw mut entry) } != 0;
+        }
+        // SAFETY: the list opened above, closed once.
+        unsafe { CloseHandle(list) };
+        found
     }
 
-    #[test]
-    fn the_shortcuts_are_win_shift_s_and_print_screen() {
-        assert_eq!(of([true, true, true, false]), Keys::Asked);
-        assert_eq!(of([false, false, false, true]), Keys::Asked);
-        assert_eq!(of([true, true, false, false]), Keys::Prefix);
-        // Playing: S, Shift+S, Win alone.
-        for (win, shift, s) in [
-            (false, true, true),
-            (false, false, true),
-            (true, false, true),
-        ] {
-            assert_eq!(of([win, shift, s, false]), Keys::Up);
-        }
+    /// When the process `id` started, `None` for one that has ended or may
+    /// not be asked.
+    fn start_of(id: u32) -> Option<u64> {
+        let (mut start, mut end, mut kernel, mut user) = (NO_TIME, NO_TIME, NO_TIME, NO_TIME);
+        // SAFETY: a process's number, and times the call may write; the
+        // handle is closed once.
+        let told = unsafe {
+            let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, id);
+            if process.is_null() {
+                return None;
+            }
+            let told = GetProcessTimes(
+                process,
+                &raw mut start,
+                &raw mut end,
+                &raw mut kernel,
+                &raw mut user,
+            );
+            CloseHandle(process);
+            told
+        };
+        (told != 0 && ticks(end) == 0).then(|| ticks(start))
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -263,8 +263,12 @@ A game that fills the screen is shown through the desktop's composition, as
 a window is, so an overlay, a notification or Alt+Tab changes nothing in how
 its frames are shown (ticket 4647). There is no setting. While the snipping
 tool opens (Win+Shift+S or Print Screen), the game stands on its last picture,
-in a window too, for up to 3 seconds under the tool's still, so the still
-isn't older than what was on the screen. A game over a network stands too. The
+in a window too, until the tool has shown its still, so the still isn't older
+than what was on the screen. That takes as long as the tool does and a second
+more: 2 to 3 seconds as measured, 5 on a busy computer, and 13 at most if the
+tool hangs. Its clock leaves the time out. A game over a network stands too: a
+tick game's room gives a player silent for 5 seconds the bot, so a slow tool can
+cost the seat. The
 cost of being composed: a frame
 may reach the screen a little later than in a window the graphics driver
 owns alone, and on one laptop's Intel chip a bare test window at 2560 × 1600

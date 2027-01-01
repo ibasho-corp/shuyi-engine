@@ -110,10 +110,10 @@ pub(crate) struct Macroquad {
     /// Keeps the window in the desktop's composition (Windows).
     #[cfg(windows)]
     composed: Composed,
-    /// Whether the picture is held for the snipping tool's still
-    /// (Windows).
+    /// Whether the picture is held for the snipping tool's still, and the
+    /// signs of it (Windows).
     #[cfg(windows)]
-    still: still::Still,
+    still: (still::Still, still::Signs),
     /// The frame's number over the picture, for a developer who asks.
     #[cfg(not(target_arch = "wasm32"))]
     numbers: FrameNumbers,
@@ -214,7 +214,7 @@ impl Macroquad {
             #[cfg(windows)]
             composed,
             #[cfg(windows)]
-            still: still::Still::default(),
+            still: <(still::Still, still::Signs)>::default(),
             #[cfg(not(target_arch = "wasm32"))]
             numbers: FrameNumbers::start(),
             pads: None,
@@ -291,8 +291,8 @@ impl Macroquad {
     /// ([`still`]).
     #[cfg(windows)]
     pub(crate) fn holds_picture(&mut self, now: f64) -> bool {
-        self.still
-            .holds(now, still::keys(), self.focus.is_focused())
+        let (keys, tool) = self.still.1.read(now, self.still.0);
+        self.still.0.holds(now, keys, tool)
     }
 
     /// Readies what plays the loaded `game`: decodes its sounds (which takes
