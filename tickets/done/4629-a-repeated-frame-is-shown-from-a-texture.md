@@ -174,3 +174,26 @@ Book: none, a game writes nothing differently, and no chapter speaks of what a f
 Skills: none, no schema, template, format or problem code changed
 Coordinated: no peers told (the conductor's instruction)
 Follow-ups: 4657
+
+## Progress
+
+Delete this section before the push: the ticket lint fails a done ticket
+that keeps one. Nothing is pushed, and there is no PR yet.
+
+- Done: the code, the tests, ADR-0326, the docs, the completion notes and
+  ticket 4657. `origin/main` at `a2452b66c` is merged in (`283974253`).
+- Passed on `283974253`: contract, clippy and the whole tests of
+  shuyi-app and shuyi-platform, the workspace's tests built, check-docs,
+  check-book, check-context, check-links, docs-rules, changelog, pr-size.
+- Passed on `8a30ca192`, before the merge: api-text, rustdoc, clippy for
+  wasm32. On `d893985ab`: check-no-std, and the fast gates.
+- Not finished: `cargo xtask api --base origin/main` (stopped part way, no
+  result), and `gates --fast` on the merged code.
+- The render card's 11 captures passed before its code was moved about to
+  merge cleanly with #1267. It hasn't run in a window since: none may open
+  while Nick plays, so the PR's `render` job is its first run.
+- Learned: `contract` and `api` compare with `origin/main`, so a main that
+  moved shows as breaks of ours: merge it first.
+- Next: those two checks, this section deleted, the push to this branch's
+  own name, and the PR. Its body is drafted in the conductor's scratchpad,
+  `body4629.md`; it lacks the gates block and the last line.
