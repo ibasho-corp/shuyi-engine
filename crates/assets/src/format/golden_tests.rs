@@ -164,6 +164,22 @@ fn check_binary_rows(rows: &mut Rows) {
     rows.format(&SfxDefRon, "sfx/coin.sfx.ron", coin, None);
 }
 
+/// The golden row `atlas: sheet.ron`: a grid's cells and a free rectangle
+/// of one sheet, packed.
+fn check_sheet_row(rows: &mut Rows) {
+    let mut sheet = crate::image::Image::filled(16, 12, [200, 40, 40, 255]);
+    sheet.set_pixel(9, 1, [0, 0, 0, 255]);
+    sheet.set_pixel(3, 10, [0, 255, 0, 255]);
+    let spec = "(image: \"s.png\", cell: (8, 8), \
+                names: {\"a\": (0, 0), \"b\": (1, 0), \"bar\": (x: 0, y: 8, w: 16, h: 4)})";
+    let files = bundle(vec![
+        ("icons/sheet.ron", spec.into()),
+        ("icons/s.png", crate::atlas::tests::png_of(&sheet)),
+    ]);
+    let format = crate::atlas::SheetRon::new();
+    rows.format(&format, "icons/sheet.ron", spec.as_bytes(), Some(files));
+}
+
 /// Checks the row of the animation set, beside its picture.
 fn check_animation_row(rows: &mut Rows) {
     let animations = super::builtin_tests::ANIMATIONS;
@@ -293,6 +309,7 @@ fn check_rows() -> Rows {
     let sprites = crate::atlas::tests::sprites();
     let spec = sprites.bytes("sprites/atlas.ron").unwrap_or_default();
     rows.format(&AtlasRon::new(), "sprites/atlas.ron", &spec, Some(sprites));
+    check_sheet_row(&mut rows);
     check_animation_row(&mut rows);
     rows.format(&map_text(), "maps/field.map", MAP.as_bytes(), None);
     rows.format(

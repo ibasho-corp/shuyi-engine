@@ -275,9 +275,8 @@ stops the test if the save failed.
 {% end %}
 
 `ctx.preview_settings` changes them without saving, to show a change before the player
-keeps it. The engine's options screen
-(`shuyi::ui::screens::options`) takes the game's rows, and the key bindings are saved
-apart, by the Key bindings screen.
+keeps it. The engine's options screen (`shuyi::ui::screens::options`) takes the game's
+rows. The Key bindings screen saves its keys apart.
 
 ### Settings of the game's own
 
@@ -291,15 +290,21 @@ A game adds its own settings as a type with `GameSettings`, naming only those:
 add a second setting, a player's old file still reads.
 {% end %}
 
-They are `ctx.settings().game`, and `ctx.change_settings` changes them too. The engine
-saves both in one record, so a game can't forget the player's volume or language:
+They are `ctx.settings().game`, which `ctx.change_settings` changes too. The engine saves
+them in one record with its own:
 
 {{ snippet(file="src/prefs.rs", anchor="test_prefs") }}
 
 If the game's part can't be read, it goes back to its defaults with a warning in the
-log, and the engine's settings are kept. A game whose old files have another form reads
-them in `GameSettings::from_old_ron`. A game with its own settings also writes a
-`GameData` ([chapter 6](@/learn/book/games-and-screens.md#when-a-game-outgrows-the-short-path)).
+log, and the engine's are kept. Old files of another form are read in
+`GameSettings::from_old_ron`. On the short path the type is the third of
+`BasicData<UiAction, Own, Prefs>` and `BasicGame`.
+
+### Color themes
+
+Each palette in `themes/` is a theme by its file's name, with exactly `palette.ron`'s
+colors. `OptionRow::theme()` lists them after `palette.ron`, by the text `theme.<name>`
+(`theme.default` for the first), and `settings.named_theme` is the pick.
 
 ### The language, motion and the window
 
@@ -327,16 +332,14 @@ rest).
 cells: size screens from `buf.width()`.
 `OptionRow::choice` is the row for your own few-valued setting.
 
-A game chooses what it does while its window has no focus. It runs on, with
-sound, unless its `impl GameSettings` says to pause or go quiet:
+While its window has no focus a game runs on, with sound, unless its
+`impl GameSettings` says to pause or go quiet:
 `const BACKGROUND: Background = Background::KEEP_RUNNING.paused().muted();`.
-Paused, the game shows its last frame and makes no
-steps. Muted, its music keeps its place. `.with_frame_cap(FrameCap::Fps(30))` shows
-fewer frames there, if the player's cap isn't lower.
-On the short path, whose settings are `()`, that cap is 30, and the `BasicGame` says
-another policy, cap and all:
+Paused, the game shows its last frame and makes no steps. Muted, its music keeps its
+place. `.with_frame_cap(FrameCap::Fps(30))` shows fewer frames there, as the settings
+`()` do. A `BasicGame` may say another policy, cap and all:
 `.background(Background::KEEP_RUNNING.paused())`. To open the engine's pause menu when
-the window loses focus during a run, it names its stage: `.pause_on_focus_lost("stage")`
+a run loses focus, name its stage: `.pause_on_focus_lost("stage")`
 (`Start::pause_on_focus_lost` off the short path).
 `.on_system(hook)` hears `SystemEvent::FocusLost`.
 

@@ -67,10 +67,11 @@ its name and its text are those of a file of `crates/cli/web/`, which the
 lcov names from the repository's root (`js_coverage.py`).
 
 `boot` also fails while the browser hasn't answered about a sound it was
-asked to decode: a game that waits for that shows its last picture and steps
-nothing. With `--no-black` (ticket 4173) it fails too on a frame of one
+asked to decode: such a sound never plays. With `--no-black` (ticket 4173) it fails too on a frame of one
 colour in the three seconds after the first picture, or in the ten frames
-from it if those take longer.
+from it if those take longer. With `--max-gap <ms>` (ticket 4634) it fails
+when more than that lies between two frames after the game's first (the
+loading card's aside), and prints the longest gap and how many sound files the browser was asked about.
 
 Each run saves the canvas (`page.png`) and the console (`console.txt`) in
 `--out` (`target/web-check/<mode>` unless given). The exit code is 0 when the
@@ -188,7 +189,11 @@ FIXTURES = {
     "context-menu": "a right click over the canvas opens the browser's menu",
     "black-frame": "2 frames of one colour",
     "undecoded": "the browser never answered about 1 sound file",
+    "frame-gap": "ms between two frames",
 }
+
+# The `--max-gap` the `frame-gap` fixture must fail, in milliseconds.
+FIXTURE_GAP = 100
 
 # How long after the first picture `--no-black` looks for a frame of one
 # colour, in seconds, and how many painted frames it reads at least: a slow
@@ -202,16 +207,17 @@ NO_BLACK_TIMEOUT = 60
 # sound files it was asked about, in seconds.
 DECODE_TIMEOUT = 20
 
-# Counts the browser's decodes with no answer yet (`shuyiDecodes.out`). A game
-# that waits for one shows its last picture again and steps nothing, which
-# passes for a game that runs. The page may put another decoder in its place
+# Counts the browser's decodes (`shuyiDecodes.asked`) and those with no answer
+# yet (`out`). A sound that waits for one is silent, which passes for a game
+# that runs. The page may put another decoder in its place
 # (the `undecoded` fixture does): that one is counted.
 WATCH_DECODES = """() => {
-    const decodes = window.shuyiDecodes = { out: 0 };
+    const decodes = window.shuyiDecodes = { asked: 0, out: 0 };
     let decode = BaseAudioContext.prototype.decodeAudioData;
     function counted(...given) {
         const answered = () => { decodes.out -= 1; };
         const answer = decode.apply(this, given);
+        decodes.asked += 1;
         decodes.out += 1;
         answer.then(answered, answered);
         return answer;
@@ -220,6 +226,49 @@ WATCH_DECODES = """() => {
         configurable: true,
         get: () => counted,
         set: (other) => { decode = other; },
+    });
+}"""
+
+# Times the page's animation frames from the game's first on, in milliseconds:
+# how long that one took (`first`), how many came after it (`frames`), and the
+# longest from one's start to the next's (`longest`), which began `at` after the
+# first. The game's first frame is the first with more colours than the loading
+# card's two. Its own time, in which the game loads and the browser opens its
+# sound output, is no gap, as nothing of the game shows until it ends: the next
+# is counted from its end. The canvas is read up to that frame and no further.
+WATCH_GAPS = """() => {
+    const seen = window.shuyiGaps = { first: 0, frames: 0, longest: 0, at: 0 };
+    let opened = null;
+    let last = 0;
+    const shows = () => {
+        const canvas = document.querySelector("canvas");
+        const copy = document.createElement("canvas");
+        [copy.width, copy.height] = [canvas.width, canvas.height];
+        const context = copy.getContext("2d");
+        context.drawImage(canvas, 0, 0);
+        const bytes = context.getImageData(0, 0, copy.width, copy.height).data;
+        return new Set(new Uint32Array(bytes.buffer)).size > 2;
+    };
+    const ask = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => ask((now) => {
+        const began = performance.now();
+        if (opened === null) {
+            callback(now);
+            const took = performance.now() - began;
+            if (shows()) {
+                opened = began;
+                seen.first = took;
+                last = performance.now();
+            }
+            return;
+        }
+        seen.frames += 1;
+        if (began - last > seen.longest) {
+            seen.longest = began - last;
+            seen.at = last - opened;
+        }
+        last = began;
+        callback(now);
     });
 }"""
 
@@ -619,11 +668,13 @@ def check(
     out: Path,
     coverage: Path | None = None,
     no_black: bool = False,
+    max_gap: float | None = None,
 ) -> tuple[list[str], Record]:
     """Opens `folder`'s page as `mode` says: why it fails, if it does, and its record.
 
     With `coverage`, the shell's plugins' line hits are merged into that file.
-    With `no_black`, a frame of one colour after the first picture fails it.
+    With `no_black`, a frame of one colour after the first picture fails it, and
+    with `max_gap`, more milliseconds than that between two frames.
     """
     record = Record()
     server = serve(folder)
@@ -641,12 +692,17 @@ def check(
             page.add_init_script(f"({WATCH_DECODES})()")
         if no_black:
             page.add_init_script(f"({WATCH_FRAMES})()")
+        if max_gap is not None:
+            page.add_init_script(f"({WATCH_GAPS})()")
         cdp = start_coverage(context, page) if coverage else None
         host, port = server.server_address[:2]
         page.goto(f"http://{host}:{port}/index.html", wait_until="load")
         failures = run(page, mode, record, seconds)
         if mode == "boot":
             failures += undecoded(page)
+        if max_gap is not None:
+            print(f"sounds: the browser was asked about {page.evaluate('() => window.shuyiDecodes.asked')}")
+            failures += long_gaps(page.evaluate("() => window.shuyiGaps"), max_gap)
         failures = record.failures() + failures
         if no_black:
             waited(page, "() => window.shuyiFrames.done", NO_BLACK_TIMEOUT)
@@ -714,7 +770,7 @@ def undecoded(page: Page) -> list[str]:
     if waited(page, "() => window.shuyiDecodes.out === 0", DECODE_TIMEOUT):
         return []
     out = page.evaluate("() => window.shuyiDecodes.out")
-    return [f"the browser never answered about {out} sound file{'' if out == 1 else 's'}, which the game may wait for"]
+    return [f"the browser never answered about {out} sound file{'' if out == 1 else 's'}, which never play"]
 
 
 def black_frames(seen: dict[str, int]) -> list[str]:
@@ -727,6 +783,15 @@ def black_frames(seen: dict[str, int]) -> list[str]:
     if not seen["done"]:
         return [f"{seen['pictures']} frames painted in {NO_BLACK_TIMEOUT} seconds, fewer than {NO_BLACK_FRAMES}"]
     return []
+
+
+def long_gaps(seen: dict[str, float], most: float) -> list[str]:
+    """Why the frames `WATCH_GAPS` timed fail the page, if they do."""
+    longest = f"{seen['longest']:.1f} ms between two frames, {seen['at'] / 1000:.2f} s after the first"
+    print(f"gaps: a first frame of {seen['first']:.1f} ms, then {seen['frames']:.0f} frames, at most {longest}")
+    if seen["frames"] == 0:
+        return ["no frame came after the game's first"]
+    return [f"{longest}: more than {most:g}"] if seen["longest"] > most else []
 
 
 def other_buttons(page: Page) -> list[str]:
@@ -1236,7 +1301,9 @@ def fixtures(browser: Browser, out: Path) -> bool:
     here = Path(__file__).resolve().parent / "fixtures"
     passed = True
     for name, reason in FIXTURES.items():
-        failures, _ = check(browser, "boot", here / name, size(DEFAULT_SIZE), 1, out / name, no_black=name == "black-frame")
+        max_gap = FIXTURE_GAP if name == "frame-gap" else None
+        no_black = name == "black-frame"
+        failures, _ = check(browser, "boot", here / name, size(DEFAULT_SIZE), 1, out / name, no_black=no_black, max_gap=max_gap)
         if any(reason in failure for failure in failures):
             print(f"{name}: failed as it should: {reason}")
         else:
@@ -1254,6 +1321,7 @@ def main() -> int:
     parser.add_argument("--out", type=Path, help="where page.png and console.txt go")
     parser.add_argument("--coverage", type=Path, help="the lcov file boot and js-tests merge the plugins' coverage into")
     parser.add_argument("--no-black", action="store_true", help="boot also fails on a frame of one colour just after the first picture")
+    parser.add_argument("--max-gap", type=float, metavar="MS", help="boot also fails on more than MS milliseconds between two frames")
     args = parser.parse_args()
     # The capture lines have `×` in them, whatever the terminal's code page.
     sys.stdout.reconfigure(encoding="utf-8")
@@ -1263,6 +1331,8 @@ def main() -> int:
         parser.error("only boot, errors and js-tests take --coverage")
     if args.no_black and args.mode != "boot":
         parser.error("only boot takes --no-black")
+    if args.max_gap is not None and args.mode != "boot":
+        parser.error("only boot takes --max-gap")
     out = args.out or Path("target/web-check") / args.mode
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(args=CHROMIUM_ARGS)
@@ -1291,7 +1361,7 @@ def main() -> int:
                 failures, _ = js_tests(browser, args.dir, out, coverage)
                 print(f"coverage: {coverage}")
                 return 0 if report(f"js-tests {args.dir}", failures, out) else 1
-            failures, record = check(browser, args.mode, args.dir, args.size, args.seconds, out, args.coverage, args.no_black)
+            failures, record = check(browser, args.mode, args.dir, args.size, args.seconds, out, args.coverage, args.no_black, args.max_gap)
             for _, text in record.console:
                 if "shuyi-capture: " in text:
                     print(text)

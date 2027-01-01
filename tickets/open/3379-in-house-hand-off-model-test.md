@@ -50,7 +50,6 @@ None.
 **Out (do not do):**
 - Changing the queue sizes (`COMMANDS`, `JOBS`, `STREAMS`, `VOICES`).
 - The outbox itself (3373).
-- The frame pacer's held input (2424).
 
 ## Implementation steps
 

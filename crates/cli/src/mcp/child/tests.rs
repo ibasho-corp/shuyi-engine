@@ -214,6 +214,33 @@ fn the_program_is_run_with_cargos_messages_as_json() {
     );
 }
 
+#[test]
+fn the_program_is_run_with_the_projects_profile() {
+    let program = |profile: Option<&str>| crate::project::GameProgram {
+        package: "game".to_owned(),
+        profile: profile.map(str::to_owned),
+        ..Default::default()
+    };
+    let named = run_args(&program(Some("bots")));
+    assert_eq!(
+        named,
+        [
+            "run",
+            MESSAGE_FORMAT,
+            "--quiet",
+            "--profile",
+            "bots",
+            "-p",
+            "game",
+            "--",
+            "mcp-host"
+        ]
+    );
+    let plain = run_args(&program(None));
+    let want: Vec<String> = [&named[..3], &named[5..]].concat();
+    assert_eq!(plain, want);
+}
+
 /// A fresh folder for `name`'s files under the system temp folder.
 #[cfg(unix)]
 fn folder(name: &str) -> PathBuf {

@@ -5,14 +5,14 @@ expression: h.snapshot()
                                                   
                                                   
                                                   
-                   ╔═════════╗                    
-                   ║  Snake  ║                    
-                   ╚═════════╝                    
+                                                  
+                                                  
+                                                  
                                                   
         eat, grow, and never bite yourself        
                                                   
                                                   
-                    Enter play                    
+             Enter play · Up options              
                                                   
           arrows steer · Backspace pause          
                                                   
@@ -21,22 +21,22 @@ expression: h.snapshot()
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaabbbbbbbbbbbaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaabaacccccaabaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaabbbbbbbbbbbaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaddddddddddddddddddddddddddddddddddaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaaaeeeeefffffaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaeeeeeedddddddddeeeeeeeeeddddddaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaeeeeeeeeeddddddaaaaaaaaaaaaaaaaaa
+aaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaacccccddddddddccddddddddaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaccccccbbbbbbbbbcccccccccbbbbbbaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaacccccccccbbbbbbaaaaaaaaaaaaaaaaaa
 --- legend ---
 a = fg:background bg:background
-b = fg:border bg:background
-c = fg:highlight bg:background
-d = fg:text_dim bg:background
-e = fg:key bg:background
-f = fg:text bg:background
+b = fg:text_dim bg:background
+c = fg:key bg:background
+d = fg:text bg:background
+--- overlays ---
+over  text 165,48 70x32  fonts/title "Snake" solid=highlight align=center width=400
