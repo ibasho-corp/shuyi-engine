@@ -101,10 +101,11 @@ None.
   and character, naming the screen and the run's text. A static check of
   every text against every font would be noisy, since a language whose
   text is drawn in cells would warn about each character.
-- **Either order with 4195:** if 4195 is done, read `TextRun::missing`
-  from the drawn frame; if not, nothing to do here (`add_text_in`,
-  `crates/ui/src/frame/glyph_buffer/runs.rs:182`, drops the list that
-  `layout` gives until 4195 keeps it), and 4195 adds the warning.
+- **From 4195 (done):** read `TextRun::missing` from the drawn frame, of
+  `GlyphBuffer::texts` and of its backdrop's scene, as
+  `Game::log_missing` (`crates/ui/src/game.rs`) does for the log of a debug
+  build. A run of which nothing shows, such as one in a font that lacks `?`
+  too, keeps no `TextRun`, so neither names it.
 
 **Out (do not do):**
 - Cut text on the listed screens, found by drawing them once more in the

@@ -583,9 +583,12 @@ fn the_view_says_what_the_screen_shows() {
         question,
         Some(crate::widgets::AskView {
             text: "Restore every option to its default?".to_owned(),
-            answers: Vec::new(),
+            answers: vec![
+                crate::widgets::AnswerView::new(true, "Yes"),
+                crate::widgets::AnswerView::new(false, "No"),
+            ],
             keys: Some(keys),
-            widget: crate::frame::hit::WidgetKey::default(),
+            widget: QUESTION_WIDGET,
         })
     );
     press(&mut s, &mut c, &[Action::Confirm]);
@@ -1329,6 +1332,8 @@ fn the_motion_shake_and_flashing_rows_step_and_toggle() {
 fn on_the_playdate(s: &OptionsScreen, color: ScreenColor) -> (Ctx, GlyphBuffer) {
     let mut c = ctx();
     c.platform.screen = color;
+    c.platform.pointer = false;
+    c.platform.touch = false;
     let blank = Cell::new(' ', Rgb::new(0, 0, 0), Rgb::new(0, 0, 0));
     let mut buf = GlyphBuffer::with_spec(ConsoleSpec::text(50, 15), blank);
     s.draw(&c, &mut buf);

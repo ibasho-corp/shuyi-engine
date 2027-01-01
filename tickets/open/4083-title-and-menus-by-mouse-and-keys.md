@@ -109,8 +109,7 @@ None.
 **Out (do not do):**
 - The look's format and the built-in looks: 4103.
 - Continue, slots, levels, checkpoints and loading: 3611.
-- A mark to leave an engine screen by the mouse: 4134. Until then the
-  Options screen is left by a key.
+- A mark to leave an engine screen by the mouse: 4134 (done).
 - A game with no Key bindings screen: 4051.
 
 **Estimated size:** about 1,200 lines (code 450, tests 450, docs 300), the regenerated tutorial steps aside.
