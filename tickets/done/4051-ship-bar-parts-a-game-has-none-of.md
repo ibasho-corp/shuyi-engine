@@ -171,9 +171,7 @@ None.
 - 3472 isn't on `main` (its pull request, #1274, waits to merge). Whoever
   lands second adds in `ship.rs`: `menus()` takes `ClickText`, `Click` and
   `ClickHit` as well as actions, and a route holding a click needs no
-  `act("Confirm")`; `pause` and `restart` already play any step. #1274
-  and this also both add a line to `schemas/versions.json`: the second
-  makes its fingerprint again.
+  `act("Confirm")`; `pause` and `restart` already play any step.
 - 2432, 3388, 4081 and 4560 aren't done: nothing of theirs is here.
 - Coordinated: no peers told (the conductor's instruction).
 - `shuyi-ship` is unchanged: it says nothing of the ship bar and is at its

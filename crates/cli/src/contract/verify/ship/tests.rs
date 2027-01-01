@@ -768,7 +768,7 @@ fn the_guide_prints_each_waived_part_and_its_reason() {
         guide: true,
         ..VerifyInput::default()
     };
-    let answer = verify_with(&Game(SHIPPED), &dir, &input, &|| Ok(()));
+    let answer = verify_with(&Game(SHIPPED), &dir, &input, &|_| Ok(()));
     let _ = fs::remove_dir_all(&dir);
     let guide = answer.result.unwrap().guide.unwrap();
     assert!(
@@ -779,7 +779,102 @@ fn the_guide_prints_each_waived_part_and_its_reason() {
         "{guide}"
     );
     let dir = folder("guideplain", PLAY);
-    let answer = verify_with(&Game(SHIPPED), &dir, &input, &|| Ok(()));
+    let answer = verify_with(&Game(SHIPPED), &dir, &input, &|_| Ok(()));
     let _ = fs::remove_dir_all(&dir);
     assert!(!answer.result.unwrap().guide.unwrap().contains("waived"));
+}
+
+/// [`PLAY`] with `facts` added to its `ship:`.
+fn play_with(facts: &str) -> String {
+    PLAY.replace("ship: (", &format!("ship: ({facts},"))
+}
+
+#[test]
+fn audio_is_read_from_the_manifest_ship_names() {
+    let shape = Shape {
+        manifest: "sound/list.ron",
+        ..SHIPPED
+    };
+    let named = play_with("audio_file: \"sound/list.ron\"");
+    assert_eq!(
+        failed(&complete("named", shape.clone(), &named, &Ok(()))),
+        []
+    );
+
+    let unnamed = complete("unnamed", shape.clone(), PLAY, &Ok(()));
+    assert_eq!(failed(&unnamed), [("audio", "SH2210")]);
+
+    let gone = play_with("audio_file: \"story/audio.ron\"");
+    let gone = complete("gone", shape, &gone, &Ok(()));
+    assert_eq!(failed(&gone), [("audio", "SH2210")]);
+    let why = gone.ship.iter().find(|v| v.item == "audio").unwrap();
+    let why = why.why.as_deref().unwrap();
+    assert!(why.contains("story/audio.ron"), "{why}");
+    assert!(why.contains("ship.audio_file"), "{why}");
+}
+
+/// The export `verify --complete` asks for with `play`.
+fn asked(name: &str, play: &str) -> crate::contract::export::ExportInput {
+    let dir = folder(name, play);
+    let input = VerifyInput {
+        complete: true,
+        ..VerifyInput::default()
+    };
+    let asked = std::cell::RefCell::new(None);
+    let answer = verify_with(&Game(SHIPPED), &dir, &input, &|web| {
+        *asked.borrow_mut() = Some(web.clone());
+        Ok(())
+    });
+    let _ = fs::remove_dir_all(&dir);
+    assert!(answer.ok);
+    asked.into_inner().expect("the bar builds the web export")
+}
+
+#[test]
+fn the_web_part_is_a_release_build_only_with_web_release() {
+    let debug = asked("web-debug", PLAY);
+    assert_eq!(debug.target, "web");
+    assert_eq!(debug.out.as_deref(), Some(WEB_OUT));
+    assert!(!debug.release);
+    let release = asked("web-release", &play_with("web_release: true"));
+    assert!(release.release);
+    assert_eq!(release.out, debug.out);
+}
+
+#[test]
+fn the_guide_prints_the_manifest_and_the_release_build_when_set() {
+    let guide_of = |name: &str, play: &str| {
+        let dir = folder(name, play);
+        let input = VerifyInput {
+            guide: true,
+            ..VerifyInput::default()
+        };
+        let answer = verify_with(&Game(SHIPPED), &dir, &input, &|_| Ok(()));
+        let _ = fs::remove_dir_all(&dir);
+        answer.result.unwrap().guide.unwrap()
+    };
+    let plain = guide_of("guide-plain", PLAY);
+    assert!(!plain.contains("ship."), "{plain}");
+    let set = play_with("audio_file: \"sound/list.ron\", web_release: true");
+    let set = guide_of("guide-set", &set);
+    assert!(
+        set.contains("\naudio manifest (ship.audio_file): sound/list.ron\n"),
+        "{set}"
+    );
+    assert!(set.contains("web export (ship.web_release)"), "{set}");
+}
+
+#[test]
+fn the_web_part_fails_where_the_game_cant_be_exported() {
+    let dir = folder("web-own", &play_with("web_release: true"));
+    let why = web(&Game(SHIPPED), &dir).unwrap_err();
+    assert_ne!(why, "");
+    let input = VerifyInput {
+        complete: true,
+        ..VerifyInput::default()
+    };
+    let answer = super::super::verify(&Game(SHIPPED), &dir, &input);
+    let _ = fs::remove_dir_all(&dir);
+    let output = answer.result.unwrap();
+    assert_eq!(failed(&output), [("web", "SH2213")]);
 }

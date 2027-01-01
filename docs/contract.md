@@ -652,6 +652,8 @@ ship: (
     levels: (at: "/scene/data/levels", min: 3),
     credits: "credits",              // the credits' screen
     not_ours: { win: "endless" },    // parts the game has none of, and why
+    audio_file: "audio.ron",         // the audio manifest, in the game's files
+    web_release: false,              // true: the web part is `export web --release`
 ),
 ```
 
@@ -664,7 +666,8 @@ neither end holds and the title isn't on top), `levels` (`SH2209`: a
 number, or a list's length), `audio` (`SH2210`: `audio_file` names a music
 cue and a sound cue), `credits` (`SH2211`), `placeholder` (`SH2212`: no
 text of the game's languages, nor `about`, holds `{{` or `TODO`) and
-`web` (`SH2213`: `export web` into `target/shuyi/verify/web` builds).
+`web` (`SH2213`: `export web` into `target/shuyi/verify/web` builds, a
+release build with `web_release`, which needs `wasm-opt`).
 
 `not_ours` waives what a game has none of: `win`, `lose`, `restart`,
 `levels` or `rebinding`, as bare names, each with a reason. A waived part

@@ -62,6 +62,7 @@ use shuyi_platform::dropped::{DROPPED_LAYER, DroppedFile};
 use shuyi_ui::input::fit::ScreenKeys;
 
 pub use self::ship::{Levels, Ship, ShipVerdict, Waived};
+use super::export::ExportInput;
 use super::replay::{PanicAt, caught};
 use super::run::{self, check_actions, run_output};
 use super::{Answer, Op, Problem, codes};

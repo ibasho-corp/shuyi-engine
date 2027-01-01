@@ -130,6 +130,11 @@ pub struct Ship {
     /// default.
     #[serde(deserialize_with = "by_bare_names")]
     pub not_ours: BTreeMap<String, String>,
+    /// The audio manifest's path in the game's files: `"audio.ron"`.
+    pub audio_file: String,
+    /// Whether the web export is built with `--release`, for a game whose
+    /// debug build may not leave the machine. It needs `wasm-opt`.
+    pub web_release: bool,
 }
 
 /// A part's name as a map's key, written bare, as a field is.
@@ -177,6 +182,8 @@ impl Default for Ship {
             levels: None,
             credits: "credits".to_owned(),
             not_ours: BTreeMap::new(),
+            audio_file: shuyi_ui::basic::AUDIO_RON.to_owned(),
+            web_release: false,
         }
     }
 }
