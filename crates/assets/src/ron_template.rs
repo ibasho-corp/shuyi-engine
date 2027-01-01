@@ -481,7 +481,10 @@ impl<'l> Writer<'l> {
                     Some(key) => match template(&self.out.source, &key) {
                         Some(Ok((list, row))) => self.write_entry(item, &key, list, row),
                         Some(Err(())) => self.misshapen(key.span().start, "<key>): <value>"),
-                        None => self.walk(value),
+                        None => {
+                            self.walk(&key);
+                            self.walk(value);
+                        }
                     },
                     None => self.walk(value),
                 },
@@ -530,16 +533,16 @@ impl<'l> Writer<'l> {
             return;
         }
         let row = key.span().start..item.value().span().end;
-        let Some(mut holes) = self.holes(row.clone()) else {
+        // Both are read before either is given up, so each tells its problems.
+        let (in_key, in_value) = (self.holes(key.span()), self.holes(item.value().span()));
+        let (Some(mut holes), Some(in_value)) = (in_key, in_value) else {
             return;
         };
-        let close = key.span().end..over.span().end;
-        let before = holes.partition_point(|hole| hole.at.start < close.start);
-        let cut = Hole {
-            at: close,
+        holes.push(Hole {
+            at: key.span().end..over.span().end,
             fill: Fill::Fixed(""),
-        };
-        holes.insert(before, cut);
+        });
+        holes.extend(in_value);
         self.write(item, &entries, &row, &holes);
     }
 
@@ -750,11 +753,11 @@ impl<'l> Writer<'l> {
     }
 }
 
-/// The key of the map entry `item`, read, if it may be a template: the
-/// tree keeps a key's span alone.
+/// The key of the map entry `item`, read, if a template may be it or be in
+/// it: the tree keeps a key's span alone.
 fn key_node(text: &str, item: &Item) -> Option<Node> {
     let key = item.key()?;
-    if !text.get(key.clone())?.starts_with("Over") {
+    if !text.get(key.clone())?.contains("Over") {
         return None;
     }
     ron_text::value_at(text, key)

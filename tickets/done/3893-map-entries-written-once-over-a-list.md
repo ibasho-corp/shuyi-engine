@@ -72,7 +72,7 @@ Choices:
   is. The key and the value may be any RON, not only strings.
 - Two copies with one key are refused by the typed read's existing
   repeated key error (`SH2009`), with the entry named.
-- A template inside a key or a value is refused, as inside a row.
+- A template inside a template's key or value is refused, as inside a row; one inside another entry's key is written out.
 
 Book: none, no public item changed; the chapter's sentence says the map form.
 

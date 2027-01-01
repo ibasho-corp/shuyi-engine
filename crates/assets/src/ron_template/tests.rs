@@ -160,6 +160,34 @@ fn a_maps_entry_makes_an_entry_per_id_its_key_and_value_filled() {
 }
 
 #[test]
+fn a_template_inside_a_maps_key_is_written_out() {
+    assert_eq!(
+        out(
+            r#"{("x", {Over(["a", "b"], "{m}"): 1}): [Over(["c"], "{m}")]}"#,
+            &Lists::new()
+        ),
+        r#"{("x", {"a": 1, "b": 1}): ["c"]}"#
+    );
+    assert_eq!(
+        out(
+            r#"{[Over(["a", "b"], "{m}")]: 1, "Over": 2}"#,
+            &Lists::new()
+        ),
+        r#"{["a", "b"]: 1, "Over": 2}"#
+    );
+    // In a template's row, key or value it is nested, as anywhere there.
+    for text in [
+        r#"{Over(["a"], "{m}"): {([Over(["b"], "{m}")],): 2}}"#,
+        r#"{Over(["a"], {[Over(["b"], 1)]: 1}): 2}"#,
+        r#"[Over(["a"], {(1, [Over(["b"], 1)]): 2})]"#,
+    ] {
+        let said = refused(text, &Lists::new());
+        assert_eq!(said.len(), 1, "{text}");
+        assert!(said[0].ends_with("templates don't nest"), "{said:?}");
+    }
+}
+
+#[test]
 fn a_key_two_copies_share_is_written_twice() {
     let read = |text: &str| {
         let errors = parse_ron_templated::<BTreeMap<String, String>>("t.ron", text, &Lists::new())
