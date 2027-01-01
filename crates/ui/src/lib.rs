@@ -12,7 +12,9 @@
 //! - [`screen`]s on a stack, the context they share ([`ctx`]: [`Ctx`],
 //!   with the game's part in it, [`GameData`]) and the frame loop
 //!   ([`game`]: [`Game`]), a stage's rules run in fixed steps
-//!   ([`tick`]: `TickDriver`), with the player's [`settings`] and
+//!   ([`tick`]: `TickDriver`), a turn game's time moved by itself
+//!   ([`timed_turns`]: [`TimedTurns`]) and the time a frame has for long
+//!   work ([`work`]), with the player's [`settings`] and
 //!   [`profiles`], [`storage`], [`saves`] in slots, [`audio`] requests
 //!   and the music, and
 //!   [`text`] placeholders;
@@ -118,10 +120,12 @@ pub mod storage;
 pub mod system_keyboard;
 pub mod text;
 pub mod tick;
+pub mod timed_turns;
 pub mod tips;
 #[cfg(any(test, feature = "toy"))]
 pub mod toy;
 pub mod widgets;
+pub mod work;
 
 pub use basic::BasicData;
 pub use ctx::{Ctx, GameData, IdleMotion, KeyPrompt, Keyboard};
@@ -131,6 +135,7 @@ pub use platform_facts::{
     FileDrops, FilePicker, GraphicsTier, PlatformFacts, ScreenColor, StoragePlace, WindowMode,
 };
 pub use screen::{FrameInput, Screen, ScreenResult, ScreenStack, Transition};
+pub use timed_turns::TimedTurns;
 
 /// Whether this build offers the developer's tools: debug builds, and
 /// release builds with the `debug-tools` feature. Then the keys of the
