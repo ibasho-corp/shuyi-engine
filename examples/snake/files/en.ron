@@ -17,6 +17,7 @@
     // The Options screen: the engine's words, then the game's own row and
     // its themes' names.
     "options.title": "Options",
+    "screen.back": "Back",
     "options.row.theme": "Colors",
     "options.value.on": "On",
     "options.value.off": "Off",
