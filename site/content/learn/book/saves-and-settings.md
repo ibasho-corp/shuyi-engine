@@ -121,7 +121,7 @@ gives an `Ok` with the garden, or an `Err` that says why not.
 ### Saving as the game stops
 
 Save in a screen's `stopping(&mut self, ctx)`, called on every open screen when the
-window closes, a web tab is hidden or left, the device sleeps or runs low, or one quits:
+window closes, a web tab hides or closes, the device sleeps or runs low, or one quits:
 
 {{ snippet(file="src/saves.rs", anchor="stopping") }}
 
