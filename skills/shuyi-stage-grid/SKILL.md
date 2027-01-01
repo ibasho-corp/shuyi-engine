@@ -215,7 +215,10 @@ What it shows is plain data, and a skin paints it:
 - `MapScene<U>` (`shuyi::prelude::grid`): the visible tiles' terrain
   (`set_terrain`) and the units on them (`push_unit`), each a `MapUnit`
   of the game's (`id`, `pos`, `text`). `Camera::centered_on` picks the
-  visible part.
+  visible part. On a map bigger than the screen, `Viewport` moves cursor
+  and camera together, `cycle` picks the next tile to jump to, and
+  `walk::{tile_at, arrived, entered}` follow a walk. `tile_at` under a
+  pointer needs only `MapScene::new(origin, view)`.
 - `GlyphSkin` paints a scene, two glyph cells a tile, through `Looks`
   (the palette, the game's `Terrains`, the map's lights). The game's
   `UnitPainter` paints its units between the skin's layers.
