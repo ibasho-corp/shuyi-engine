@@ -19,11 +19,26 @@ name: Engine changes
 # closes it): the issue holds the default branch's plan. A run started by
 # hand on another branch answers for that branch's pin in its log, and
 # leaves the issue as it was.
+#
+# To run it as soon as the engine publishes a change, not only on Mondays,
+# the engine's owner adds the line `<owner>/<repo> engine-changes.yml` (this
+# game's repository) to the engine's `DEPENDENT_WORKFLOWS` variable and
+# gives its token Actions: write here (the engine's ADR-0045), which they
+# can for a repository of their own. The engine then starts it with its
+# commit as `engine_sha`, after its site's deploy. The commit only says whether the
+# feed already holds it: the run is the weekly run over the feed as it is.
+# The weekly schedule stays, as a notice can be missed.
 
 on:
   schedule:
     - cron: "17 6 * * 1"
   workflow_dispatch:
+    inputs:
+      engine_sha:
+        description: The engine's commit the run was told of
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -72,9 +87,21 @@ jobs:
           # GitHub's API answers 60 requests an hour to a runner's address
           # with no token, shared with every other job on it.
           GITHUB_TOKEN: ${{ github.token }}
+          # Whoever starts the run types it: read through `env` only.
+          ENGINE_SHA: ${{ inputs.engine_sha }}
         run: |
+          # Checked before anything reads it, and never printed when it
+          # fails: it could hold a line a runner reads as a command.
+          if [ -n "${ENGINE_SHA:-}" ] && ! [[ "$ENGINE_SHA" =~ ^[0-9a-fA-F]{7,40}$ ]]; then
+            echo "::error::the input engine_sha isn't 7 to 40 hex digits"
+            exit 1
+          fi
           feed="$RUNNER_TEMP/feed.json"
           curl -fsSL --retry 40 --retry-delay 10 --retry-all-errors -o "$feed" "$FEED_URL"
+          if [ -n "${ENGINE_SHA:-}" ] && ! jq -e --arg sha "${ENGINE_SHA,,}" \
+            'any(.entries[].commits[].sha; startswith($sha))' "$feed" > /dev/null; then
+            echo "::notice::the engine's site hasn't published $ENGINE_SHA yet: this run reads the feed as it is"
+          fi
           cargo shuyi changes --feed "$feed" --json > "$RUNNER_TEMP/changes.json" || true
           if jq -e '.code == "SH3022"' "$RUNNER_TEMP/changes.json" > /dev/null; then
             jq -r '.error' "$RUNNER_TEMP/changes.json" > "$RUNNER_TEMP/past.txt"

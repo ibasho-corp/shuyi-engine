@@ -71,14 +71,18 @@ None.
 - **The cut** is in Rust, with its number as a constant.
 - **The feed is fetched with patience:** the step keeps today's `curl
   --retry 40` line and gives `--feed`.
-- **The workflow** becomes checkout, Rust, the cache, setup, the fetch and
-  one `cargo shuyi changes --issue --feed …` step.
+- **The workflow** becomes checkout, Rust, the cache, setup, the fetch,
+  4056's `engine_sha` step (below) and one
+  `cargo shuyi changes --issue --feed …` step.
 - **`ci.yml`:** the step, `yq` and its pin go. The step before it (`changes
   over a fixture feed`) and actionlint stay.
 - An ADR that amends ADR-0171 §6 and ADR-0219 §5: who keeps the issue.
-- **Either order with 4056:** if 4056 is done, its input and its check
-  of `engine_sha` stay as they are, in a step of their own; if not, 4056 adds
-  them there.
+- **From 4056 (done):** the template's `engine-changes.yml` takes the input
+  `engine_sha`. Its check, and the look-up in the feed with its notice, are
+  in the step *What changed since the pin*: they stay as they are, in a step
+  of their own beside the fetch. `engine_sha` is never passed to `--to`.
+  Their cases in `ci.yml`'s step (held, unheld, bad and short) are kept
+  when that step goes, without `yq`.
 - **Either order with 4084:** if 4084 is done, its cut below `## API` moves
   into the body's function with its guard test, which then reads the
   constant; if not, 4084 writes the cut here and not in the workflow.
@@ -117,8 +121,9 @@ about 230 lines of YAML and shell removed.
       that writes.
 - [ ] `ChangesInput` and the schemas are unchanged.
 - [ ] `--issue` with no `GITHUB_REF` is refused, exit 2.
-- [ ] The template's workflow has no `jq`, no `grep` and no `gh`, and passes
-      actionlint and zizmor. `ci.yml` names no `yq`.
+- [ ] The template's workflow has no `jq` but in 4056's `engine_sha` step,
+      no `grep` and no `gh`, and passes actionlint and zizmor. `ci.yml` names
+      no `yq`.
 - [ ] A body over the limit is cut at a character's edge and says so.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

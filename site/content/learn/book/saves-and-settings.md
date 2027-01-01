@@ -42,12 +42,12 @@ from another player's.
 ## A save
 
 {% newcomer(to="games", topic="why a save names its version") %}
-A game changes between versions. What should a new build do with a save from an old one,
-whose shape has changed? Reading it anyway can give nonsense without any error.
+What should a new build do with an old save whose shape has changed? Reading it anyway
+can give silent nonsense.
 {% end %}
 
 A save names the version of its format. A build reads saves of its own version, and of
-[older ones it knows](#an-older-save), and refuses any other. Here is a whole one, the
+[older ones it knows](#an-older-save), and refuses any other. Here is the
 player's best score:
 
 {{ snippet(file="src/saves.rs", anchor="best") }}
@@ -124,6 +124,8 @@ Save in a screen's `stopping(&mut self, ctx)`, called on every open screen when 
 window closes, a web tab hides or closes, the device sleeps or runs low, or one quits:
 
 {{ snippet(file="src/saves.rs", anchor="stopping") }}
+
+Numbered slots and an autosave: `SaveSlots` (`shuyi::ui::saves`) and `SaveSlotsScreen`.
 
 ### A changed save
 
@@ -496,10 +498,9 @@ you read with.
 ([chapter 9](@/learn/book/targets-and-export.md#who-the-game-is)), so two games left on
 the placeholder `com.example.…` id share them. `cargo shuyi check --target` warns of it.
 
-**On the web.** A player who clears their browser's site data loses their saves, as
-`localStorage` belongs to the browser. So a game must handle
-`Kept::Nothing`. A browser can also refuse storage: turned off, in some private windows, or
-full. Then each call answers `StorageError::Backend` saying which, so warn the player and
+**On the web.** A player who clears their browser's site data loses their saves. So handle
+`Kept::Nothing`. A browser can also refuse storage: off, in some private windows, or
+full. Then each call answers `StorageError::Backend` saying which, so warn and
 play on.
 
 **Web saves that last.** You do nothing for these. At its first save, a web build asks

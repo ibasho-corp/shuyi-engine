@@ -15,7 +15,8 @@
 //!   ([`tick`]: `TickDriver`), a turn game's time moved by itself
 //!   ([`timed_turns`]: [`TimedTurns`]) and the time a frame has for long
 //!   work ([`work`]), with the player's [`settings`] and
-//!   [`profiles`], [`storage`], [`audio`] requests and the music, and
+//!   [`profiles`], [`storage`], [`saves`] in slots, [`audio`] requests
+//!   and the music, and
 //!   [`text`] placeholders;
 //! - the [`frame_cap`]: the most frames a second the platform shows, the
 //!   game's default and the player's setting, asked for and confirmed by
@@ -113,6 +114,7 @@ pub mod perf;
 pub mod platform_facts;
 pub mod player_files;
 pub mod profiles;
+pub mod saves;
 pub mod screen;
 pub mod screens;
 pub mod settings;

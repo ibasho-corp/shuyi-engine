@@ -290,7 +290,10 @@ None.
     `#: engine` in place of the game's `ui.ron`; if not, nothing to do
     (2227's clause does it).
 
-- **Either order with 3276** (Save slots for every game; written 2026-11-28): 3276 builds beside this ticket and its scope says what it takes from here. If 3276 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3276 does its part when it lands).
+- **From 3276 (done):** `crates/ui/lang/en/ui.ron` exists, holding the
+  save slots screen's `slots.*` keys, which `screens::save_slots::english`
+  reads and the screen shows in a game whose text lacks a key. Add the
+  other keys to that file, and let the screen read them as the rest do.
 - **Either order with 4080** (the six default moves can be rebound): if
   4080 is done, `UiAction` names six keys of its own,
   `key_bindings.action.up`, `.down`, `.left`, `.right`, `.confirm` and
