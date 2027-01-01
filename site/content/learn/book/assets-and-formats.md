@@ -9,9 +9,8 @@ chapter = 3
 +++
 
 A game is made of more than code. It has words, keys, colors, maps, pictures and
-dialogue, and you want to change those without touching the code, and perhaps let
-players change them too. Each of these is an **asset**, and this chapter is about how
-a game gets from a file to a value it can use.
+dialogue, and you want to change those without touching the code. Each of these is an
+**asset**, and this chapter is about how a game gets from a file to a value it can use.
 
 Change one number in a file, and the game follows, with no code changed:
 
@@ -27,15 +26,14 @@ Everything a game reads from files comes through three parts:
   the game's **bundle**, all its files together.
 
 The code that asks for an asset never sees which format read it, so a faster or smaller
-format can come later without touching that code. Standard formats (PNG, WAV, Ogg
+format can come later. Standard formats (PNG, WAV, Ogg
 Vorbis) always load, and the text formats (RON files, `.map` grids, `.dlg` dialogue)
 stay the source of what is in a game.
 
 More picture and sound formats are a switch each, so a game pays only for those it
 uses: JPEG, WebP, QOI and JPEG XL pictures, FLAC and MP3 sounds and music. A game
 turns one on as a feature of `shuyi-assets` in its own `Cargo.toml` (`features =
-["jpeg", "flac"]`), and the window and `frame-png` then draw and play its files as
-they do a PNG, a WAV or an Ogg file.
+["jpeg", "flac"]`), and the window and `frame-png` then draw and play its files.
 
 A sound can be a few numbers, too. A **sound effect** is a `.sfx.ron` file: a wave, a
 pitch that may slide or jump, and how loud it is as it rises, holds and fades. The
@@ -55,14 +53,15 @@ turns on their switch, `sfx`:
 )
 ```
 
-Change `hz` and the note is higher or lower; change `hold_ms` and it lasts longer. A
-number out of its range is a problem `cargo shuyi check` gives with its line, like
-any other file's.
+Change `hz` and the note is higher or lower; change `hold_ms` and it lasts longer.
+`cargo shuyi check` reports a number out of its range, with its line.
 
-You don't write one from nothing. `cargo shuyi sfx coin --out
+`cargo shuyi sfx coin --out
 crates/game/files/sfx/coin.sfx.ron` starts one from the engine's coin (`cargo shuyi
 sfx nope` lists the others), and `--wav coin.wav` turns it into a sound file you can
 play, to hear it before the game does. A cue of `files/audio.ron` then names it.
+
+A `sheet.ron` beside a sheet of equal cells names each cell as a picture.
 
 ## A kind of the game's own
 
@@ -119,24 +118,23 @@ game](@/learn/book/box-pusher/01-new.md#what-the-game-is-lib-rs) shows: it reads
 part when the game starts. A check the format can't make (a percent over 100) comes
 after loading, and names the file as the bundle shows it.
 
-A game with a few files of its own, each of another kind, reads them together:
+To read a few files of different kinds together:
 `formats.load_all::<(Board, Tuning)>(bundle, ["board.map", "tuning.ron"])?` gives
 `(board, tuning)` when both read, and otherwise every error of both files at once.
 It takes two to four kinds.
 
-A check of your own can name the line too. `bundle.source("crops.ron")?` gives a file's
-name as errors show it and its text, or the error that it is missing. In a list of
-entries that each have an `id:`, `Entries` (in the `error` module of the assets) reports at the entry's
+A check of your own can name the line too. `bundle.source("crops.ron")?` gives a file's shown name and text, or says it is missing. In a list of
+entries that each have an `id:`, `Entries` (in the assets' `error` module) reports at the entry's
 own line, and its `insert_unique` refuses a second entry of one id (`SH2009`). For
 anything else, `ContentError::near` puts an error at the first line holding a word.
 
-`cargo shuyi check` loads the game's files and gives every error at once, each with its
-file, line and problem code. `cargo shuyi import <file>` reads one file as
-every kind whose formats know it, and says what it read.
+`cargo shuyi check` gives every load error at once, with its file, line and problem
+code. `cargo shuyi import <file>` reads one file as every kind that knows it, and
+says what it read.
 
 ## Tables of rows
 
-Many crops or cards are rows that name each other by id. A `RowRef<Crop>` names a crop:
+Rows name each other by id: a `RowRef<Crop>` names a crop:
 
 {{ snippet(file="src/assets.rs", anchor="rows") }}
 
@@ -152,6 +150,14 @@ The rules keep a row's number, the `RowId<Crop>` that `RowRef::row` gives, and r
 with `set.get(id)`. Numbers move when rows do, so write and read a RON or
 JSON save inside `with_names(&set, || ...)`, which puts the ids in it. A binary save
 must keep ids of its own.
+
+`Ron::templated` also reads `Over(["iron", "copper"], (id: "lump_{m}"))` in a list: one
+row for each.
+
+## Decimal numbers
+
+`Dec<2>` reads `23.45` as 2345, never rounded (quote it in JSON). A `62%` unit
+implements `Scaled`.
 
 ## When a file is wrong
 
@@ -503,8 +509,10 @@ the game starts once the pack's index has arrived, and its load waits for the fo
 `Arrivals::of(&["title/"])`, which counts what arrived on the card. A file at the root,
 `en.ron`, can be named on its own. A `BasicGame` waits for its whole pack by itself. A
 screen that opens a later part asks `arrived("part2/")` first, and shows its own wait.
-A sound still on its way plays nothing yet. On desktop and the Playdate every folder has
-always arrived.
+On desktop and the Playdate every folder has always arrived.
+
+Sound files load while the game runs: one played too early is silent, or starts late if
+it loops.
 
 ## A target's own files
 
@@ -515,14 +523,14 @@ when the game bakes or runs for that target (`ctx.platform.target`), and leaves 
 other target's out.
 
 On a black-and-white screen a game bakes every picture once as a one-bit picture
-(`Bake::under_as` with `OneBitFile`), so the device never **dithers**, the job of
-turning colors into patterns of black and white dots. Each PNG is dithered by its
-`onebit` settings: `atkinson` for pictures, `bayer` for flat art and anything that
-moves, `threshold(N)` for line art, or `none` for art already black and white, unless
-the target's folder has its own. `cargo shuyi bake --target playdate --sheet sheet.png`
-names the pictures it dithered and draws each beside its source, so you see which ones
-are worth drawing by hand. The formats page says [what each dither
-does](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#the-onebit-section).
+(`Bake::under_as` with `OneBitFile`), so the device never **dithers**: turns colors into
+patterns of black and white dots. Each PNG is dithered by its `onebit` settings:
+`atkinson` for pictures, `bayer` for flat art and anything that moves, `threshold(N)`
+for line art, or `none` for art already black and white. A picture shown bigger than its
+PNG has `convert` settings instead: a scale, its styles, a lighter picture, a white rim.
+([Both sections](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#the-convert-section).)
+`cargo shuyi bake --target playdate --sheet sheet.png` draws each picture beside its
+source, to show which to draw by hand.
 
 ## A tool that edits a file
 

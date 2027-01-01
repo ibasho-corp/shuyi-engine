@@ -45,7 +45,7 @@ about frames, input, storage and sound don't apply to it.
   to keep `Platform` small, stable and documented.
 - **`Platform` stays small** (ADR-0040 §7). A backend implements the
   eight methods below without a default, and may give the rest (`clock`,
-  `wall_time`, `memory` and the heap's), which have defaults. Every method added to
+  `wall_time`, `time_slept`, `work_slice`, `memory` and the heap's), which have defaults. Every method added to
   `Platform` later has a default, and a device service a backend may lack
   returns an `Option`, as `text_input` does, so a backend written today (a
   private console's) keeps building. The one exception is `facts`
@@ -100,10 +100,11 @@ by default).
 `App::frame` is synchronous. Anything the device can only do
 asynchronously, or only once the game's data exists (decoding its sounds,
 reading its stick thresholds), the backend does **between** frames, once
-`app.game()` is `Some` (`shuyi-app`'s `run` and `Macroquad::start` do).
-Where that takes frames, and the device clears the picture in each (the
-web), the backend shows the last frame again in them with
-`app.present_again`, or the player sees black.
+`app.game()` is `Some` (`shuyi-app`'s `run` and `Macroquad::start` do), and
+a share of it after each frame where it is long, as `shuyi-app` loads the
+sounds ([`audio`](#audiomut-self---mut-dyn-audio)). A backend that must wait
+through frames instead, on a device that clears the picture in each, shows
+the last one again with `app.present_again`, or the player sees black.
 
 A backend whose system says how long the last frame took, rather than
 what time it is, calls `App::frame_after(&mut platform, seconds)`
@@ -167,7 +168,7 @@ confirmed, and ignores `frame.rest`. A backend that never reports leaves every r
 
 `App` calls the platform in this order:
 
-1. `wall_time`, but in a frame that goes on with a load, then
+1. `wall_time`, but in a frame that goes on with a load, `time_slept`, then
    `system_events`: a `Suspend` calls `audio().suspend()`, and a
    `Resume` calls `audio().resume()` and restarts the clock before it is
    read (in a frame it measures, `App` first reads the time on `clock`'s
@@ -182,7 +183,7 @@ confirmed, and ignores `frame.rest`. A backend that never reports leaves every r
    while paused without focus (`App::is_paused`), `poll_input`
    (dropped), `audio().play` with nothing and every gain at 0
    (`Gains::muted`) if the game is muted too, and `present` of the last frame: no update, no steps;
-4. `changed_files`, with debug tools on or while `watches_files`: the
+4. `work_slice`, for the game's context, then `changed_files`, with debug tools on or while `watches_files`: the
    paths go to the game's modules before its update (in a build that
    ships, only for a folder the game named to be watched);
 5. `poll_input`;
@@ -581,7 +582,7 @@ failed to load, which then plays nothing. A backend writes its
   backend can't say, and each clock runs from the play, as on the
   headless `Speaker`. `shuyi-app` says it from the mixer's queue
   (`Remote::reached`);
-- **provided, for files that arrive while the game runs** (ticket 4174):
+- **provided, for files that load while the game runs** (tickets 4174 and 4634):
   `still_arriving(file, files)`, whether a sound file that can't be loaded now
   may be later. The player asks it of a file that failed to load: on `true` the
   file waits, with no warning. The backend then calls
@@ -590,8 +591,14 @@ failed to load, which then plays nothing. A backend writes its
   then gets its warning. While a file waits, a sound played once plays nothing,
   then or later, and one started with a handle starts when its file is ready,
   unless it was stopped. `false` by default: every file is there from the start.
-  `shuyi-app` says `true` on the web while the page streams the pack or the
-  browser reads the file, and loads two a frame;
+  A backend that wants no wait before the game's second frame makes its player
+  with `Player::unloaded`, whose every file waits, and readies them in
+  `load_ahead(wanted, files)`, which `load_waiting` calls first: a frame's share
+  of the work, on a thread or for a bounded time, with `still_arriving` `true`
+  for what isn't ready. `wanted` starts with what a screen asked for, then
+  `Player::load_first`'s cues. `shuyi-app` does so
+  ([ADR-0303](adr/0303-the-sound-bank-loads-while-the-game-runs.md)): one thread
+  decodes, or on the web about 4 ms of each frame;
 - **provided, with a default that works:** `load_sound_file`, for a device that
   loads a sound from its own path, `hold_output`, for a device whose whole output
   can stop while the system suspends the game, and `warn`, which says the player's
@@ -674,6 +681,17 @@ web), `shuyi-playdate` the SDK's `getSecondsSinceEpoch`. The default,
 `None`, is for a device with no time of day: a game there was away for 0
 seconds.
 
+### `time_slept(&mut self) -> Duration` (has a default)
+
+How long the device slept since the last call, if the clock `App::frame` is
+given stops meanwhile
+([ADR-0308](adr/0308-the-time-a-running-game-missed.md)). `App` tells the
+game that time as missed, beside what it measures itself: a suspend, a pause
+without focus and a late frame. The default, zero, is for a clock that goes
+on, or a backend that sends `Suspend` and `Resume` around a sleep: answering
+too would count the sleep twice. `shuyi-app` gives what the system's time
+gained on the frame clock, over 2 seconds, on a desktop.
+
 ### `load_slice(&self) -> Option<LoadSlice>` (has a default)
 
 How long one frame may run a game's load in steps for, and the clock that
@@ -690,6 +708,17 @@ and the record counts the frames the load waited in as one with the frame
 after, so it plays back where nothing waits. The
 default, `None`, runs all the steps in one frame: right where a long frame
 only shows the card longer (a PC, the web).
+
+### `work_slice(&self) -> Option<WorkSlice>` (has a default)
+
+How long one frame of the running game may spend on work the game cut in
+slices, such as the hours a player was away, and the clock that times it
+([ADR-0290](adr/0290-a-turn-games-time-and-the-work-time-of-a-frame.md)):
+`WorkSlice::new(length_us, PerfClock::Real(now_us))`. `App` asks in each
+frame that updates the game, in every build, and hands it to the game's
+context (`Ctx::work_time`); a run being recorded or hashed gets none, so it
+plays back the same. Give well under a frame: `shuyi-app` gives 8 ms. The
+default, `None`, does one slice a frame.
 
 ### `memory(&mut self) -> Option<MemoryReading>` (has a default)
 
@@ -940,7 +969,7 @@ carries the lines and takes the picture and the heap snapshot.
 `app.record()` before the first frame, then `app.take_session()` for the
 `shuyi_platform::session::SessionRecord`, whose `to_ron` is its text (a file
 named `*.session.ron`). A backend writes no capture code: `App` notes each value
-where it reads it (the frame's time, `wall_time`, `system_events`, `poll_input`, `text_input`,
+where it reads it (the frame's time, `wall_time`, `time_slept`, `system_events`, `poll_input`, `text_input`,
 `music_playing`, and `display`, `storage` and `facts` at the load).
 
 `shuyi-app` records with debug tools on, and never without

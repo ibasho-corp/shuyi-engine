@@ -104,12 +104,18 @@ impl TextBox {
 
     /// Turns to the next page, if there is one: returns whether it did.
     pub fn next_page(&mut self) -> bool {
-        if (self.page + 1) * self.per_page >= self.lines.len() {
+        if self.is_last_page() {
             return false;
         }
         self.page += 1;
         self.start_page();
         true
+    }
+
+    /// Whether the page on screen is the last: [`next_page`](Self::next_page)
+    /// has none to turn to.
+    pub fn is_last_page(&self) -> bool {
+        (self.page + 1) * self.per_page >= self.lines.len()
     }
 
     /// What the key that goes on does: reveals the page being typed

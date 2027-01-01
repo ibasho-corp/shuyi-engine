@@ -45,6 +45,8 @@ use crate::frame::hit::{Hit, WidgetKey};
 use crate::input::pointer::PointerInput;
 use crate::text::ToArg;
 
+use shuyi_assets::image::Picture;
+
 use shuyi_assets::keymap::{ActionSet, UiAction};
 
 use super::list::{ListCursor, Scroll};
@@ -61,6 +63,8 @@ pub struct MenuItem<T = ()> {
     /// Text shown: a text key the skin puts in the player's language, or
     /// text as it is.
     pub label: Label,
+    /// Shown left of the label by the glyph skin.
+    pub picture: Option<Picture>,
     /// Disabled items are drawn dim, skipped by the cursor and can't be chosen.
     pub enabled: bool,
     /// Text shown after the label (e.g. `(broken)`), and what it is.
@@ -93,6 +97,7 @@ impl MenuItem {
         Self {
             value: (),
             label,
+            picture: None,
             enabled: true,
             suffix: None,
             note: None,
@@ -107,6 +112,7 @@ impl<T> MenuItem<T> {
         MenuItem {
             value,
             label: self.label,
+            picture: self.picture,
             enabled: self.enabled,
             suffix: self.suffix,
             note: self.note,
@@ -118,6 +124,15 @@ impl<T> MenuItem<T> {
     #[must_use]
     pub fn with_arg(mut self, name: impl Into<String>, value: impl ToArg) -> Self {
         self.label = self.label.with_arg(name, value);
+        self
+    }
+
+    /// The same item with `picture` left of its label. The glyph skin
+    /// draws it at its own size and makes every row of the menu as tall as
+    /// its tallest picture, in whole cells; [`text`] draws no pictures.
+    #[must_use]
+    pub fn with_picture(mut self, picture: Picture) -> Self {
+        self.picture = Some(picture);
         self
     }
 
@@ -440,6 +455,7 @@ impl<T> Menu<T> {
         let focus = self.focus();
         let items = self.items.iter().enumerate().map(|(i, item)| MenuItemView {
             label: item.label.clone(),
+            picture: item.picture,
             suffix: item.suffix.clone(),
             note: item.note.clone(),
             enabled: item.enabled,

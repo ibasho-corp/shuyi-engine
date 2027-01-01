@@ -1,0 +1,24 @@
+---
+source: crates/ui/src/widgets/button/tests.rs
+expression: "states(&WidgetLook::GLYPH)"
+---
+ [ Buy ] 
+ ► Buy ◄ 
+ [ Buy ] 
+   Buy   
+ [ Buy ] 
+ [ Buy ] 
+--- colours ---
+abbbbbbba
+acbbbbbca
+addddddda
+aeeeeeeea
+afffffffa
+aeeeeeeea
+--- legend ---
+a = fg:text bg:background
+b = fg:text bg:panel
+c = fg:highlight bg:panel
+d = fg:panel bg:focus
+e = fg:panel bg:border
+f = fg:text_dim bg:panel

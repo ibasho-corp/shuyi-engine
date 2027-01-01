@@ -77,7 +77,7 @@
 //!     }
 //! }
 //!
-//! # const EN: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/en.ron");
+//! # const EN: &[u8] = include_bytes!("../../ui/src/basic/template_en.ron");
 //! # const ATLAS_PNG: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.png");
 //! # const ATLAS_RON: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.ron");
 //! # const KEYMAP: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/keymap.ron");
@@ -135,7 +135,7 @@
 //! #     }
 //! # }
 //! #
-//! # const EN: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/en.ron");
+//! # const EN: &[u8] = include_bytes!("../../ui/src/basic/template_en.ron");
 //! # const ATLAS_PNG: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.png");
 //! # const ATLAS_RON: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.ron");
 //! # const KEYMAP: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/keymap.ron");
@@ -281,6 +281,6 @@ mod tests {
     #[cfg(all(feature = "app", not(target_os = "wasi")))]
     fn the_prelude_names_the_short_path_and_run_game() {
         use crate::prelude::{BasicGame, UiAction, run_game};
-        let _: fn(BasicGame<UiAction>) = run_game::<UiAction, ()>;
+        let _: fn(BasicGame<UiAction>) = run_game::<UiAction, (), ()>;
     }
 }

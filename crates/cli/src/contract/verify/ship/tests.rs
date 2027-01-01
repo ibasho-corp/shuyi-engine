@@ -36,8 +36,10 @@ struct Shape {
     screens: &'static [&'static str],
     /// Its English, by key.
     english: &'static [(&'static str, &'static str)],
-    /// Its `audio.ron`, if it has one.
+    /// Its audio manifest, if it has one.
     audio: Option<&'static str>,
+    /// Where in its files the manifest is.
+    manifest: &'static str,
     /// The levels its scene counts.
     levels: u32,
     /// A table of its own the stage reads as it opens, dropping the error.
@@ -66,6 +68,7 @@ const SHIPPED: Shape = Shape {
     ),
     levels: 3,
     table: "{}",
+    manifest: "audio.ron",
 };
 
 /// A game shaped like `shuyi new`'s grid game: no pause, no settings, no
@@ -84,6 +87,7 @@ const NEW_GAME: Shape = Shape {
     ),
     levels: 1,
     table: "{}",
+    manifest: "audio.ron",
 };
 
 /// The fixture game: a title whose Confirm opens the stage; in the stage,
@@ -243,7 +247,7 @@ impl GameTools for Game {
 
     fn bake(&self, _: Option<&str>) -> Result<GameBake, String> {
         let files: BTreeMap<String, Vec<u8>> = (self.0.audio.iter())
-            .map(|text| ("audio.ron".to_owned(), text.as_bytes().to_vec()))
+            .map(|text| (self.0.manifest.to_owned(), text.as_bytes().to_vec()))
             .collect();
         let layer = Layer::owned("base".to_owned(), files).map_err(|e| format!("{e:?}"))?;
         Ok(GameBake {
@@ -289,7 +293,7 @@ fn complete(name: &str, shape: Shape, play: &str, web: &Result<(), String>) -> V
         complete: true,
         ..VerifyInput::default()
     };
-    let answer = verify_with(&Game(shape), &dir, &input, &|| web.clone());
+    let answer = verify_with(&Game(shape), &dir, &input, &|_| web.clone());
     let _ = fs::remove_dir_all(&dir);
     let ok = answer.ok;
     let output = answer.result.expect("verify ran");
@@ -428,7 +432,7 @@ fn each_failure_has_a_code_explain_describes_for_its_part() {
 fn a_play_ron_without_ship_still_verifies_and_complete_takes_the_defaults() {
     let old = "(about: \"A toy.\", scenarios: [(name: \"opens\", expect: [Is(\"/top_screen\", \"title\")])])";
     let dir = folder("old", old);
-    let plain = verify_with(&Game(SHIPPED), &dir, &VerifyInput::default(), &|| {
+    let plain = verify_with(&Game(SHIPPED), &dir, &VerifyInput::default(), &|_| {
         panic!("plain verify builds nothing")
     });
     let _ = fs::remove_dir_all(&dir);
@@ -620,11 +624,106 @@ fn complete_plays_every_scenario_and_no_guide() {
             guide,
             complete: true,
         };
-        let answer = verify_with(&Game(SHIPPED), &dir, &input, &|| Ok(()));
+        let answer = verify_with(&Game(SHIPPED), &dir, &input, &|_| Ok(()));
         assert!(!answer.ok);
         assert_eq!(answer.code.as_deref(), Some("SH0001"));
     }
     let _ = fs::remove_dir_all(&dir);
     let input = super::super::parse_args(&["--complete".to_owned()]).unwrap();
     assert!(input.complete);
+}
+
+/// [`PLAY`] with `facts` added to its `ship:`.
+fn play_with(facts: &str) -> String {
+    PLAY.replace("ship: (", &format!("ship: ({facts},"))
+}
+
+#[test]
+fn audio_is_read_from_the_manifest_ship_names() {
+    let shape = Shape {
+        manifest: "sound/list.ron",
+        ..SHIPPED
+    };
+    let named = play_with("audio_file: \"sound/list.ron\"");
+    assert_eq!(
+        failed(&complete("named", shape.clone(), &named, &Ok(()))),
+        []
+    );
+
+    let unnamed = complete("unnamed", shape.clone(), PLAY, &Ok(()));
+    assert_eq!(failed(&unnamed), [("audio", "SH2210")]);
+
+    let gone = play_with("audio_file: \"story/audio.ron\"");
+    let gone = complete("gone", shape, &gone, &Ok(()));
+    assert_eq!(failed(&gone), [("audio", "SH2210")]);
+    let why = gone.ship.iter().find(|v| v.item == "audio").unwrap();
+    let why = why.why.as_deref().unwrap();
+    assert!(why.contains("story/audio.ron"), "{why}");
+    assert!(why.contains("ship.audio_file"), "{why}");
+}
+
+/// The export `verify --complete` asks for with `play`.
+fn asked(name: &str, play: &str) -> crate::contract::export::ExportInput {
+    let dir = folder(name, play);
+    let input = VerifyInput {
+        complete: true,
+        ..VerifyInput::default()
+    };
+    let asked = std::cell::RefCell::new(None);
+    let answer = verify_with(&Game(SHIPPED), &dir, &input, &|web| {
+        *asked.borrow_mut() = Some(web.clone());
+        Ok(())
+    });
+    let _ = fs::remove_dir_all(&dir);
+    assert!(answer.ok);
+    asked.into_inner().expect("the bar builds the web export")
+}
+
+#[test]
+fn the_web_part_is_a_release_build_only_with_web_release() {
+    let debug = asked("web-debug", PLAY);
+    assert_eq!(debug.target, "web");
+    assert_eq!(debug.out.as_deref(), Some(WEB_OUT));
+    assert!(!debug.release);
+    let release = asked("web-release", &play_with("web_release: true"));
+    assert!(release.release);
+    assert_eq!(release.out, debug.out);
+}
+
+#[test]
+fn the_guide_prints_the_manifest_and_the_release_build_when_set() {
+    let guide_of = |name: &str, play: &str| {
+        let dir = folder(name, play);
+        let input = VerifyInput {
+            guide: true,
+            ..VerifyInput::default()
+        };
+        let answer = verify_with(&Game(SHIPPED), &dir, &input, &|_| Ok(()));
+        let _ = fs::remove_dir_all(&dir);
+        answer.result.unwrap().guide.unwrap()
+    };
+    let plain = guide_of("guide-plain", PLAY);
+    assert!(!plain.contains("ship."), "{plain}");
+    let set = play_with("audio_file: \"sound/list.ron\", web_release: true");
+    let set = guide_of("guide-set", &set);
+    assert!(
+        set.contains("\naudio manifest (ship.audio_file): sound/list.ron\n"),
+        "{set}"
+    );
+    assert!(set.contains("web export (ship.web_release)"), "{set}");
+}
+
+#[test]
+fn the_web_part_fails_where_the_game_cant_be_exported() {
+    let dir = folder("web-own", &play_with("web_release: true"));
+    let why = web(&Game(SHIPPED), &dir).unwrap_err();
+    assert_ne!(why, "");
+    let input = VerifyInput {
+        complete: true,
+        ..VerifyInput::default()
+    };
+    let answer = super::super::verify(&Game(SHIPPED), &dir, &input);
+    let _ = fs::remove_dir_all(&dir);
+    let output = answer.result.unwrap();
+    assert_eq!(failed(&output), [("web", "SH2213")]);
 }

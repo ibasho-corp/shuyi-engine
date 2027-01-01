@@ -21,6 +21,11 @@
 //! sounds stop, so a loop can't outlive it. A loop meant to outlive a
 //! screen is started by the screen below it, or is music.
 //!
+//! Three schedules keep sound going over time, so no screen tracks it by
+//! hand: [`SoundBed`], a loop under the music shared by every screen;
+//! [`Rotation`], a pool's tracks taking turns with a quiet between; and
+//! [`CueQueue`], cues due after a delay.
+//!
 //! Every sound, track and voice clip plays in a sound group ([`groups`]):
 //! the player sets a volume for each group, on the game's volume curve
 //! ([`loudness`]), and one over all of them; the platform gets one
@@ -55,19 +60,25 @@ use shuyi_core::Tween;
 use shuyi_core::ease::ONE;
 
 mod added;
+mod bed;
+mod cues;
 pub mod duck;
 pub mod groups;
 mod handles;
 pub mod loudness;
+mod rotation;
 mod samples;
 
 use added::Added;
 pub use added::{ADDED_BYTES_MAX, ADDED_SECONDS_MAX, AddSoundError};
+pub use bed::SoundBed;
+pub use cues::CueQueue;
 pub use duck::DuckState;
 pub use groups::{Gains, GroupGains, SoundGroups};
 use handles::Handle;
 pub(crate) use handles::OUTSIDE_THE_STACK;
 pub use loudness::Gain;
+pub use rotation::{Rotation, RotationAsk, RotationTimes};
 pub use samples::{Samples, SamplesError, SharedSamples};
 
 /// The sounds the engine's widgets and screens play: the same cue means
@@ -366,6 +377,9 @@ pub struct AudioQueue<V> {
     pauses: BTreeSet<usize>,
     /// The sounds added at run time, and what was refused.
     added: Added,
+    /// The frames [`advance`](Self::advance) has ended, so that a
+    /// [`SoundBed`] fades once in each.
+    frame: u64,
 }
 
 impl<V> Default for AudioQueue<V> {
@@ -385,6 +399,7 @@ impl<V> AudioQueue<V> {
             owner: 0,
             pauses: BTreeSet::new(),
             added: Added::default(),
+            frame: 0,
         }
     }
 
@@ -815,6 +830,12 @@ impl Track {
         });
         false
     }
+}
+
+/// `seconds` in whole milliseconds, for a fade; a time below 0, or one
+/// that isn't a number, is 0.
+fn whole_ms(seconds: f32) -> u32 {
+    u32::try_from(millis(seconds)).unwrap_or(u32::MAX)
 }
 
 /// `ms` in seconds.

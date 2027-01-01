@@ -201,7 +201,11 @@ fn more_fields(op: Op, session: bool) -> &'static [(&'static str, PathRole)] {
         // It writes inside the game's voice folder, a fixed path.
         (Op::Voice, _) => rows![[("only", NotAPath)]],
         (Op::Explain, _) => rows![[("code", NotAPath)]],
-        (Op::Docs, _) => rows![[("kinds[]", NotAPath), ("query", NotAPath)]],
+        (Op::Docs, _) => rows![[
+            ("kinds[]", NotAPath),
+            ("query", NotAPath),
+            ("read", NotAPath)
+        ]],
         (Op::Changes, _) => rows![[
             // A file or a URL, read.
             ("feed", Reads),

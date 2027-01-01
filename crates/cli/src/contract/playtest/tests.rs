@@ -340,9 +340,23 @@ fn the_report_is_the_same_on_any_number_of_threads() {
         let answer = playtest(&game, &input(25, |i| i.threads = Some(threads)));
         answer.result.unwrap().remove(0)
     };
+    // What is made of each entrant's tries, but for the time they took.
+    let tallies = |of: &PlaytestOutput| {
+        let timeless = |mut p: Played| {
+            p.seconds_per_try = 0.0;
+            format!("{p:?}")
+        };
+        of.entrants
+            .iter()
+            .cloned()
+            .map(timeless)
+            .collect::<Vec<_>>()
+    };
     let one = report(1);
     for threads in [2, 4, 7, 64] {
-        assert_eq!(report(threads).report, one.report, "{threads} threads");
+        let many = report(threads);
+        assert_eq!(many.report, one.report, "{threads} threads");
+        assert_eq!(tallies(&many), tallies(&one), "{threads} threads");
     }
     assert!(!one.report.blocked);
     assert!(matches!(

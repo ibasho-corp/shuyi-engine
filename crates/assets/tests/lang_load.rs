@@ -12,11 +12,13 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use shuyi_alloc_count::{global, tags};
+use shuyi_assets::bundle::{Bundle, Layer};
 use shuyi_assets::dialogue::{DialogueLimits, NoTokens};
 use shuyi_assets::font::CellWidths;
+use shuyi_assets::format::Formats;
 use shuyi_assets::lang::{
-    Lang, LangCode, LangFile, LangPack, PackRules, SourceLang, english_from_source, from_files_in,
-    pack_from_sources,
+    Lang, LangCode, LangFile, LangPack, LangPackRon, PackRules, SourceLang, english_from_source,
+    from_bundle, from_files_in, pack_from_sources,
 };
 use shuyi_assets::message::{Form, has_message_syntax, parse_count};
 
@@ -177,4 +179,36 @@ fn plain_texts_cost_nothing_to_learn_and_a_load_parses_each_text_at_most_twice()
         assert_eq!(kept, MESSAGES, "{tag}");
     }
     assert_eq!(parse_count::take(), 0);
+}
+
+/// A game's languages read from its bundle parse the source's text once,
+/// with two packs as with none: as many texts as [`load`] parses.
+#[test]
+fn a_games_bundle_has_its_source_parsed_once_however_many_packs() {
+    let mut files: BTreeMap<String, Vec<u8>> = files(0..KEYS)
+        .into_iter()
+        .map(|(path, text)| (format!("lang/{path}"), text.into_bytes()))
+        .collect();
+    let english = files.remove("lang/en/ui.ron").unwrap_or_default();
+    files.insert("en.ron".to_owned(), english);
+    let layer = Layer::owned("files".to_owned(), files).unwrap_or_else(|e| panic!("{e:?}"));
+    let packs = LangPackRon::unlimited().source_file("en.ron");
+    parse_count::take();
+    let lang = from_bundle(
+        &Formats::new(),
+        &Bundle::new(vec![layer]),
+        "lang",
+        packs,
+        |_| Ok(()),
+    )
+    .unwrap_or_else(|e| panic!("{e:?}"));
+    let parses = parse_count::take();
+    assert_eq!(lang.codes().count(), 2);
+    let syntax = (0..KEYS)
+        .map(text)
+        .filter(|(source, _)| has_message_syntax(source))
+        .count();
+    // The source's texts, each pack's two an entry, and each language's
+    // messages once more for their form.
+    assert_eq!(parses, KEYS + 2 * 2 * KEYS + 3 * syntax);
 }

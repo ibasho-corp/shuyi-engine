@@ -82,7 +82,7 @@ None.
   field: a `Behaviour:` line says so.
 
 **Out (do not do):**
-- Yes/no answers to click (4134 does it).
+- Yes/no answers to click (4134, done).
 - The letter grid on a 15-row console, whose last row lies under the help
   line (4646 does it).
 - Moving the choices box onto the `Menu` widget: its place under the slot

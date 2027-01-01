@@ -10,6 +10,7 @@ use proptest::prelude::*;
 use super::*;
 use crate::grid::{Dir, Dir8};
 
+mod by;
 mod eight;
 mod find;
 mod stops;
