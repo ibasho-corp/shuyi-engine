@@ -83,6 +83,8 @@ fn a_styles_with_methods_build_what_a_literal_did() {
         cursor: CursorLook::Flat,
         threat: ThreatLook::Plain { edge: "text" },
         side_cells: 1,
+        edges: None,
+        outline: None,
     };
     assert_eq!(ONE, literal);
     let built = GlyphStyle::PLAIN

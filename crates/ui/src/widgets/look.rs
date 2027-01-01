@@ -63,6 +63,10 @@ pub struct WidgetLook {
     pub rule: EngineColor,
     /// How a list longer than its box follows the focus.
     pub scroll: Scroll,
+    /// Whether a panel of the game's own shows the colors of its palette
+    /// ([`PenRole::Game`](crate::widgets::PenRole::Game)); if not, what they
+    /// color is in the text's.
+    pub game_colors: bool,
 }
 
 impl WidgetLook {
@@ -83,6 +87,7 @@ impl WidgetLook {
         bar_off: EngineColor::Border,
         rule: EngineColor::Border,
         scroll: Scroll::KeepInView,
+        game_colors: true,
     };
 
     /// The look on a black and white screen: every box in double lines and
@@ -101,6 +106,7 @@ impl WidgetLook {
         off_mark: Some('×'),
         bar_off: EngineColor::Focus,
         scroll: Scroll::Centered,
+        game_colors: false,
         ..Self::GLYPH
     };
 

@@ -4,6 +4,7 @@
 //! marks show on those tiles.
 
 pub mod cursor;
+mod marks;
 pub mod style;
 
 use shuyi_core::{Pos, TerrainId};
@@ -17,6 +18,8 @@ use super::threat;
 use crate::frame::color::{EngineColor, Rgb};
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
 
+pub(crate) use marks::draw_edges;
+pub use marks::{EdgeArrows, EdgeShow, RangeOutline};
 pub use style::{CursorLook, FlashLook, GlyphStyle, RangeLook, ThreatLook};
 
 /// Cells per map tile, across (a tile is two glyphs wide).
@@ -103,6 +106,9 @@ impl<U> GridSkin<U> for GlyphSkin {
             buf.add_overlay(overlay);
         }
         units.paint_over(scene, &grid, buf);
+        if let Some(arrows) = &style.edges {
+            draw_edges(arrows, looks, buf, scene, &layout);
+        }
         style.draw_cursor(self.cursor_ink(looks), buf, scene, &layout, area);
         // From the edge of each enemy's tile: never over its letters.
         let colors = style.threat_colors(looks, &self.colors);
