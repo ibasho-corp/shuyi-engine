@@ -13,7 +13,7 @@ use alloc::borrow::Cow;
 use core::any::Any;
 use core::fmt;
 
-use shuyi_core::StateHash;
+use shuyi_core::{Away, StateHash};
 
 use shuyi_assets::audio::AudioManifest;
 use shuyi_assets::dialogue::LineId;
@@ -321,6 +321,9 @@ pub struct Game<G: GameData> {
     /// Whether the game came back from a suspend before the next frame
     /// ([`set_resumed`](Self::set_resumed)).
     resumed: bool,
+    /// The time missed that no screen has been told
+    /// ([`set_away`](Self::set_away)).
+    away: Option<Away>,
     /// The installed modules, and what each declared, in install order.
     modules: Vec<Box<dyn Module<G>>>,
     installed: Vec<InstalledModule>,
@@ -424,6 +427,7 @@ impl<G: GameData> Game<G> {
             gains,
             ticks: 0,
             resumed: false,
+            away: None,
             modules: Vec::new(),
             installed: Vec::new(),
             slow_events: Vec::new(),
@@ -566,6 +570,15 @@ impl<G: GameData> Game<G> {
         if !self.quit {
             self.stack.stopping(&mut self.ctx);
         }
+    }
+
+    /// Says the game missed `away` before the next [`frame`](Self::frame):
+    /// real time no fixed step ran for. The next screen updated reads it as
+    /// [`FrameInput::away`], and each screen covered then, in its first
+    /// update on top again. The debug pause and slow motion only put it
+    /// off, and one said meanwhile adds to it. The platform's `App` calls it.
+    pub fn set_away(&mut self, away: Away) {
+        self.away = Some(self.away.map_or(away, |before| before.and(away)));
     }
 
     /// Lets go of every key and button held now ([`InputState::release_all`]):
@@ -913,6 +926,7 @@ impl<G: GameData> Game<G> {
                     .with_resumed(resumed)
                     .with_pointer(pointer)
             };
+            let input = input.with_away(self.away.take());
             self.quit = self.stack.update(&mut self.ctx, &input);
             self.sync_keymap();
         }

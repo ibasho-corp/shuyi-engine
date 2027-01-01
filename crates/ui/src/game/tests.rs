@@ -333,6 +333,26 @@ fn forget_held_input_lets_go_of_what_is_held() {
 }
 
 #[test]
+fn the_time_missed_waits_out_the_debug_pause_and_is_told_once() {
+    use shuyi_core::AwayCause::{LateFrame, Suspended};
+    let (mut game, seen) = spied();
+    game.ctx_mut().debug_tools = true;
+    game.set_away(Away::new(5, LateFrame));
+    game.frame(&[], 0.1);
+    game.ctx_mut().debug_view.set_paused(true);
+    game.set_away(Away::new(70, LateFrame));
+    game.frame(&[], 0.1);
+    game.set_away(Away::new(600, Suspended));
+    game.frame(&[], 0.1);
+    game.ctx_mut().debug_view.set_paused(false);
+    game.frame(&[], 0.1);
+    game.frame(&[], 0.1);
+    let told: Vec<_> = seen.borrow().iter().map(FrameInput::away).collect();
+    let both = Away::new(670, Suspended);
+    assert_eq!(told, [Some(Away::new(5, LateFrame)), Some(both), None]);
+}
+
+#[test]
 fn the_steps_due_reach_the_next_frame_only() {
     let (mut game, seen) = spied();
     game.frame(&[], 0.1);

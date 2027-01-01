@@ -41,6 +41,16 @@ look can change, or be another device's, without touching the logic.
 3. **Give it its text** in `files/en.ron`, by key. Never write player
    text in the code: `cargo shuyi check-text` and `lint` (`SH2102`) find
    it there, once `shuyi.ron` has a `check_text` part.
+
+   **Another language** is a folder in `files/lang/` named by its tag,
+   with no code: `lang/ja/lang.ron` (`(name: "日本語", made_by: Machine)`)
+   and `lang/ja/ui.ron`, a list of `(key: "title.name", source: "Moon",
+   text: "月")`, `source` the English it was made from. `cargo shuyi
+   lang-status ja` lists what is missing or stale, which shows in
+   English, and `check` fails on a broken file.
+   `OptionRow::language()` lets the player pick. The font's characters
+   and a language's own picture: `shuyi-import-art`, its table's *a font
+   atlas* and *a language's own picture* rows.
 4. **Open it** from another screen: `Transition::Push(Box::new(MyScreen))`.
 5. **Run it and look at it:**
 
@@ -373,7 +383,8 @@ Before writing one, look for it in the engine:
   with a clone for all of them. Text keys: `log.title`, `log.help`,
   `log.empty`, `log.repeat` (`×{n}`).
 - **Widgets** (`shuyi::ui::widgets`): `Menu` and its `MenuItem`s,
-  `ListCursor` (a list's focus) and `GridCursor` (a grid's: rows of
+  `Button` and `Card`
+  (pressable: don't hit-test by hand), `ListCursor` (a list's focus) and `GridCursor` (a grid's: rows of
   different lengths, `UiAction::dir` gives its direction; don't write
   the wrap and clamp by hand), `Ask` (a question over the screen),
   `Count` ("Sell how many turnips?": a number from 1 to a most, by keys

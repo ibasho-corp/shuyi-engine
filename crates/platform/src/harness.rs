@@ -142,7 +142,7 @@ impl FrameClock {
 ///     }
 /// }
 ///
-/// # const EN: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/en.ron");
+/// # const EN: &[u8] = include_bytes!("../../ui/src/basic/template_en.ron");
 /// # const ATLAS_PNG: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.png");
 /// # const ATLAS_RON: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.ron");
 /// # const KEYMAP: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/keymap.ron");
@@ -653,6 +653,16 @@ impl<G: GameData> Harness<G> {
             self.pointer = None;
         }
         self.platform.push_system(event);
+        self.frame(&[], FRAME_DT)
+    }
+
+    /// The computer sleeps for `time`, then a frame of [`FRAME_DT`] with no
+    /// input comes: its screen is told the time once
+    /// ([`FrameInput::away`](shuyi_ui::FrameInput::away)), and no step runs
+    /// for it. A game suspended or paused without focus is told it in the
+    /// frame it goes on.
+    pub fn away(&mut self, time: Duration) -> &mut Self {
+        self.platform.sleep(time);
         self.frame(&[], FRAME_DT)
     }
 

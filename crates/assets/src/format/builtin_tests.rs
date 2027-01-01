@@ -1360,7 +1360,7 @@ fn a_language_packs_errors_name_its_files() {
     );
     assert_eq!(
         shown(read),
-        ["base/lang/xx/ui.ron: \"a.zero\": no such key in the source language (en)"]
+        ["base/lang/xx/ui.ron:1: \"a.zero\": no such key in the source language (en)"]
     );
 }
 
@@ -1455,7 +1455,7 @@ fn a_language_packs_data_and_dialogue_are_read_against_the_games_data_text() {
         .with_data(source.clone());
     assert_eq!(
         shown(bundled(&strict, files, info_path)),
-        ["base/lang/xx/data.ron: \"items.rope.name\": long"]
+        ["base/lang/xx/data.ron:1: \"items.rope.name\": long"]
     );
     // A data file that isn't text.
     let mut broken: Vec<_> = pack_files().into();
@@ -1599,7 +1599,7 @@ fn the_formats_of_a_games_types_show_what_they_are() {
     assert_eq!(
         format!("{:?}", lang_pack().variants(&["a"])),
         format!(
-            "LangPackRon {{ limits: {LIMITS:?}, wide: {{}}, sets: None, variants: [\"a\"], data: false, source: \"en\", .. }}"
+            "LangPackRon {{ limits: {LIMITS:?}, wide: {{}}, sets: None, variants: [\"a\"], data: false, source: \"en\", source_file: None, .. }}"
         )
     );
     let with_data = lang_pack().with_data(SourceText::default());

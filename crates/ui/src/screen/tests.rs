@@ -9,6 +9,7 @@ use crate::frame::glyph_buffer::Cell;
 use crate::frame::hit::WidgetKey;
 use crate::toy::{Action, Home, Toy, ToyCtx, ctx};
 
+mod away;
 mod sounds;
 
 type Log = Rc<RefCell<Vec<String>>>;

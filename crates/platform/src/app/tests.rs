@@ -395,7 +395,7 @@ fn the_card_shows_first_then_the_load_runs_behind_it_then_the_game() {
 }
 
 /// The toy's look, for a test start.
-trait LookOfToy {
+pub(super) trait LookOfToy {
     fn look(&self) -> Look<'_>;
 }
 

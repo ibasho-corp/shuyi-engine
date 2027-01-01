@@ -14,6 +14,10 @@
 //! install script's one-liner on the engine's site, and `try_it` dropped.
 //! [`learn_page`] is that text.
 
+mod read;
+
+pub use read::read;
+
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
@@ -33,8 +37,8 @@ static GUIDES: &[(&str, &[u8])] = shuyi_embed::files!("guides");
 static SNIPPETS: &[(&str, &[u8])] = shuyi_embed::files!("snippets");
 /// The tutorial's steps' files a snippet shows, from `site/tutorial`.
 static TUTORIAL: &[(&str, &[u8])] = shuyi_embed::files!("tutorial");
-/// The examples' `.md` files and the [`example_text`] of their `.rs`
-/// files, from `examples` through `build.rs`.
+/// The examples' `.md` and `.rs` files as they are, from `examples`
+/// through `build.rs`.
 static EXAMPLES: &[(&str, &[u8])] = shuyi_embed::files!("examples");
 
 /// Where the Learn pages are in the engine's repository.
@@ -534,18 +538,23 @@ pub fn headings(text: &str) -> Vec<&str> {
     out
 }
 
-/// `text` cut at its `##` and `###` headings outside fenced code: the
-/// text before the first, then each heading's. An anchor met twice gets
-/// `-1`, `-2` … as Zola gives it.
-pub fn sections(text: &str) -> Vec<Section> {
-    let mut out = vec![Section {
-        heading: None,
-        anchor: None,
-        text: String::new(),
-    }];
+/// A `##` or `###` heading outside fenced code.
+struct Heading<'a> {
+    /// Its line, from 0.
+    line: usize,
+    /// 2 or 3.
+    level: usize,
+    text: &'a str,
+    /// Zola's: an anchor met twice gets `-1`, `-2` …
+    anchor: String,
+}
+
+/// The headings of `text`, in order.
+fn anchored_headings(text: &str) -> Vec<Heading<'_>> {
+    let mut out = Vec::new();
     let mut seen: BTreeMap<String, u32> = BTreeMap::new();
     let mut fenced = false;
-    for line in text.lines() {
+    for (at, line) in text.lines().enumerate() {
         if is_fence(line) {
             fenced = !fenced;
         } else if !fenced && let Some(heading) = heading_of(line) {
@@ -557,14 +566,34 @@ pub fn sections(text: &str) -> Vec<Section> {
                 format!("{base}-{count}")
             };
             *count += 1;
+            out.push(Heading {
+                line: at,
+                level: line.len() - line.trim_start_matches('#').len(),
+                text: heading,
+                anchor,
+            });
+        }
+    }
+    out
+}
+
+/// `text` cut at its `##` and `###` headings outside fenced code: the
+/// text before the first, then each heading's.
+pub fn sections(text: &str) -> Vec<Section> {
+    let mut out = vec![Section {
+        heading: None,
+        anchor: None,
+        text: String::new(),
+    }];
+    let mut headings = anchored_headings(text).into_iter().peekable();
+    for (at, line) in text.lines().enumerate() {
+        if let Some(heading) = headings.next_if(|h| h.line == at) {
             out.push(Section {
-                heading: Some(heading.to_owned()),
-                anchor: Some(anchor),
+                heading: Some(heading.text.to_owned()),
+                anchor: Some(heading.anchor),
                 text: String::new(),
             });
-            continue;
-        }
-        if let Some(last) = out.last_mut() {
+        } else if let Some(last) = out.last_mut() {
             last.text.push_str(line);
             last.text.push('\n');
         }
@@ -801,9 +830,7 @@ fn skill_chunks(pack: &Pack) -> Vec<Chunk> {
 }
 
 /// The chunks of the examples: each `.rs` file's [`example_text`], each
-/// `.md` file whole. The table holds them so already: `build.rs` embeds a
-/// Rust file's `example_text`, not the file, so this only
-/// trims them.
+/// `.md` file whole.
 fn example_chunks() -> Vec<Chunk> {
     let mut out = Vec::new();
     for (path, bytes) in EXAMPLES {
@@ -817,10 +844,14 @@ fn example_chunks() -> Vec<Chunk> {
             anchor: None,
             url: None,
             position: 0,
-            text: String::from_utf8_lossy(bytes)
-                .replace("\r\n", "\n")
-                .trim()
-                .to_owned(),
+            text: {
+                let source = String::from_utf8_lossy(bytes).replace("\r\n", "\n");
+                if has_extension(path, "rs") {
+                    example_text(&source)
+                } else {
+                    source.trim().to_owned()
+                }
+            },
         });
     }
     out

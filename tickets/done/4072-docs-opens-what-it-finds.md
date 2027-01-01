@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 touches: ["crates/cli/src/contract/docs", "crates/cli/build.rs", "docs/contract.md"]
 ---
 
@@ -95,20 +95,20 @@ None.
 
 ## Acceptance criteria
 
-- [ ] For every chunk of the corpus, `--read` with the path a hit prints
+- [x] For every chunk of the corpus, `--read` with the path a hit prints
   answers text that holds the chunk's own (a test over all of them).
-- [ ] `docs --read examples/snake/src/rules.rs` prints the file as it is
+- [x] `docs --read examples/snake/src/rules.rs` prints the file as it is
   in the repository.
-- [ ] A misspelt path is `SH0001` and names the right one.
-- [ ] The MCP `docs` tool with the same field gives the same text.
-- [ ] Every Learn chunk's `shuyi://learn/<path>#<anchor>` reads through
+- [x] A misspelt path is `SH0001` and names the right one.
+- [x] The MCP `docs` tool with the same field gives the same text.
+- [x] Every Learn chunk's `shuyi://learn/<path>#<anchor>` reads through
   `resources/read`, and an unknown anchor is an error with the URI in
   `data`.
-- [ ] `TOOLS_LIST_BUDGET` isn't raised.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] `TOOLS_LIST_BUDGET` isn't raised.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -118,4 +118,33 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+**What was done.** `shuyi docs --read <path>[#anchor]` (the MCP tool's
+`read`) opens what a hit names: a Learn page, a guide, a skill's file, an
+example's file as it is in the repository, a problem code's page, or
+`docs/modules.ron` and a module's chunk. A heading's section runs to the
+next heading of its level or higher. An unknown path or anchor is
+`SH0001` with the nearest three. Each hit's text ends with the command.
+`resources/read` takes `#<anchor>` on a Learn page and a guide, on the
+same reader.
+
+**Size.** `shuyi` embeds 554 KB more (63,569 bytes of the examples' text
+before, 617,326 now), 250 KB of it the examples' tests. The tests are
+kept: they show how a game is tested, and the binary (149 MB in a debug
+build) grows by under 1%.
+
+**Deviations:**
+
+- `build.rs` now embeds the examples' files whole, and the search makes
+  `example_text` when it reads the corpus, so what is searched is the same.
+- The corpus's size test counted the examples' table in its 1 MB. That cap
+  now counts what is searched of them, as it did, and their files have
+  their own cap of 800 KB.
+- The `docs` tool's description was cut to keep the tool list in its
+  budget, which isn't raised.
+- `--api` isn't here: 3439 isn't done, and adds it on this reader.
+
+Coordinated: none sent, the conductor said to send no messages
+Guard: `every_chunk_opens_by_the_path_its_hit_prints` and `every_learn_chunk_reads_at_its_anchor` fail for a hit that can't be opened
+Behaviour: shuyi-cli: `docs`'s text ends each hit with the command that opens it; `query` is optional in its input, and its answer has `text`
+Game: nothing to adopt, the game only tells its agents to call `cargo shuyi docs`
+Follow-ups: none
