@@ -197,7 +197,7 @@ fn templated<T: DeserializeOwned>(
             }
         },
         Err(e) => {
-            let found = error(file, &e);
+            let found = error(file, expanded.text(), &e);
             // A field left out is found where its row ends, which says
             // nothing of it.
             if matches!(e.code, ::ron::Error::MissingStructField { .. }) {

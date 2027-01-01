@@ -10,7 +10,8 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use shuyi_assets::csv::Csv;
 use shuyi_assets::format::Formats;
 use shuyi_assets::pack::{Bake, Pack};
-use shuyi_assets::ron::Ron;
+use shuyi_assets::ron::{Ron, parse_ron_templated};
+use shuyi_assets::ron_template::Lists;
 use shuyi_assets::table::{Row, Table, TableSet};
 use shuyi_assets::{Bundle, ContentError, Layer};
 use shuyi_core::{Dec, DecError, Fx, Scaled, dec, state_hash};
@@ -210,6 +211,19 @@ fn a_refused_number_is_told_at_its_line_past_comments_after_it() {
     let told = shown(load::<Offer>(Ron::<Table<Offer>>::new(), "p.ron", text));
     assert_eq!(told.len(), 1, "{told:?}");
     assert!(told[0].starts_with("base/p.ron:3:19:"), "{told:?}");
+}
+
+#[test]
+fn a_refused_number_in_a_row_written_over_a_list_is_told_at_the_rows_line() {
+    // In a copy, and in a row after the copies: both where the author wrote.
+    for (text, line) in [
+        ("[\n    Over([1, 2], 1.234),\n    // why\n]", 2),
+        ("[\n    Over([1, 2], 1.23),\n    1.234,\n\n    // why\n]", 3),
+    ] {
+        let told = parse_ron_templated::<Vec<Dec<2>>>("p.ron", text, &Lists::new())
+            .expect_err("a third decimal place");
+        assert_eq!(told[0].line, Some(line), "{told:?}");
+    }
 }
 
 #[test]
