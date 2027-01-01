@@ -212,6 +212,10 @@ What it shows is plain data, and a skin paints it:
 - `GlyphSkin` paints a scene, two glyph cells a tile, through `Looks`
   (the palette, the game's `Terrains`, the map's lights). The game's
   `UnitPainter` paints its units between the skin's layers.
+- With `scene.more` set (`MapEdges::of_view`), `GlyphStyle::with_edges`
+  marks each side the map goes on past with an arrow (`SpriteSkin`'s
+  pictures: `with_edge_marks`). `with_outline` draws a line round the
+  named ranges, in the glyph skin.
 - `TerrainLooks` is the game's `Terrains`, a `const` of two tables:
   the rules' `TERRAIN_NAMES` and, by `TerrainId`, each terrain's
   `TerrainGlyphs::new(glyphs, fg, bg)`, one for each name. The template's
