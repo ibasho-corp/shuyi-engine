@@ -379,17 +379,15 @@ Before writing one, look for it here:
   the wrap and clamp by hand), `Ask` (a question over the screen),
   `Count` ("Sell how many turnips?": a number from 1 to a most, by keys
   or pointer; hand it each action and `point` the pointer, and add its
-  text keys `count.done` and `count.cancel` to `files/en.ron`; don't
-  step a count by hand),
+  text keys `count.done` and `count.cancel` to `files/en.ron`),
   `NameEntry` (a name typed or spelled on a letter grid: any letter the
   font draws, the grid's pages from the language's `lang.ron`,
   `name_grid`) and
   `word_wrap` (in cells, with `ctx.widths()`: Japanese breaks between
   characters, never before `。` or after `「`; Chinese never splits `……`),
   `wrap_hanging` (a marker such as `"- "` on the first line, later lines
-  hung under its text; a painter of more than one line puts line `n` on
-  row `ctx.line_spacing().row_of(n)`, and `GameData::wide_font` picks
-  the wide set from the player's settings), and for columns in cells, where a Chinese
+  hung under its text; line `n` goes on row
+  `ctx.line_spacing().row_of(n)`), and for columns in cells, where a Chinese
   character is two: `column_width` (the widest), `pad_cells` and
   `pad_cells_left` (left- or right-aligned; never `format!("{name:<w$}")`,
   which counts characters) and `clip_cells` (the start that fits, no
