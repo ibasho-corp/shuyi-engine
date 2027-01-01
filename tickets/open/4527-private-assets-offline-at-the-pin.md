@@ -61,9 +61,12 @@ files it never held are downloaded when they are first checked out. That is
 `--library` the first time, a folder newly added to `folders`, and a pin
 whose commit is here but whose files aren't.
 
-**Either order with 3445:** if 3445 is done, compare `HEAD` with the
-effective pin it resolves, and fetch only when a commit that pin needs
-isn't in the store; if not, compare with the one pin `read_pin` reads.
+**From 3445 (done):** with `private_assets.pin_dir`, `fetch` builds with
+the effective pin (`private_assets/pins.rs`, `resolve`). It needs the base's
+commit and each pin file's in the store: fetch only when one isn't.
+`resolve` leaves a checkout already at that pin as it is, and asks the
+network only for a commit it lacks. `pin` and `--add` share `ready_to_pin`,
+where `uncredited` is called.
 
 **Out (do not do):**
 - One download shared by a game's worktrees (4581 does it).

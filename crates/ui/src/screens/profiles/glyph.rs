@@ -8,21 +8,23 @@
 //!
 //! It records the pointer's hit areas: each row (the panel's inner width)
 //! as its place in [`ProfilesView::rows`], under the default widget key;
-//! the menu of what can be done as its box ([`Hit::AREA`]), then each
-//! item's row as the item's index, under the menu's key
-//! ([`MenuView::widget`](crate::widgets::MenuView::widget)); the name
-//! grid and the questions under their own keys, as their painters record
-//! them. A game's own painter records the same.
+//! the menu of what can be done as the whole frame ([`Hit::OUTSIDE`]), its
+//! box ([`Hit::AREA`]), then each item's row as the item's index, under the
+//! menu's key ([`MenuView::widget`](crate::widgets::MenuView::widget));
+//! a name box as the whole frame and its box under [`NAME_WIDGET`]; the
+//! name grid and the questions under their own keys, as their painters
+//! record them; the Back mark on the blank row under the title
+//! ([`paint_back_mark`]). A game's own painter records the same.
 
-use super::RowKind;
 use super::view::{ActionsView, PlaceView, ProfilesView, RowView};
+use super::{NAME_WIDGET, RowKind};
 use crate::ctx::{Ctx, GameData};
 use crate::frame::color::{EngineColor, Rgb};
 use crate::frame::draw::{FocusRow, PanelKind, PanelLook};
 use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
 use crate::frame::hit::{Hit, WidgetKey};
 use crate::prelude::*;
-use crate::screens::{print_centered, print_centered_styled};
+use crate::screens::{paint_back_mark, print_centered, print_centered_styled};
 use crate::widgets::ask;
 use crate::widgets::name_entry::glyph::{
     TYPING_HEIGHT, grid_height, paint_grid_in, paint_typing_in,
@@ -118,6 +120,18 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &ProfilesView, buf: &mut GlyphBuff
         y += 1;
     }
 
+    if let Some(back) = &view.back {
+        let on = (PanelKind::Profiles, bg);
+        paint_back_mark(
+            ctx,
+            back,
+            buf,
+            (panel.x + 1, panel.y + 1),
+            on,
+            &ctx.widget_look(),
+        );
+    }
+
     if let Some(place) = &view.place {
         // Two rows over the help line, under any box that is open.
         let width = usize::from(buf.width()).saturating_sub(PLACE_SIDES);
@@ -135,10 +149,12 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &ProfilesView, buf: &mut GlyphBuff
     }
     if let Some(grid) = &view.grid {
         let rect = middle(buf, NAME_BOX_W, grid_height(grid));
+        hit_box(buf, rect, NAME_WIDGET);
         paint_grid_in(ctx, buf, rect, grid);
     }
     if let Some(typing) = &view.typing {
         let rect = middle(buf, NAME_BOX_W, TYPING_HEIGHT);
+        hit_box(buf, rect, NAME_WIDGET);
         paint_typing_in(ctx, buf, rect, typing);
     }
     if let Some(question) = &view.leaving {
@@ -150,6 +166,13 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &ProfilesView, buf: &mut GlyphBuff
     let bottom = i32::from(buf.height()) - 1;
     let colors = ctx.palette.text_colors_on(dim, black);
     print_centered_styled(buf, bottom, &view.help, colors);
+}
+
+/// Records an open box at `rect` under `widget`, over all under it: the
+/// whole frame, then the box.
+fn hit_box(buf: &mut GlyphBuffer, rect: Rect, widget: WidgetKey) {
+    buf.hit(buf.pixel_bounds(), widget, Hit::OUTSIDE);
+    buf.hit_cells(rect, widget, Hit::AREA);
 }
 
 /// Paints `row` on console row `y` of the panel at column `x`: the focused
@@ -202,7 +225,7 @@ fn paint_actions<G: GameData>(ctx: &Ctx<G>, buf: &mut GlyphBuffer, actions: &Act
     // What the box shows prints on the background the game gave it.
     let bg = look.bg;
     let widget = actions.menu.widget;
-    buf.hit_cells(rect, widget, Hit::AREA);
+    hit_box(buf, rect, widget);
     for (i, ((item, label), y)) in (0..).zip(items.iter().zip(&labels).zip(rect.y + 2..)) {
         buf.hit_cells(Rect::new(rect.x + 1, y, rect.w - 2, 1), widget, i);
         if item.focused {
@@ -253,6 +276,7 @@ mod tests {
 
     fn view(rows: Vec<RowView>) -> ProfilesView {
         ProfilesView {
+            back: None,
             title: "Profile".to_owned(),
             rows,
             current_mark: "in use".to_owned(),

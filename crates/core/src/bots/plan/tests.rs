@@ -357,6 +357,23 @@ fn a_determinize_that_changes_the_commands_panics() {
 }
 
 #[test]
+fn a_release_build_checks_the_first_decision_alone() {
+    let mut bot = TurnPlan::new(Unordered, won_or_lost::<Nim>, settings(1, 1, 1, 1, 0), 0);
+    assert_eq!(bot.checking.every, cfg!(debug_assertions));
+    bot.checking.every = false;
+    bot.choose(&Nim::new(5));
+    assert_eq!(bot.choose(&Nim::lying(2, Lie::Pile)), 1);
+}
+
+#[test]
+#[should_panic(expected = "determinize changed the commands at the root")]
+fn a_release_builds_first_decision_checks_the_commands() {
+    let mut bot = TurnPlan::new(Unordered, won_or_lost::<Nim>, settings(1, 1, 1, 1, 0), 0);
+    bot.checking.every = false;
+    bot.choose(&Nim::lying(2, Lie::Pile));
+}
+
+#[test]
 #[should_panic(expected = "the copy from determinize refused candidate 0")]
 fn a_candidate_the_root_copy_refuses_panics() {
     let mut bot = TurnPlan::new(Unordered, won_or_lost::<Nim>, settings(1, 3, 2, 1, 0), 0);

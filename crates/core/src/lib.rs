@@ -1,7 +1,8 @@
 //! Shuyi Engine's core: the seeded RNG ([`rng`]), timers in steps or turns
 //! ([`timer`]), ease curves and tweens drawn from the time alone, in
 //! integers ([`ease`]: [`Ease`], [`Tween`], [`Lerp`]), fixed-point numbers,
-//! vectors and rectangles ([`fx`]) and angles in 256 steps a turn
+//! vectors and rectangles ([`fx`]), decimals read with no float ([`dec`]: [`Dec`], [`Scaled`]),
+//! angles in 256 steps a turn
 //! ([`angle`]), the simulation traits (turns, [`turn`]: [`TurnRules`], and fixed
 //! steps in time, [`tick`]: [`TickSim`], its input, its records and their
 //! [`replay`](tick::replay)), a toy one for the engine's tests (`toy`, with
@@ -91,6 +92,7 @@ pub mod away;
 #[cfg(feature = "bots")]
 pub mod bots;
 pub mod character;
+pub mod dec;
 pub mod ease;
 pub mod fx;
 pub mod grid;
@@ -116,15 +118,16 @@ pub mod turn;
 
 pub use angle::Angle;
 pub use arena::{Arena, Id};
-pub use away::{AwayFor, WallTime};
+pub use away::{Away, AwayCause, AwayFor, WallTime};
 #[cfg(feature = "bots")]
 pub use bots::{
     BalanceSettings, Balanced, Bot, Determinize, Evaluate, Horizon, Knob, Order, Persona,
     PlanSearch, PlanSettings, PlayError, Playout, RandomBot, Ranked, Report, Rollout,
     RolloutSearch, RolloutSettings, Sides, Stop, TurnPlan, UnknownFeature, Unordered, Weighted,
-    Weights, autobalance, autobalance_by, play, play_observed, ranked_order,
+    Weights, autobalance, autobalance_beating, autobalance_by, play, play_observed, ranked_order,
 };
 pub use character::CharacterId;
+pub use dec::{Dec, DecError, Scaled};
 pub use ease::{Ease, Easing, Family, Lerp, Tween};
 pub use fx::{Fixed, Fx, FxRect, FxVec2};
 pub use grid::{Dir, Dir8, Grid, GridSizeError, Pos, TerrainId, TerrainNames, TileSet};
@@ -133,8 +136,9 @@ pub use history::{BoundedHistory, History, NoSuchPoint, Replayed};
 pub use made::{ContentHash, Made};
 pub use path::{
     Corners, Diagonals, PathOptions, Reach, StepError, StepErrorKind, TilePath, Topology,
-    find_path, flow_field, flow_field_on, reachable, reachable_on, reachable_with_stops,
-    reachable_with_stops_on, walk_cost, walk_cost_on,
+    find_path, find_path_by, flow_field, flow_field_by, flow_field_on, reachable, reachable_by,
+    reachable_on, reachable_with_stops, reachable_with_stops_by, reachable_with_stops_on,
+    walk_cost, walk_cost_by, walk_cost_on,
 };
 pub use quest::QuestLog;
 pub use rng::{Bag, RandomSource, ScriptedRng, SimRng};
@@ -176,15 +180,16 @@ pub mod prelude {
     pub use crate::save::SaveError;
     pub use crate::tick;
     pub use crate::{
-        ActionId, Angle, Arena, AwayFor, Bag, BoundedHistory, ContentHash, Corners, Countdown,
-        Diagonals, Dir, Dir8, Ease, Every, Family, Fx, FxRect, FxVec2, Grid, History, Id, Limits,
-        Liveness, Made, Move, PathOptions, Pos, QuestLog, RandomSource, Reach, Reconciled,
-        SaveFormat, SaveHeader, ScriptedRng, SearchKey, SeatInput, SequenceRunner, SimRng, Solve,
-        SolveError, Solver, StateHash, StepError, StepErrorKind, StoryDecls, StoryState, TerrainId,
-        TerrainNames, TickInput, TickRecord, TickSim, TilePath, Topology, TurnRules, Tween,
-        WallTime, check_no_dead_ends, check_no_dead_ends_keyed, find_path, flow_field,
-        flow_field_on, reachable, reachable_on, reachable_with_stops, reachable_with_stops_on,
-        solve, solve_keyed, state_hash, walk_cost, walk_cost_on,
+        ActionId, Angle, Arena, Away, AwayCause, AwayFor, Bag, BoundedHistory, ContentHash,
+        Corners, Countdown, Diagonals, Dir, Dir8, Ease, Every, Family, Fx, FxRect, FxVec2, Grid,
+        History, Id, Limits, Liveness, Made, Move, PathOptions, Pos, QuestLog, RandomSource, Reach,
+        Reconciled, SaveFormat, SaveHeader, ScriptedRng, SearchKey, SeatInput, SequenceRunner,
+        SimRng, Solve, SolveError, Solver, StateHash, StepError, StepErrorKind, StoryDecls,
+        StoryState, TerrainId, TerrainNames, TickInput, TickRecord, TickSim, TilePath, Topology,
+        TurnRules, Tween, WallTime, check_no_dead_ends, check_no_dead_ends_keyed, find_path,
+        find_path_by, flow_field, flow_field_by, flow_field_on, reachable, reachable_by,
+        reachable_on, reachable_with_stops, reachable_with_stops_by, reachable_with_stops_on,
+        solve, solve_keyed, state_hash, walk_cost, walk_cost_by, walk_cost_on,
     };
     #[cfg(feature = "bots")]
     pub use crate::{

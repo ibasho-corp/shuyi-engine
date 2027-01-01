@@ -454,7 +454,7 @@ pub fn run_repo(root: &Path) -> Vec<String> {
 }
 
 /// `text` as a TOML basic string, quotes included.
-fn toml_string(text: &str) -> String {
+pub fn toml_string(text: &str) -> String {
     let mut out = String::from("\"");
     for c in text.chars() {
         match c {

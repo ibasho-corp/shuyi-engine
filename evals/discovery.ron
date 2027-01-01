@@ -1,0 +1,95 @@
+// What a game maker asks in plain words, and the page that answers it: the
+// cases `shuyi docs` is held to. `cargo test -p shuyi-cli --test it
+// discovery` asks each one and fails, naming the rank, when its page is
+// neither in the first three hits nor a "how do I" row.
+//
+// Each case:
+// - `words`: the query, as a person or an agent would type it;
+// - `expect`: the page that answers it, its path in this repository, and
+//   `#anchor` when only that section does. A module's is
+//   `docs/modules.ron#<its crate>`;
+// - `seen`: where the words come from: `audit-2026-12-21` (the queries that
+//   found nothing, or the wrong page, that day), `how-do-i` (written by hand,
+//   as `site/data/how-do-i.toml`'s phrases are), or the agent run that asked.
+//
+// Other tests may read this list: keep it plain data, one shape a case.
+(
+    cases: [
+        // The audit's queries.
+        (words: "pathfinding", expect: "skills/shuyi-stage-grid/SKILL.md#the-grid-kit", seen: "audit-2026-12-21"),
+        (words: "gravity", expect: "docs/guides/side-view.md", seen: "audit-2026-12-21"),
+        (words: "inventory", expect: "docs/guides/party-rpg.md", seen: "audit-2026-12-21"),
+        (words: "shader", expect: "site/content/learn/book/frame-and-skins.md#light-and-masks", seen: "audit-2026-12-21"),
+        (words: "tooltip", expect: "docs/guides/idle.md#until-then", seen: "audit-2026-12-21"),
+        (words: "isometric", expect: "docs/guides/isometric.md", seen: "audit-2026-12-21"),
+        (words: "ecs", expect: "docs/modules.ron#shuyi-ecs", seen: "audit-2026-12-21"),
+        (words: "modding", expect: "site/content/learn/book/assets-and-formats.md#layers", seen: "audit-2026-12-21"),
+        (words: "health bar", expect: "skills/shuyi-screen/SKILL.md#the-engine-s-own-screens-and-widgets", seen: "audit-2026-12-21"),
+        (words: "score", expect: "site/content/learn/book/box-pusher/08-polish.md#a-moves-counter", seen: "audit-2026-12-21"),
+        (words: "pause menu", expect: "skills/shuyi-screen/SKILL.md#the-engine-s-own-screens-and-widgets", seen: "audit-2026-12-21"),
+        (words: "title screen", expect: "site/content/learn/book/box-pusher/01-new.md#a-screen-title-rs", seen: "audit-2026-12-21"),
+        (words: "how do I move the player", expect: "site/content/learn/book/box-pusher/03-walk.md#from-actions-to-commands", seen: "audit-2026-12-21"),
+        (words: "idle game", expect: "docs/guides/idle.md", seen: "audit-2026-12-21"),
+        (words: "visual novel", expect: "docs/guides/visual-novel.md", seen: "audit-2026-12-21"),
+        // Kinds of game.
+        (words: "how do I make a platformer", expect: "docs/guides/side-view.md", seen: "how-do-i"),
+        (words: "roguelike", expect: "docs/guides/roguelike.md", seen: "how-do-i"),
+        (words: "dungeon crawler", expect: "docs/guides/dungeon-crawler.md", seen: "how-do-i"),
+        (words: "first person shooter", expect: "docs/guides/first-person.md", seen: "how-do-i"),
+        (words: "hexagon board", expect: "docs/guides/hex-grid.md", seen: "how-do-i"),
+        (words: "rts with many units", expect: "docs/guides/rts.md", seen: "how-do-i"),
+        (words: "detective game", expect: "docs/guides/mystery.md", seen: "how-do-i"),
+        (words: "turn based tactics game", expect: "docs/guides/top-down-grid.md", seen: "how-do-i"),
+        (words: "make a snake game", expect: "skills/shuyi-stage-field/SKILL.md", seen: "how-do-i"),
+        (words: "real time grid", expect: "skills/shuyi-stage-field/SKILL.md", seen: "how-do-i"),
+        (words: "walk around a town", expect: "docs/guides/top-down-free.md", seen: "how-do-i"),
+        // Modules.
+        (words: "pause menus", expect: "skills/shuyi-screen/SKILL.md#the-engine-s-own-screens-and-widgets", seen: "how-do-i"),
+        (words: "font atlases", expect: "site/content/learn/book/assets-and-formats.md#when-a-file-is-wrong", seen: "how-do-i"),
+        (words: "scripting", expect: "site/content/learn/book/games-and-screens.md#modules", seen: "how-do-i"),
+        (words: "noise module", expect: "skills/shuyi-procgen/SKILL.md", seen: "how-do-i"),
+        (words: "procgen module", expect: "docs/modules.ron#shuyi-procgen", seen: "how-do-i"),
+        (words: "shuyi-net", expect: "docs/modules.ron#shuyi-net", seen: "how-do-i"),
+        (words: "online multiplayer", expect: "skills/shuyi-net/SKILL.md", seen: "how-do-i"),
+        // Jobs.
+        (words: "play a sound", expect: "skills/shuyi-new-game/SKILL.md#sounds", seen: "how-do-i"),
+        (words: "make a sound effect", expect: "skills/shuyi-new-game/SKILL.md#sounds", seen: "how-do-i"),
+        (words: "how do I play music", expect: "site/content/learn/book/games-and-screens.md#the-context", seen: "how-do-i"),
+        (words: "save the game", expect: "site/content/learn/book/saves-and-settings.md#a-save", seen: "how-do-i"),
+        (words: "level select", expect: "skills/shuyi-screen/SKILL.md#the-engine-s-own-screens-and-widgets", seen: "how-do-i"),
+        (words: "game over screen", expect: "skills/shuyi-screen/SKILL.md#the-engine-s-own-screens-and-widgets", seen: "how-do-i"),
+        (words: "main menu", expect: "site/content/learn/book/box-pusher/01-new.md#a-screen-title-rs", seen: "how-do-i"),
+        (words: "use my own font", expect: "site/content/learn/book/frame-and-skins.md#text-off-the-grid", seen: "how-do-i"),
+        (words: "translate my game", expect: "site/content/learn/book/games-and-screens.md#add-a-language", seen: "how-do-i"),
+        (words: "quests", expect: "site/content/learn/book/rules-as-commands.md#quests-over-the-story", seen: "how-do-i"),
+        (words: "how do I write a unit test", expect: "skills/shuyi-test/SKILL.md", seen: "how-do-i"),
+        (words: "walk animations", expect: "skills/shuyi-animate/SKILL.md#animation-clips", seen: "how-do-i"),
+        (words: "particle effects", expect: "skills/shuyi-animate/SKILL.md#particles", seen: "how-do-i"),
+        (words: "screen shake", expect: "site/content/learn/book/games-and-screens.md#shaking-and-flashing-the-frame", seen: "how-do-i"),
+        (words: "fade between screens", expect: "site/content/learn/book/games-and-screens.md#how-the-change-looks", seen: "how-do-i"),
+        (words: "enemy ai", expect: "skills/shuyi-stage-grid/SKILL.md#the-grid-kit", seen: "how-do-i"),
+        (words: "game controller support", expect: "skills/shuyi-input/SKILL.md", seen: "how-do-i"),
+        (words: "drag with the mouse", expect: "site/content/learn/book/actions.md#the-mouse-and-taps", seen: "how-do-i"),
+        (words: "let players rebind controls", expect: "site/content/learn/book/actions.md#rebinding", seen: "how-do-i"),
+        (words: "fullscreen", expect: "site/content/learn/book/games-and-screens.md#when-a-game-outgrows-the-short-path", seen: "how-do-i"),
+        (words: "window icon", expect: "site/content/learn/book/targets-and-export.md#who-the-game-is", seen: "how-do-i"),
+        (words: "publish to itch", expect: "site/content/learn/book/targets-and-export.md#releasing", seen: "how-do-i"),
+        (words: "camera follow the player", expect: "skills/shuyi-stage-field/SKILL.md#what-is-parked", seen: "how-do-i"),
+        (words: "collision detection", expect: "skills/shuyi-stage-field/SKILL.md#what-is-parked", seen: "how-do-i"),
+        (words: "load a level from a file", expect: "site/content/learn/book/box-pusher/02-board.md#reading-it-level-rs", seen: "how-do-i"),
+        (words: "undo the last move", expect: "site/content/learn/book/rules-as-commands.md#history-and-undo", seen: "how-do-i"),
+        (words: "roll dice", expect: "site/content/learn/book/rules-as-commands.md#luck", seen: "how-do-i"),
+        (words: "dialogue choices", expect: "skills/shuyi-dialogue/SKILL.md", seen: "how-do-i"),
+        (words: "text input", expect: "skills/shuyi-screen/SKILL.md#the-engine-s-own-screens-and-widgets", seen: "how-do-i"),
+        (words: "achievements", expect: "site/content/learn/book/saves-and-settings.md#storage", seen: "how-do-i"),
+        (words: "game runs slow", expect: "skills/shuyi-perf/SKILL.md", seen: "how-do-i"),
+        (words: "change private files", expect: "skills/shuyi-private-files/SKILL.md", seen: "how-do-i"),
+        // Another engine's words, the glossary's, and time in the rules.
+        (words: "coroutine", expect: "site/content/learn/book/from-another-engine.md", seen: "how-do-i"),
+        (words: "what is a skin", expect: "site/content/learn/book/glossary.md#shuyi", seen: "how-do-i"),
+        (words: "what is a prefab", expect: "site/content/learn/book/from-another-engine.md", seen: "how-do-i"),
+        (words: "what is a seed", expect: "site/content/learn/book/glossary.md#making-games", seen: "how-do-i"),
+        (words: "do something after three seconds", expect: "site/content/learn/book/rules-as-commands.md#time-in-rules", seen: "how-do-i"),
+        (words: "cooldown", expect: "site/content/learn/book/rules-as-commands.md#time-in-rules", seen: "how-do-i"),
+    ],
+)

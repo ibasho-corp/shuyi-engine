@@ -36,7 +36,10 @@ Found by the docs audit of 2026-11-25.
 The audit of 2026-12-22 proposes to close this ticket: what is left is one
 passage of chapter 9 and two glossary terms, about 30 lines, and 3242
 changes the same passage when it makes `check --target` compare the two
-scales. That work goes to 3242.
+scales.
+
+**From 3242 (done):** chapter 9's passage and both glossary rows are
+written. Nothing of the scope below is left; only the closing is.
 
 Amended 2026-12-22 (audit): the parts already done (chapter 7's paragraph,
 four glossary rows) are out, and the rest is proposed for 3242.
@@ -54,9 +57,7 @@ None.
   draws `GameSettings::DEFAULT_SCALE`, or a short-path game's
   `BasicGame::scale`, until the player picks, with a link to chapter 7's
   paragraph; and the two should match.
-  **Either order with 3242:** if 3242 is done, say in one sentence that
-  `check --target` compares the two; if not, leave that sentence out
-  (3242 adds it).
+  `check --target` compares the two, which the passage says.
 - The glossary: a row for **pointer** and for **graphics tier**, if the
   book uses them as terms (check each against the glossary's rule in
   `docs/README.md`: each word links the step that first uses it and the

@@ -164,6 +164,22 @@ fn check_binary_rows(rows: &mut Rows) {
     rows.format(&SfxDefRon, "sfx/coin.sfx.ron", coin, None);
 }
 
+/// The golden row `atlas: sheet.ron`: a grid's cells and a free rectangle
+/// of one sheet, packed.
+fn check_sheet_row(rows: &mut Rows) {
+    let mut sheet = crate::image::Image::filled(16, 12, [200, 40, 40, 255]);
+    sheet.set_pixel(9, 1, [0, 0, 0, 255]);
+    sheet.set_pixel(3, 10, [0, 255, 0, 255]);
+    let spec = "(image: \"s.png\", cell: (8, 8), \
+                names: {\"a\": (0, 0), \"b\": (1, 0), \"bar\": (x: 0, y: 8, w: 16, h: 4)})";
+    let files = bundle(vec![
+        ("icons/sheet.ron", spec.into()),
+        ("icons/s.png", crate::atlas::tests::png_of(&sheet)),
+    ]);
+    let format = crate::atlas::SheetRon::new();
+    rows.format(&format, "icons/sheet.ron", spec.as_bytes(), Some(files));
+}
+
 /// Checks the row of the animation set, beside its picture.
 fn check_animation_row(rows: &mut Rows) {
     let animations = super::builtin_tests::ANIMATIONS;
@@ -207,6 +223,34 @@ fn check_workbook_rows(rows: &mut Rows) {
     rows.format(&Workbook::<Table, TableRow>::new(), "t.xlsx", xlsx, None);
     let ods = include_bytes!("../../tests/fixtures/sheet/rows.ods");
     rows.format(&Workbook::<Table, TableRow>::ods(), "t.ods", ods, None);
+}
+
+/// A game's rows written once over a list, read by `ron-templated`.
+#[derive(Debug, Serialize, serde::Deserialize)]
+struct Templated {
+    rows: Vec<String>,
+}
+
+impl AssetKind for Templated {
+    const NAME: &str = "templated table";
+}
+
+/// Rows of a game's table written once over a list (ticket 3853).
+fn check_templated_row(rows: &mut Rows) {
+    use crate::ron_template::{Entry, Lists};
+    let lists = Lists::new().with_list(
+        "metals",
+        [
+            Entry::new("iron").with_field("tier", "1"),
+            Entry::new("tin")
+                .with_display("Tin ore")
+                .with_field("tier", "2"),
+        ],
+    );
+    let source =
+        br#"(rows: ["by hand", Over("metals", "{m}: {M} {{{m.tier}}}"), Over(["a"], r"{m}")])"#;
+    let templated = Ron::<Templated>::templated(lists);
+    rows.format(&templated, "t.ron", source, None);
 }
 
 /// Checks every row of `formats.ron` but the guard's, and returns them.
@@ -265,6 +309,7 @@ fn check_rows() -> Rows {
     let sprites = crate::atlas::tests::sprites();
     let spec = sprites.bytes("sprites/atlas.ron").unwrap_or_default();
     rows.format(&AtlasRon::new(), "sprites/atlas.ron", &spec, Some(sprites));
+    check_sheet_row(&mut rows);
     check_animation_row(&mut rows);
     rows.format(&map_text(), "maps/field.map", MAP.as_bytes(), None);
     rows.format(
@@ -286,6 +331,7 @@ fn check_rows() -> Rows {
     let info = pack.bytes("lang/xx/lang.ron").unwrap_or_default();
     rows.format(&lang_pack(), "lang/xx/lang.ron", &info, Some(pack));
     rows.format(&Ron::<Table>::new(), "t.ron", TABLE.as_bytes(), None);
+    check_templated_row(&mut rows);
     // A game's own table in JSON and CSV (ticket 2230): the RON row's value.
     #[cfg(feature = "json")]
     rows.format(

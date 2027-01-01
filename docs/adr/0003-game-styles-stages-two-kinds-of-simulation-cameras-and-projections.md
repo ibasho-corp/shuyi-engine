@@ -34,6 +34,7 @@
 - **Amended by [ADR-0189](0189-an-opt-in-ecs-of-our-own-beside-the-arena.md):** §4 (the arena stays the default; an ECS of our own is an opt-in module)
 - **Amended by [ADR-0191](0191-the-numeric-core-fixed-point-vectors-rects-and-angles.md):** §3 (the numbers are this ADR's types) and §4 (the arena is 2170's, on ADR-0189 §8) (the numbers are `Fixed<F>` with `Fx = Fixed<8>`, squares and lengths wide, one `Angle` in `shuyi_core::angle`; the arena is 2170's)
 - **Extended by [ADR-0230](0230-screen-transition-looks.md):** §1 (the transition the engine gives between stages)
+- **Extended by [ADR-0308](0308-the-time-a-running-game-missed.md):** §2 (the steps stay capped, and what the cap drops is told)
 <!-- /changed-by -->
 
 ## Context

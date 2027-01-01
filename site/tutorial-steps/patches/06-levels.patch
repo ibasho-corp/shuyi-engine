@@ -1,7 +1,7 @@
 diff --git 05-undo/crates/game/files/en.ron 06-levels/crates/game/files/en.ron
 --- 05-undo/crates/game/files/en.ron
 +++ 06-levels/crates/game/files/en.ron
-@@ -16,7 +16,14 @@
+@@ -16,7 +16,15 @@
  
      // ANCHOR: board
      // The board.
@@ -16,6 +16,7 @@ diff --git 05-undo/crates/game/files/en.ron 06-levels/crates/game/files/en.ron
 +    "levels.title": "Levels",
 +    "levels.level": "Level {n}",
 +    "levels.help": "{Cursor} move · {Confirm} choose · {Cancel} back",
++    "screen.back": "Back",
 +    // ANCHOR_END: levels
  }
 diff --git 06-levels/crates/game/files/levels/2.map 06-levels/crates/game/files/levels/2.map
