@@ -1431,7 +1431,7 @@ already. In each table the tickets the audit valued most come first.
 | 4570 | The book's last two games, a new grid game and Hello, Grid offer every tool a short-path game has: `compare`, `run --session`, `bake` and the font check |
 | 4571 | `shuyi changes` lists the API lines the game's code names, with where, and counts the rest |
 | 4572 | `cargo shuyi changes --issue` keeps a game's engine-changes issue, not 100 lines of shell each game copies |
-| 4573 | The reusable playtest workflow plays a game's stages in several jobs at once and judges them as one run |
+| 4573 (done) | The reusable playtest workflow plays a game's stages in several jobs at once and judges them as one run |
 | 4574 | `shuyi changes` sets apart the lines that can't reach this game, searches the strings a line gives, and lists the workarounds a move ends |
 | 4575 | A game made by shuyi new takes the template's later fixes with one command, which merges them into the files the game changed |
 | 4576 | Codex finds a new game's skills by itself: shuyi new, add and skills write a loader for each in .agents/skills |
@@ -1933,14 +1933,14 @@ the engine's words. None changes what the game gets.
 | 3852 (done) | A game reads one sheet of a spreadsheet workbook (XLSX or ODS) as its table, behind a feature |
 | 3853 (done) | A RON data file writes a row once over a list, its strings filled per entry, with problems on the template's line |
 | 4050 (done) | A playtest reports a measure's p10, p50 and p90 and checks a quantile, and a try may keep no commands |
-| 4051 | A play guide says which ship-bar parts its game has none of (a win, a loss, levels, key bindings), with a reason, and its menus may be clicked |
+| 4051 (done) | A play guide says which ship-bar parts its game has none of (a win, a loss, levels, key bindings), with a reason, and its menus may be clicked |
 | 4052 (done) | `check-leaks` searches private language packs and tables, and fails a public file byte-equal to a private one |
 | 4053 | `art-pick` copies a pick from a person's own bought packs into a game's private files |
 | 4054 (done) | `shuyi repos` seeds a private repository that exists with no commit |
 | 4055 (done) | A new game's first push carries its `Cargo.lock`, so its first CI run passes |
 | 4056 | A new game's `engine-changes` workflow takes the engine's `notify-dependents` dispatch |
 | 4057 | A new game gets the supply-chain checks and one `ci-result` check to require |
-| 4129 | Messages format numbers and durations by the language pack |
+| 4129 (done) | Messages format numbers and durations by the language pack |
 | 4130 (done) | A button widget, a pressable card widget, and a menu item that shows a picture |
 | 4131 | A slot grid widget for long lists of one-cell entries |
 | 4132 (done) | `PageHost`: pages swap inside a screen whose side menu and header stay |
@@ -1967,8 +1967,8 @@ What the same game, now Tarrowby Idle
 | 4598 | A page to translate a game's text line by line, for a person who is not a programmer (after 3885) |
 | 4599 | The translation page shows a picture of where a line is used, and sends the work as pull requests (after 4598) |
 | 4641 | Text runs draw Chinese: a language names its text fonts, and `text-font` bakes only the characters its text uses (after 4195) |
-| 4811 | A web export ships music kept in another folder once, matched by the name it ships under |
-| 4812 | A game's export says whether a laptop runs it on the fast graphics chip |
+| 4811 (done) | A web export ships music kept in another folder once, matched by the name it ships under |
+| 4812 (done) | A game's export says whether a laptop runs it on the fast graphics chip |
 
 And on 2026-12-30, from a play session:
 
@@ -2107,7 +2107,7 @@ pin moves past its engine ticket:
 | 3201 | A credits screen | game#1211 |
 | 3202 (done) | A sprite-test debug screen | game#1212 |
 | 3203 (done) | The grid kit's skins paint edge arrows and a range outline | game#1213 |
-| 3204 | Tests read a frame's text; a game's own Harness keeps the scripts | game#1214 |
+| 3204 (done) | Tests read a frame's text; a game's own Harness keeps the scripts | game#1214 |
 | 3205 (done) | A how-many question widget | game#1215 |
 | 3206 (done) | A grid viewport, reading-order cycling and walk progress | game#1217 |
 | 3207 (done) | The dialogue player's tests cover what the game's copy tests | game#1218 |
