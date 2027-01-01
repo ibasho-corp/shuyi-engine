@@ -833,6 +833,33 @@ computer's `profiles`), one RON value,
 - The web keeps no record (the page sizes the canvas), and neither does a
   capture run (ADR-0052).
 
+On Windows, a window that fills the screen stays in the desktop's
+composition (ticket 4647). A driver may take an OpenGL window whose client
+area is exactly the screen out of it. Measured on Windows 11 with an Intel
+chip: the display changed mode as such a window opened and each time an
+overlay closed (60 to 90 ms with no new frame), while the desktop held a
+black or an old picture of the game, which the overlay then showed. A style
+other than a popup, or non-client rows past the screen, changed nothing. So
+`shuyi-app` makes the window two columns wider than the screen, from its
+creation on, and cuts them off with a window region
+(`crates/app/src/window/win32.rs`). The game never sees them: the
+display's size, the camera, the read-back and the pointer take the screen's
+size from `window/view.rs`. Not measured: how a DX12 or Vulkan window
+presents. 3326 tries that, and its window does without both measures here.
+
+Whatever the window's mode, the game's own frames never go back on Windows.
+The ways an older picture could show, each measured with a frame number read
+back from the screen:
+
+| What happens | What the screen would show | What the backend does |
+|---|---|---|
+| Windows goes from showing the window's buffer itself to composing it, or back, as it may at any time, with or without an overlay | on NVIDIA, one or two frames older than the last (4 to 8 ms), in full screen and in a window; on Intel none was seen | the window is layered (`WS_EX_LAYERED`) and fully opaque, so it is always composed (`win32.rs`) |
+| the driver takes a window of exactly the screen | a black or an old picture | two columns more, as above |
+| the snipping tool opens (Win+Shift+S, Print Screen) | the tool's own screenshot, taken about 0.1 s before it shows, over any program's window | nothing: the picture is the tool's, not the game's |
+| the tool closes; the focus goes and comes back; another window covers the game and goes; F11 | the newest frame | nothing: the game draws every frame whole, covered or without the focus |
+| the window is minimized and restored | Windows' own animation, from the picture it had | nothing |
+| a frame is late, or the game rests | the last picture, longer | nothing: a buffer is swapped only after it is drawn whole |
+
 A new desktop backend (the winit one, 3326) keeps the same record under
 the same key, so a player's window survives the move.
 

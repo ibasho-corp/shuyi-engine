@@ -26,12 +26,12 @@
 //! given its mask and its uniforms only when one changes ([`Told`]), as
 //! macroquad starts a new call after each uniform set.
 
-use macroquad::miniquad::window::{dpi_scale, screen_size};
 use macroquad::miniquad::{BlendFactor, BlendState, BlendValue, Equation, PipelineParams};
 use macroquad::prelude::*;
 use shuyi_ui::frame::{Blend, MaskId, Masking};
 
 use super::target::{MaskTarget, MaskTargets, Target, viewport_camera};
+use crate::window::view;
 
 /// The surface being drawn on, and the camera that draws there: what a
 /// mask is the size of and drawn into alike.
@@ -54,7 +54,7 @@ impl Pass {
     /// Sets its camera.
     pub(super) fn set(&self) {
         match self {
-            Pass::Window => set_default_camera(),
+            Pass::Window => view::set_window_camera(),
             Pass::Target(target) => set_camera(&target.camera()),
             Pass::Viewport { size, viewport, on } => {
                 set_camera(&viewport_camera(*size, *viewport, on.as_ref()));
@@ -66,10 +66,7 @@ impl Pass {
     /// `pixel_perfect_projection_matrix`).
     fn matrix(&self) -> Mat4 {
         match self {
-            Pass::Window => {
-                let ((width, height), dpi) = (screen_size(), dpi_scale());
-                Mat4::orthographic_rh_gl(0.0, width / dpi, height / dpi, 0.0, -1.0, 1.0)
-            }
+            Pass::Window => view::matrix(),
             Pass::Target(target) => target.camera().matrix(),
             Pass::Viewport { size, viewport, on } => {
                 viewport_camera(*size, *viewport, on.as_ref()).matrix()
@@ -96,7 +93,7 @@ impl Pass {
         };
         target.map_or_else(
             || {
-                let (w, h) = screen_size();
+                let (w, h) = view::pixels();
                 (w.round() as u32, h.round() as u32)
             },
             Target::size,
