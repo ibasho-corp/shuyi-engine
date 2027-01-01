@@ -82,8 +82,11 @@ None.
 - [ ] A miss on 1 thread and then another on 4 passes, with both printed.
 - [ ] `ALONE` and `TOGETHER` are unchanged.
 - [ ] Step 4's run fails, its output quoted in the notes.
-- [ ] Twenty runs of the step on each CI runner pass (a calibration run), or
-      the notes say what still misses and by how much.
+- [ ] Twenty runs of the step on each CI runner that has it pass, or the
+      notes say what still misses and by how much. `calibrate.yml` can't run
+      this step (it is part of `ci.yml`'s `test` job), so one commit of the
+      pull request runs it twenty times in a row in `ci.yml`, and a later
+      commit takes that out before the merge.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] `gates --fast` and the touched crate's clippy and tests pass locally.
 
