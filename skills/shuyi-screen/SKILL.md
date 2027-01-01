@@ -382,7 +382,9 @@ Before writing one, look for it here:
   `word_wrap` (in cells, with `ctx.widths()`: Japanese breaks between
   characters, never before `。` or after `「`; Chinese never splits `……`),
   `wrap_hanging` (a marker such as `"- "` on the first line, later lines
-  hung under its text), and for columns in cells, where a Chinese
+  hung under its text; a painter of more than one line puts line `n` on
+  row `ctx.line_spacing().row_of(n)`, and `GameData::wide_font` picks
+  the wide set from the player's settings), and for columns in cells, where a Chinese
   character is two: `column_width` (the widest), `pad_cells` and
   `pad_cells_left` (left- or right-aligned; never `format!("{name:<w$}")`,
   which counts characters) and `clip_cells` (the start that fits, no

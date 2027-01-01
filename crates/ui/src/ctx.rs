@@ -61,7 +61,7 @@ use crate::screen::Screen;
 use crate::settings::{FirstLanguage, GameSettings, SETTINGS_KEY, Settings};
 use crate::storage::{Storage, StorageError};
 use crate::system_keyboard::SystemKeyboard;
-use crate::text::{Args, StyledText, ToArg};
+use crate::text::{Args, LineSpacing, StyledText, ToArg};
 use crate::widgets::WidgetKinds;
 use crate::widgets::WidgetLook;
 use crate::work::{WorkSlice, WorkTime};
@@ -332,6 +332,31 @@ pub trait GameData: Debug + Sized + 'static {
         Cell::new(' ', text, palette.engine(EngineColor::Panel))
     }
 
+    /// The wide set `lang`'s text is drawn from first, by the player's
+    /// settings: one of the font atlas's named sets
+    /// ([`Ctx::wide_fonts`]), for a player who picks the letters they read
+    /// best. `None`, the default, is the pack's own
+    /// ([`LangInfo::wide_font`](shuyi_assets::lang::LangInfo::wide_font)),
+    /// and so is a name the atlas lacks, which is warned of once.
+    /// [`Ctx::widths`] and the frame follow the answer from the next frame,
+    /// or at once after a change of settings. It changes which shape a
+    /// character has, never how wide it is.
+    fn wide_font<'a>(
+        &'a self,
+        settings: &'a Settings<Self::Settings>,
+        lang: &LangCode,
+    ) -> Option<&'a str> {
+        let _ = (settings, lang);
+        None
+    }
+
+    /// The empty rows between the lines of a wrapped text, by the player's
+    /// settings ([`Ctx::line_spacing`]): none by default.
+    fn line_spacing(&self, settings: &Settings<Self::Settings>) -> LineSpacing {
+        let _ = settings;
+        LineSpacing::default()
+    }
+
     /// The [`Storage`] keys the game kept a player's data under before it
     /// had profiles: a first launch with profiles moves them into the
     /// first one ([`profiles::migrate`]). None by default.
@@ -565,6 +590,9 @@ pub struct Ctx<G: GameData> {
     /// [`widths`](Self::widths) in each language, the source's and each
     /// pack's: its wide set and its punctuation's width ([`Lang::widths`]).
     lang_widths: BTreeMap<LangCode, CellWidths>,
+    /// The wide set the game picks over the pack's
+    /// ([`GameData::wide_font`]).
+    wide_pick: WidePick,
     /// The active key bindings, for help text that names keys: the chosen
     /// layout's with the player's changes, or the layout picker's
     /// ([`Keymap::layout_picker`]) until one is chosen. Change it with
@@ -762,6 +790,24 @@ pub struct Ctx<G: GameData> {
     faults: RefCell<Option<Vec<TextFault>>>,
 }
 
+/// Whether the platform has handed over the font atlas's widths.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Atlas {
+    #[default]
+    Unknown,
+    Known,
+}
+
+/// The wide set the game picks over the pack's ([`GameData::wide_font`]).
+#[derive(Debug, Default)]
+struct WidePick {
+    /// The widths with the picked set, and the language they are for.
+    widths: Option<(LangCode, CellWidths)>,
+    /// The names the atlas lacks, each warned of once.
+    warned: BTreeSet<String>,
+    atlas: Atlas,
+}
+
 /// Where the layout in use came from ([`Ctx::layout`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum LayoutFrom {
@@ -796,6 +842,7 @@ impl<G: GameData> Ctx<G> {
             glyph_scale: 1,
             widths: CellWidths::NARROW,
             lang_widths: lang_widths(game.lang(), &CellWidths::NARROW),
+            wide_pick: WidePick::default(),
             game,
             palette,
             keymap,
@@ -974,6 +1021,17 @@ impl<G: GameData> Ctx<G> {
     /// [`effective_lang`]: Self::effective_lang
     pub fn widths(&self) -> &CellWidths {
         let lang = self.effective_lang();
+        if let Some((picked_for, widths)) = &self.wide_pick.widths
+            && picked_for == lang
+        {
+            return widths;
+        }
+        self.pack_widths(lang)
+    }
+
+    /// [`widths`](Self::widths) in `lang` as its pack has them, whatever
+    /// wide set the game picks.
+    fn pack_widths(&self, lang: &LangCode) -> &CellWidths {
         self.lang_widths
             .get(lang)
             .or_else(|| {
@@ -982,6 +1040,57 @@ impl<G: GameData> Ctx<G> {
                 chain.iter().find_map(|code| self.lang_widths.get(code))
             })
             .unwrap_or(&self.widths)
+    }
+
+    /// The names of the font atlas's wide sets, in name order, for the
+    /// game's options row ([`GameData::wide_font`]): none until the
+    /// platform has handed over the atlas's widths.
+    pub fn wide_fonts(&self) -> Vec<&str> {
+        self.widths.atlas_wide_sets().collect()
+    }
+
+    /// The empty rows between the lines of a wrapped text now
+    /// ([`GameData::line_spacing`]).
+    pub fn line_spacing(&self) -> LineSpacing {
+        self.game.line_spacing(&self.settings)
+    }
+
+    /// Asks the game which wide set to draw from
+    /// ([`GameData::wide_font`]). It allocates only where the answer
+    /// changed.
+    pub(crate) fn refresh_wide_font(&mut self) {
+        let lang = self.effective_lang();
+        let name = self.game.wide_font(&self.settings, lang);
+        // Before the atlas's widths are known, so are its sets: no pick,
+        // and no warning.
+        let name = name.filter(|_| self.wide_pick.atlas == Atlas::Known);
+        let (widths, unknown) = match name {
+            None => (None, None),
+            Some(name) if self.widths.atlas_wide_sets().any(|set| set == name) => {
+                if let Some((picked_for, widths)) = &self.wide_pick.widths
+                    && picked_for == lang
+                    && widths.wide_font() == Some(name)
+                {
+                    return;
+                }
+                let own = self.pack_widths(lang);
+                let punctuation = own.wide_punctuation();
+                let picked = own.clone().in_lang(Some(name), punctuation);
+                (Some((lang.clone(), picked)), None)
+            }
+            Some(name) => {
+                let new = !self.wide_pick.warned.contains(name);
+                (None, new.then(|| name.to_owned()))
+            }
+        };
+        self.wide_pick.widths = widths;
+        if let Some(name) = unknown {
+            let why = format!(
+                "wide_font: the font atlas has no wide set {name:?}, using the language's own"
+            );
+            self.wide_pick.warned.insert(name);
+            self.log(LogLevel::Warn, LogCategory::Assets, why);
+        }
     }
 
     /// Whether the game's font draws `c` ([`font_chars`](Self::font_chars)):
@@ -1169,6 +1278,9 @@ impl<G: GameData> Ctx<G> {
     pub(crate) fn set_widths(&mut self, widths: CellWidths) {
         self.lang_widths = lang_widths(self.game.lang(), &widths);
         self.widths = widths;
+        self.wide_pick.atlas = Atlas::Known;
+        self.wide_pick.widths = None;
+        self.refresh_wide_font();
     }
 
     /// Takes the game's languages again after the game changed them
@@ -1178,7 +1290,9 @@ impl<G: GameData> Ctx<G> {
     /// player's pick, else the game's at start.
     pub fn refresh_languages(&mut self) {
         self.lang_widths = lang_widths(self.game.lang(), &self.widths);
+        self.wide_pick.widths = None;
         self.pick_lang();
+        self.refresh_wide_font();
     }
 
     /// Asks the game to start over at the screen `first` makes, on this
@@ -2180,6 +2294,7 @@ impl<G: GameData> Ctx<G> {
             self.pick_lang();
         }
         self.game.apply_settings(&self.settings, Some(&before));
+        self.refresh_wide_font();
         if self.settings.theme != before.theme || self.settings.named_theme != before.named_theme {
             self.apply_theme();
         }
@@ -2462,6 +2577,7 @@ impl<G: GameData> Ctx<G> {
         }
         self.pick_lang();
         self.game.apply_settings(&self.settings, None);
+        self.refresh_wide_font();
         self.apply_theme();
     }
 

@@ -198,6 +198,11 @@ map) with a type that implements `Directive`: the parser hands it every
      frame, `hold` while the key that goes on is held, and `confirm()`,
      which answers `Revealed`, `NextPage` or `Done`. On `Done`, advance
      the player.
+   - A player who wants looser lines picks a setting that your
+     `GameData::line_spacing` answers with. The screen then calls
+     `set_line_spacing(ctx.line_spacing())` on its box each update (the
+     pages are worked out again, keeping the place) and puts
+     `line_spacing()` in the view's `spacing`.
    - The screen's view is a `TextView` (the page, how much is shown,
      `narration`, the replies as a `MenuView`, and a `WaitView` while a
      page waits), and `dialogue::text_box::glyph::paint` paints it in a

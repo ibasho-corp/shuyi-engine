@@ -1,6 +1,7 @@
 //! The text box's pages and typing.
 
 use super::*;
+use crate::text::LineSpacing;
 
 /// Ten words of five letters: two lines of 17 and one of 23 at width 23.
 const TEXT: &str = "aaaaa bbbbb ccccc ddddd eeeee fffff ggggg hhhhh iiiii jjjjj";
@@ -109,6 +110,7 @@ fn the_last_page_shows_revealed_for_a_choice() {
 #[test]
 fn a_view_reveals_its_lines_from_the_start() {
     let view = TextView {
+        spacing: LineSpacing::default(),
         narration: false,
         lines: vec!["abc".into(), "defg".into()],
         shown: 5,
@@ -118,6 +120,7 @@ fn a_view_reveals_its_lines_from_the_start() {
     };
     assert_eq!(view.revealed(), ["abc", "de"]);
     let none = TextView {
+        spacing: LineSpacing::default(),
         shown: 0,
         ..view.clone()
     };
@@ -185,6 +188,7 @@ fn the_views_constructors_give_the_literals() {
     assert_eq!(
         TextView::new(vec!["Hello".to_owned()], 3),
         TextView {
+            spacing: LineSpacing::default(),
             narration: false,
             lines: vec!["Hello".to_owned()],
             shown: 3,
@@ -201,4 +205,50 @@ fn the_views_constructors_give_the_literals() {
             marker: true,
         }
     );
+}
+
+/// Twelve lines of one word each: `1` to `12`.
+const TWELVE: &str = "1 2 3 4 5 6 7 8 9 10 11 12";
+
+#[test]
+fn spaced_lines_take_fewer_to_a_page() {
+    let mut b = TextBox::new(TWELVE, 2, 6, &CellWidths::NARROW);
+    assert_eq!(b.page_lines().len(), 6);
+    b.set_line_spacing(LineSpacing::new(1));
+    assert_eq!(b.line_spacing(), LineSpacing::new(1));
+    assert_eq!(b.page_lines(), ["1", "2", "3"]);
+    // Rows too few for the spacing still show a line.
+    b.set_line_spacing(LineSpacing::new(200));
+    assert_eq!(b.page_lines(), ["1"]);
+}
+
+#[test]
+fn a_new_spacing_keeps_the_page_with_the_first_letter_shown() {
+    let mut b = TextBox::new(TWELVE, 2, 4, &CellWidths::NARROW);
+    b.next_page();
+    b.next_page();
+    assert_eq!(b.page_lines(), ["9", "10", "11", "12"]);
+    b.set_line_spacing(LineSpacing::new(1));
+    // Two lines to a page: line 9 starts page five.
+    assert_eq!(b.page_lines(), ["9", "10"]);
+    assert_eq!(b.shown(), 0, "nothing was revealed");
+    b.reveal();
+    b.set_line_spacing(LineSpacing::new(0));
+    assert_eq!(b.page_lines(), ["9", "10", "11", "12"]);
+    assert!(b.is_revealed(), "a revealed page stays revealed");
+}
+
+#[test]
+fn a_page_typed_in_part_keeps_the_letters_shown() {
+    let mut b = TextBox::new(TWELVE, 2, 4, &CellWidths::NARROW);
+    b.set_line_spacing(LineSpacing::new(1));
+    b.next_page();
+    b.type_on(1.0, Some(1.0));
+    assert_eq!(b.page_lines(), ["3", "4"]);
+    assert_eq!(b.shown(), 1);
+    b.set_line_spacing(LineSpacing::new(0));
+    // The page now starts two lines sooner: their letters and the one
+    // typed are shown.
+    assert_eq!(b.page_lines(), ["1", "2", "3", "4"]);
+    assert_eq!(b.shown(), 3);
 }

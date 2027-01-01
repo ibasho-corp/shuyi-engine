@@ -282,6 +282,19 @@ its quotes, ellipsis and dash (`“ ” ‘ ’ … —`) are wide, as Chinese w
 (name: "简体中文", made_by: Machine, wide_font: Some("zh-Hans"), wide_punctuation: true)
 ```
 
+A player may like another set of the same language better, a round face or a square
+one. Put both in the atlas as named sets, offer `ctx.wide_fonts()` in your options, and
+answer `GameData::wide_font` from the setting: `None` keeps the pack's own. The next
+frame draws from the set picked, and a name the atlas lacks is warned of once. No width
+changes, so nothing wraps anew.
+
+A dense font at the cell's full height runs its lines together. Answer
+`GameData::line_spacing` from a setting too, as a `LineSpacing` of empty rows between
+the lines of one wrapped text. The engine's message log follows it by itself. A screen
+with a text box calls `set_line_spacing(ctx.line_spacing())` each update and hands
+`line_spacing()` to its `TextView`, and a box of six rows then shows three lines at a
+spacing of 1. A paragraph you paint yourself puts line `n` on row `row_of(n)`.
+
 A pack's `lang.ron` also lists the pages of the letter grid a name is spelled on where the
 player has no keyboard (`name_grid`): `[Latin, Accented]` for French (A to Z, then `À` to
 `ÿ`), or its own letters, one string a row (`Rows(["あいうえお", "かきくけこ"])`). Without

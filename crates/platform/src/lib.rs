@@ -177,7 +177,8 @@ pub mod prelude {
         pub use shuyi_ui::frame::onebit::Font;
         pub use shuyi_ui::screens::print_centered_styled;
         pub use shuyi_ui::text::{
-            Label, StyledText, TextRole, check_key_placeholders, styled_lines, wrap_styled,
+            Label, LineSpacing, StyledText, TextRole, check_key_placeholders, styled_lines,
+            wrap_styled,
         };
     }
 

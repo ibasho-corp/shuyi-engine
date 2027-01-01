@@ -9,6 +9,7 @@ use crate::frame::color::EngineColor;
 use crate::frame::draw::cut;
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
 use crate::prelude::*;
+use crate::text::LineSpacing;
 use shuyi_assets::lang::text_width;
 use shuyi_assets::text::{word_wrap, wrap_hanging};
 
@@ -83,7 +84,8 @@ fn paint_tabs<G: GameData>(ctx: &Ctx<G>, view: &PreviewView, buf: &mut GlyphBuff
         buf.print(1, 1, &shown, dim, black);
     }
     let room = usize::try_from(bottom - LIST_Y).unwrap_or(0);
-    let items = items(view, usize::from(buf.width()) - 2, buf);
+    let width_cells = usize::from(buf.width()) - 2;
+    let items = items(view, width_cells, ctx.line_spacing(), buf);
     if let Some(note) = &view.note {
         buf.print(2, LIST_Y + i32::from(!items.is_empty()), note, dim, black);
     }
@@ -136,7 +138,7 @@ impl Item {
 }
 
 /// The rows of the tab `view` shows, `width` cells wide at most.
-fn items(view: &PreviewView, width: usize, buf: &GlyphBuffer) -> Vec<Item> {
+fn items(view: &PreviewView, width: usize, spacing: LineSpacing, buf: &GlyphBuffer) -> Vec<Item> {
     match view.tab {
         Tab::Scenes => view
             .scenes
@@ -180,10 +182,10 @@ fn items(view: &PreviewView, width: usize, buf: &GlyphBuffer) -> Vec<Item> {
             .map(|p| {
                 let at = p.line.map_or(String::new(), |l| format!(":{l}"));
                 let head = format!("{}{at}: {}", p.file, p.message);
-                let mut lines = word_wrap(&head, width, buf.widths());
+                let mut lines = spacing.spread(word_wrap(&head, width, buf.widths()), String::new);
                 if let Some(fix) = &p.fix {
                     let fix = wrap_hanging(fix, width, FIX_INDENT, FIX_INDENT, buf.widths());
-                    lines.extend(fix);
+                    lines.extend(spacing.spread(fix, String::new));
                 }
                 Item {
                     lines,

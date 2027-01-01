@@ -124,6 +124,7 @@ impl Talk {
     fn text_of(player: &DialoguePlayer<Plain>, ctx: &Ctx<Data>) -> TextBox {
         let text = player.current().text.unwrap_or_default();
         let mut text = TextBox::new(&text, WIDTH, LINES, ctx.widths());
+        text.set_line_spacing(ctx.line_spacing());
         if player.is_choosing() {
             text.reveal();
         }
@@ -140,6 +141,7 @@ impl Talk {
         let current = self.player.current();
         let mut view = TextView::new(self.text.page_lines().to_vec(), self.text.shown());
         view.narration = current.narration;
+        view.spacing = self.text.line_spacing();
         if let Some(replies) = current.choices {
             let items = replies
                 .into_iter()
@@ -211,6 +213,8 @@ impl Screen<Data> for Talk {
                 return Transition::Pop;
             }
         }
+        // The player may change the spacing while the box is open.
+        self.text.set_line_spacing(ctx.line_spacing());
         self.text.hold(input.is_held(UiAction::Confirm), input.dt());
         self.text
             .type_on(input.dt(), ctx.settings().text_speed.chars_per_s());

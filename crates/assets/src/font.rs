@@ -578,6 +578,8 @@ pub struct CellWidths {
 struct FaceInks {
     regular: Option<Rc<FontInk>>,
     bold: Option<Rc<FontInk>>,
+    /// The names of the atlas's wide sets.
+    wide_sets: Vec<Box<str>>,
 }
 
 impl Default for CellWidths {
@@ -608,8 +610,13 @@ impl CellWidths {
         let inks = FaceInks {
             regular: atlas.ink.clone().map(Rc::new),
             bold: atlas.bold_ink.clone().map(Rc::new),
+            wide_sets: atlas
+                .wide_sets
+                .keys()
+                .map(|name| name.as_str().into())
+                .collect(),
         };
-        let any = inks.regular.is_some() || inks.bold.is_some();
+        let any = inks.regular.is_some() || inks.bold.is_some() || !inks.wide_sets.is_empty();
         Self {
             inks: any.then(|| Rc::new(inks)),
             ..Self::wide(atlas.wide_chars())
@@ -683,6 +690,15 @@ impl CellWidths {
             set: wide_font.map(Rc::from),
             ..self
         }
+    }
+
+    /// The names of the atlas's wide sets ([`FontAtlasDef::wide_sets`]),
+    /// in name order: none for widths not made of an atlas
+    /// ([`of`](Self::of)).
+    pub fn atlas_wide_sets(&self) -> impl Iterator<Item = &str> {
+        let inks = self.inks.as_deref();
+        inks.into_iter()
+            .flat_map(|inks| inks.wide_sets.iter().map(AsRef::as_ref))
     }
 
     /// The wide set the language draws from first, if it names one
