@@ -196,12 +196,12 @@ A one-bit screen draws an added item's white pixels and a multiplied
 one's black ones only.
 
 When the skin makes the pixels while the game runs (a decoded video
-frame, an emulator's screen, a software renderer's view, a minimap of
-the fog of war, a plasma), paint a picture
+frame, a software renderer's view, a minimap of the fog of war), paint
+a picture
 (`shuyi::ui::frame::painted`): RGBA (`Painted::rgba`), indexed with a
 palette of 256 colours (`Painted::indexed`) or one-bit
-(`Painted::one_bit`). It lives in the frame's table, which keeps it
-between frames, and it is placed like a sprite:
+(`Painted::one_bit`). The frame's table keeps it between frames, and it
+is placed like a sprite:
 
 ```rust
 const MINIMAP: PaintedId = PaintedId::new("minimap");
@@ -312,7 +312,7 @@ system hook hand `SystemEvent::FileOffered`'s answer to
 
 ## The engine's own screens and widgets
 
-Before writing one, look for it in the engine:
+Before writing one, look for it here:
 
 - **Screens** (`shuyi::ui::screens`): `OptionsScreen` (the player's
   settings, one per row), `KeyBindingsScreen` (rebinding),
