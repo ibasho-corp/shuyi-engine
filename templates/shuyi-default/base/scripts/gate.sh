@@ -28,7 +28,12 @@ status=0
 # shellcheck disable=SC2086 # $json is one word, or none
 "$@" $json > "$kept/out" 2> "$kept/err" || status=$?
 # ci.yml sets CARGO_TERM_COLOR=always, which colors the words picked below.
-sed -i 's/\x1b\[[0-9;]*m//g' "$kept/out" "$kept/err"
+# macOS's sed knows neither `\x1b` nor a bare `-i`, so neither is used.
+esc=$(printf '\033')
+for stream in out err; do
+  sed "s/$esc\[[0-9;]*m//g" "$kept/$stream" > "$kept/plain"
+  mv "$kept/plain" "$kept/$stream"
+done
 if [ "$status" = 0 ]; then
   echo "passed (its output is withheld: the private files are checked out)"
   exit 0

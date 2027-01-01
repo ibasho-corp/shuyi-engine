@@ -57,6 +57,7 @@ use crate::system_keyboard::SystemKeyboard;
 use crate::text::{Args, StyledText, ToArg};
 use crate::widgets::WidgetKinds;
 use crate::widgets::WidgetLook;
+use crate::work::{WorkSlice, WorkTime};
 
 /// [`Storage`] key under which the player's key and controller-button
 /// bindings are saved ([`PlayerKeys::to_ron`]).
@@ -663,6 +664,9 @@ pub struct Ctx<G: GameData> {
     /// The system's time, if the platform gives it
     /// ([`wall_time`](Self::wall_time)).
     wall_time: Option<WallTime>,
+    /// How long a frame may run work cut in slices, if the platform says
+    /// ([`work_time`](Self::work_time)).
+    work_slice: Option<WorkSlice>,
     /// Whether a screen waits for a key press before going on (and before
     /// playing music). Off here; the platform sets
     /// [`KeyPrompt::Waiting`], and `Game` moves it on to
@@ -794,6 +798,7 @@ impl<G: GameData> Ctx<G> {
             music_picks: 0,
             clock_s: 0.0,
             wall_time: None,
+            work_slice: None,
             key_prompt: KeyPrompt::Off,
             crank_docked: false,
             platform: PlatformFacts::default(),
@@ -895,6 +900,22 @@ impl<G: GameData> Ctx<G> {
     /// Gives the context the system's time: the platform's part, each frame.
     pub fn set_wall_time(&mut self, now: Option<WallTime>) {
         self.wall_time = now;
+    }
+
+    /// The time this frame has for work cut in slices, from now
+    /// ([`TimedTurns::update`](crate::TimedTurns::update) takes it): none
+    /// past the first slice where the platform gives none, as in the test
+    /// Harness, the tools and a run being recorded or played back, so they
+    /// do the same work in the same frames every time.
+    #[must_use]
+    pub fn work_time(&self) -> WorkTime {
+        self.work_slice.map_or(WorkTime::none(), WorkSlice::start)
+    }
+
+    /// Says how long a frame may run work cut in slices: the platform's
+    /// part, each frame.
+    pub fn set_work_slice(&mut self, slice: Option<WorkSlice>) {
+        self.work_slice = slice;
     }
 
     /// How long the player was away, for a game that has just loaded a save
