@@ -4,6 +4,7 @@
 //! ([`super::glyph`] today).
 
 use crate::prelude::*;
+use crate::screens::BackView;
 use crate::text::StyledText;
 use crate::widgets::MenuView;
 
@@ -21,12 +22,19 @@ pub struct LevelSelectView {
     pub menu: MenuView,
     /// The help line: what the keys do here.
     pub help: StyledText,
+    /// The Back mark, where a click can reach it.
+    pub back: Option<BackView>,
 }
 
 impl LevelSelectView {
     /// The level select titled `title`, its rows `menu`, its help line
-    /// `help`.
+    /// `help`, with no Back mark.
     pub fn new(title: String, menu: MenuView, help: StyledText) -> Self {
-        Self { title, menu, help }
+        Self {
+            title,
+            menu,
+            help,
+            back: None,
+        }
     }
 }

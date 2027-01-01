@@ -28,6 +28,7 @@ mod message_log;
 mod modules;
 mod perspectives;
 mod preview;
+mod private_pins;
 mod registry;
 mod schemas;
 mod skills;

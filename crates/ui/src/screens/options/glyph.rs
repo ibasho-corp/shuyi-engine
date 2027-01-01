@@ -8,20 +8,24 @@
 //! row shown (the panel's inner width) as [`grid_item`]`(i, 0)`, `i` its
 //! place in [`OptionsView::rows`], then the focused value's `◄` and `►`,
 //! when they are shown, as `grid_item(i, 1)` and `grid_item(i, 2)`. The
-//! questions record theirs under their own keys ([`ask::glyph::paint`]).
+//! open volume box records the whole frame as [`Hit::OUTSIDE`], its cells
+//! as [`Hit::AREA`] and its marks as [`BoxMark::item`], under
+//! [`BOX_WIDGET`]. The Back mark is on the blank row under the title
+//! ([`paint_back_mark`]). The questions record theirs under their own keys ([`ask::glyph::paint`]).
 //! A game's own painter
 //! ([`OptionsScreen::painted_by`](super::OptionsScreen::painted_by))
 //! records the same, so the screen's pointer finds them.
 
-use super::view::{OptionsView, RowView, ValueView};
+use super::view::{BoxMarksView, OptionsView, RowView, ValueView};
+use super::{BOX_WIDGET, BoxMark};
 use crate::ctx::{Ctx, GameData};
 use crate::frame::color::{EngineColor, Rgb};
 use crate::frame::draw::{PanelKind, TitlePlate};
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
-use crate::frame::hit::{WidgetKey, grid_item};
+use crate::frame::hit::{Hit, WidgetKey, grid_item};
 use crate::layout::{Align, Edges, Layout, Length, Node, NodeKey, Style, layout};
 use crate::prelude::*;
-use crate::screens::{line_node, paint_scroll_marks, print_in, print_in_styled};
+use crate::screens::{line_node, paint_back_mark, paint_scroll_marks, print_in, print_in_styled};
 use crate::widgets::list::{Scroll, window_for};
 use crate::widgets::look::WidgetLook;
 use crate::widgets::{Size, ask};
@@ -60,6 +64,8 @@ const HELP: NodeKey = NodeKey(3);
 const VOLUME_BAR: u8 = 10;
 /// Cells of the number box, inside its highlight.
 const BOX_W: usize = 4;
+/// Cells of the number box with its highlight's edges.
+const DIGITS_W: i32 = 6;
 
 /// A volume as a bar of ten cells (a half-filled cell for half
 /// a cell's worth or more) and its number.
@@ -227,9 +233,16 @@ pub fn paint_in_look<G: GameData>(
     let shown = shown(&lines, room, look.scroll);
     let top = inner.y;
     let value_x = panel.x + value_dx(view, buf);
+    let mut open_box = None;
     for (y, line) in (top..).zip(&lines[shown.clone()]) {
         if let Some((i, row)) = line {
             let width = Rect::new(inner.x, y, inner.w, 1);
+            let mut value_x = value_x;
+            if matches!(row.value, ValueView::NumberBox { .. }) {
+                let place = BoxPlace::new(view.box_marks.as_ref(), buf, width, value_x);
+                value_x = place.x;
+                open_box = Some(place);
+            }
             buf.hit_cells(width, WidgetKey::default(), grid_item(*i, 0));
             let arrows = paint_row(ctx, buf, (row, bg, look), (panel.x + LABEL_DX, value_x), y);
             if let Some((left, right)) = arrows {
@@ -251,6 +264,14 @@ pub fn paint_in_look<G: GameData>(
     let colors = (c(look.border), bg);
     paint_scroll_marks(buf, right, rows, &shown, lines.len(), colors);
 
+    if let Some(back) = &view.back {
+        let on = (PanelKind::Options, bg);
+        paint_back_mark(ctx, back, buf, (panel.x + 1, panel.y + 1), on, look);
+    }
+    if let Some(place) = open_box {
+        place.paint(buf, (c(look.highlight), bg));
+    }
+
     if let Some(message) = &view.message {
         print_in(buf, places.rect(MESSAGE), message, c(look.highlight), black);
     }
@@ -264,6 +285,65 @@ pub fn paint_in_look<G: GameData>(
     }
     let colors = ctx.palette.text_colors_on(c(look.hint), black);
     print_in_styled(buf, places.rect(HELP), &view.help, colors);
+}
+
+/// The open volume box and its marks ([`BoxMarksView`]) on a row of the
+/// panel.
+struct BoxPlace {
+    /// Column of its digits, as a value's.
+    x: i32,
+    /// Its row.
+    y: i32,
+    /// Its marks, left to right: where each starts, what it shows, and what
+    /// it is.
+    marks: Vec<(i32, String, BoxMark)>,
+}
+
+impl BoxPlace {
+    /// The box on the panel's `row`, its digits at `value_x`, or left of it,
+    /// over the row's label, where the marks need the room. Each arrow has
+    /// a space either side, so three cells to click.
+    fn new(marks: Option<&BoxMarksView>, buf: &GlyphBuffer, row: Rect, value_x: i32) -> Self {
+        let y = row.y;
+        let Some(marks) = marks else {
+            let marks = Vec::new();
+            return Self {
+                x: value_x,
+                y,
+                marks,
+            };
+        };
+        let after = [
+            (" ► ".to_owned(), BoxMark::Up),
+            (format!(" {} ", marks.done), BoxMark::Done),
+            (format!(" {} ", marks.cancel), BoxMark::Cancel),
+        ];
+        let after_w: i32 = after.iter().map(|(text, _)| buf.text_cells(text)).sum();
+        let x = value_x
+            .min(row.x + row.w - after_w - DIGITS_W + 1)
+            .max(row.x + 4);
+        let mut marks = vec![(x - 4, " ◄ ".to_owned(), BoxMark::Down)];
+        let mut at = x - 1 + DIGITS_W;
+        for (text, mark) in after {
+            let w = buf.text_cells(&text);
+            marks.push((at, text, mark));
+            at += w;
+        }
+        Self { x, y, marks }
+    }
+
+    /// Paints the marks in `fg` on `bg`, and records the box's hit areas:
+    /// the whole frame, its cells, and each mark.
+    fn paint(&self, buf: &mut GlyphBuffer, (fg, bg): (Rgb, Rgb)) {
+        buf.hit(buf.pixel_bounds(), BOX_WIDGET, Hit::OUTSIDE);
+        let digits = Rect::new(self.x - 1, self.y, DIGITS_W, 1);
+        buf.hit_cells(digits, BOX_WIDGET, Hit::AREA);
+        for (x, text, mark) in &self.marks {
+            buf.print(*x, self.y, text, fg, bg);
+            let cells = Rect::new(*x, self.y, buf.text_cells(text), 1);
+            buf.hit_cells(cells, BOX_WIDGET, mark.item());
+        }
+    }
 }
 
 /// Paints `row` on console row `y`, its label and value at the columns
@@ -349,6 +429,8 @@ mod tests {
 
     fn view(rows: Vec<RowView>) -> OptionsView {
         OptionsView {
+            back: None,
+            box_marks: None,
             title: "Options".to_owned(),
             rows,
             message: None,

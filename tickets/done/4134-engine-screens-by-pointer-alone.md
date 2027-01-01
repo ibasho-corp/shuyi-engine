@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 4134 — Every engine screen can be used and left with the pointer alone
@@ -70,7 +70,8 @@ None.
 ## Open questions
 
 - Q1 [technical] Is the Back mark shown to every game? | default: where the platform has a pointer or a touch screen (`PlatformFacts::pointer`, `touch`), hidden elsewhere (the Playdate) | settled by agent: Scope, *Settled when written*
-- Q2 [look] Where does the Back mark sit and how is it drawn in the glyph skin? | default: the top-left cell of the screen's panel, `◄` with the engine's text key `screen.back` beside it, in the focus style when hovered | open
+- Q2 [look] Where does the Back mark sit and how is it drawn in the glyph skin? | default: the top-left cell of the screen's panel, `◄` with the engine's text key `screen.back` beside it, in the focus style when hovered | settled by agent: Scope, *Settled when worked*
+- Q5 [technical] Does the Back mark show in a game whose data takes no pointer (`GameData::takes_pointer`, ADR-0288, newer than this ticket)? | default: no, no click would reach it | settled by agent: Scope, *Settled when worked*
 - Q3 [technical] Do the yes/no answers show to a game played with keys? | default: yes, always: the keys line stays under them | settled by agent: Scope, *Settled when written*
 - Q4 [technical] What does a click outside a question or a box do? | default: what Cancel does | settled by agent: Scope, *Settled when written*
 
@@ -137,6 +138,22 @@ None.
     (the leave question's Back, a yes/no's No, the box's Cancel), as a
     touch screen's player expects.
 
+- **Settled when worked** (technical):
+  - **Where the mark sits:** ` ◄ Back `, all of it the hit, a focus bar
+    when hovered. Options and profiles: the blank panel row under the
+    title (`panel.y + 1`, `panel.x + 1`). Key bindings: screen row 0 over
+    the panel's left edge, as its row `PANEL.y + 1` holds the switch.
+    Level select and layout picker: the screen's top left, row 0.
+  - **When it shows:** `(platform.pointer || platform.touch) &&
+    ctx.game.takes_pointer()`. The second half is a deviation (ADR-0288).
+  - **A yes/no's highlight** is the answer hovered, none by default:
+    Confirm always answers yes, so a click or a hover never moves what
+    the keys answer.
+  - **The click outside** a question is a hit over the whole frame
+    recorded first, `Ask::OUTSIDE` (`u32::MAX - 1`), as `Count`'s.
+    ADR-0276 says "`Ask` stays as it is", so this needs a new ADR
+    amending it.
+
 **Out (do not do):**
 - Typing a name with the pointer: the profiles screen's typing box
   takes keys and its letter grid takes the pointer already; asking the
@@ -173,16 +190,16 @@ screens of step 3) into a new ticket; options and Key bindings stay here.
 
 ## Acceptance criteria
 
-- [ ] On the toy's options screen, a Harness test with no key press (clicks only) changes a toggle, opens the volume box by a click, steps the volume with its `►`, keeps it with Done, answers Restore defaults' question with Yes, and leaves by the Back mark with Keep.
-- [ ] On the Key bindings screen, clicks alone restore the defaults (Yes), back out of a capture, clear a filled slot through the `CHOICES`, and leave by the Back mark.
-- [ ] The level select, the profiles screen and the cancellable layout picker each close on a click on their Back mark, as on Cancel.
-- [ ] A click outside a yes/no answers No; a click outside the volume box keeps the volume as it was.
-- [ ] Every flow above still works by keys alone (the existing Harness tests pass unchanged).
-- [ ] With `PlatformFacts` of a target without pointer or touch, no Back mark is painted (the Playdate snapshots pass unchanged).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] On the toy's options screen, a Harness test with no key press (clicks only) changes a toggle, opens the volume box by a click, steps the volume with its `►`, keeps it with Done, answers Restore defaults' question with Yes, and leaves by the Back mark with Keep.
+- [x] On the Key bindings screen, clicks alone restore the defaults (Yes), back out of a capture, clear a filled slot through the `CHOICES`, and leave by the Back mark.
+- [x] The level select, the profiles screen and the cancellable layout picker each close on a click on their Back mark, as on Cancel.
+- [x] A click outside a yes/no answers No; a click outside the volume box keeps the volume as it was.
+- [x] Every flow above still works by keys alone (the existing Harness tests pass unchanged).
+- [x] With `PlatformFacts` of a target without pointer or touch, no Back mark is painted (the Playdate snapshots pass unchanged).
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -194,6 +211,55 @@ screens of step 3) into a new ticket; options and Key bindings stay here.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+Every engine screen that Cancel leaves is used and left by clicks alone
+([ADR-0294](../../docs/adr/0294-the-pointer-leaves-every-engine-screen.md)):
+the Back mark (`paint_back_mark`, `BACK_WIDGET`, `BackView`), a yes/no with
+its answers, the volume box stepped by a click, and the Key bindings'
+capture and choices.
+
+- **The Back mark hides in a game that takes no pointer** too (ADR-0288,
+  newer than the ticket): no click would reach it.
+- **The whole class** (rule 14): the message history (`LogHistory`) has the
+  mark, and a click outside the profiles' actions menu and name boxes
+  closes them. A `PageHost` has a mark where its layout places one
+  (`PageLayout::with_back`), none by default: the frame is the game's, and
+  a host may be the game's root, which Back would quit.
+- **`Hit::OUTSIDE`** is the one item of a click outside an open box;
+  `Count::OUTSIDE` and `PopupMenu::OUTSIDE` are it. A question laid out
+  among other widgets records none, so they keep their clicks.
+- **A text a game lacks shows as a mark** (`√`, `◄`) instead of a panic, so
+  a game that has not added the five keys is not broken.
+- **The template's language file has no new key**: a new game opens none of
+  these screens. Hello, Grid and the book's project from step 06 have them.
+- **Snapshots changed**, each read: the options (`the_toys_options_with_the_row`,
+  `options_normal`, `options_large`, `the_options_page_snapshot`,
+  `options_with_the_language_row`), the profiles (`profiles_large`,
+  `place_line`, `delete_question`, `name_grid`, `one_profile`,
+  `profiles_screen`), the levels (`levels_large`, `level_select_snapshot`,
+  `level_select_view`), the history (`history`, `history_oldest`) and the
+  Key bindings (`the_snapshot_of_a_game_that_takes_no_controller`): each
+  gains ` ◄ Back ` and nothing else, the later colours' letters moving by
+  one. New: `a_yes_no_question_with_its_no_hovered`,
+  `the_volume_box_opened_by_a_click`.
+  Hello, Grid's `options` and `shots/options.png` gain the mark, and
+  `options_question_playdate` the two answers. Its golden table and its
+  session name the new `en.ron`. Six pictures of the book's project
+  (levels, options, key bindings) are rendered again.
+  Two pictures of `shuyi-cli`'s tests gain it too: `message_log_history`,
+  and `lobby_dissolve_half_way` in the Key bindings' half.
+- **Hello, Grid's Playdate tests** ran with a desktop's pointer; they now
+  have none, as the Playdate, so `options_playdate` is unchanged.
+- **Existing tests:** those by keys pass unchanged but for the new fields and
+  answers in the views they compare. The two that held the old pointer rules
+  (a click in a capture does nothing, one on a yes/no does nothing) now hold
+  the new ones.
+
+Size: 2,136 counted lines, 900 of them tests; the screens past the split point were finished and tested when the size was measured, and share the mark and its guard.
+Guard: `a_click_on_its_back_mark_leaves_every_screen_that_cancel_leaves` clicks the mark of each engine screen in one list; a new screen joins the list by hand, as ADR-0294 says.
+Behaviour: shuyi-ui: a yes/no question (`Ask::yes_no`) shows `ask.yes` and `ask.no` to click over its line of keys (`√` and `◄` in a game without those texts), its box a row taller, and its view's `answers` is no longer empty.
+Behaviour: shuyi-ui: a question painted by `ask::glyph::paint`, `paint_in`, `paint_at` or `paint_in_look` records a hit over the whole frame, and a click there answers what Cancel does.
+Behaviour: shuyi-ui: the options, Key bindings, level select, profiles, message history and cancellable layout picker screens show `◄ Back` where a pointer or a touch screen can click it (the text key `screen.back`).
+Behaviour: shuyi-ui: a click on a volume row opens its box holding the volume, stepped by arrows, not empty to type in; a click on a filled slot of the Key bindings opens Change and Clear, not a capture; a click during a capture backs out.
+Game: nothing to adopt but the texts `screen.back`, `ask.yes`, `ask.no`, `count.done` and `count.cancel`, as its save, shop, class change and dialogue screens ask with `Ask::yes_no` (searched for `Ask::yes_no`, `AskView` and `ask::glyph`); their snapshots change at the pin move.
+Coordinated: none, by the conductor's instruction; #1237, #1213 and #1225 touch the same screens and files.
+Follow-ups: none

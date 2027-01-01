@@ -1582,7 +1582,7 @@ already. In each table the tickets the audit valued most come first.
 | 4192 | Text in cells and text in a proportional font break lines by one rule, and the rule is right for Japanese, Chinese, Korean and French |
 | 4193 | check refuses a broken plural or select in a new game's en.ron, with its line |
 | 4194 | A key prompt says what is printed on the player's own key, and its words are in the player's language |
-| 4195 | A text font falls back to other fonts for a character it lacks, and a frame says which characters no font could draw |
+| 4195 (done) | A text font falls back to other fonts for a character it lacks, and a frame says which characters no font could draw |
 | 4196 | The engine's question, key-choice and name boxes hold their text: a long question wraps, a translated choice stays inside its box, and a refused name says why |
 | 4197 | A menu takes a whole frame's pointer and keys in one call, in one order, so no screen can forget the mouse |
 | 4198 | The mouse reaches every row of a scrolled list: the wheel scrolls Options, Key bindings and the level select, hover never moves the list, and a run of locked rows doesn't stop the wheel |
@@ -1945,7 +1945,7 @@ the engine's words. None changes what the game gets.
 | 4131 | A slot grid widget for long lists of one-cell entries |
 | 4132 (done) | `PageHost`: pages swap inside a screen whose side menu and header stay |
 | 4133 (done) | A pop-up menu opens beside a hit or the pointer |
-| 4134 | Every engine screen can be used and left with the pointer alone |
+| 4134 (done) | Every engine screen can be used and left with the pointer alone |
 | 4135 | A scroll bar widget: a track, a thumb to drag, arrows that step and a click on the track that pages |
 | 4136 | A text field takes the pointer: a click focuses it and places the caret, a drag selects |
 | 4241 (done) | `game-green` reads a list of games: those whose green holds a release, and those only reported |
@@ -2105,8 +2105,8 @@ pin moves past its engine ticket:
 | ------ | ---- | --- |
 | 3090 (done) | The Playdate backend's opt-in run report, split out of 3011 | game#1170 |
 | 3201 | A credits screen | game#1211 |
-| 3202 | A sprite-test debug screen | game#1212 |
-| 3203 | The grid kit's skins paint edge arrows and a range outline | game#1213 |
+| 3202 (done) | A sprite-test debug screen | game#1212 |
+| 3203 (done) | The grid kit's skins paint edge arrows and a range outline | game#1213 |
 | 3204 | Tests read a frame's text; a game's own Harness keeps the scripts | game#1214 |
 | 3205 (done) | A how-many question widget | game#1215 |
 | 3206 | A grid viewport, reading-order cycling and walk progress | game#1217 |
@@ -2134,7 +2134,7 @@ audit.
 | --- | --- |
 | 4649 | A test drives one screen with a rig, and `until` runs frames up to a condition |
 | 4650 | A snapshot of part of a frame, and one of its sprites alone |
-| 4651 | A game paints a panel once for a color screen and a black and white one, with a pen that takes roles |
+| 4651 (done) | A game paints a panel once for a color screen and a black and white one, with a pen that takes roles |
 | 4652 | A list of rows with aligned columns and a heading, measured in cells (after 4651) |
 | 4653 | A page is built in Rust from live values, with the nodes and the painter of a `.ui.ron` (after 2330 and 4652) |
 | 3891 | A game's content loads as parts that name what they read: order, skipped checks, steps and reload come from that |

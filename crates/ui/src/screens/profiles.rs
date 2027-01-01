@@ -39,8 +39,9 @@
 //! it. A box that is open takes the pointer instead, each under its own
 //! widget key: the menu of what can be done ([`Menu::point_with_sound`]),
 //! the name grid ([`NameEntry::point`]) and the two questions
-//! ([`Ask::point`]); a click outside it does nothing, and never reaches a
-//! row under it. The typing box takes no pointer. [`glyph::paint`] records
+//! ([`Ask::point`]); a click outside it does what Cancel does there, and
+//! never reaches a row under it. The typing box takes that click alone.
+//! The Back mark leaves, as Cancel does. [`glyph::paint`] records
 //! the hit areas (its module says which), and a game's own painter records
 //! the same.
 
@@ -56,7 +57,7 @@ use shuyi_assets::keymap::{ActionSet, UiAction};
 use shuyi_core::made::{ContentHash, Made};
 
 use super::options::LeaveChoice;
-use super::text_keys_help;
+use super::{BackMark, clicked_outside, text_keys_help};
 use crate::audio::MenuSound;
 use crate::ctx::{Ctx, GameData};
 use crate::frame::glyph_buffer::GlyphBuffer;
@@ -130,6 +131,9 @@ pub const GRID_WIDGET: WidgetKey = WidgetKey(2);
 pub const DELETE_WIDGET: WidgetKey = WidgetKey(3);
 /// The widget key of the question asked on backing out of a name box.
 pub const KEEP_WIDGET: WidgetKey = WidgetKey(4);
+/// The widget key of a name box, typed in or the grid: the frame round it
+/// ([`Hit::OUTSIDE`]) and the box ([`Hit::AREA`]).
+pub const NAME_WIDGET: WidgetKey = WidgetKey(5);
 
 /// What a profile's name may hold: letters and digits (the engine names a
 /// profile `Player 2`), up to [`MAX_NAME_CHARS`].
@@ -332,8 +336,8 @@ impl<G: GameData> Files<G> {
     }
 }
 
-/// The profiles, the one in use marked, and a row to add one. Cancel
-/// closes it.
+/// The profiles, the one in use marked, and a row to add one. Cancel or
+/// the Back mark closes it.
 pub struct ProfilesScreen<G: GameData> {
     /// What paints the view.
     paint: Paint<G>,
@@ -353,6 +357,8 @@ pub struct ProfilesScreen<G: GameData> {
     message: Option<&'static str>,
     /// The saves as files.
     files: Files<G>,
+    /// The Back mark.
+    back: BackMark,
 }
 
 impl<G: GameData> fmt::Debug for ProfilesScreen<G> {
@@ -389,6 +395,7 @@ impl<G: GameData> ProfilesScreen<G> {
             deleting: None,
             message: None,
             files: Files::new(ctx),
+            back: BackMark::default(),
         }
     }
 
@@ -566,6 +573,7 @@ impl<G: GameData> ProfilesScreen<G> {
             }),
             message: self.said(ctx),
             help: self.help(ctx),
+            back: self.back.view(ctx),
             place: self.files.shown_folder().map(|path| PlaceView {
                 label: ctx.text(PLACE).to_owned(),
                 path: path.to_owned(),
@@ -846,6 +854,10 @@ impl<G: GameData> ProfilesScreen<G> {
 
     /// One frame of the name box (no question open).
     fn type_name(&mut self, ctx: &mut Ctx<G>, input: &FrameInput<G::Action>) -> Transition<G> {
+        if clicked_outside(input.pointer(), NAME_WIDGET) {
+            self.cancel_name(ctx);
+            return Transition::None;
+        }
         let Some(naming) = &mut self.naming else {
             return Transition::None;
         };
@@ -968,8 +980,17 @@ impl<G: GameData> ProfilesScreen<G> {
             return Some(Transition::None);
         }
         if let Some(menu) = &mut self.actions {
+            if clicked_outside(Some(pointer), ACTIONS_WIDGET) {
+                self.actions = None;
+                ctx.audio.menu(MenuSound::Cancel);
+                return Some(Transition::None);
+            }
             let event = menu.point_with_sound(Some(pointer), &mut ctx.audio)?;
             return Some(self.act_on(ctx, Some(event), false));
+        }
+        if self.back.clicked(Some(pointer)) {
+            ctx.audio.menu(MenuSound::Cancel);
+            return Some(Transition::Pop);
         }
         let n = Self::rows(ctx).len();
         let row = |hit: Option<Hit>| {
