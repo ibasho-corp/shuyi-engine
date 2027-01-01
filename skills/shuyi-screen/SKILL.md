@@ -400,6 +400,14 @@ Before writing one, look for it in the engine:
   and a skin paints it in `ctx.widget_look()`: another look on a black
   and white screen. `menu::glyph::paint_in` with a `MenuFrame` paints
   your own menu so, with a title, a footer and a most rows.
+- **A panel of your own** (a shop, a unit's details): one painter for a
+  color and a black and white screen, with `PanelPen::open(ctx, buf, rect,
+  Some(&title))` (`shuyi::ui::widgets`). `(0, 0)` is its inside's top left
+  and `size()` its room. `text`, `cut` and `right` (ends at a column)
+  take a `PenRole` (`Text`, `Highlight`, `Hint`, `Warning`, `Off`,
+  `Game(color)`), never a color; `meter`, `rule` and `focus_row(y,
+  enabled, |pen| …)` have theirs. `rect` and `buffer` are the way out,
+  for a picture.
 - **A bar** (health, progress, a timer) is no widget: a skin draws it in
   cells with `buf.meter(rect, filled, of, full, empty)`, `full` and
   `empty` being the two `Cell`s. From two cells
