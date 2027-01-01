@@ -345,6 +345,21 @@ fn a_tile_about_to_change_or_not_yet_reached_has_no_outline() {
 }
 
 #[test]
+fn a_spread_reaches_a_tile_by_its_place_on_the_map() {
+    let mut scene = grass(5, 3);
+    scene.origin = p(10, 20);
+    // 33 and 34 tiles from where the range opened.
+    scene.tint([p(12, 21), p(13, 21)], MOVE);
+    scene.ranges_shown = Some(RangesShown::new(p(0, 0), 0));
+    // The first has just begun to show, the second not.
+    scene.clock_ms = 34 * crate::grid::ranges::SPREAD_STEP_MS;
+    let spreading = MARKED.with_range_show(RangeShow::TINT.spreading());
+    let lines = sides(&paint(&spreading, &scene));
+    assert_eq!(lines.len(), 3, "{lines:?}");
+    assert!(lines.iter().all(|&(x, y, _)| (x, y) == (2, 1)));
+}
+
+#[test]
 fn a_line_is_no_thicker_than_half_a_tile_and_none_below_one_pixel() {
     let mut scene = grass(3, 3);
     scene.tint([p(1, 1)], MOVE);

@@ -186,7 +186,7 @@ pub(super) fn draw_outline<U>(
                         && !tints.at(x, y).contains(&kind)
                 };
                 let rect = grid.rect_at(dx, dy);
-                let thick = outline.px.min(rect.w / 2).min(rect.h / 2);
+                let thick = outline.px.min(rect.w.min(rect.h) / 2);
                 let (top, bottom) = (open(dx, dy - 1), open(dx, dy + 1));
                 // The upright lines stop at the flat ones: no pixel is in
                 // two (a color that flips pixels would flip it back).
