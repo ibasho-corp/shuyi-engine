@@ -52,6 +52,7 @@ use alloc::collections::VecDeque;
 use core::any::Any;
 use core::cell::RefCell;
 
+use shuyi_assets::image::Picture;
 use shuyi_assets::keymap::{ActionSet, UiAction};
 use shuyi_core::StateHash;
 
@@ -227,6 +228,18 @@ impl<G: GameData> PageHost<G> {
             screen: page,
             left: false,
         });
+        self
+    }
+
+    /// The same host with `picture` on the nav's entry of the page added
+    /// last, left of its label ([`MenuItem::with_picture`]).
+    #[must_use]
+    pub fn with_page_picture(mut self, picture: Picture) -> Self {
+        let mut items = self.nav.items().to_vec();
+        if let Some(item) = items.pop() {
+            items.push(item.with_picture(picture));
+        }
+        self.nav = Self::nav_of(items);
         self
     }
 

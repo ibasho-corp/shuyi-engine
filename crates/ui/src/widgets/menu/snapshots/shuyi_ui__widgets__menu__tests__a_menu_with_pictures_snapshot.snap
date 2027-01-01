@@ -1,0 +1,38 @@
+---
+source: crates/ui/src/widgets/menu/tests.rs
+expression: "painted(&c, &view)"
+---
+                 
+ ┌─────────────┐ 
+ │    Pick (3) │ 
+ │             │ 
+ │    Rod      │ 
+ │             │ 
+ │    Leave    │ 
+ │             │ 
+ ├─────────────┤ 
+ │             │ 
+ └─────────────┘ 
+                 
+--- colours ---
+aaaaaaaaaaaaaaaaa
+abbbbbbbbbbbbbbba
+abcccccccccccccba
+abcccccccccccccba
+abdddddddddddddba
+abdddddddddddddba
+abeeeeeeeeeeeeeba
+abeeeeeeeeeeeeeba
+abbbbbbbbbbbbbbba
+abeeeeeeeeeeeeeba
+abbbbbbbbbbbbbbba
+aaaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:text bg:background
+b = fg:border bg:panel
+c = fg:panel bg:focus
+d = fg:text_dim bg:panel
+e = fg:text bg:panel
+--- overlays ---
+under sprite 24,40 16x16  grid_tiles.png 0,0 16x16
+under sprite 24,64 16x32  grid_tiles.png 0,0 16x32 opacity=127
