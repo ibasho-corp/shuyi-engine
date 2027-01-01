@@ -129,6 +129,10 @@ fn comments_in_a_row_stay_comments() {
 
 #[test]
 fn a_maps_entry_makes_an_entry_per_id_its_key_and_value_filled() {
+    #[derive(Deserialize)]
+    struct File {
+        bars: BTreeMap<(String, u8), Item>,
+    }
     let text = r#"{
     "stone": "Stone",
     Over(["iron", "copper"], "lump_{m}"): "{M} lump",
@@ -147,10 +151,6 @@ fn a_maps_entry_makes_an_entry_per_id_its_key_and_value_filled() {
         wanted.map(|(k, v)| (k.to_owned(), v.to_owned())).into()
     );
     // A key that is no string, and a value that is a row, in a struct.
-    #[derive(Deserialize)]
-    struct File {
-        bars: BTreeMap<(String, u8), Item>,
-    }
     let text = r#"(bars: {Over(["tin"], ("{m}", 1)): (id: "{m}", name: "{M}", kind: Ore)})"#;
     let file: File = parse_ron_templated("t.ron", text, &Lists::new()).unwrap();
     assert_eq!(
@@ -791,9 +791,12 @@ fn a_template() -> impl Strategy<Value = String> {
     (parts, any::<bool>()).prop_map(|(parts, map)| {
         let items: Vec<String> = parts
             .iter()
-            .map(|(list, row, value)| match map {
-                false => format!("Over({list}, {row}),\n"),
-                true => format!("Over({list}, {row}): {value},\n"),
+            .map(|(list, row, value)| {
+                if map {
+                    format!("Over({list}, {row}): {value},\n")
+                } else {
+                    format!("Over({list}, {row}),\n")
+                }
             })
             .collect();
         let items = items.concat();
