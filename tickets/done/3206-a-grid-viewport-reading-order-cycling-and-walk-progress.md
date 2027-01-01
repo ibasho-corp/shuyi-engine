@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
+completed: 2026-12-31
 blocked_by: []
 nick_input: none
-completed:
 ---
 
 # 3206 — A grid viewport, reading-order cycling and walk progress
@@ -140,32 +140,32 @@ add nothing to either. 2355 and 2787 use it too.
 
 ## Acceptance criteria
 
-- [ ] `Viewport::step` at the map's edge returns false and moves neither
+- [x] `Viewport::step` at the map's edge returns false and moves neither
       cursor nor camera; a step past the margin scrolls the camera as
       `Camera::follow` does (unit tests).
-- [ ] `refit` with a new size centres on the cursor and returns true;
+- [x] `refit` with a new size centres on the cursor and returns true;
       with the same size returns false and changes nothing.
-- [ ] `cycle` over unsorted tiles goes forward and back in `(y, x)`
+- [x] `cycle` over unsorted tiles goes forward and back in `(y, x)`
       order and wraps at both ends; `None` for no tiles (unit tests).
-- [ ] Property: for random paths and distances, `tile_at` is
+- [x] Property: for random paths and distances, `tile_at` is
       `path.get(steps(..))`, `arrived` is `steps + 1 >= len`, and
       `entered(len, a, b)` is `steps(b) - steps(a)` for `a <= b`, and 0
       for `a > b`.
-- [ ] `Viewport::step`, `jump`, `follow` and `refit` with a view of
+- [x] `Viewport::step`, `jump`, `follow` and `refit` with a view of
       (0, 0), (0, 5) and (5, 0) never panic, and a later `refit` to a
       real size shows the cursor.
-- [ ] `camera.rs`'s property test draws views from 0, asserting that the
+- [x] `camera.rs`'s property test draws views from 0, asserting that the
       target is visible only where the view has tiles (the `Guard:`).
-- [ ] No example has its own map between the direction actions and
+- [x] No example has its own map between the direction actions and
       `Dir`: `turns_of`, `dir_of` and `action_of` are gone.
-- [ ] The toy's `Field` holds a `Viewport`; neither the toy nor Hello,
+- [x] The toy's `Field` holds a `Viewport`; neither the toy nor Hello,
       Grid calls `walk::steps` or matches `UiAction` onto `Dir` itself.
-- [ ] With the pointer resting over the map, Hello, Grid's `update` builds
+- [x] With the pointer resting over the map, Hello, Grid's `update` builds
       no scene (by the code); its pointer tests
       (`examples/hello-grid/tests/it/pointer.rs`) pass unchanged.
-- [ ] Every existing test and snapshot passes unchanged.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] Every existing test and snapshot passes unchanged.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -176,5 +176,43 @@ add nothing to either. 2355 and 2787 use it too.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+`shuyi_ui::grid` has `Viewport` and `cycle` (`grid/viewport.rs`), `walk`
+has `tile_at`, `arrived` and `entered`, and `UiAction::of_dir` is beside
+`dir`. The toy's `Field`, Hello, Grid, Snake and Trails use them.
+
+Deviations:
+
+- Trails' test `the_direction_actions_map_both_ways` went with the
+  functions it tested; the engine's `of_dir_is_the_inverse` covers it.
+  Trails' other tests changed only how they name a direction's action.
+- `Camera::follow` treats a negative view as 0: the origin goes to the
+  target, as `centered_on` does.
+
+Follow-ups: none
+
+Game: game#1217
+
+Searched the game for `toy::grid` and `Camera::follow`: only tickets name
+them, and its `follow` call sites have a real view.
+
+Breaking: shuyi-ui: `toy::grid::Field`: the fields `cursor` and `camera` are now one, `viewport`.
+
+```migration
+since: 0.1.1
+what: The toy field keeps its cursor and camera in a Viewport.
+old: shuyi_ui::toy::grid::Field::cursor
+new: shuyi_ui::toy::grid::Field::viewport
+before: |
+  let at = field.cursor.pos;
+  let origin = field.camera.origin;
+after: |
+  let at = field.viewport.cursor.pos;
+  let origin = field.viewport.camera.origin;
+find: ["field.cursor", "field.camera"]
+```
+
+Behaviour: shuyi-ui: `Camera::follow` with a view of 0 or fewer tiles no longer panics.
+
+Book: none, no chapter covers the grid kit's cursor and camera; `shuyi-stage-grid` says it.
+
+Guard: `follow_keeps_target_visible_and_map_filling_the_view` draws views from 0.
