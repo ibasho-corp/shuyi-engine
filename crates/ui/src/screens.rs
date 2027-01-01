@@ -7,7 +7,12 @@
 //! header stay ([`pages`]). Each
 //! says what it shows as plain data (a view) and a skin paints it
 //! (`glyph` for glyphs).
+//!
+//! Each can be used and left with the pointer alone: a screen that Cancel
+//! leaves shows a Back mark where a click can reach it ([`BackView`]), and
+//! a click outside an open box does what Cancel does there.
 
+mod back;
 pub mod key_bindings;
 pub mod layout_picker;
 pub mod levels;
@@ -21,6 +26,9 @@ pub mod save_slots;
 use core::ops::Range;
 
 use shuyi_assets::lang::text_width;
+
+pub use back::{BACK_KEY, BACK_WIDGET, BackView, paint_back_mark};
+pub(crate) use back::{BackMark, clicked_outside};
 
 pub use crate::frame::draw::cut;
 

@@ -199,12 +199,12 @@ None.
   own `GameData` with its manifest (as Hello, Grid does) and says that
   music on the short path waits for 2384 (2384 adds that section and
   the recipe).
-- **Either order with 4071:** if 4071 is done, move the sound and music
-  rows of `site/data/how-do-i.toml` from `skill/shuyi-new-game#sounds`
-  and `games-and-screens.md#the-context` to `shuyi-audio`'s sections,
-  and change the two tests in `crates/cli/src/contract/docs/tests.rs`
-  that name the old target; if not, point the rows there all the same,
-  and 4071 keeps them.
+- **From 4071 (done):** move the sound and music rows of
+  `site/data/how-do-i.toml` from `skill/shuyi-new-game#sounds` and
+  `games-and-screens.md#the-context` to `shuyi-audio`'s sections, and
+  change the tests that name the old target (two in
+  `crates/cli/src/contract/docs/tests.rs`, one in
+  `crates/cli/tests/it/binary.rs`), and the sound questions of `evals/discovery.ron`.
 - **From 4316 (done):** `shuyi-save` and the save recipe keep a typed save
   with `shuyi::ui::storage::KeptSave` (`read`, `write`, and
   `allow_overwrite` when the player starts over) and check it with
