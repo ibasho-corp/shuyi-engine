@@ -201,8 +201,7 @@ the fog of war, a plasma), paint a picture
 (`shuyi::ui::frame::painted`): RGBA (`Painted::rgba`), indexed with a
 palette of 256 colours (`Painted::indexed`) or one-bit
 (`Painted::one_bit`). It lives in the frame's table, which keeps it
-between frames, and it is placed like a sprite, scaled without
-smoothing:
+between frames, and it is placed like a sprite:
 
 ```rust
 const MINIMAP: PaintedId = PaintedId::new("minimap");
@@ -340,14 +339,11 @@ Before writing one, look for it in the engine:
   `OptionRow::<MyGame>::choice(key, &[(value, "text.key")], get, set)`.
 - **One question, full screen** (`shuyi::ui::screens::question`):
   `QuestionScreen::new("q.key", [(true, "yes.key"), (false, "no.key")])`
-  pops with the answer picked (`ScreenResult::take`), Cancel with
-  nothing (`.without_cancel()` turns it off); `.with_help(key)`,
-  `.focused_on(&value)`. **Which language** (`screens::language`): at
-  the game's start, push `LanguageScreen::new(ctx)` if
-  `language::asks(ctx)`; it saves `settings.language` and pops. A pack
-  with `made_by: Machine` is named with its `language.machine_note` text
-  (a key in `files/en.ron`), as in `OptionRow::language()`. Both take
-  `.painted_by(paint)` for a look of the game's.
+  pops with the answer picked, Cancel with nothing (`.without_cancel()`
+  turns it off). **Which language** (`screens::language`): at the game's
+  start, push `LanguageScreen::new(ctx)` if `language::asks(ctx)`; it
+  saves the pick and pops. A pack `made_by: Machine` is named with its
+  `language.machine_note` text, a key of `files/en.ron`.
 - **Over a run** (`shuyi::ui::screens::run`, in `shuyi::prelude`, and
   `Label` in `shuyi::prelude::text`): `PauseMenu` (Resume, back
   to the title; Cancel resumes) and `RunOver` (a title and the game's
