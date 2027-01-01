@@ -33,10 +33,9 @@ use shuyi_assets::bundle::Layer;
 use shuyi_assets::font::FontAtlasDef;
 use shuyi_assets::format::{AssetPath, DecodeCx, TextFormat};
 use shuyi_assets::keymap::{ActionSet, KeymapDef, KeymapRon};
-use shuyi_assets::lang::English;
+use shuyi_assets::lang::{English, EnglishRon};
 use shuyi_assets::onebit::PatternMapDef;
 use shuyi_assets::palette::{PaletteDef, PaletteRon};
-use shuyi_assets::ron::Ron;
 use shuyi_core::Made;
 use shuyi_core::bots::playtest::Tries;
 use shuyi_core::tick::{TickRecord, TickSim};
@@ -45,6 +44,7 @@ use shuyi_platform::harness::Harness;
 use shuyi_platform::session::{SessionRecord, Stamps};
 use shuyi_ui::basic::{BasicData, ENGLISH_RON, FONT_PNG, PALETTE_RON};
 use shuyi_ui::frame::EngineColor;
+use shuyi_ui::frame::console::ScaleMode;
 use shuyi_ui::input::fit::{Controls, GameControls, ScreenActions};
 use shuyi_ui::{GameData, IdleMotion, Screen};
 
@@ -540,7 +540,7 @@ impl<A: ActionSet, T: Debug + 'static> GameTools for BasicTools<A, T> {
         let _ = importers.formats.register(KeymapRon::<A>::new());
         let _ = importers.formats.register(ByName {
             name: ENGLISH_RON,
-            named: Ron::<English>::new(),
+            named: EnglishRon::new(),
             others: None,
         });
         if let Some(add) = self.game.added_formats() {
@@ -586,6 +586,11 @@ impl<A: ActionSet, T: Debug + 'static> GameTools for BasicTools<A, T> {
             Box::new(game) as Box<dyn Controls>
         });
         Some(controls)
+    }
+
+    /// What the game says with `BasicGame::scale`, a whole scale until said.
+    fn scale(&self) -> Option<ScaleMode> {
+        Some(self.game.scale_mode())
     }
 
     /// Its palette and pattern map ([`BasicTools::with_one_bit`]), the same on

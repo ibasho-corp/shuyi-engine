@@ -1,6 +1,7 @@
 //! The time a player was away: a save holds when it was written, as a
 //! [`WallTime`], and the seconds from then to its load reach the rules as
-//! one capped [`AwayFor`], in the game's own command (ADR-0275).
+//! one capped [`AwayFor`], in the game's own command (ADR-0275). The time a
+//! running game missed is an [`Away`], which goes to the rules the same way.
 //!
 //! The core reads no clock. A game's screen has the time from the platform
 //! (`shuyi-ui`'s `Ctx::wall_time` and `Ctx::away_since`), and a record of
@@ -54,6 +55,75 @@ impl WallTime {
 #[serde(transparent)]
 pub struct AwayFor(pub u64);
 
+/// The time a running game missed: real time that passed and that no fixed
+/// step ran for. The computer slept, the page was hidden, or a frame came
+/// too late to catch up. The screen on top is told once
+/// (`shuyi-ui`'s `FrameInput::away`), and a game that credits real time
+/// hands its rules the [`AwayFor`] of [`limited_to`](Self::limited_to) in a
+/// command. A game that doesn't leaves it unread.
+///
+/// ```
+/// use shuyi_core::{Away, AwayCause, AwayFor};
+///
+/// let away = Away::new(600_900, AwayCause::Suspended);
+/// assert_eq!(away.limited_to(28_800), AwayFor(600));
+/// assert_eq!(away.limited_to(60), AwayFor(60));
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[non_exhaustive]
+pub struct Away {
+    /// How long, in whole milliseconds. A player who sets the computer's
+    /// date forward while the game runs may make it years, so a game gives
+    /// it a limit of its own.
+    pub ms: u64,
+    /// Why no step ran.
+    pub cause: AwayCause,
+}
+
+/// Why a running game missed time ([`Away::cause`]), the longest-lasting
+/// kind first: time missed for several is told as the first of them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[non_exhaustive]
+pub enum AwayCause {
+    /// The system suspended the game, its page was hidden, or the computer
+    /// slept.
+    Suspended,
+    /// The game pauses while its window has no focus, and it had none.
+    Unfocused,
+    /// Frames came later than the most steps one frame runs. On a system
+    /// whose frame clock goes on while it sleeps (Windows), a sleep is one
+    /// of these.
+    LateFrame,
+}
+
+impl Away {
+    /// `ms` milliseconds missed for `cause`.
+    #[must_use]
+    pub const fn new(ms: u64, cause: AwayCause) -> Self {
+        Self { ms, cause }
+    }
+
+    /// This and `other`, a time missed apart from it, as one: the sum, and
+    /// the first cause of the two in [`AwayCause`]'s order.
+    #[must_use]
+    pub fn and(self, other: Away) -> Self {
+        Self {
+            ms: self.ms.saturating_add(other.ms),
+            cause: self.cause.min(other.cause),
+        }
+    }
+
+    /// The whole seconds of it, at most `limit_seconds`: what a game's
+    /// command carries to its rules, as after a load
+    /// ([`WallTime::away_since`]).
+    #[must_use]
+    pub const fn limited_to(self, limit_seconds: u64) -> AwayFor {
+        WallTime(self.ms).away_since(WallTime(0), limit_seconds)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -83,6 +153,20 @@ mod tests {
             WallTime(u64::MAX).away_since(WallTime(0), u64::MAX),
             AwayFor(u64::MAX / 1_000)
         );
+    }
+
+    #[test]
+    fn times_missed_add_up_under_the_first_cause() {
+        use AwayCause::{LateFrame, Suspended, Unfocused};
+        let late = Away::new(5, LateFrame);
+        let unfocused = Away::new(7, Unfocused);
+        assert_eq!(late.and(unfocused), Away::new(12, Unfocused));
+        assert_eq!(unfocused.and(late), Away::new(12, Unfocused));
+        let slept = Away::new(u64::MAX, Suspended);
+        assert_eq!(unfocused.and(slept), slept, "never past the most");
+        assert_eq!(slept.limited_to(LIMIT), AwayFor(LIMIT));
+        assert_eq!(Away::new(1_999, LateFrame).limited_to(LIMIT), AwayFor(1));
+        assert_eq!(Away::new(999, LateFrame).limited_to(LIMIT), AwayFor(0));
     }
 
     #[test]

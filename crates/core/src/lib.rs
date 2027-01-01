@@ -116,7 +116,7 @@ pub mod turn;
 
 pub use angle::Angle;
 pub use arena::{Arena, Id};
-pub use away::{AwayFor, WallTime};
+pub use away::{Away, AwayCause, AwayFor, WallTime};
 #[cfg(feature = "bots")]
 pub use bots::{
     BalanceSettings, Balanced, Bot, Determinize, Evaluate, Horizon, Knob, Order, Persona,
@@ -176,14 +176,14 @@ pub mod prelude {
     pub use crate::save::SaveError;
     pub use crate::tick;
     pub use crate::{
-        ActionId, Angle, Arena, AwayFor, Bag, BoundedHistory, ContentHash, Corners, Countdown,
-        Diagonals, Dir, Dir8, Ease, Every, Family, Fx, FxRect, FxVec2, Grid, HashError, History,
-        Id, Limits, Liveness, Made, Move, PathOptions, Pos, QuestLog, RandomSource, Reach,
-        Reconciled, SaveFormat, SaveHeader, ScriptedRng, SearchKey, SeatInput, SequenceRunner,
-        SimRng, Solve, SolveError, Solver, StateHash, StepError, StepErrorKind, StoryDecls,
-        StoryState, TerrainId, TerrainNames, TickInput, TickRecord, TickSim, TilePath, Topology,
-        TurnRules, Tween, WallTime, check_no_dead_ends, check_no_dead_ends_keyed, find_path,
-        flow_field, flow_field_on, reachable, reachable_on, reachable_with_stops,
+        ActionId, Angle, Arena, Away, AwayCause, AwayFor, Bag, BoundedHistory, ContentHash,
+        Corners, Countdown, Diagonals, Dir, Dir8, Ease, Every, Family, Fx, FxRect, FxVec2, Grid,
+        HashError, History, Id, Limits, Liveness, Made, Move, PathOptions, Pos, QuestLog,
+        RandomSource, Reach, Reconciled, SaveFormat, SaveHeader, ScriptedRng, SearchKey, SeatInput,
+        SequenceRunner, SimRng, Solve, SolveError, Solver, StateHash, StepError, StepErrorKind,
+        StoryDecls, StoryState, TerrainId, TerrainNames, TickInput, TickRecord, TickSim, TilePath,
+        Topology, TurnRules, Tween, WallTime, check_no_dead_ends, check_no_dead_ends_keyed,
+        find_path, flow_field, flow_field_on, reachable, reachable_on, reachable_with_stops,
         reachable_with_stops_on, solve, solve_keyed, state_hash, walk_cost, walk_cost_on,
     };
     #[cfg(feature = "bots")]
