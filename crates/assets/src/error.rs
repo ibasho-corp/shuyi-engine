@@ -51,6 +51,14 @@ pub mod codes {
     pub const DUPLICATE: Code = Code("SH2009");
     /// `out-of-range`: a number or a size is outside what it may be.
     pub const OUT_OF_RANGE: Code = Code("SH2010");
+    /// `missing-text-key`: a screen asks for a key the source text lacks.
+    pub const MISSING_TEXT_KEY: Code = Code("SH2014");
+    /// `unfilled-placeholder`: nothing fills a text's `{name}`.
+    pub const UNFILLED_PLACEHOLDER: Code = Code("SH2015");
+    /// `plural-with-no-number`: a plural has no number to choose by.
+    pub const PLURAL_WITH_NO_NUMBER: Code = Code("SH2016");
+    /// `undrawn-character`: no font of a text run can draw a character.
+    pub const UNDRAWN_CHARACTER: Code = Code("SH2017");
 }
 
 /// One problem found while loading or validating an asset. Build it with

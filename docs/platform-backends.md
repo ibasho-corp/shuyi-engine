@@ -366,11 +366,11 @@ Add what the system said since the last call:
 
 | Event | When | What `App` does |
 | ----- | ---- | --------------- |
-| `Suspend` | the device sleeps or locks, the home menu opens, the app goes to the background; on the web, the tab is hidden or the page is left, in a frame run inside the browser's event | `audio().suspend()` holds the audio; the game's hook saves; no update and nothing presented until `Resume` |
+| `Suspend` | the device sleeps or locks, the home menu opens, the app goes to the background; on the web, the tab is hidden or the page is left, in a frame run inside the browser's event | `audio().suspend()` holds the audio; every screen saves (`Screen::stopping`, ADR-0295), then the game's hook; no update and nothing presented until `Resume` |
 | `Resume` | the game runs again; on the web, the tab is shown or the page is come back to | `audio().resume()` brings the audio back; the time away is forgotten: the next frame counts none, so no catch-up steps; that frame lets go of every key and button held before the suspend, since one may have come up unheard |
 | `FocusLost`, `FocusGained` | the window loses the keyboard's focus to an overlay or another window, and gets it back | on `FocusLost` every key and button held is let go at once, since a window without focus hears no release; until `FocusGained`, `App` applies the game's `GameSettings::BACKGROUND` (ADR-0077), or the policy its `Start::background` puts in its place: paused, no update and the last frame presented again, and the time away forgotten on `FocusGained`; muted, the audio at volume 0; on `FocusLost` over the screen its `Start::pause_on_focus_lost` names, `App` opens the engine's pause menu over it (`shuyi_ui::screens::run::PauseMenu`); the game's hook hears both after `App`'s part |
-| `QuitRequested` | the player closes the game (a window's close button) | the game's hook saves, then `FrameOutcome::Quit` |
-| `LowBattery` | the battery is nearly empty | the game's hook may save |
+| `QuitRequested` | the player closes the game (a window's close button) | every screen saves, then the game's hook, then `FrameOutcome::Quit`; a quit a screen asks for has the screens save too, and no hook |
+| `LowBattery` | the battery is nearly empty | every screen saves, then the game's hook |
 | `ToggleFullscreen` | the window's own fullscreen shortcut (F11, Alt+Enter) | the Fullscreen setting flips |
 | `CrankDocked`, `CrankUndocked` | the device's crank is folded away, or out; said once the game has loaded, then on each change | `Ctx::crank_docked`: a screen whose required action is only on the crank gets a hint to unfold it (the text key `crank.unfold`) |
 | `FilesDropped(files)` | the player dropped files on the window or the canvas: each a `DroppedFile` made with `DroppedFile::new(path, bytes)`, which keeps the name alone; only where `PlatformFacts::can_drop_files()` | refuses a drop of more than 16 files whole, and a file of more than 256 MB alone (`shuyi_platform::dropped::accept`), logging each as a `platform` warning and noting only what is left in a session record; then the game's hook hears the rest |
@@ -386,7 +386,7 @@ minimized when the window moves, with no restore). On the web it sends
 `Suspend` and `Resume` too, right after the focus events, which may come
 in the same frame or in another (`crates/app/src/lifecycle.rs`,
 `crates/cli/web/lifecycle.js`): the frame of a `Suspend` runs inside the
-browser's event, so a save the game's hook makes is kept when the tab
+browser's event, so a save a screen or the game's hook makes is kept when the tab
 closes. It hands focus events over before the fullscreen shortcut and the close button, and while
 unfocused hands `poll_input` no pad presses, only the releases of what
 pads held; a button held across the change counts once pressed again.
@@ -832,6 +832,33 @@ computer's `profiles`), one RON value,
   it was (on Windows; centred in the screen if it opened fullscreen).
 - The web keeps no record (the page sizes the canvas), and neither does a
   capture run (ADR-0052).
+
+On Windows, a window that fills the screen stays in the desktop's
+composition (ticket 4647). A driver may take an OpenGL window whose client
+area is exactly the screen out of it. Measured on Windows 11 with an Intel
+chip: the display changed mode as such a window opened and each time an
+overlay closed (60 to 90 ms with no new frame), while the desktop held a
+black or an old picture of the game, which the overlay then showed. A style
+other than a popup, or non-client rows past the screen, changed nothing. So
+`shuyi-app` makes the window two columns wider than the screen, from its
+creation on, and cuts them off with a window region
+(`crates/app/src/window/win32.rs`). The game never sees them: the
+display's size, the camera, the read-back and the pointer take the screen's
+size from `window/view.rs`. Not measured: how a DX12 or Vulkan window
+presents. 3326 tries that, and its window does without both measures here.
+
+Whatever the window's mode, the game's own frames never go back on Windows.
+The ways an older picture could show, each measured with a frame number read
+back from the screen:
+
+| What happens | What the screen would show | What the backend does |
+|---|---|---|
+| Windows goes from showing the window's buffer itself to composing it, or back, as it may at any time, with or without an overlay | on NVIDIA, one or two frames older than the last (4 to 8 ms), in full screen and in a window; on Intel none was seen | the window is layered (`WS_EX_LAYERED`) and fully opaque, so it is always composed (`win32.rs`) |
+| the driver takes a window of exactly the screen | a black or an old picture | two columns more, as above |
+| the snipping tool opens (Win+Shift+S, Print Screen) | the tool's own screenshot, taken about 0.1 s before it shows, over any program's window | nothing: the picture is the tool's, not the game's |
+| the tool closes; the focus goes and comes back; another window covers the game and goes; F11 | the newest frame | nothing: the game draws every frame whole, covered or without the focus |
+| the window is minimized and restored | Windows' own animation, from the picture it had | nothing |
+| a frame is late, or the game rests | the last picture, longer | nothing: a buffer is swapped only after it is drawn whole |
 
 A new desktop backend (the winit one, 3326) keeps the same record under
 the same key, so a player's window survives the move.

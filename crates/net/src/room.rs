@@ -62,7 +62,7 @@ pub mod wire;
 
 pub use client::{Advance, RoomClient};
 pub(crate) use host::draw_seed;
-pub use host::{Outbox, Room, RoomStats};
+pub use host::{Outbox, Room, RoomStats, RoundFailed};
 
 /// Every this many steps of a round, a step's frame carries the sim's
 /// hash, which each client checks against its own. A room sends a peer

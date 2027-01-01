@@ -40,7 +40,7 @@ impl fmt::Display for StateHash {
 
 /// Why a state could not be hashed: its own `Serialize` refused, with this
 /// message.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct HashError(pub String);
 
 impl fmt::Display for HashError {

@@ -8,26 +8,25 @@ part = "chapters"
 chapter = 3
 +++
 
-A game is made of more than code. It has words, keys, colors, maps, pictures and
-dialogue, and you want to change those without touching the code. Each of these is an
-**asset**, and this chapter is about how a game gets from a file to a value it can use.
+A game has words, keys, colors, maps, pictures and dialogue, and you want to change
+those without touching the code, and perhaps let players change them too. Each is an **asset**, and this chapter is about how
+a game gets from a file to a value.
 
 Change one number in a file, and the game follows, with no code changed:
 
 {{ try_it(name="book-plan-plots") }}
 
-Everything a game reads from files comes through three parts:
+Files are read through three parts:
 
 - a **kind** of asset is a plain type, what you want from the file: a palette, an
   image, the garden's plan;
-- a **format** reads one kind from a file's bytes, and says every problem with its file
-  and line;
+- a **format** reads one kind from a file, and says every problem with its line;
 - the **registry**, `Formats`, holds the formats, and finds an asset by its **id** in
   the game's **bundle**, all its files together.
 
 The code that asks for an asset never sees which format read it, so a faster or smaller
-format can come later. Standard formats (PNG, WAV, Ogg
-Vorbis) always load, and the text formats (RON files, `.map` grids, `.dlg` dialogue)
+format can come later. PNG, WAV and Ogg Vorbis
+always load, and the text formats (RON files, `.map` grids, `.dlg` dialogue)
 stay the source of what is in a game.
 
 More picture and sound formats are a switch each, so a game pays only for those it
@@ -36,10 +35,9 @@ turns one on as a feature of `shuyi-assets` in its own `Cargo.toml` (`features =
 ["jpeg", "flac"]`), and the window and `frame-png` then draw and play its files.
 
 A sound can be a few numbers, too. A **sound effect** is a `.sfx.ron` file: a wave, a
-pitch that may slide or jump, and how loud it is as it rises, holds and fades. The
-game turns it into a sound as it loads it, the same on every machine. A game made
-with `shuyi new` already has four, the sounds its menus make, in `files/sfx/`, and
-turns on their switch, `sfx`:
+pitch that may slide or jump, and how loud it is. The game turns it into a sound as it
+loads, the same on every machine. A game made with `shuyi new` has four, its menus'
+sounds, in `files/sfx/`, and turns on their switch, `sfx`:
 
 ```ron
 // select: a note that jumps up a fifth, for a choice made.
@@ -58,8 +56,7 @@ Change `hz` and the note is higher or lower; change `hold_ms` and it lasts longe
 
 `cargo shuyi sfx coin --out
 crates/game/files/sfx/coin.sfx.ron` starts one from the engine's coin (`cargo shuyi
-sfx nope` lists the others), and `--wav coin.wav` turns it into a sound file you can
-play, to hear it before the game does. A cue of `files/audio.ron` then names it.
+sfx nope` lists the others), and `--wav coin.wav` writes a sound file you can play. A cue of `files/audio.ron` names it.
 
 A `sheet.ron` beside a sheet of equal cells names each cell as a picture.
 
@@ -87,8 +84,6 @@ The game registers a RON format for its kind beside the engine's, and asks the r
 for the plan by its id, the file's path with or without its extension:
 
 {{ snippet(file="src/assets.rs", anchor="formats") }}
-
-`Ron::<Plan>::new()` makes the format that reads a `Plan` from RON.
 
 The same kind can come from JSON, CSV or a workbook's sheet: turn on the `json`, `csv`
 or `workbook` feature of `shuyi-assets`, and register `Json::<Plan>::new()`
@@ -154,6 +149,17 @@ must keep ids of its own.
 `Ron::templated` also reads `Over(["iron", "copper"], (id: "lump_{m}"))` in a list: one
 row for each.
 
+### Renaming and removing a row
+
+When you rename a crop, list its old id, and old saves read as the renamed row:
+`(id: "beetroot", was: ["beet"])`. `was` is a `#[serde(default)]` `Vec<String>` of
+`Crop`, which `Row::was` returns. Never reuse an old id for another row.
+
+A `RowId` of a removed row fails the whole save. Hold a `SavedRow<Crop>` in the save's
+type instead: it keeps the id as `Lost`, and is the crop again if a later version has
+it. `with_changes(&set, || ...)` reads as `with_names` does, and also gives what was
+renamed or lost, to tell the player.
+
 ## Decimal numbers
 
 `Dec<2>` reads `23.45` as 2345, never rounded (quote it in JSON). A `62%` unit
@@ -161,8 +167,7 @@ implements `Scaled`.
 
 ## When a file is wrong
 
-A broken file should never crash a game, or be half read. A format says where each
-problem is, and the tools say how to fix it. These are messages from
+A broken file never crashes a game, and is never half read. These are messages from
 Moon Garden's `garden.ron`. `cargo shuyi explain SH2001` prints the page of that
 **problem code**.
 
@@ -203,9 +208,8 @@ And no file at all:
 help[SH2003]: add the file at that path, or fix the name that asks for it
 ```
 
-A letter the font atlas can't draw, `Łódź` in `en.ron`. The text is checked against the
-atlas once every file loads, and a language keeps its text by key, so the message names
-the key, not a line:
+A letter the font atlas can't draw, `Łódź` in `en.ron`. The message names the text's key,
+not a line:
 
 ```text
   en: 'Ł' (U+0141) isn't in the font atlas (title.subtitle); remake the atlas with font-atlas from a font that has it
@@ -214,8 +218,7 @@ the key, not a line:
 `cargo shuyi font-atlas files-src/ter-u16n.bdf crates/game/files/font` remakes it: it
 runs the game, and keeps every character its text uses that the font has.
 
-Most pixel fonts come as a TTF or an OTF instead. `font-atlas` reads one too, drawn at
-the size you give in pixels per em, `--px`, the size the font was made for:
+It reads a TTF or an OTF too, drawn at `--px`, the pixels per em the font was made for:
 
 ```text
 cargo shuyi font-atlas --px 8 files-src/my-pixel-font.ttf crates/game/files/font
@@ -223,15 +226,15 @@ cargo shuyi font-atlas --px 8 files-src/my-pixel-font.ttf crates/game/files/font
 
 Each cell is the widest advance of the glyphs the atlas keeps by the font's line, unless
 `--cell 8x16` pins it. A glyph that reaches past its cell is cut, and the summary names
-it. A pixel half covered or more is drawn, the rest left clear. The atlas is made once,
-at that size, and the game checks it in: no font file is read while the game runs.
+it. A pixel half covered or more is drawn. No font file is read while the game
+runs.
 
-A *proportional* font, each glyph its own width, is for text off the grid: a score or a
-title anywhere on the screen. The engine reads one as a `ProportionalFont`, from its RON
+A *proportional* font, each glyph its own width, is for text off the grid, such as a
+score. The engine reads one as a `ProportionalFont`, from its RON
 form or a BMFont (`.fnt`) as it is, and a `FontTable` holds the game's by id, each with
 its pages from the image table. `GlyphBuffer::add_text` draws a string in one at any
 pixel, wrapped to a width, with an outline and a shadow: a *text run*, ordinary sprites
-that every painter draws, and one line in the frame's snapshot. `text-font` bakes one from
+and one line in the frame's snapshot. `text-font` bakes one from
 a TTF or OTF:
 
 ```text
@@ -283,7 +286,7 @@ A pack's `lang.ron` also lists the pages of the letter grid a name is spelled on
 player has no keyboard (`name_grid`): `[Latin, Accented]` for French (A to Z, then `À` to
 `ÿ`), or its own letters, one string a row (`Rows(["あいうえお", "かきくけこ"])`). Without
 one the grid has a single `Latin` page. A name typed on a keyboard takes any letter the
-font draws, so "Zoë" and "José" need no page of their own.
+font draws.
 
 The source language has no `lang.ron`: a game written in Chinese says the same in its
 code, where it declares the source:
@@ -311,8 +314,8 @@ The checks that keep text to a length count so too, once they have the atlas's w
 measured in its language: `source.widths(&CellWidths::of(&atlas))`, or
 `lang.widths(code, &base)` for any language.
 
-A text can choose its words by a number or a value. It is a **message**, written as
-translators and their tools know it, ICU MessageFormat's plural and select:
+A text that chooses its words by a number or a value is a **message**, in ICU
+MessageFormat's plural and select:
 
 ```ron
 "seeds.left": "{n, plural, =0 {No seeds left} one {# seed left} other {# seeds left}}",
@@ -326,9 +329,13 @@ and `lang.text_in(code, key)` gives a text with that language's tag. Every choic
 `shuyi::prelude::text::Message` reads one (`Message::parse`) and fills it
 (`Message::format`). The languages read each text once, as they load, and keep what it is:
 `lang.form_in(code, key)` gives it as a `Form` (plain, a message with its parse, or not a
-message), which every `ctx.text_with` fills from, so no frame parses a text.
+message), which `ctx.text_with` fills from.
 
-The languages check their messages as they load. A text that doesn't parse (an unclosed
+Numbers take a [style](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md):
+`{gold, number, ::compact-short}` writes `1.2M`, `{left, duration}` `1h 05m`. Beyond
+English, add `numbers.ron`.
+
+Languages check their messages as they load. A text that doesn't parse (an unclosed
 `{`, or `{}`) fails, naming its file and key, and so does a translation that loses one of
 its source's `{name}`s, drops a branch of its source's select (the Playdate's wording,
 say), or uses a plural form its language hasn't (French has no `few`). A translation may

@@ -37,11 +37,6 @@ fn painted(ctx: &ToyCtx, view: &SpriteTestView) -> GlyphBuffer {
     buf
 }
 
-fn row(buf: &GlyphBuffer, y: i32) -> String {
-    let cells = (0..i32::from(buf.width())).map(|x| buf.get(x, y).map_or(' ', |c| c.glyph));
-    cells.collect::<String>().trim().to_owned()
-}
-
 /// `sprite` with `change` made to it.
 fn with(mut sprite: Sprite, change: impl FnOnce(&mut Sprite)) -> Sprite {
     change(&mut sprite);
@@ -137,9 +132,13 @@ fn the_view_says_what_it_shows_and_names_cancels_key() {
         ]
     );
     let buf = draw_on(&ctx, &screen(&ctx), spec());
-    assert_eq!(row(&buf, 0), view.title);
-    assert_eq!(row(&buf, 29), view.help.plain());
-    assert!(row(&buf, 2).starts_with("1x    3x"), "{}", row(&buf, 2));
+    assert_eq!(buf.row_text(0).trim(), view.title);
+    assert_eq!(buf.row_text(29).trim(), view.help.plain());
+    assert!(
+        buf.row_text(2).trim().starts_with("1x    3x"),
+        "{}",
+        buf.row_text(2).trim()
+    );
 }
 
 #[test]
@@ -150,10 +149,10 @@ fn without_a_card_it_says_what_is_missing_and_adds_no_item() {
     assert_eq!(view.shots, [] as [SpriteShot; 0]);
     let buf = draw_on(&ctx, &screen, spec());
     assert_eq!(buf.items(), []);
-    assert_eq!(row(&buf, 2), "No images/test_card.png");
+    assert_eq!(buf.row_text(2).trim(), "No images/test_card.png");
     // Nor the panel and the box.
-    assert_eq!(row(&buf, 12), "");
-    assert_eq!(row(&buf, 16), "");
+    assert_eq!(buf.row_text(12).trim(), "");
+    assert_eq!(buf.row_text(16).trim(), "");
 }
 
 #[test]

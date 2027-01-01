@@ -209,11 +209,11 @@ fn a_part_that_cant_be_read_is_refused() {
             let one = v["result"][0].clone();
             v["result"].as_array_mut().unwrap().push(one);
         }),
-        "part 2 (b.json): it holds 2 stages (--every-stage): merge one stage's parts"
+        "part 2 (b.json): it holds its stage twice"
     );
     assert_eq!(
         again(|v| v["result"] = json!([])),
-        "part 2 (b.json): it holds 0 stages (--every-stage): merge one stage's parts"
+        "part 2 (b.json): it holds no stage"
     );
     let not_its_run = "part 2 (b.json): its tries aren't the run it says it was: run it again";
     assert_eq!(
@@ -426,6 +426,7 @@ fn a_merge_takes_nothing_that_says_how_to_play() {
         turns: Some(1),
         threads: Some(1),
         time: Some(1),
+        part: Some("1/2".parse().unwrap()),
         start: vec![GameArg {
             flag: "--seed".to_owned(),
             value: None,
@@ -437,10 +438,207 @@ fn a_merge_takes_nothing_that_says_how_to_play() {
     assert_eq!(
         answer.error.unwrap(),
         "merge plays nothing, so leave out stage, every_stage, entrants, tries, seed, turns, \
-         threads, time, the game's options: each part says how it was run"
+         threads, time, part, the game's options: each part says how it was run"
     );
     // Without the project's folder there is nothing to read.
     let answer = playtest(&game, &input);
     assert_eq!(answer.exit_code(), 2);
     assert!(answer.error.unwrap().starts_with("merge: reads files"));
+}
+
+/// A game of an easy stage and one under its floor.
+fn two_stages() -> Fake {
+    Fake {
+        playtest: Ok(FakePlaytest {
+            stages: vec!["cave".to_owned(), "hard hill".to_owned()],
+            ..FakePlaytest::default()
+        }),
+        ..Fake::default()
+    }
+}
+
+impl Scratch {
+    /// The reports of every part of `of` of every stage's ten tries from
+    /// seed 5, and their names.
+    fn cut_into(&self, game: &Fake, of: u32) -> Vec<String> {
+        (1..=of)
+            .map(|nth| {
+                let file = format!("part-{nth}.json");
+                self.part(game, &file, 5, 10, |i| {
+                    i.every_stage = true;
+                    i.part = Some(format!("{nth}/{of}").parse().unwrap());
+                });
+                file
+            })
+            .collect()
+    }
+}
+
+#[test]
+fn parts_of_every_stage_merged_are_one_run_of_them_all() {
+    let dir = Scratch::new("parts");
+    let game = two_stages();
+    let whole = kept(
+        &game,
+        &dir.0,
+        &PlaytestInput {
+            every_stage: true,
+            seed: Some(5),
+            tries: Some(10),
+            no_history: true,
+            ..PlaytestInput::default()
+        },
+    );
+    let files = dir.cut_into(&game, 3);
+    // A part of a stage under its floor passes by itself.
+    let part = fs::read_to_string(dir.0.join(&files[2])).unwrap();
+    let part: Answer<Vec<PlaytestOutput>> = serde_json::from_str(&part).unwrap();
+    assert_eq!(part.exit_code(), 0);
+    assert!(part.result.unwrap()[1].report.blocked);
+
+    // In any order.
+    for order in [[0, 1, 2], [2, 0, 1]] {
+        let files = order.map(|at| files[at].as_str());
+        let merged = dir.merge(&game, &files);
+        assert_eq!(merged.exit_code(), 1);
+        assert_eq!(merged.exit_code(), whole.exit_code());
+        assert_eq!(merged.limits, whole.limits);
+        let (merged, whole) = (merged.result.unwrap(), whole.result.as_ref().unwrap());
+        assert_eq!(merged.len(), 2);
+        for (one, all) in merged.iter().zip(whole) {
+            assert_eq!(one.stage, all.stage);
+            assert_eq!(one.title, all.title);
+            assert_eq!(one.report, all.report);
+            assert_eq!(one.tries_played, 10);
+            for (one, all) in one.entrants.iter().zip(&all.entrants) {
+                // Alike but for the wall time and the records, which a
+                // part leaves out.
+                let mut all = all.clone();
+                all.seconds_per_try = one.seconds_per_try;
+                for kept in &mut all.tries {
+                    kept.record = None;
+                }
+                assert_eq!(*one, all);
+            }
+            let (one, all) = (one.asked.as_ref().unwrap(), all.asked.as_ref().unwrap());
+            assert_eq!((one.seed, one.tries), (all.seed, all.tries));
+            assert_eq!(one.part, None);
+        }
+    }
+}
+
+#[test]
+fn a_part_missing_is_named_wherever_it_is() {
+    let dir = Scratch::new("missing");
+    let game = two_stages();
+    dir.cut_into(&game, 3);
+    // The last one too, which no seed after it shows.
+    for (files, missing) in [
+        (&["part-1.json", "part-2.json"][..], "3/3"),
+        (&["part-1.json", "part-3.json"], "2/3"),
+        (&["part-3.json"], "1/3, 2/3"),
+    ] {
+        assert_eq!(
+            dir.refused(&game, files),
+            format!("no report is of --part {missing}")
+        );
+    }
+    // One twice, one of another cut, and one that is no part.
+    assert_eq!(
+        dir.refused(
+            &game,
+            &["part-1.json", "part-2.json", "part-3.json", "part-3.json"]
+        ),
+        "part 4 (part-3.json): seed 12 is in part 3 (part-3.json) too"
+    );
+    dir.part(&game, "other.json", 5, 10, |i| {
+        i.every_stage = true;
+        i.part = Some("2/2".parse().unwrap());
+    });
+    dir.part(&game, "none.json", 15, 2, |i| i.every_stage = true);
+    for other in ["other.json", "none.json"] {
+        assert_eq!(
+            dir.refused(&game, &["part-1.json", other]),
+            format!(
+                "part 2 ({other}): it isn't cut into the parts that part 1 is: they aren't one run"
+            )
+        );
+    }
+}
+
+#[test]
+fn a_stage_one_part_lacks_is_refused_and_one_no_part_has_is_a_limit() {
+    let dir = Scratch::new("stages");
+    let game = two_stages();
+    let halves = || {
+        dir.part(&game, "a.json", 0, 2, |i| i.every_stage = true);
+        dir.part(&game, "b.json", 2, 2, |i| i.every_stage = true);
+    };
+    let lose = |file: &str, at: usize| {
+        dir.change(file, |v| {
+            v["result"].as_array_mut().unwrap().remove(at);
+        });
+    };
+    halves();
+    lose("b.json", 1);
+    assert_eq!(
+        dir.refused(&game, &["a.json", "b.json"]),
+        "part 2 (b.json): the stage hard hill wasn't played, as in others"
+    );
+    halves();
+    lose("a.json", 0);
+    assert_eq!(
+        dir.refused(&game, &["a.json", "b.json"]),
+        "part 1 (a.json): the stage cave wasn't played, as in others"
+    );
+    halves();
+    dir.change("b.json", |v| {
+        v["result"][1] = v["result"][0].clone();
+    });
+    assert_eq!(
+        dir.refused(&game, &["a.json", "b.json"]),
+        "part 2 (b.json): it holds the stage cave twice"
+    );
+    // The game has a third stage now, which neither part reached.
+    halves();
+    let more = Fake {
+        playtest: Ok(FakePlaytest {
+            stages: ["cave", "hard hill", "lake"].map(str::to_owned).to_vec(),
+            ..FakePlaytest::default()
+        }),
+        ..Fake::default()
+    };
+    assert_eq!(dir.merge(&game, &["a.json", "b.json"]).limits, [""; 0]);
+    assert_eq!(
+        dir.merge(&more, &["a.json", "b.json"]).limits,
+        ["no part played the stages lake"]
+    );
+}
+
+#[test]
+fn parts_that_all_failed_alike_fail_with_their_code() {
+    let dir = Scratch::new("alike");
+    let game = Fake::default();
+    let failed = |file: &str, code: codes::Code| {
+        dir.part(&game, file, 0, 2, |_| {});
+        dir.change(file, |v| {
+            v["result"] = Value::Null;
+            v["ok"] = json!(false);
+            v["error"] = json!("why");
+            v["code"] = json!(code.0);
+        });
+    };
+    failed("a.json", codes::NOT_OFFERED);
+    failed("b.json", codes::NOT_OFFERED);
+    let answer = dir.merge(&game, &["a.json", "b.json"]);
+    assert_eq!(answer.code.as_deref(), Some(codes::NOT_OFFERED.0));
+    assert_eq!(
+        answer.error.as_deref(),
+        Some("part 1 (a.json): it has no result: why")
+    );
+    // Not all, or not alike: the merge's own refusal.
+    failed("b.json", codes::GAME_ERROR);
+    dir.refused(&game, &["a.json", "b.json"]);
+    dir.part(&game, "b.json", 0, 2, |_| {});
+    dir.refused(&game, &["a.json", "b.json"]);
 }

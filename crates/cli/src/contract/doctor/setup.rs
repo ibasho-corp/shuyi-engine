@@ -167,7 +167,7 @@ fn folder_of(name: &str) -> Option<PathBuf> {
                 })?;
             Some(home.join("bin"))
         }
-        "msys2-gcc" | "windres" | "objcopy" => Some(PathBuf::from(MINGW_BIN)),
+        "msys2-gcc" | "windres" | "objcopy" | "as" => Some(PathBuf::from(MINGW_BIN)),
         _ => None,
     }
 }

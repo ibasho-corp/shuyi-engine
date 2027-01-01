@@ -268,6 +268,11 @@
             why: "the menu widget and its views, a list's focus, a question box, name entry and word wrap, and the contract a widget of the game's own implements (the book's seed ring), named by their module in the screens that show them and the pages that list them",
         ),
         (
+            path: "shuyi::ui::floating",
+            in: ["examples/hello-grid", "skills/shuyi-animate"],
+            why: "floating text, named by its module in the screen that floats a word, as the widgets are: `paint` is too general for a prelude",
+        ),
+        (
             path: "shuyi::ui::layout",
             in: ["site/snippets/src/frame.rs", "skills/shuyi-screen"],
             why: "the rows and columns that place a screen's widgets, named by their module in a screen that lays itself out, as the widgets are: `Node`, `Style` and `Length` are too general for a prelude",
@@ -291,6 +296,11 @@
             path: "shuyi::ui::settings",
             in: ["examples/hello-grid", "examples/snake/src/lib.rs", "site/snippets/src/prefs.rs", "site/snippets/src/saves.rs", "site/content/learn/book/saves-and-settings.md"],
             why: "the settings' file and its fields, where a game keeps settings of its own, as the saves chapter shows",
+        ),
+        (
+            path: "shuyi::ui::log",
+            in: ["site/snippets/src/saves.rs"],
+            why: "a line's level and category, where the saves chapter's screen logs a save that failed as the game stops",
         ),
         (
             path: "shuyi::ui::storage",

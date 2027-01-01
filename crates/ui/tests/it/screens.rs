@@ -129,7 +129,10 @@ fn the_language_row_switches_every_screens_text_at_once_and_keeps_it() {
     assert_eq!(language_shown(&h).as_deref(), Some("English"));
     assert_eq!(h.ctx().text("home.greeting"), "Hello, {name}");
     h.keys("Right");
-    assert_eq!(language_shown(&h).as_deref(), Some("Debug"));
+    assert_eq!(
+        language_shown(&h).as_deref(),
+        Some("Debug (machine translation)")
+    );
     assert_eq!(h.ctx().text("home.greeting"), "HELLO, {name}");
     assert_snapshot!("options_with_the_language_row", h.snapshot());
     // Kept: the next launch from the same storage starts in it.

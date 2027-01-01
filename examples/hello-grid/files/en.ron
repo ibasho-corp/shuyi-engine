@@ -161,6 +161,7 @@
     "stage.turn": "Turn {turn}",
     "stage.your_move": "Your move: walk to the goal",
     "stage.tripped": "The foe tripped!",
+    "stage.oops": "Oops!",
     "stage.help": "{Cursor} move · {Confirm} pick up · {Cancel} leave",
     "stage.help.picked": "{Cursor} steer · {Confirm} walk · {Cancel} put down",
     "stage.leave": "Leave the stage?",

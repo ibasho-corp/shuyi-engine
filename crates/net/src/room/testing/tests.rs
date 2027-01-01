@@ -1,5 +1,5 @@
-use shuyi_core::SimRng;
 use shuyi_core::tick::{ActionId, SeatInput, TickInput, TickSim};
+use shuyi_core::{SimRng, StateHash};
 
 use super::{DOWN, Dot, DotEvent, Dots, DotsSim, LEFT, OUT, RIGHT, SIDE, UP};
 use crate::room::{RoomGame, RoundEnd};
@@ -115,7 +115,7 @@ fn the_hash_is_fnv_1a_of_the_steps_then_each_dot() {
     for dot in &sim.dots {
         bytes.extend([dot.x, dot.y, dot.heading, u8::from(dot.alive)]);
     }
-    assert_eq!(sim.hash(), fnv1a(&bytes));
+    assert_eq!(sim.hash(), Ok(StateHash(fnv1a(&bytes))));
 }
 
 #[test]

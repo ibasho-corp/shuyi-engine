@@ -54,6 +54,11 @@ over [`shuyi-core`](../../crates/core/), and keep every number in it:
 - Keep the numbers integers. Past what `i64` holds, the kit's number
   type is ticket 2798's; until it lands, a game keeps a mantissa and an
   exponent of its own, both integers.
+- Show a number or a time as the player's language writes it, cut and
+  never rounded up: `{gold, number, ::compact-short}` and
+  `{left, duration}` in a text, `ctx.number` and `ctx.duration` where
+  there is none ([`docs/formats.md`](../formats.md), *A language's
+  numbers*).
 - Keep what the game sells, makes and finds as tables of rows, whose rows
   name each other by id (`shuyi_assets::table`,
   [ADR-0270](../adr/0270-tables-of-rows-keyed-by-id.md)): a misspelled id
@@ -84,7 +89,6 @@ records a `Hit` for each area the pointer can press:
 | A scroll bar | 4135 |
 | Toasts | 4102 |
 | Floating text that rises and fades | 3277 |
-| Numbers and durations in messages: grouped digits, compact suffixes, hours and minutes | 4129 |
 | A statement that a game is played with the pointer alone, for `check --target` | 2432 |
 
 A game that paints one of these now keeps it behind a view of its own,
