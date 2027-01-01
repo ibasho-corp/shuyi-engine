@@ -157,6 +157,45 @@ fn a_page_reads_as_its_twin() {
 }
 
 #[test]
+fn a_guide_reads_as_its_file() {
+    let read = read("shuyi://guides/isometric.md").unwrap();
+    let file = include_str!("../../../../../docs/guides/isometric.md").replace("\r\n", "\n");
+    assert_eq!(read["contents"][0]["text"], file.trim_end());
+    assert_eq!(read["contents"][0]["mimeType"], MARKDOWN);
+}
+
+#[test]
+fn every_learn_chunk_reads_at_its_anchor() {
+    let chunks = crate::contract::docs::corpus::chunks();
+    let learn = chunks
+        .iter()
+        .filter_map(|c| Some((c, c.path.strip_prefix("site/content/learn/")?)));
+    for (chunk, path) in learn {
+        let uri = match &chunk.anchor {
+            Some(anchor) => format!("{LEARN}{path}#{anchor}"),
+            None => format!("{LEARN}{path}"),
+        };
+        let read = read(&uri).unwrap_or_else(|| panic!("{uri}"));
+        let text = read["contents"][0]["text"].as_str().unwrap();
+        for line in chunk.text.lines() {
+            assert!(text.contains(line.trim()), "{uri} has no line {line:?}");
+        }
+        assert_eq!(read["contents"][0]["uri"], uri.as_str());
+    }
+}
+
+#[test]
+fn a_guide_reads_at_an_anchor() {
+    let read = read("shuyi://guides/isometric.md").unwrap();
+    let whole = read["contents"][0]["text"].as_str().unwrap();
+    let heading = whole.lines().find_map(|l| l.strip_prefix("## ")).unwrap();
+    let anchor = crate::contract::docs::corpus::slug(heading);
+    let section = super::read(&format!("shuyi://guides/isometric.md#{anchor}")).unwrap();
+    let text = section["contents"][0]["text"].as_str().unwrap();
+    assert!(text.starts_with(&format!("## {heading}")), "{text}");
+}
+
+#[test]
 fn a_schema_reads_as_shuyi_schema_prints_it() {
     let files = crate::contract::schemas();
     for name in ["run.output", "session.step.output"] {
@@ -171,24 +210,27 @@ fn a_schema_reads_as_shuyi_schema_prints_it() {
 }
 
 #[test]
-fn the_list_is_the_skills_on_the_old_protocol_then_the_pages_then_the_schemas() {
+fn the_list_is_the_skills_on_the_old_protocol_then_the_pages_the_guides_and_the_schemas() {
     let skills = Pack::embedded().skills.len();
     let pages = corpus::learn_pages().len();
+    let guides = corpus::guides().len();
     let schemas = crate::contract::schemas().len();
     let old = list(false);
     let new = list(true);
-    assert_eq!(old.len(), skills + pages + schemas);
-    assert_eq!(new.len(), pages + schemas);
+    assert_eq!(old.len(), skills + pages + guides + schemas);
+    assert_eq!(new.len(), pages + guides + schemas);
     assert_eq!(old[skills..], new[..]);
     let uris: Vec<&str> = old.iter().map(|r| r["uri"].as_str().unwrap()).collect();
     let (skill_md, rest) = uris.split_at(skills);
-    let (learn, schema) = rest.split_at(pages);
+    let (learn, rest) = rest.split_at(pages);
+    let (guide, schema) = rest.split_at(guides);
     assert!(
         skill_md
             .iter()
             .all(|u| u.starts_with(SKILL) && u.ends_with("/SKILL.md"))
     );
     assert!(learn.iter().all(|u| u.starts_with(LEARN)), "{learn:?}");
+    assert!(guide.iter().all(|u| u.starts_with(GUIDES)), "{guide:?}");
     assert!(schema.iter().all(|u| u.starts_with(SCHEMA)), "{schema:?}");
     assert!(skill_md.is_sorted() && learn.is_sorted(), "{uris:?}");
     let input = &old[uris
@@ -201,6 +243,11 @@ fn the_list_is_the_skills_on_the_old_protocol_then_the_pages_then_the_schemas() 
         .position(|u| *u == "shuyi://learn/book/actions.md")
         .unwrap()];
     assert_eq!(actions["title"], "Actions, never keys");
+    let isometric = old
+        .iter()
+        .find(|r| r["uri"] == "shuyi://guides/isometric.md")
+        .unwrap();
+    assert_eq!(isometric["title"], "Isometric (planned)");
     // Each one listed reads.
     for uri in uris {
         assert!(read(uri).is_some(), "{uri}");
@@ -212,6 +259,10 @@ fn an_unknown_uri_is_none() {
     for uri in [
         "shuyi://learn/nope.md",
         "shuyi://learn/",
+        "shuyi://guides/nope.md",
+        "shuyi://learn/book/actions.md#nope",
+        "shuyi://guides/isometric.md#nope",
+        "shuyi://guides/",
         "shuyi://schema/nope",
         "skill://shuyi-input/nope.md",
         "skill://nope/SKILL.md",

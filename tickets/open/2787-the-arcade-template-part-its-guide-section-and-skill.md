@@ -72,10 +72,9 @@ it).
 `cargo xtask eval-lines --check` names it; if not, nothing to do (3464
 counts over whichever template `evals/tasks/snake.ron` names).
 
-**Either order with 4071:** if 4071 is done, step 2 of
-`skills/shuyi-new-game/SKILL.md` starts a real-time grid from `blank`:
-change it to `--template arcade`, and replace the guide's section, which
-no longer says planned; if not, write both, and 4071 finds them right.
+**From 4071 (done):** step 2 of `skills/shuyi-new-game/SKILL.md` starts a
+real-time grid from `blank`: change it to `--template arcade`, and replace
+the guide's section, which no longer says planned.
 
 Amended 2026-12-22 (audit): the part also has a playtest, as Snake's
 (2164, done), and a crash record, as the grid part does.

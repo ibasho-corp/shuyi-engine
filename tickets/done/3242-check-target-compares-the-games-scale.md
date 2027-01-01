@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: todo
+status: done
 blocked_by: ["2333"]
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 3242 — check --target compares each target's scale with the game's
@@ -95,18 +95,18 @@ fails a target whose `scale` differs (a `Behaviour:` line).
 
 ## Acceptance criteria
 
-- [ ] A check whose tools report `integer` against a `fit` target fails
+- [x] A check whose tools report `integer` against a `fit` target fails
       on `targets."web".scale`, with the message above. Tools that
       report `fit` pass it and fail an `integer` target.
-- [ ] Tools that report nothing, and no tool program, each give their
+- [x] Tools that report nothing, and no tool program, each give their
       limit line; the existing tests of `targets` that list the limits
       gain the line.
-- [ ] `check --target all` on hello-grid and on a new grid template
+- [x] `check --target all` on hello-grid and on a new grid template
       passes.
-- [ ] Chapter 9 no longer says a target's `scale` scales the window, and
+- [x] Chapter 9 no longer says a target's `scale` scales the window, and
       names `DEFAULT_SCALE` and where a game sets it; `cargo xtask
       check-book` passes.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -115,4 +115,43 @@ fails a target whose `scale` differs (a `Behaviour:` line).
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+Done: `GameTools::scale` (`None` by default), given by `BasicTools`,
+hello-grid's tools and the grid template's; `check --target` compares each
+target's `scale` with it, and says when it can't.
+
+Deviations:
+
+- **A scale that differs passes where nothing changes.** On a display of
+  fixed sizes, a target whose `scale` and the game's give the frame the
+  same scale on every size isn't an error (`target::game_scale`). A game
+  that draws `fit` with a Playdate target at `integer`, its frame the
+  whole display, is right today and stays green: that backend shows the
+  frame 1:1 whatever the scale. A window (`desktop`, `web`) takes any
+  size, so there any difference is an error, as the ticket says.
+- The message ends with what to change: "write `integer` here in
+  shuyi.ron, or make the game's `fit`".
+- `shuyi-ship`'s line on the target's scale, planned in 3428, is written
+  here; 3428 and 2851 say so.
+
+Both words are terms in the book: **pointer** (chapter 4) and **graphics
+tier** (chapter 9) are bold there and have a glossary row. 2851's scope is
+done with this; only its closing is left.
+
+No ticket: the tutorial's tools and the tic-tac-toe reference give no
+`scale`, so their `check --target` has the one limit line more; they leave
+out other optional checks (the tutorial's, the font atlas) the same way.
+
+**Beside #1253 (4073)**, which adds `draw_screens` where this adds `scale`:
+whoever lands second keeps both in `game.rs`, `basic.rs`, `fake.rs`,
+hello-grid's tools and the grid template's, and blesses `plans.golden`
+again. No schema changed here, so `crates/cli/schemas/versions.json` needs
+no line for this ticket.
+
+Coordinated: no peers told (the conductor's instruction)
+Behaviour: shuyi-cli: `check --target` fails a target whose `scale` in `shuyi.ron` isn't the one the game draws, when the game's tools offer it (`GameTools::scale`; `BasicTools` does), and an export, which runs that check, refuses it too; a game whose tools don't offer it gets one more line in `limits`, and the last limit line names the scale.
+Follow-ups: none
+
+`.cargo/mutants.toml` gains one line: hello-grid keeps the engine's default
+scale, so its `Some(Default::default())` mutant is the same function. CI's
+mutants found it, and its `None` twin, which a test of `check --target`
+now catches.

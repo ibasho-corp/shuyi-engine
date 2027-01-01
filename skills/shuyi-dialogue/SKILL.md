@@ -452,9 +452,10 @@ over the scene), so the game's keymap needs nothing new.
 - A line never tells the player a key. `check-keys` reads `.dlg` files
   and fails an instruction to press one; the screen names keys through
   the keymap (`{Confirm}` in its text).
-- A game on the short path has its English only (`files/en.ron`). The
-  line ids are what a language pack's dialogue text and voice clips
-  attach to, in a game whose data gives packs.
+- On the short path, a folder `files/lang/<tag>/` translates the screen
+  text (`shuyi-screen`, step 3); the lines of `.dlg` files stay as
+  written. The line ids are what a language pack's `dialogue/*.ron` and
+  voice clips attach to, in a game with its own `GameData`.
 - Voice clips from Qwen3-TTS, an outside program: `shuyi voice setup`
   once, the tools' `voices`, then `voice make`
   ([references/voices.md](references/voices.md)).

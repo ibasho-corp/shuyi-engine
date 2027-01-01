@@ -76,7 +76,7 @@ completed:
     a `content` folder is baked by a second tool program, handed the
     arguments `content_args` writes (`contract/bake.rs`).
   - A game on the short path (`BasicData`, `crates/ui/src/basic.rs`) has
-    its English and no other language: 4163 gives it packs.
+    its English and, from 4163 (done), the packs in `lang/`.
 
 Amended 2026-12-22 (audit): rewritten on today's exports, which ship packs
 already, on today's pack version and on the packages' names with editions.
@@ -137,12 +137,12 @@ in a store, are the game's.
   the field `GameBake::languages: Option<String>` (`lang`). This is
   additive: `GameBake` is `#[non_exhaustive]` with `GameBake::new`. A
   game that doesn't say can't be baked for one language.
-- **Either order with 4163** (languages for a game on the short path): if
-  4163 is done, `BasicTools::bake` names the languages' folder and
+- **From 4163 (done)** (languages for a game on the short path):
+  `BasicTools::bake` names the languages' folder (`basic::LANG_DIR`) and
   `BasicData::first_language` answers from the pack's `lang_code()`, so
   such a game bakes and starts in one language with no code of its own (a
   layer made of a pack keeps its content's fingerprint and not its other
-  info: carry the tag there); if not, nothing to do (4163 does both).
+  info: carry the tag there).
 - **`shuyi bake --lang <tag>`.**
   - `BakeInput::lang: Option<String>`, read with `LangCode::parse` (any
     case, `_` for `-`). A tag that doesn't parse is `WRONG_ARGUMENTS`
