@@ -509,8 +509,10 @@ the game starts once the pack's index has arrived, and its load waits for the fo
 `Arrivals::of(&["title/"])`, which counts what arrived on the card. A file at the root,
 `en.ron`, can be named on its own. A `BasicGame` waits for its whole pack by itself. A
 screen that opens a later part asks `arrived("part2/")` first, and shows its own wait.
-A sound still on its way plays nothing yet. On desktop and the Playdate every folder has
-always arrived.
+On desktop and the Playdate every folder has always arrived.
+
+Sound files load while the game runs: one played too early is silent, or starts late if
+it loops.
 
 ## A target's own files
 
