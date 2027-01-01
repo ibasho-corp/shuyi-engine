@@ -1,11 +1,18 @@
 //! A row of a RON data file written once over a list: an item of a list
 //! written `Over(<list>, <row>)` stands for one copy of `<row>` per entry
-//! of `<list>`, where the item stood, in the list's order.
+//! of `<list>`, where the item stood, in the list's order. So does a map's
+//! entry whose key is written `Over(<list>, <key>)`: one entry per entry
+//! of `<list>`, its key and its value each filled.
 //!
 //! ```ron
-//! [
-//!     Over(["iron", "copper"], (id: "lump_{m}", name: "{M} lump")),
-//! ]
+//! (
+//!     items: [
+//!         Over(["iron", "copper"], (id: "lump_{m}", name: "{M} lump")),
+//!     ],
+//!     text: {
+//!         Over(["iron", "copper"], "lump_{m}"): "{M} lump",
+//!     },
+//! )
 //! ```
 //!
 //! [`expand`] writes the copies into a new text before the typed read, and
@@ -23,9 +30,11 @@
 //!   (without one, the id with its first letter in capitals) and
 //!   `{m.<field>}` one of its fields. `{{` and `}}` write a brace.
 //! - An `Over` inside a row is an error, and an empty list makes no copy.
-//! - In a file read this way `Over` is taken for every item of a list
-//!   written `Over(…)`: a game's own enum variant of that name can't be one.
-//!   `r#Over(…)` is left as it is.
+//! - In a file read this way `Over` is taken for every item of a list and
+//!   every key of a map written `Over(…)`: a game's own enum variant of that
+//!   name can't be either. `r#Over(…)` is left as it is.
+//! - Two copies with one key are a key written twice, the typed read's
+//!   `SH2009`.
 //! - The copies of a file may take [`MAX_EXPANDED`] bytes.
 use crate::prelude::*;
 
@@ -319,8 +328,9 @@ fn offset_of(text: &str, line: u32, column: u32) -> usize {
 }
 
 /// The RON text of the file `file` (as errors show it) with each
-/// `Over(<list>, <row>)` item of a list written out, one copy of `<row>` per
-/// entry ([module docs](self)). A text with none comes back as it is.
+/// `Over(<list>, <row>)` item of a list, and each `Over(<list>, <key>)` key
+/// of a map with its value, written out, one copy per entry
+/// ([module docs](self)). A text with none comes back as it is.
 ///
 /// ```
 /// use shuyi_assets::ron_template::{Lists, expand};
@@ -455,45 +465,91 @@ impl<'l> Writer<'l> {
         self.done = at.end;
     }
 
-    /// Writes out the templates of the lists in `node` and under it. As
-    /// deep as the tree, which the parser bounds.
+    /// Writes out the templates of the lists and maps in `node` and under
+    /// it. As deep as the tree, which the parser bounds.
     fn walk(&mut self, node: &Node) {
-        let in_list = node
-            .container()
-            .is_some_and(|c| c.delim() == Delim::Bracket);
+        let delim = node.delim();
         for item in node.items() {
             let value = item.value();
-            let found = if in_list {
-                template(&self.out.source, value)
-            } else {
-                None
-            };
-            match found {
-                Some(Ok((list, row))) => self.write(item, list, row),
-                Some(Err(())) => {
-                    let message = "a template is written Over(<list>, <row>)".to_owned();
-                    self.tell(value.span().start, codes::PARSE, message);
-                }
-                None => self.walk(value),
+            match delim {
+                Some(Delim::Bracket) => match template(&self.out.source, value) {
+                    Some(Ok((list, row))) => self.write_item(item, list, row),
+                    Some(Err(())) => self.misshapen(value.span().start, "<row>)"),
+                    None => self.walk(value),
+                },
+                Some(Delim::Brace) => match key_node(&self.out.source, item) {
+                    Some(key) => match template(&self.out.source, &key) {
+                        Some(Ok((list, row))) => self.write_entry(item, &key, list, row),
+                        Some(Err(())) => self.misshapen(key.span().start, "<key>): <value>"),
+                        None => self.walk(value),
+                    },
+                    None => self.walk(value),
+                },
+                _ => self.walk(value),
             }
         }
     }
 
-    /// Writes the copies of `row`, one per entry of `list`, for `item`.
-    fn write(&mut self, item: &Item, list: &Node, row: &Node) {
-        if self.spent > MAX_EXPANDED || self.problems.len() >= MAX_PROBLEMS {
+    /// A template of another shape, at byte `at`: `rest` is what is written
+    /// after its list.
+    fn misshapen(&mut self, at: usize, rest: &str) {
+        let message = format!("a template is written Over(<list>, {rest}");
+        self.tell(at, codes::PARSE, message);
+    }
+
+    /// Whether no more copies are written.
+    fn full(&self) -> bool {
+        self.spent > MAX_EXPANDED || self.problems.len() >= MAX_PROBLEMS
+    }
+
+    /// Writes the copies of `row`, one per entry of `list`, for `item` of a
+    /// list.
+    fn write_item(&mut self, item: &Item, list: &Node, row: &Node) {
+        if self.full() {
             return;
         }
         let entries = self.entries(list);
-        let Some(holes) = self.holes(row) else {
+        if !self.free_of_templates(row, true) {
+            return;
+        }
+        let row = row.span();
+        if let Some(holes) = self.holes(row.clone()) {
+            self.write(item, &entries, &row, &holes);
+        }
+    }
+
+    /// Writes the copies of a map's entry `item`, whose key `over` is a
+    /// template of `key`: each is `key` and the value, with what closes
+    /// `over` taken out from between them.
+    fn write_entry(&mut self, item: &Item, over: &Node, list: &Node, key: &Node) {
+        if self.full() {
+            return;
+        }
+        let entries = self.entries(list);
+        if !self.free_of_templates(key, true) || !self.free_of_templates(item.value(), false) {
+            return;
+        }
+        let row = key.span().start..item.value().span().end;
+        let Some(mut holes) = self.holes(row.clone()) else {
             return;
         };
-        let span = item.value().span();
-        let row = row.span();
+        let close = key.span().end..over.span().end;
+        let before = holes.partition_point(|hole| hole.at.start < close.start);
+        let cut = Hole {
+            at: close,
+            fill: Fill::Fixed(""),
+        };
+        holes.insert(before, cut);
+        self.write(item, &entries, &row, &holes);
+    }
+
+    /// Writes a copy of the source's `row` per entry in the place of `item`.
+    fn write(&mut self, item: &Item, entries: &[Entry], row: &Range<usize>, holes: &[Hole]) {
+        let span = item.span();
         self.keep(span.start, None);
         let count = entries.len();
         for (number, entry) in entries.iter().enumerate() {
-            if !self.copy(&row, &holes, entry) {
+            if !self.copy(row, holes, entry) {
                 break;
             }
             if number + 1 < count {
@@ -668,16 +724,22 @@ impl<'l> Writer<'l> {
         })
     }
 
+    /// Whether no template is written in `node`, which is a list's item or a
+    /// map's key if `templated`. One that is, is told of.
+    fn free_of_templates(&mut self, node: &Node, templated: bool) -> bool {
+        let found = nested(&self.out.source, node, templated);
+        if let Some(at) = found {
+            self.tell(at, codes::PARSE, "templates don't nest".to_owned());
+        }
+        found.is_none()
+    }
+
     /// The parts of `row` each copy writes anew, in order: `None` when the
     /// row can't be written out.
-    fn holes(&mut self, row: &Node) -> Option<Vec<Hole>> {
-        if let Some(at) = nested(&self.out.source, row, true) {
-            self.tell(at, codes::PARSE, "templates don't nest".to_owned());
-            return None;
-        }
+    fn holes(&mut self, row: Range<usize>) -> Option<Vec<Hole>> {
         let mut holes = Vec::new();
         let mut wrong = Vec::new();
-        for literal in ron_text::string_literals(&self.out.source, row.span()) {
+        for literal in ron_text::string_literals(&self.out.source, row) {
             string_holes(&self.out.source, literal, &mut holes, &mut wrong);
         }
         let good = wrong.is_empty();
@@ -688,17 +750,31 @@ impl<'l> Writer<'l> {
     }
 }
 
-/// Where an `Over(…)` item of a list starts in `node`, or `node` itself,
-/// which is one of a list's items if `in_list`.
-fn nested(text: &str, node: &Node, in_list: bool) -> Option<usize> {
-    if in_list && template(text, node).is_some() {
+/// The key of the map entry `item`, read, if it may be a template: the
+/// tree keeps a key's span alone.
+fn key_node(text: &str, item: &Item) -> Option<Node> {
+    let key = item.key()?;
+    if !text.get(key.clone())?.starts_with("Over") {
+        return None;
+    }
+    ron_text::value_at(text, key)
+}
+
+/// Where an `Over(…)` item of a list or key of a map starts in `node`, or
+/// `node` itself, which is one of them if `templated`.
+fn nested(text: &str, node: &Node, templated: bool) -> Option<usize> {
+    if templated && template(text, node).is_some() {
         return Some(node.span().start);
     }
-    let in_list = node
-        .container()
-        .is_some_and(|c| c.delim() == Delim::Bracket);
-    let mut items = node.items().iter();
-    items.find_map(|item| nested(text, item.value(), in_list))
+    let delim = node.delim();
+    node.items().iter().find_map(|item| {
+        let key = match delim {
+            Some(Delim::Brace) => key_node(text, item),
+            _ => None,
+        };
+        key.and_then(|key| nested(text, &key, true))
+            .or_else(|| nested(text, item.value(), delim == Some(Delim::Bracket)))
+    })
 }
 
 /// Adds to `holes` what a copy writes anew of the string literal at `at`,

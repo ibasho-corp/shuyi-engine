@@ -128,6 +128,98 @@ fn comments_in_a_row_stay_comments() {
 }
 
 #[test]
+fn a_maps_entry_makes_an_entry_per_id_its_key_and_value_filled() {
+    let text = r#"{
+    "stone": "Stone",
+    Over(["iron", "copper"], "lump_{m}"): "{M} lump",
+    Over(["iron"], r"bar_{m}", /* why */): "{m.tier}",
+    Over([], "none"): "none",
+}"#;
+    let lumps: BTreeMap<String, String> = parse_ron_templated("t.ron", text, &metals()).unwrap();
+    let wanted = [
+        ("bar_iron", "1"),
+        ("lump_copper", "Red copper lump"),
+        ("lump_iron", "Iron lump"),
+        ("stone", "Stone"),
+    ];
+    assert_eq!(
+        lumps,
+        wanted.map(|(k, v)| (k.to_owned(), v.to_owned())).into()
+    );
+    // A key that is no string, and a value that is a row, in a struct.
+    #[derive(Deserialize)]
+    struct File {
+        bars: BTreeMap<(String, u8), Item>,
+    }
+    let text = r#"(bars: {Over(["tin"], ("{m}", 1)): (id: "{m}", name: "{M}", kind: Ore)})"#;
+    let file: File = parse_ron_templated("t.ron", text, &Lists::new()).unwrap();
+    assert_eq!(
+        file.bars[&("tin".to_owned(), 1)],
+        item("tin", "Tin", Kind::Ore)
+    );
+}
+
+#[test]
+fn a_key_two_copies_share_is_written_twice() {
+    let read = |text: &str| {
+        let errors = parse_ron_templated::<BTreeMap<String, String>>("t.ron", text, &Lists::new())
+            .unwrap_err();
+        messages(&errors)
+    };
+    assert_eq!(
+        read("{\n    Over([\"iron\", \"tin\"], \"lump\"): \"{M}\",\n}"),
+        [
+            "t.ron:2:27: the key \"lump\" is written twice, here and on line 2: keep one (in the copy for \"tin\")"
+        ]
+    );
+    assert_eq!(
+        read("{\n    \"tin\": \"\",\n    Over([\"tin\"], \"{m}\"): \"\",\n}"),
+        [
+            "t.ron:3:19: the key \"tin\" is written twice, here and on line 2: keep one (in the copy for \"tin\")"
+        ]
+    );
+}
+
+#[test]
+fn a_problem_in_a_maps_copy_is_at_the_templates_place() {
+    // The value's type, and a field the entry lacks.
+    let text = "{\n    Over([\"iron\"], \"{m}\"): \"{M}\",\n}";
+    let errors =
+        parse_ron_templated::<BTreeMap<String, u8>>("t.ron", text, &Lists::new()).unwrap_err();
+    assert_eq!(errors[0].line, Some(2));
+    assert!(
+        errors[0].message.ends_with("(in the copy for \"iron\")"),
+        "{}",
+        errors[0].message
+    );
+    assert_eq!(
+        refused("{\n    Over([\"iron\"], \"{m.x}\"): 1,\n}", &Lists::new()),
+        ["t.ron:2:21: the entry has no field \"x\" (in the copy for \"iron\")"]
+    );
+    // Its shape, and a template inside it, on either side.
+    assert_eq!(
+        refused("{Over([\"a\"]): 1}", &Lists::new()),
+        ["t.ron:1:2: a template is written Over(<list>, <key>): <value>"]
+    );
+    for nests in [
+        "{Over([\"a\"], Over([\"b\"], 1)): 1}",
+        "{Over([\"a\"], 1): [Over([\"b\"], 1)]}",
+        "[Over([\"a\"], {Over([\"b\"], 1): 1})]",
+        "{Over([\"a\"], {Over([\"b\"], 1): 1}): 1}",
+    ] {
+        let told = refused(nests, &Lists::new());
+        assert!(told[0].ends_with("templates don't nest"), "{told:?}");
+    }
+}
+
+#[test]
+fn a_maps_copies_are_bounded() {
+    let long = Lists::new().with_list("long", [Entry::new("z".repeat(MAX_EXPANDED))]);
+    let told = refused("{Over(\"long\", \"{m}\"): 1}", &long);
+    assert!(told[0].contains("more than 16 MiB"), "{}", told[0]);
+}
+
+#[test]
 fn an_empty_list_makes_no_copy() {
     let lists = Lists::new().with_list("none", []);
     for (text, rows) in [
@@ -695,13 +787,21 @@ fn a_template() -> impl Strategy<Value = String> {
         ][..],
     );
     let list = prop::sample::select(&["[]", "[\"a\"]", "[\"é\", \"b\"]", "\"l\""][..]);
-    prop::collection::vec((list, row), 0..5).prop_map(|parts| {
+    let parts = prop::collection::vec((list, row.clone(), row), 0..5);
+    (parts, any::<bool>()).prop_map(|(parts, map)| {
         let items: Vec<String> = parts
             .iter()
-            .map(|(list, row)| format!("Over({list}, {row}),\n"))
+            .map(|(list, row, value)| match map {
+                false => format!("Over({list}, {row}),\n"),
+                true => format!("Over({list}, {row}): {value},\n"),
+            })
             .collect();
         let items = items.concat();
-        format!("[{items}]")
+        if map {
+            format!("{{{items}}}")
+        } else {
+            format!("[{items}]")
+        }
     })
 }
 

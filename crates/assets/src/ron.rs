@@ -51,8 +51,8 @@ impl<T> Ron<T> {
         }
     }
 
-    /// The format `ron-templated`, of `.ron` files whose lists hold rows
-    /// written once over a list, `Over(<list>, <row>)`, read as
+    /// The format `ron-templated`, of `.ron` files whose lists and maps hold
+    /// rows written once over a list, `Over(<list>, <row>)`, read as
     /// [`parse_ron_templated`] says, with what `lists` gives the templates.
     /// A file with none reads as [`Ron::new`] reads it.
     pub const fn templated(lists: Lists) -> Self {
@@ -141,8 +141,9 @@ pub fn parse_ron<T: DeserializeOwned>(file: &str, source: &str) -> Result<T, Con
     parse_ron_seed(file, source, PhantomData)
 }
 
-/// Like [`parse_ron`], for a text whose lists hold rows written once over a
-/// list, `Over(<list>, <row>)` ([`ron_template`]):
+/// Like [`parse_ron`], for a text whose lists and maps hold rows written
+/// once over a list, `Over(<list>, <row>)` and
+/// `Over(<list>, <key>): <value>` ([`ron_template`]):
 /// each is written out, then the text is read.
 ///
 /// ```
