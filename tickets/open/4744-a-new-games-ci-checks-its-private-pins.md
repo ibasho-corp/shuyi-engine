@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -70,6 +70,10 @@ None.
 ## Tests required
 
 - Integration: the step's script, on scratch repositories.
+
+## Progress
+
+- Step 1 and 2 done (action plans the history, ci.yml has the depth and the step). Next: the test, then the golden.
 
 ## Completion notes
 
