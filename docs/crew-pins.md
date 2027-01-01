@@ -332,3 +332,84 @@ every pull request. The profile gains `land.host_checks`, `pr_ready`,
 | ibasho-corp/shuyi-crew#189 | A hook-limit test on a loaded machine | nothing for the engine: Shuyi Crew's own tests |
 | ibasho-corp/shuyi-crew#190 | Release 0.3.1 | nothing for the engine: the release this pin moves to |
 | ibasho-corp/shuyi-crew#191 | Public pages no longer name Nick's game | nothing for the engine: Shuyi Crew's own pages |
+
+## 2027-01-01: 0.3.1 → 0.4.1 (72 Shuyi Crew PRs), #0
+
+Shuyi Crew's `v0.4.1` (`b67697ee`), past its `v0.4.0`, moved by ticket
+4746. Shuyi Crew now reads and hears GitHub's pull requests itself, so the
+profile loses `land.pr_state` and `land.pr_wait`. It keeps `land.pr_ready`.
+
+| Shuyi Crew PR | What | Decision |
+| --- | --- | --- |
+| ibasho-corp/shuyi-crew#192 | Studio's marketplace at v0.3.1 | nothing for the engine: Shuyi Crew's own release |
+| ibasho-corp/shuyi-crew#193 | Tickets 0223 to 0225 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#194 | The cap weighs a worker's committed memory on Windows | nothing for the engine: inside the cap; the profile sets no `session` need |
+| ibasho-corp/shuyi-crew#195 | `status` and the pane show unread messages | nothing for the engine: inside `status` and Shuyi Studio |
+| ibasho-corp/shuyi-crew#196 | A held claim stops a landing, not a commit | nothing for the engine: inside `claim` and the commit hook |
+| ibasho-corp/shuyi-crew#197 | Studio's one press updates Shuyi Crew on Windows | nothing for the engine: Shuyi Studio's pane, band and map, which the profile has no part in |
+| ibasho-corp/shuyi-crew#198 | A branch whose item is done on `main` holds no live run | nothing for the engine: the optional `commands.done` is for a branch that never had a pull request, and every engine ticket has one |
+| ibasho-corp/shuyi-crew#199 | Tickets 0229 to 0234 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#200 | In the desktop app a worker is a chat of its own | nothing for the engine: Shuyi Studio and `course --chats` |
+| ibasho-corp/shuyi-crew#201 | A scope change the user types reaches a running worker | nothing for the engine: the optional `context.amend` is left out, and a worker reads the amendment in the journal |
+| ibasho-corp/shuyi-crew#202 | Ticket 0236 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#203 | A listener's test never hangs | nothing for the engine: Shuyi Crew's own tests |
+| ibasho-corp/shuyi-crew#204 | A dev build keeps file and line only | nothing for the engine: Shuyi Crew's own build |
+| ibasho-corp/shuyi-crew#205 | Worktrees sized without opening each file | nothing for the engine: inside `status`, `plan` and `step` |
+| ibasho-corp/shuyi-crew#206 | Touched tests before a push, all of them in CI | nothing for the engine: Shuyi Crew's own process; the engine's is ADR-0166 |
+| ibasho-corp/shuyi-crew#207 | Studio's pane starts `shuyi-crew` only on a change | nothing for the engine: Shuyi Studio's pane, band and map, which the profile has no part in |
+| ibasho-corp/shuyi-crew#208 | A fix claim reaches every live run | nothing for the engine: inside `fix` and the inbox |
+| ibasho-corp/shuyi-crew#209 | `shuyi-crew run` keeps a build to its share of the cores | nothing for the engine: a command a worker may run, and no gate calls it |
+| ibasho-corp/shuyi-crew#210 | `shuyi-crew run` measures each command's CPU | nothing for the engine: inside `run` |
+| ibasho-corp/shuyi-crew#211 | `land` merges a ready pull request where a project opts in | nothing for the engine: `land.merge` is optional and left out: Nick merges each pull request |
+| ibasho-corp/shuyi-crew#212 | A run can be paused and resumed | nothing for the engine: the conductor's journal |
+| ibasho-corp/shuyi-crew#213 | A run that waits on another hears when it lands | nothing for the engine: inside the journal and `watch` |
+| ibasho-corp/shuyi-crew#214 | A waiting pull request runs its CI again only where the merge touched what it rests on | nothing for the engine: `shuyi-crew pr` asks for `main` to be taken in where both sides changed one file, which GitHub never requires (`D-2026-11-28.46`); the optional `land.rerun_on`, which names more files, is left out |
+| ibasho-corp/shuyi-crew#215 | What the conductor owes is in the journal | nothing for the engine: the conductor's skill and chat, in Shuyi Studio |
+| ibasho-corp/shuyi-crew#216 | A worker's chat takes the course's next ticket | nothing for the engine: `course --chats`, in Shuyi Studio |
+| ibasho-corp/shuyi-crew#217 | A worker's follow-up tickets join the course | nothing for the engine: inside `course`, through the same `graph` |
+| ibasho-corp/shuyi-crew#218 | A sign-off item is shown as the change itself | nothing for the engine: the optional `land.preview` is left out |
+| ibasho-corp/shuyi-crew#219 | Shuyi Crew's own repository opts in to `land.merge` | nothing for the engine: Shuyi Crew's own process |
+| ibasho-corp/shuyi-crew#220 | The course reports groups out of balance | nothing for the engine: inside `course` |
+| ibasho-corp/shuyi-crew#221 | A follow-up of another milestone stays off the course | nothing for the engine: inside `course`, from the milestones `graph` gives already |
+| ibasho-corp/shuyi-crew#222 | Tickets 0236, 0248, 0249, 0250 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#223 | A worker's memory learned from its landings | nothing for the engine: inside the cap; the profile sets no `session` need |
+| ibasho-corp/shuyi-crew#224 | A land lock never outlives its pull request | nothing for the engine: inside `land` |
+| ibasho-corp/shuyi-crew#225 | Hands-off, a worker's permission prompt is denied | nothing for the engine: Shuyi Studio's hooks |
+| ibasho-corp/shuyi-crew#226 | The map draws a room only while it has a desk | nothing for the engine: Shuyi Studio's pane, band and map, which the profile has no part in |
+| ibasho-corp/shuyi-crew#227 | The conductor's chat is compacted at 400K in the desktop app | nothing for the engine: the conductor's skill and chat, in Shuyi Studio |
+| ibasho-corp/shuyi-crew#228 | Tickets 0254 to 0261 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#229 | Tickets 0262 and 0263 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#230 | Shuyi Crew reads a GitHub pull request itself | fixed: `shuyi-crew.ron` names no `land.pr_state`, and `tickets pr-state` is gone (ticket 4746). `land.pr_ready` stays: Shuyi Crew's own verdict reads no review thread, needs no `ci-result`, and waits without end on a stale test merge |
+| ibasho-corp/shuyi-crew#231 | The main chat takes no turn for a notice that needs nothing | nothing for the engine: the conductor's skill and chat, in Shuyi Studio |
+| ibasho-corp/shuyi-crew#232 | `watch` hears every open pull request live by itself | fixed: `shuyi-crew.ron` names no `land.pr_wait`, `tickets pr-wait` is gone, and `cargo xtask crew-pin --check` refuses both fields, which would stop these listeners (ticket 4746) |
+| ibasho-corp/shuyi-crew#233 | One refused fetch is said once | nothing for the engine: inside `land` and `watch` |
+| ibasho-corp/shuyi-crew#234 | Tickets 0245, 0268, 0269 and 0074 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#235 | Shuyi Crew's own `pr-state` and `pr-wait` go | nothing for the engine: Shuyi Crew's own process |
+| ibasho-corp/shuyi-crew#236 | `pr --add` registers a pull request with no item | nothing for the engine: a command the conductor runs |
+| ibasho-corp/shuyi-crew#237 | `watch --until-event` ends only for something to do | nothing for the engine: inside `watch` |
+| ibasho-corp/shuyi-crew#238 | Ticket 0270 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#239 | Ticket 0274 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#240 | Tickets 0271, 0272, 0273 and 0275 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#241 | `step` and `status` name each pull request not watched live | nothing for the engine: inside Shuyi Crew and Shuyi Studio's `Stop` hook |
+| ibasho-corp/shuyi-crew#242 | Tickets 0276 and 0277 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#243 | A course of chats is watched live too | nothing for the engine: inside `watch` |
+| ibasho-corp/shuyi-crew#244 | The conduct skill runs the one watcher | nothing for the engine: the conductor's skill and chat, in Shuyi Studio |
+| ibasho-corp/shuyi-crew#245 | Studio says when a pull request isn't watched live | nothing for the engine: Shuyi Studio's pane, band and map, which the profile has no part in |
+| ibasho-corp/shuyi-crew#246 | Tickets 0281 and 0282 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#247 | Listeners of ended pull requests are deleted | nothing for the engine: inside `watch` |
+| ibasho-corp/shuyi-crew#248 | A course of chats seen watched in the desktop app | nothing for the engine: Shuyi Crew's own record |
+| ibasho-corp/shuyi-crew#249 | Release 0.4.0 | nothing for the engine: Shuyi Crew's own release |
+| ibasho-corp/shuyi-crew#250 | Studio's marketplace at v0.4.0 | nothing for the engine: Shuyi Crew's own release |
+| ibasho-corp/shuyi-crew#251 | Tickets 0283 to 0289 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#252 | Ticket 0290 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#254 | Tickets 0264 and 0291 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#256 | Tickets 0292, 0294 and 0295 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#257 | Tickets 0296 to 0304 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#258 | A pass over a big course takes seconds | nothing for the engine: inside `watch` |
+| ibasho-corp/shuyi-crew#259 | 50 open pull requests are read a few at a time | nothing for the engine: inside Shuyi Crew's reading of GitHub |
+| ibasho-corp/shuyi-crew#260 | Ticket 0298 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#261 | Ticket 0307 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#262 | A merge is heard within seconds of the watcher's start | nothing for the engine: inside `watch` |
+| ibasho-corp/shuyi-crew#263 | A run only behind what its pull request merged is landed | nothing for the engine: inside Shuyi Crew's journal |
+| ibasho-corp/shuyi-crew#264 | A pull request opened during a course joins it | nothing for the engine: inside `watch` |
+| ibasho-corp/shuyi-crew#265 | Release 0.4.1 | nothing for the engine: the release this pin moves to |

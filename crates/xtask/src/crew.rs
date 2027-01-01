@@ -359,12 +359,7 @@ pub const PROFILE: &str = "shuyi-crew.ron";
 
 /// The rule a broken `land` goes against.
 const WATCHED: &str = "finished tickets run their CI side by side, and every pull request is \
-                       watched (docs/decisions.md, 2026-12-23 and 2026-12-28; ticket 4740)";
-
-/// The fields of the profile's `land` that name a command, each the rule
-/// needs: without one the watcher reads on time alone, or calls no pull
-/// request ready.
-const LAND_COMMANDS: [&str; 3] = ["pr_ready", "pr_state", "pr_wait"];
+                       watched (docs/decisions.md, 2026-12-23 and 2027-01-01; ticket 4746)";
 
 #[derive(serde::Deserialize)]
 struct Profile {
@@ -390,9 +385,11 @@ enum To {
     PullRequest,
 }
 
-/// `crew-pin --check`'s errors on the profile's `land` (ticket 4740): it
-/// lands by pull request, side by side, and names the three commands a
-/// pull request is watched by, each one the light build has.
+/// `crew-pin --check`'s errors on the profile's `land` (tickets 4740 and
+/// 4746): it lands by pull request, side by side, names `pr_ready`, a
+/// command the light build has, and leaves the watching to Shuyi Crew. Its
+/// own listeners run only where the project lands by pull request and names
+/// no `pr_state`; `pr_wait` needs one.
 pub fn check_profile(root: &Path) -> Vec<String> {
     let text = match fs::read_to_string(root.join(PROFILE)) {
         Ok(text) => text,
@@ -418,15 +415,19 @@ pub fn profile_problems(text: &str) -> Vec<String> {
             "{PROFILE}: `land.host_checks` must be `true`: {WATCHED}"
         ));
     }
-    let commands = [land.pr_ready, land.pr_state, land.pr_wait];
-    for (field, command) in LAND_COMMANDS.iter().zip(commands) {
-        match command {
-            None => problems.push(format!("{PROFILE}: `land.{field}` is missing: {WATCHED}")),
-            Some(command) => {
-                if let Some(why) = command_problem(&command) {
-                    problems.push(format!("{PROFILE}: `land.{field}` {why}: {WATCHED}"));
-                }
-            }
+    let ready = match &land.pr_ready {
+        None => Some("is missing".to_owned()),
+        Some(command) => command_problem(command),
+    };
+    if let Some(why) = ready {
+        problems.push(format!("{PROFILE}: `land.pr_ready` {why}: {WATCHED}"));
+    }
+    for (field, command) in [("pr_state", land.pr_state), ("pr_wait", land.pr_wait)] {
+        if command.is_some() {
+            problems.push(format!(
+                "{PROFILE}: `land.{field}` turns off Shuyi Crew's own live watching, leave it \
+                 out: {WATCHED}"
+            ));
         }
     }
     problems

@@ -225,15 +225,46 @@ fn a_check_running_or_no_ci_result_is_pending() {
     assert_eq!(fake.says(), "not-ready failed: ci-result");
 }
 
-/// GitHub's answer counts only for the base's tip and this head.
-#[test]
-fn only_githubs_merge_answer_being_behind_settles() {
-    let settling = "pending GitHub hasn't worked out yet whether it merges\nsettling";
+/// A pull request whose test merge is on the base before, GitHub saying
+/// `mergeable`, and git's own merge ending as `merges`.
+fn stale(mergeable: &str, merges: (i32, &'static str)) -> Fake {
     let older = json!({"parents": {"nodes": [{"oid": "01d"}, {"oid": HEAD}]}});
-    let fake = Fake::new().set("potentialMergeCommit", older);
-    assert_eq!(fake.says(), settling);
-    let fake = Fake::new().set("mergeable", json!("UNKNOWN"));
-    assert_eq!(fake.says(), settling);
+    let mut fake = Fake::new()
+        .set("mergeable", json!(mergeable))
+        .set("potentialMergeCommit", older);
+    fake.merges = merges;
+    fake
+}
+
+/// Ticket 4746: GitHub may keep a test merge on an old base for good.
+#[test]
+fn a_clean_merge_by_git_is_ready_while_github_is_behind() {
+    let by_git = "ready no conflict by git's own merge into main, as GitHub hasn't tried this one";
+    for mergeable in ["MERGEABLE", "UNKNOWN"] {
+        assert_eq!(stale(mergeable, (0, "7ree\n")).says(), by_git);
+    }
+    let none = stale("UNKNOWN", (0, "7ree\n")).set("potentialMergeCommit", Value::Null);
+    assert_eq!(none.says(), by_git);
+    let moved = json!({"target": {"committedDate": "2026-12-28T12:00:00Z"}});
+    assert_eq!(
+        stale("MERGEABLE", (0, "7ree\n"))
+            .set("baseRef", moved)
+            .says(),
+        format!("{by_git}; main moved since its checks ran, and they did not run again")
+    );
+    // Git's merge lifts nothing else.
+    let running = stale("MERGEABLE", (0, "7ree\n")).check(running(3, "slow"));
+    assert_eq!(running.says(), "pending running: slow");
+}
+
+#[test]
+fn a_merge_git_cant_settle_waits_for_github() {
+    let settling = "pending GitHub hasn't worked out yet whether it merges\nsettling";
+    // GitHub says it conflicts, git that it doesn't.
+    assert_eq!(stale("CONFLICTING", (0, "7ree\n")).says(), settling);
+    for mergeable in ["MERGEABLE", "UNKNOWN"] {
+        assert_eq!(stale(mergeable, (128, "")).says(), settling);
+    }
 }
 
 #[test]
