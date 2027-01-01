@@ -14,6 +14,8 @@ completed:
 
 # 4335 — One cursor plays a dialogue scene
 
+> **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.7): the visual novel is in this release, beside the match-3 and the card battle.
+
 ## Context
 
 Found by the audit of 2026-12-22, read in the code.
@@ -73,8 +75,10 @@ None.
   inner lists through its `Step::parts`, and carries the lint it puts on
   the block readers. If not, the cursor's `match` names every variant, and
   3814 lists it with the others.
-- **Either order with 3252:** if 3252 is done, `coming_lines` walks a copy
-  of the cursor. If not, nothing to do (3252 writes it so).
+- **From 3252 (done):** `DialoguePlayer::coming_lines` plays a copy of the
+  player ahead, which copies the scene at each `@if <test>` it passes.
+  Move it onto a copy of the cursor. The players a `backlog::Backlog`
+  keeps then share one scene.
 - **Either order with 4601:** if 4601 is done, `DialoguePlayer::replies`
   reads the cursor's list. If not, nothing to do (4601 reads it).
 

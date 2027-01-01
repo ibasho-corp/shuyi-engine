@@ -14,6 +14,8 @@ completed:
 
 # 1124 — Tiled maps
 
+> **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.4): turned sprites and Aseprite's and Tiled's files are in this release, after the new renderer and the phones.
+
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): real-time core moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context
@@ -31,7 +33,7 @@ types.
 
 **One reader of Tiled's files.** ADR-0004 §2 chose the `tiled` crate for
 maps, and this ticket reverses that choice. 3807 makes the engine's own
-tag reader (`crates/assets/src/corners/tsx.rs`) the one reader of every
+tag reader (`crates/assets/src/tiled_tileset.rs`) the one reader of every
 tileset, embedded ones too. With the crate beside it, each `<tileset>`
 would be parsed twice, with a test that the two agree. The crate also
 needs `std`, and hands places over as `f32`, which this ticket would
@@ -69,7 +71,7 @@ None.
   limit and a property test that random bytes never panic it. Its
   fixtures are made with Tiled. It is behind a feature `tiled` of
   `shuyi-assets`, off by default, as 2203's formats are.
-- **The reader.** Move `tsx.rs`'s tag reader into a private module that
+- **The reader.** Move `tiled_tileset.rs`'s tag reader into a private module that
   `shuyi_assets::tiled_tileset` (3807) and the map importer share, and
   make it give a stream of events: a start tag with its attributes and
   line, text (unescaped, `CDATA` too), and an end. `tags()` stays, over

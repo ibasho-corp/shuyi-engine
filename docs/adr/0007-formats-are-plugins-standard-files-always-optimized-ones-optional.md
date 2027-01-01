@@ -22,6 +22,7 @@
 - **Extended by [ADR-0172](0172-fuzzing-in-ci-every-registered-format-the-pack-and-the-script-sandbox.md):** §5 (a decoder never panics and has a fuzz test; registered formats, the pack and the script sandbox fuzzed in CI)
 - **Extended by [ADR-0178](0178-text-off-the-cell-grid-proportional-fonts-and-text-runs.md):** §3 (TTF and OTF baked by the tools, an exception as BDF is; BMFont read directly)
 - **Amended by [ADR-0181](0181-lossless-where-pixels-must-be-exact.md):** §5 (a lossy float decoder proves it is deterministic with a fixture; a lossy decoder that picks its SIMD as it runs: lossless where pixels must be exact)
+- **Extended by [ADR-0309](0309-a-ron-row-written-once-over-a-list.md):** (a second RON format, `ron-templated`, of a game's own kinds)
 <!-- /changed-by -->
 
 ## Context

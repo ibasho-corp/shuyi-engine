@@ -2,10 +2,10 @@ use super::*;
 use crate::ids::git_tests::git;
 
 #[test]
-fn the_growth_names_the_pages_that_grew_most() {
+fn the_growth_names_the_pieces_that_grew_most() {
     let weight = |sizes: &[(&str, usize)]| Weight {
         size: 0,
-        pages: sizes.iter().map(|(p, n)| ((*p).to_owned(), *n)).collect(),
+        pieces: sizes.iter().map(|(p, n)| ((*p).to_owned(), *n)).collect(),
     };
     let before = weight(&[("a", 10), ("b", 10), ("c", 10), ("gone", 5)]);
     let now = weight(&[("a", 11), ("b", 2_010), ("c", 9), ("d", 3), ("e", 1)]);
@@ -44,6 +44,12 @@ impl Repo {
              file = \"palette.ron\"\nfind = \"red\"\nreplace = \"blue\"\n",
         );
         repo.write("crates/cli/errors/SH0001.md", "# SH0001: a\n\nLong.\n");
+        repo.write(
+            parts::FILE,
+            "cap = 9\n[[part]]\nid = \"t\"\ntitle = \"T\"\nanswers = \"What?\"\n\
+             pages = [\"_index.md\", \"a.md\"]\n",
+        );
+        repo.write(HEADER, "# The engine\n");
         // What `site/errors.sh` makes, and git doesn't keep.
         repo.write(".gitignore", "/site/content/learn/errors/\n");
         repo.write(
@@ -74,8 +80,9 @@ impl Repo {
         self.write(path, &text.replace(from, to));
     }
 
-    /// The file's bytes at the base, and in the checkout.
-    fn sizes(&self) -> (usize, usize) {
+    /// The bytes of the topic and of `llms.txt`, at the base and in the
+    /// checkout.
+    fn sizes(&self) -> [(usize, usize); 2] {
         let facts = Facts {
             version: "0.1.0".to_owned(),
             commit: "abc".to_owned(),
@@ -83,8 +90,11 @@ impl Repo {
             base: "https://a.invalid/".to_owned(),
         };
         let tree = learn_at(&self.0, "main").unwrap();
-        let before = Weight::at(tree.root(), &facts);
-        (before.size, Weight::at(&self.0, &facts).size)
+        [tree.root(), &self.0].map(|root| {
+            let made = Before::at(root, &facts, 1, &[]);
+            assert_eq!(made.cap, Some(9));
+            (made.topics["llms/t.md"].size, made.index.size)
+        })
     }
 }
 
@@ -97,38 +107,54 @@ impl Drop for Repo {
 #[test]
 fn the_base_weighs_what_the_checkout_does_until_the_text_grows() {
     let repo = Repo::new("same");
-    let (before, now) = repo.sizes();
+    let [before, now] = repo.sizes();
     assert_eq!(before, now);
-    // An anchor's new name, and a problem code's text, aren't in the file.
+    // An anchor's new name, and a problem code's text, aren't in the files.
     repo.replace(PAGE, "anchor=\"x\"", "anchor=\"longer\"");
     repo.write(
         CODE,
         "// ANCHOR: longer\nlet a = 1;\n// ANCHOR_END: longer\n",
     );
     repo.replace("crates/cli/errors/SH0001.md", "Long.", "Longer.");
-    assert_eq!(repo.sizes(), (before, before));
+    assert_eq!(repo.sizes(), [before, before]);
     // A page under a new name of the same length.
     let to = repo.0.join(PAGE).with_file_name("b.md");
     fs::rename(repo.0.join(PAGE), to).unwrap();
+    repo.replace(parts::FILE, "a.md", "b.md");
     git(&repo.0, &["add", "."]);
-    assert_eq!(repo.sizes(), (before, before));
+    assert_eq!(repo.sizes(), [before, before]);
 }
 
 #[test]
-fn the_code_a_try_and_a_problem_code_grow_the_file() {
+fn the_code_and_a_try_grow_the_topic_and_the_header_the_index() {
     let repo = Repo::new("grew");
-    let (before, _) = repo.sizes();
+    let [before, _] = repo.sizes();
     repo.replace(CODE, "= 1", "= 100");
-    assert_eq!(repo.sizes(), (before, before + 2));
+    assert_eq!(repo.sizes(), [before, (before.0 + 2, before.1)]);
     repo.replace(TRIES, "Blue.", "Bluer.");
-    assert_eq!(repo.sizes(), (before, before + 3));
-    repo.write(
-        "site/content/learn/errors/sh0002.md",
-        "+++\ntitle = \"SH0002: b\"\n+++\nLong.\n",
-    );
-    let (base, now) = repo.sizes();
-    assert_eq!(base, before);
-    assert!(now > before + 3);
+    assert_eq!(repo.sizes(), [before, (before.0 + 3, before.1)]);
+    repo.replace(HEADER, "engine", "engines");
+    assert_eq!(repo.sizes(), [before, (before.0 + 3, before.1 + 1)]);
+}
+
+#[test]
+fn a_new_skill_s_page_is_the_branch_s_own() {
+    let repo = Repo::new("skill");
+    let skill = "---\nname: a\ndescription: A.\n---\n\n# A\n\nDo it.\n";
+    repo.write("skills/README.md", "# Skills\n");
+    repo.write("skills/a/SKILL.md", skill);
+    git(&repo.0, &["add", "."]);
+    let name = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
+    git(&repo.0, &[&name[..], &["commit", "-qm", "s"]].concat());
+    git(&repo.0, &["branch", "-f", "main"]);
+    for n in 0..9 {
+        let folder = format!("skills/b{n}/SKILL.md");
+        repo.write(&folder, &skill.replace("name: a", &format!("name: b{n}")));
+    }
+    how_to::write_site(&repo.0, &repo.0.join("site")).unwrap();
+    let [before, now] = repo.sizes();
+    // "1 pages", and "10 pages".
+    assert_eq!(now, (before.0, before.1 + 1));
 }
 
 #[test]

@@ -14,6 +14,8 @@ completed:
 
 # 2935 — One small blind round against Bevy and no engine
 
+> **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.4): at the back of the release, from an outside review Nick asked for. The round runs after the release's engine work, not right after 0.1.0 as D-2026-12-21.5 had it, so that it measures the engine with free movement. It is still the one round.
+
 ## Context
 
 Nick set how the engine's success is measured on 2026-11-25
@@ -51,7 +53,8 @@ Shuyi, three Bevy, three no engine, one at a time, an hour each at most,
 on Nick's Claude plan. The yes covers this one round. A second round, or
 the full benchmark (3432), asks again.
 
-**When:** right after 0.1.0 is out, before the real-time work starts. There
+**When:** after 0.3.0's engine work (moved on 2026-12-31, D-2026-12-31.4;
+it was right after 0.1.0, before the real-time work). There
 is one round, so it measures what a stranger gets: the published crates,
 with the first hour's known faults fixed (3747). What it finds can then
 order the real-time work.

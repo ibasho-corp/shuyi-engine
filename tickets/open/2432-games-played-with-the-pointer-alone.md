@@ -183,7 +183,7 @@ None.
   ([ADR-0288](../../docs/adr/0288-a-game-may-take-no-pointer.md)).
 
 **Out (do not do):**
-- Making each engine screen usable by the pointer alone: 4134 (the Back
+- Making each engine screen usable by the pointer alone: 4134, done (the Back
   mark, the yes/no answers, the volume box).
 - The ship bar's `settings` and `menus` parts for such a game: 4051.
 - Hiding the engine's help lines that name keys: they are text keys in

@@ -1,7 +1,8 @@
 name: Private files
 description: >-
   Checks out files/ of the game's private repository into private/, at the
-  commit private.rev names, so the gates build and test the real game (the
+  commit private.rev names merged with each pin file in private.d/ (one a
+  change in flight), so the gates build and test the real game (the
   engine's ADR-0111): the build lays private/files/ over crates/game/files/
   whenever it is there. Run it after the repository's own checkout and
   before the first cargo command. A run on the game's own repository fails
@@ -27,6 +28,13 @@ inputs:
       workflow_dispatch), which warns and builds on the public files.
     required: false
     default: "true"
+
+outputs:
+  tools:
+    description: >-
+      The folder of the engine's own `shuyi`, built to merge the pin files;
+      empty when there are none.
+    value: ${{ steps.tools.outputs.dir }}
 
 runs:
   using: composite
@@ -68,15 +76,20 @@ runs:
           echo "::error::private.rev: expected a 40-character commit id, found \`$rev\`: run \`cargo shuyi private-assets --pin\`."
           exit 1
         fi
-        echo "The private repository $repository: checking out files/ at $rev"
+        pins=false
+        if compgen -G "private.d/*.rev" > /dev/null; then
+          pins=true
+        fi
+        echo "The private repository $repository: checking out files/ at $rev (pin files: $pins)"
         {
+          echo "pins=$pins"
           echo "repository=$repository"
           echo "rev=$rev"
         } >> "$GITHUB_OUTPUT"
-    # actions/checkout runs `ssh` to fetch with the key, and a job's
-    # container may have none: Valve's sniper image, which builds the Linux
-    # package (export.yml), doesn't. GitHub's runners have it, so this
-    # installs nothing there.
+    # git runs `ssh` to fetch with the key, and a job's container may have
+    # none: Valve's sniper image, which builds the Linux package
+    # (export.yml), doesn't. GitHub's runners have it, so this installs
+    # nothing there.
     - name: Make ssh available
       if: steps.plan.outputs.rev != ''
       shell: bash
@@ -96,16 +109,117 @@ runs:
         $sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
         $sudo apt-get -o Acquire::Retries=20 install -y --no-install-recommends openssh-client
         ssh -V
+    # Not actions/checkout: it lists every branch and tag it fetches and the
+    # subject of the commit it checks out, and this log is public. So git
+    # fetches and checks out quietly here. Merging the pin files needs every
+    # branch's history; the files' own contents come only for what is checked
+    # out.
     - name: Check out the private files
       if: steps.plan.outputs.rev != ''
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        repository: ${{ steps.plan.outputs.repository }}
-        ref: ${{ steps.plan.outputs.rev }}
-        ssh-key: ${{ inputs.key }}
-        path: private
-        sparse-checkout: files
-        persist-credentials: false
+      shell: bash
+      env:
+        KEY: ${{ inputs.key }}
+        REPOSITORY: ${{ steps.plan.outputs.repository }}
+        REV: ${{ steps.plan.outputs.rev }}
+        PINS: ${{ steps.plan.outputs.pins }}
+      run: |
+        set -euo pipefail
+        key="$RUNNER_TEMP/private-files-key"
+        known="$RUNNER_TEMP/private-files-known-hosts"
+        if command -v cygpath > /dev/null; then
+          # Git's ssh on Windows reads POSIX paths.
+          key=$(cygpath -u "$key")
+          known=$(cygpath -u "$known")
+        fi
+        trap 'rm -f "$key" "$known"' EXIT
+        (umask 077 && printf '%s\n' "$KEY" | tr -d '\r' > "$key")
+        # GitHub's host key (https://api.github.com/meta, `ssh_keys`).
+        echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$known"
+        export GIT_SSH_COMMAND="ssh -i '$key' -o IdentitiesOnly=yes -o UserKnownHostsFile='$known' -o StrictHostKeyChecking=yes"
+        rm -rf private
+        git init --quiet private
+        git -C private remote add origin "git@github.com:$REPOSITORY.git"
+        git -C private sparse-checkout init --cone
+        git -C private sparse-checkout set files
+        if [ "$PINS" = "true" ]; then
+          what=("+refs/heads/*:refs/remotes/origin/*" "$REV")
+        else
+          what=(--depth=1 "$REV")
+        fi
+        for try in 1 2 3; do
+          if git -C private fetch --quiet --no-tags --filter=blob:none origin "${what[@]}"; then
+            break
+          fi
+          if [ "$try" = 3 ]; then
+            echo "::error::Couldn't fetch the private repository $REPOSITORY (above)."
+            exit 1
+          fi
+          sleep 10
+        done
+        git -C private checkout --quiet --detach "$REV"
+    # The engine's own `shuyi`, at the version Cargo.lock pins, never `cargo
+    # shuyi`: the game's program embeds the files this action checks out, so
+    # it may not build yet. A few minutes, and only while a change is in
+    # flight.
+    - name: Build the engine's shuyi
+      id: tools
+      if: steps.plan.outputs.pins == 'true'
+      shell: bash
+      env:
+        RUSTFLAGS: ""
+      run: |
+        set -euo pipefail
+        if command -v rustup > /dev/null; then
+          bash scripts/install-rust.sh
+        else
+          bash scripts/setup-linux.sh
+          export PATH="$HOME/.cargo/bin:$PATH"
+        fi
+        # shuyi-cli's version and source, as Cargo.lock has them.
+        read -r version source <<< "$(tr -d '\r"' < Cargo.lock | awk '
+          $0 == "[[package]]" { ours = 0 }
+          $0 == "name = shuyi-cli" { ours = 1 }
+          ours && $1 == "version" { version = $3 }
+          ours && $1 == "source" { print version, $3; exit }
+        ')"
+        case "${source:-}" in
+          git+*)
+            from=${source#git+}
+            what=(--git "${from%%[?#]*}" --rev "${source##*#}" shuyi-cli)
+            ;;
+          registry+*) what=("shuyi-cli@$version") ;;
+          *)
+            echo "::error::Cargo.lock names no crates.io or git source of shuyi-cli, so the pin files in private.d/ can't be merged here."
+            exit 1
+            ;;
+        esac
+        cargo install --locked --debug --root "$RUNNER_TEMP/shuyi-tools" "${what[@]}"
+        echo "dir=$RUNNER_TEMP/shuyi-tools/bin" >> "$GITHUB_OUTPUT"
+    - name: Merge the pin files
+      if: steps.plan.outputs.pins == 'true'
+      shell: bash
+      env:
+        KEY: ${{ inputs.key }}
+        TOOLS: ${{ steps.tools.outputs.dir }}
+      run: |
+        set -euo pipefail
+        # The merge fetches the contents it needs, so git has the key again
+        # for this step: the checkout above keeps none.
+        key="$RUNNER_TEMP/private-files-key"
+        known="$RUNNER_TEMP/private-files-known-hosts"
+        if command -v cygpath > /dev/null; then
+          # Git's ssh on Windows reads POSIX paths.
+          key=$(cygpath -u "$key")
+          known=$(cygpath -u "$known")
+        fi
+        trap 'rm -f "$key" "$known"' EXIT
+        (umask 077 && printf '%s\n' "$KEY" > "$key")
+        # GitHub's host key (https://api.github.com/meta, `ssh_keys`).
+        echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$known"
+        export GIT_SSH_COMMAND="ssh -i '$key' -o IdentitiesOnly=yes -o UserKnownHostsFile='$known' -o StrictHostKeyChecking=yes"
+        # A merge that fails names private files, and the log is public
+        # (the engine's ADR-0282).
+        bash scripts/gate.sh "$TOOLS/shuyi" private-assets --resolve
     - name: Count the private files
       if: steps.plan.outputs.rev != ''
       shell: bash
