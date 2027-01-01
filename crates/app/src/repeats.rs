@@ -1,7 +1,7 @@
 //! Whether a frame is drawn or shown again, without a window: a frame that
 //! changed is painted straight into the window, the first one equal to it
 //! into a texture that is kept and shown, and each further equal one is that
-//! texture alone (ticket 4629). A moving game so pays nothing, and a still
+//! texture alone (ADR-0326). A moving game so pays nothing, and a still
 //! one a single quad a frame.
 
 /// What to do with a frame.

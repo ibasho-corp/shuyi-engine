@@ -145,7 +145,10 @@ a veiled and shaken one and the one at a fraction again three times, and
 the whole window is equal to the painted one with no tolerance. It fails if
 the frame wasn't shown from a texture: the first version of the check
 passed without ever showing one, as the card has a picture whose file is
-missing. Hello, Grid's plan captures both its looks again. A window resized
+missing. Hello, Grid's plan captures both its looks again. All 11
+and 5 captures passed on Nick's machine; the card's code was then only moved
+about, to merge cleanly with the sprite batches (#1267), and CI's `render`
+job is its first run since. A window resized
 in a rest is held by the unit test of the window's side alone: no window
 was resized by hand.
 

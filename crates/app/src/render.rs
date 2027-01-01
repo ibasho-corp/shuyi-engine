@@ -24,7 +24,7 @@
 //!
 //! A frame equal to the last one ([`Renderer::draw_again`]) isn't painted
 //! again on native: its picture is kept in a texture at the first repeat,
-//! and shown from it as one quad (`repeats`, ticket 4629).
+//! and shown from it as one quad (`repeats`, ADR-0326).
 //!
 //! A picture's pixels come from `pixels`: a PNG decoded by macroquad, any
 //! other file by the formats of `Formats::standard()`, those whose feature
