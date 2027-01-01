@@ -212,7 +212,7 @@ by side in a test. Here they all come in one value, handed to you.
 {% end %}
 
 Every `update` gets the context `&mut`, so it may change it, and every `draw` gets it
-`&`, so it may only look. It is a plain struct, with no globals behind it:
+`&`, so it may only look. It is a plain struct:
 
 - `ctx.game` is the game's data, the type the game names (`Data`); on the short path a
   `BasicData`, whose `own` is the game's own part;
@@ -238,19 +238,17 @@ A track can play an intro once and then go round part of itself: its cue in the 
 manifest says where, as `loop_start_ms` and `loop_end_ms`, or its Ogg file does with
 the `LOOPSTART` and `LOOPLENGTH` tags many music tools write, and the cue wins where
 both say. `ctx.music_clock` follows it round. A backend that can only loop whole files
-plays the whole track, and the log says so once; the game needs nothing else for it.
+plays the whole track, and the log says so once.
 
 With the engine's own sound, `ctx.music_clock` counts from when the sound output takes the
 track, not from when it was asked for. A machine whose sound device has been quiet a while
 can take a second or more to wake, and plays the track from its start then: the clock waits
 with it, so a scene kept in time with the music stays in time, and so does
-`ctx.voice_playing()`. The game doesn't wait for the device meanwhile: its frames go on
-being drawn, a title screen's included, while the first sound loads. On a machine with no
-sound device the output still takes the track at once, unheard, the clock runs as if it
-were heard, and the log says once that the game runs silent.
+`ctx.voice_playing()`. The game's frames go on being drawn meanwhile. With no sound device
+the clock runs as if the track were heard, and the log says once that the game runs silent.
 
-A game can also make a sound while it runs, from samples rather than a file: a synth, a
-mod's sounds, sounds read from a file the player gives it. `ctx.audio.add_sound(cue,
+A game can also make a sound while it runs, from samples rather than a file, as a
+synth does. `ctx.audio.add_sound(cue,
 samples)` makes the samples a cue, and from then on it plays as a cue of the manifest
 does. `Samples::new` takes 16-bit samples, and `Samples::from_u8` 8-bit ones, which old
 formats keep:
@@ -259,8 +257,7 @@ formats keep:
 
 A sound made this way plays a minute at most, and those made hold 32 MiB at most,
 together; past that, or under the name of a cue the manifest has, it is refused and the
-log says why. `ctx.audio.remove_sound(cue)` frees it, and a play of it after that plays
-nothing. In a test, `h.added_plays()` gives each play's samples.
+log says why. `ctx.audio.remove_sound(cue)` frees it. In a test, `h.added_plays()` gives each play's samples.
 
 A line of dialogue may have a voice: `ctx.play_voice(line)` says it, if the game has a clip
 for it. `ctx.voice_playing()` names the line whose clip is sounding, or `None`. The
@@ -341,7 +338,7 @@ game](@/learn/book/box-pusher/01-new.md#what-the-game-is-lib-rs) shows). `cargo 
 ## The engine's own screens and widgets
 
 Before writing a screen, look for it in the engine: options, key rebinding, the layout
-picker and player profiles in `shuyi::ui::screens`; a menu, `Button`/`Card`, a list's focus, `Ask`,
+picker and player profiles in `shuyi::ui::screens`; a menu, `Button`/`Card`, a list's focus, `ScrollBar`, `Ask`,
 `Count` (how many), name entry and word wrap in `shuyi::ui::widgets`.
 
 So are two overlays, in `shuyi::ui::screens::run` and the prelude. A `PauseMenu` offers
@@ -356,6 +353,11 @@ Each pops with a `RunChoice` (`Resume`, `Again` or `Title`), which the stage rea
 `pause.title`, `pause.resume`, `pause.quit`, `pause.help`, `over.again`,
 `over.title` and `over.help`, whose help lines name keys as `{confirm}` and `{cancel}`.
 `examples/snake` uses both.
+
+A question on a screen of its own is a `QuestionScreen`, which pops with the answer. At the
+first launch, push a `LanguageScreen` if `language::asks(ctx)`: it saves the player's pick,
+and marks a machine-made pack with its `language.machine_note`, as the options' language
+row does.
 
 A game with levels has a level select too, `LevelSelect` in
 `shuyi::ui::screens::levels`. Give it how many levels there are and how to open one,
@@ -595,18 +597,7 @@ only has `&self`:
 error[E0596]: cannot borrow `self.garden` as mutable, as it is behind a `&` reference
 ```
 
-**A text key isn't in the file.** This one compiles, and `cargo shuyi check` passes.
-Running the game stops it in a debug build, with a **panic** that names the key:
-
-```text
-text key not in the English text: "title.name"
-```
-
-{% newcomer(to="rust", topic="a panic") %}
-A panic is Rust's way of stopping when something that should never happen did.
-{% end %}
-
-So run the screens you change, or better, test them.
+**A text key isn't in the file.** It compiles, and `cargo shuyi check` fails (`SH2014`).
 
 **An action's name is misspelled in the text.** `{Confirn}` names no action, and
 `cargo shuyi check` fails on it, with its line:
@@ -622,18 +613,22 @@ A capitalized name in braces is a key, and lowercase is a value the screen passe
 
 ## When a game outgrows the short path
 
-The short path's parts grow one at a time, and the game's start stays as it is:
+The short path grows a part at a time, and the game's start stays as it is:
 
 - *actions of its own*: an action set of the game's in place of `UiAction`
   ([chapter 4](@/learn/book/actions.md#actions-of-a-game-s-own));
 - *a part of its own*: a map, a table of rules, read by the function
   `BasicGame::with_own` takes ([chapter 3](@/learn/book/assets-and-formats.md));
+- *settings of its own*: a type, and a row for each in the options
+  ([chapter 7](@/learn/book/saves-and-settings.md#settings-of-the-game-s-own));
+- *color themes*: files in `themes/`
+  ([chapter 7](@/learn/book/saves-and-settings.md#color-themes));
+- *text fonts*: files in `fonts/`, read by `ctx.game.fonts()`
+  ([chapter 2](@/learn/book/frame-and-skins.md#text-off-the-grid));
 - *tools of its own*: a scene, records and bots, through a `GameTools` of its own
   ([chapter 10](@/learn/book/tools-for-agents.md)).
 
-You can leave this section until you need it. A game whose data needs more than
-`BasicData` has (sounds, voices, color themes, settings of its own) writes its own
-`GameData`. Each method hands the engine a part it reads:
+A game that needs more than `BasicData` has (voices, say) writes its own `GameData`:
 
 {{ snippet(file="src/screens.rs", anchor="game_data") }}
 
@@ -647,11 +642,10 @@ Such a game makes its context with `Ctx::new(data)`, its game with `Game::new(ct
 first_screen, GameHooks::default())`, and its binary's plain `main` calls
 `shuyi::app::run_app` with its own `AppConfig`, the window and its files, and how it
 starts, a `Start`. `Window::console("My Game", CONSOLE, 2, 16)` sizes the window to the
-console drawn twice, with a margin, as `run_game` does. A desktop window then opens as the
-player left it: its last size and whether it filled the screen. `.with_fullscreen(true)`
+console drawn twice, with a margin, as `run_game` does. A desktop window then opens at its
+last size, filling the screen if it did. `.with_fullscreen(true)`
 fills the screen the first time (not on Linux). The mouse's arrow hides after 2 idle
-seconds, at once in fullscreen, and returns as it moves or clicks. More: the API docs
-of `shuyi_ui` and `shuyi_app`.
+seconds, at once in fullscreen, and returns as it moves or clicks.
 
 A game with a debug menu of its own sets its hook on the default hooks, field by field:
 

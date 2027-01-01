@@ -85,7 +85,11 @@ fn every_screen_is_listed_and_declares_its_actions() {
     assert_eq!(
         declared,
         [
-            ("title", Some(vec![Confirm, Cancel])),
+            ("title", Some(vec![Confirm, Up, Cancel])),
+            (
+                "options",
+                Some(vec![Up, Down, Left, Right, Confirm, Cancel])
+            ),
             ("stage", Some(vec![Up, Down, Left, Right, Cancel])),
             ("pause", Some(vec![Up, Down, Confirm, Cancel])),
             ("over", Some(vec![Up, Down, Confirm, Cancel])),
@@ -97,7 +101,7 @@ fn every_screen_is_listed_and_declares_its_actions() {
 fn a_frames_hash_is_the_runs_and_the_end_screen_holds_its_score() {
     let (h, _) = playthrough();
     let run = stage(&h);
-    assert_eq!(h.game().state_hash(), Some(StateHash(run.snake.hash())));
+    assert_eq!(h.game().state_hash(), run.snake.hash().ok());
     assert_ne!(h.game().state_hash(), Some(StateHash::default()));
     let over = h
         .screen::<RunOver>()

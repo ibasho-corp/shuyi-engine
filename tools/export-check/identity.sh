@@ -5,10 +5,13 @@
 # exported for the target with `--release`, then read back:
 #
 # - windows: the program has a `.rsrc` section, its version resource and
-#   its strings in UTF-16LE (the `#[ignore]`d test
-#   `exported::the_exported_program_says_who_the_game_is`);
-# - linux: the desktop entry and the hicolor icons are in the `tar.gz`, and
-#   `desktop-file-validate` passes on the entry;
+#   its strings in UTF-16LE, and exports the two names that ask a laptop
+#   for its fast graphics chip (`export.gpu: fast`, ticket 4812), linked by
+#   lld and again by GNU ld; Hello, Grid's program, which says nothing,
+#   exports neither (the `#[ignore]`d tests of `exported`);
+# - linux: the desktop entry and the hicolor icons are in the `tar.gz`, the
+#   entry asks for the fast graphics chip, and `desktop-file-validate`
+#   passes on it;
 # - macos: the `.app` is named after the game, its Info.plist passes
 #   `plutil -lint` and has the id, `iconutil` reads its `.icns`, and the
 #   signature covers both.
@@ -28,7 +31,10 @@ case "$target" in
 esac
 
 # Its own workspace: the engine's tools by the root's manifest.
-(cd "$game" && cargo run -q --manifest-path "$root/Cargo.toml" -p shuyi-cli -- export "$target" --release)
+export_game() {
+  (cd "$game" && cargo run -q --manifest-path "$root/Cargo.toml" -p shuyi-cli -- export "$target" --release)
+}
+export_game
 out="$game/dist/export/$target"
 folder="lune-cafe-1.2.3-$target"
 id=io.github.zafnok.shuyi-engine.lune-cafe
@@ -37,8 +43,25 @@ case "$target" in
   windows)
     exe="$out/$folder/lune-cafe.exe"
     if command -v cygpath > /dev/null; then exe=$(cygpath -w "$exe"); fi
-    SHUYI_EXPORTED_EXE="$exe" cargo test -q -p shuyi-cli --test it -- \
-      --ignored --exact exported::the_exported_program_says_who_the_game_is
+    read_back() {
+      SHUYI_EXPORTED_EXE="$exe" cargo test -q -p shuyi-cli --test it -- \
+        --ignored --exact "$@"
+    }
+    read_back exported::the_exported_program_says_who_the_game_is \
+      exported::the_exported_program_asks_for_the_fast_gpu
+    # Again with the linker named in the environment, which leaves lld's
+    # flags out of a release export: GNU ld links it.
+    CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=C:/msys64/mingw64/bin/gcc.exe export_game
+    read_back exported::the_exported_program_asks_for_the_fast_gpu
+    # A game that says nothing: Hello, Grid, which ci.sh has exported.
+    silent=$(find "$root/examples/hello-grid/dist/export/windows" -name hello-grid.exe 2> /dev/null | head -n 1) || silent=""
+    if [ -z "$silent" ]; then
+      (cd "$root/examples/hello-grid" && cargo shuyi export windows --release)
+      silent=$(find "$root/examples/hello-grid/dist/export/windows" -name hello-grid.exe | head -n 1)
+    fi
+    if command -v cygpath > /dev/null; then silent=$(cygpath -w "$silent"); fi
+    SHUYI_SILENT_EXE="$silent" cargo test -q -p shuyi-cli --test it -- \
+      --ignored --exact exported::a_program_that_says_nothing_exports_neither_gpu_name
     ;;
   linux)
     listed=$(tar tzf "$out/$folder.tar.gz")
@@ -60,6 +83,9 @@ case "$target" in
       # shellcheck disable=SC2086 # $as_root is sudo or nothing
       bash "$root/scripts/retry.sh" $as_root sh -c 'apt-get -o Acquire::Retries=20 update -qq || echo "identity: apt-get update failed for some source; installing anyway" >&2; DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=20 install -y -qq --no-install-recommends desktop-file-utils'
     fi
+    grep -qx 'PrefersNonDefaultGPU=true' "$out/$folder/share/applications/$id.desktop" || {
+      echo "identity: the desktop entry doesn't ask for the fast graphics chip"; exit 1
+    }
     desktop-file-validate "$out/$folder/share/applications/$id.desktop"
     echo "identity: the desktop entry is valid; the icons are at their hicolor paths"
     ;;

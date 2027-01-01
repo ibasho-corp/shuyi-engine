@@ -157,6 +157,7 @@ pub struct Rollout<O, P, E> {
     eval: E,
     settings: RolloutSettings,
     rng: SimRng,
+    checking: Checking,
 }
 
 impl<O, P, E> Rollout<O, P, E> {
@@ -170,6 +171,7 @@ impl<O, P, E> Rollout<O, P, E> {
             eval,
             settings,
             rng: SimRng::new(seed),
+            checking: Checking::BUILD,
         }
     }
 
@@ -208,7 +210,7 @@ impl<O, P, E> Rollout<O, P, E> {
         RolloutSearch {
             root: rules.clone(),
             side: rules.side_to_move(),
-            legal,
+            legal: self.checking.due(rules.turn()).then_some(legal),
             sums: alloc::vec![0; candidates.len()],
             candidates,
             seeds,
@@ -249,8 +251,9 @@ pub struct RolloutSearch<'a, R: Sides, O, P, E> {
     /// The state the decision began in.
     root: R,
     side: R::Side,
-    /// The root's legal commands, which every copy must list too.
-    legal: Vec<R::Command>,
+    /// The root's legal commands, which every copy must list too, if this
+    /// decision checks its copies ([`Checking`]).
+    legal: Option<Vec<R::Command>>,
     candidates: Vec<R::Command>,
     seeds: Vec<u64>,
     /// Each candidate's sum of scores.
@@ -291,7 +294,9 @@ where
     ///
     /// With a message naming `determinize` when a copy lists other
     /// commands than the real state, or refuses a candidate: a bug in the
-    /// game's [`Determinize::determinize`].
+    /// game's [`Determinize::determinize`]. A build with debug assertions
+    /// compares the lists at every decision, one without at the bot's
+    /// first decision of a game.
     pub fn advance(&mut self, units: u32) -> Option<R::Command> {
         match self.work(u64::from(units)) {
             Progress::Chosen(command) => Some(command),
@@ -340,9 +345,10 @@ where
     }
 
     /// A playout of `candidate` on `seed`: a copy from `determinize`,
-    /// checked, with its candidate applied.
-    fn start(&self, candidate: usize, seed: u64) -> Playing<R> {
-        let mut copy = checked_copy(&self.root, self.side, &self.legal, seed);
+    /// checked if this decision checks, with its candidate applied.
+    fn start(&mut self, candidate: usize, seed: u64) -> Playing<R> {
+        let mut copy = checked_copy(&self.root, self.side, self.legal.as_deref(), seed);
+        self.bot.checking.made(self.root.turn());
         apply_candidate(&mut copy, &self.candidates[candidate], candidate, seed);
         let mut playing = Playing {
             candidate,
@@ -418,8 +424,40 @@ pub(super) fn draw_seeds(rng: &mut SimRng, samples: u32) -> Vec<u64> {
         .collect()
 }
 
+/// Which of a planning bot's decisions compare their copies' legal
+/// commands with the root's (ADR-0310): every one with debug assertions,
+/// else the first of a game. A `determinize` that changes the commands is
+/// a bug of the game's code, which the first decision shows as well as any.
+#[derive(Debug, Clone)]
+pub(super) struct Checking {
+    /// Whether every decision checks.
+    pub(super) every: bool,
+    /// The turn of the bot's last decision that made a copy.
+    last: Option<u32>,
+}
+
+impl Checking {
+    /// A new bot's, as this build checks.
+    pub(super) const BUILD: Self = Self {
+        every: cfg!(debug_assertions),
+        last: None,
+    };
+
+    /// Whether a decision at `turn` checks its copies. A turn before the
+    /// last one's is another game's.
+    pub(super) fn due(&self, turn: u32) -> bool {
+        self.every || self.last.is_none_or(|last| turn < last)
+    }
+
+    /// Notes that the decision at `turn` made a copy, checked if it was
+    /// due: a search dropped before its first leaves the check due.
+    pub(super) fn made(&mut self, turn: u32) {
+        self.last = Some(turn);
+    }
+}
+
 /// `root`'s copy for `side` from `seed`, checked to list `legal` (the
-/// root's legal commands) with `side` to move.
+/// root's legal commands) with `side` to move, if they are given.
 ///
 /// # Panics
 ///
@@ -427,7 +465,7 @@ pub(super) fn draw_seeds(rng: &mut SimRng, samples: u32) -> Vec<u64> {
 pub(super) fn checked_copy<R: Determinize>(
     root: &R,
     side: R::Side,
-    legal: &[R::Command],
+    legal: Option<&[R::Command]>,
     seed: u64,
 ) -> R
 where
@@ -435,7 +473,7 @@ where
 {
     let copy = root.determinize(side, seed);
     assert!(
-        copy.side_to_move() == side && copy.legal_commands() == legal,
+        legal.is_none_or(|legal| copy.side_to_move() == side && copy.legal_commands() == legal),
         "determinize changed the commands at the root (seed {seed}): a copy must list \
          the state's legal commands, in the same order"
     );

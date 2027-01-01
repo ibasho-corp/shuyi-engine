@@ -22,6 +22,7 @@ fn shown(piece: Piece<'_>) -> String {
         Piece::Text(text) => format!("t:{text}"),
         Piece::Number(n) => format!("n:{n}"),
         Piece::Arg(name) => format!("a:{name}"),
+        Piece::Styled { name, style } => format!("s:{name} {style:?}"),
     }
 }
 

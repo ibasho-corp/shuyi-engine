@@ -435,7 +435,9 @@ fn every_fifteenth_step_carries_the_sims_hash() {
                 _ => None,
             })
             .collect();
-        let expected = n.is_multiple_of(HASH_EVERY).then(|| room.sim().hash());
+        let expected = n
+            .is_multiple_of(HASH_EVERY)
+            .then(|| room.sim().hash().unwrap().0);
         assert_eq!(steps, [(n, expected)]);
     }
 }

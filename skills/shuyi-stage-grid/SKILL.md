@@ -37,7 +37,11 @@ so tests, bots and replays all rest on the rules alone.
 
 ## Steps
 
-1. **Change the rules first, with a unit test**, in `crates/rules`. The
+1. **Change the rules first, with a unit test**, in `crates/rules` (a
+   game without it, as `blank` makes, gets it with `shuyi add rules`; the
+   book's box pusher keeps its rules in the game crate only to teach them
+   first: [its board step](https://shuyi.dev/learn/book/box-pusher/02-board/),
+   `shuyi://learn/book/box-pusher/02-board.md`). The
    state implements `shuyi_core::TurnRules`:
    - `check(&self, &Command)`: whether the command may be sent now, or
      the `Error` that says why not;
@@ -132,6 +136,13 @@ All in `shuyi_core` (the game crate names it through `shuyi`):
 A cost function answers what entering a tile costs, or `None` when it
 can't be entered. Every search breaks ties the same way every time.
 
+A way open one way and not back (a ledge, a door with one side) is a
+rule for each step, `step(from, to)`, in place of the cost: `reachable_by`,
+`reachable_with_stops_by`, `walk_cost_by`, `flow_field_by`,
+`find_path_by` (each takes a topology or `PathOptions`) and
+`GoalDistance::distance_by`. It is asked the way the walker steps. A tile
+no step enters has no distance in a flow field.
+
 ## Luck
 
 The rules' luck is a `SimRng` kept in the state; a rule takes
@@ -208,7 +219,10 @@ What it shows is plain data, and a skin paints it:
 - `MapScene<U>` (`shuyi::prelude::grid`): the visible tiles' terrain
   (`set_terrain`) and the units on them (`push_unit`), each a `MapUnit`
   of the game's (`id`, `pos`, `text`). `Camera::centered_on` picks the
-  visible part.
+  visible part. On a map bigger than the screen, `Viewport` moves cursor
+  and camera together, `cycle` picks the next tile to jump to, and
+  `walk::{tile_at, arrived, entered}` follow a walk. `tile_at` under a
+  pointer needs only `MapScene::new(origin, view)`.
 - `GlyphSkin` paints a scene, two glyph cells a tile, through `Looks`
   (the palette, the game's `Terrains`, the map's lights). The game's
   `UnitPainter` paints its units between the skin's layers.

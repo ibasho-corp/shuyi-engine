@@ -73,6 +73,7 @@ fn pack(
         ui: entries(ui),
         data: entries(data),
         lines: lines(dialogue),
+        numbers: None,
     }
 }
 

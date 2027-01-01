@@ -381,8 +381,10 @@ pub type LookOf<G> = fn(&G) -> Look<'_>;
 /// The game's hook for the system's events: it hears each one after `App`
 /// has done its part. On [`SystemEvent::Suspend`],
 /// [`QuitRequested`](SystemEvent::QuitRequested) and
-/// [`LowBattery`](SystemEvent::LowBattery) it is where the game saves what
-/// it hasn't; on [`FocusLost`](SystemEvent::FocusLost), whose held input
+/// [`LowBattery`](SystemEvent::LowBattery) it runs after the screens have
+/// saved ([`Screen::stopping`](shuyi_ui::Screen::stopping), which hears a
+/// quit the game asks for too, as this hook doesn't), and may save what no
+/// screen holds; on [`FocusLost`](SystemEvent::FocusLost), whose held input
 /// `App` has let go of and whose [`GameSettings::BACKGROUND`] it applies,
 /// it may do more (open a pause menu: the engine's opens before the hook
 /// runs over a screen the start names, [`Start::pause_on_focus_lost`]).
@@ -473,7 +475,7 @@ impl<G: GameData> Start<G> {
 
     /// The same start with `policy` what the game does without focus, in
     /// place of its settings' [`GameSettings::BACKGROUND`]: a game whose
-    /// settings aren't its own (one on the short path, whose settings are
+    /// settings aren't its own (one on the short path with the settings
     /// `()`) says its policy here.
     #[must_use]
     pub fn background(mut self, policy: Background) -> Self {
@@ -1608,7 +1610,17 @@ impl<G: GameData> App<G> {
                 }
             }
         }
-        if let (Some(hook), Phase::Running(game)) = (self.on_system, &mut self.phase) {
+        let Phase::Running(game) = &mut self.phase else {
+            return;
+        };
+        // A game that quits itself has told its screens as it did.
+        if matches!(
+            event,
+            SystemEvent::Suspend | SystemEvent::QuitRequested | SystemEvent::LowBattery
+        ) {
+            game.stopping();
+        }
+        if let Some(hook) = self.on_system {
             hook(game, event);
         }
     }

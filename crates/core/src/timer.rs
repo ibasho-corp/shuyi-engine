@@ -106,7 +106,9 @@ pub const fn ms_from_steps(steps: u32) -> u64 {
 /// assert_eq!(uses, 2);
 /// ```
 ///
-/// The default has a length of 0 and is ready.
+/// A length of 0 counts as 1 when it starts, as [`Every`]'s period does, so
+/// it fires on the next step: a cooldown brought down to 0 is ready each
+/// step. The default has a length of 0 and is ready.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[doc(alias = "Timer")]
@@ -119,12 +121,21 @@ pub struct Countdown {
 }
 
 impl Countdown {
-    /// One started: it fires after `length`.
+    /// One started: it fires after `length` (0 counts as 1).
     pub const fn new(length: u32) -> Self {
+        let length = if length == 0 { 1 } else { length };
         Self {
             length,
             left: length,
         }
+    }
+
+    /// The same length with `left` left of it, for a first wait of another
+    /// length: `Countdown::new(8).with_remaining(3)` fires after 3, then
+    /// after 8 each time it is restarted. With 0 left it is ready.
+    #[must_use]
+    pub const fn with_remaining(self, left: u32) -> Self {
+        Self { left, ..self }
     }
 
     /// One done already, for a cooldown whose first use goes through.
@@ -134,8 +145,7 @@ impl Countdown {
 
     /// Takes `n` off what is left, stopping at 0. `true` only on the call
     /// that takes it from above 0 to 0, so it fires once however far `n`
-    /// overshoots, and `advance(0)` never fires. A length of 0 is ready at
-    /// once and never fires.
+    /// overshoots, and `advance(0)` never fires.
     pub fn advance(&mut self, n: u32) -> bool {
         let running = self.left > 0;
         self.left = self.left.saturating_sub(n);
@@ -163,9 +173,9 @@ impl Countdown {
         self.length
     }
 
-    /// Starts it again from its length.
+    /// Starts it again from its length, a length of 0 becoming 1.
     pub const fn restart(&mut self) {
-        self.left = self.length;
+        *self = Self::new(self.length);
     }
 }
 

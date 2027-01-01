@@ -34,7 +34,7 @@ use macroquad::input::{
     MouseButton, is_mouse_button_down, is_mouse_button_pressed, is_mouse_button_released,
     mouse_position, touches,
 };
-use macroquad::window::{screen_dpi_scale, screen_height, screen_width};
+use macroquad::window::screen_dpi_scale;
 use shuyi_ui::RawInputEvent;
 use shuyi_ui::frame::console::{ConsoleSpec, ScaleMode, frame_of};
 use shuyi_ui::input::{Chord, Key};
@@ -210,10 +210,6 @@ pub(crate) struct PointerReader {
     /// Which [`OTHER`] buttons had their press sent and not yet their
     /// release, a bit each.
     other_held: u8,
-    /// Whether the press held was sent in input kept for the game, which it
-    /// hasn't played ([`Held`](crate::pacing::Held)), and whether a focus
-    /// loss took it back.
-    kept: KeptPress,
     notches: Notches,
     /// The sideways wheel's, in the same unit.
     notches_x: Notches,
@@ -236,29 +232,11 @@ impl PointerReader {
             held: false,
             touch: false,
             other_held: 0,
-            kept: KeptPress::None,
             notches: Notches::new(notch),
             notches_x: Notches::new(notch),
             #[cfg(windows)]
             side: windows::SideButtons::default(),
         }
-    }
-
-    /// Says whether the press held is in input kept for the game, not yet
-    /// played: a focus loss then takes it back
-    /// ([`PointerFrame::release_all`]) rather than letting it go.
-    pub(crate) fn set_press_kept(&mut self, kept: bool) {
-        self.kept = if kept {
-            KeptPress::Kept
-        } else {
-            KeptPress::None
-        };
-    }
-
-    /// Whether a focus loss took back the kept press since
-    /// [`set_press_kept`](Self::set_press_kept).
-    pub(crate) fn kept_taken_back(&self) -> bool {
-        self.kept == KeptPress::TakenBack
     }
 
     /// The pointer's events in a frame `reading` gives, over the last frame
@@ -318,18 +296,6 @@ impl PointerReader {
             taken_back: Vec::new(),
         })
     }
-}
-
-/// Whether the reader's press held is in input kept for the game
-/// ([`PointerReader::set_press_kept`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum KeptPress {
-    /// Not in the kept input, or none held.
-    None,
-    /// In the kept input, not yet played.
-    Kept,
-    /// Kept, and taken back by a focus loss.
-    TakenBack,
 }
 
 /// A button of the mouse: the primary, or one of the [`OTHER`] by its bit.
@@ -420,9 +386,7 @@ impl PointerFrame<'_> {
     /// primary press sent in this frame is taken back instead
     /// ([`taken_back`](Self::taken_back)): the player never finished it,
     /// so it is no click, and a new press after the focus came back holds
-    /// what is held then; a finger's leaves, as a lifted one does. So is
-    /// one sent in an earlier frame whose input is still kept for the game
-    /// ([`kept_taken_back`](PointerReader::kept_taken_back)). The
+    /// what is held then; a finger's leaves, as a lifted one does. The
     /// other buttons are keys, let go as keys are, so a click finished
     /// before the focus loss keeps them held. A right button still held is
     /// also the pointer's secondary press (ADR-0274), which the player never
@@ -432,10 +396,6 @@ impl PointerFrame<'_> {
         if let Some(i) = primary {
             let (_, at) = self.sent.remove(i);
             self.taken_back.push(at);
-            self.reader.held = false;
-            self.lifted |= self.reader.touch;
-        } else if self.reader.held && self.reader.kept == KeptPress::Kept {
-            self.reader.kept = KeptPress::TakenBack;
             self.reader.held = false;
             self.lifted |= self.reader.touch;
         }
@@ -591,7 +551,7 @@ impl PointerReader {
 fn read_macroquad() -> Reading {
     Reading {
         at: mouse_position(),
-        window: (screen_width(), screen_height()),
+        window: crate::window::view::size(),
         dpi: screen_dpi_scale(),
         pressed: is_mouse_button_pressed(MouseButton::Left),
         released: is_mouse_button_released(MouseButton::Left),
@@ -660,6 +620,27 @@ mod tests {
             console_px(WIDE, ScaleMode::Integer, &over((1759.0, 1051.0))),
             Some((799, 511))
         );
+    }
+
+    #[test]
+    fn a_click_in_each_corner_of_a_scaled_screen_reaches_the_corners_pixel() {
+        // A screen `WIDE` fills at 2x, whose sides miniquad would round
+        // down at 175 %: full screen hands its exact size over
+        // (`window::view`), divided by the display's scale.
+        let (w, h) = (1600.0, 1024.0);
+        for dpi in [1.0, 1.25, 1.5, 1.75] {
+            let at = |x: f32, y: f32| Reading {
+                at: (x / dpi, y / dpi),
+                window: (w / dpi, h / dpi),
+                dpi,
+                ..Reading::default()
+            };
+            let px = |x, y| console_px(WIDE, ScaleMode::Integer, &at(x, y));
+            assert_eq!(px(0.5, 0.5), Some((0, 0)), "at {dpi}");
+            assert_eq!(px(w - 0.5, 0.5), Some((799, 0)), "at {dpi}");
+            assert_eq!(px(0.5, h - 0.5), Some((0, 511)), "at {dpi}");
+            assert_eq!(px(w - 0.5, h - 0.5), Some((799, 511)), "at {dpi}");
+        }
     }
 
     #[test]

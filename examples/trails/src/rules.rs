@@ -20,7 +20,8 @@ use serde::{Deserialize, Serialize};
 use shuyi::assets::format::AssetKind;
 use shuyi::core::STEPS_PER_SECOND;
 use shuyi::core::prelude::{
-    ActionId, Dir, Grid, Pos, SeatInput, SimRng, TerrainId, TickInput, TickSim, tick,
+    Dir, Grid, HashError, Pos, SeatInput, SimRng, StateHash, TerrainId, TickInput, TickSim,
+    state_hash, tick,
 };
 use shuyi::prelude::UiAction;
 use shuyi::prelude::grid::{GridMap, MapFeature, MapFormat, grid_map};
@@ -121,38 +122,9 @@ impl AssetKind for Tuning {
     const NAME: &'static str = "tuning";
 }
 
-/// The four direction actions and their directions.
-fn turns_of() -> [(ActionId, Dir); 4] {
-    [
-        (UiAction::Up.id(), Dir::Up),
-        (UiAction::Down.id(), Dir::Down),
-        (UiAction::Left.id(), Dir::Left),
-        (UiAction::Right.id(), Dir::Right),
-    ]
-}
-
-/// The direction `action` turns a rider, if it is a direction.
-pub fn dir_of(action: ActionId) -> Option<Dir> {
-    turns_of()
-        .iter()
-        .find(|(id, _)| *id == action)
-        .map(|&(_, dir)| dir)
-}
-
-/// The action that turns a rider `dir`.
-pub fn action_of(dir: Dir) -> ActionId {
-    let action = match dir {
-        Dir::Up => UiAction::Up,
-        Dir::Down => UiAction::Down,
-        Dir::Left => UiAction::Left,
-        Dir::Right => UiAction::Right,
-    };
-    action.id()
-}
-
 /// A seat's input that presses `dir`.
 pub fn press(dir: Dir) -> SeatInput {
-    SeatInput::new(vec![action_of(dir)], Vec::new(), Vec::new())
+    SeatInput::new(vec![UiAction::of_dir(dir).id()], Vec::new(), Vec::new())
 }
 
 /// Where a rider starts.
@@ -413,7 +385,7 @@ impl Round {
         };
         seat.pressed
             .iter()
-            .filter_map(|&action| dir_of(action))
+            .filter_map(|&action| UiAction::from_id(action)?.dir())
             .rfind(|&dir| dir != heading.opposite())
             .unwrap_or(heading)
     }
@@ -490,8 +462,8 @@ impl TickSim for Round {
         events
     }
 
-    fn hash(&self) -> u64 {
-        shuyi::core::prelude::state_hash(self).map_or(0, |hash| hash.0)
+    fn hash(&self) -> Result<StateHash, HashError> {
+        state_hash(self)
     }
 }
 
@@ -604,7 +576,8 @@ impl Offline {
             };
             let pressed = input.seat(seat).map_or(&[][..], |s| &s.pressed[..]);
             let back = rider.heading.opposite();
-            let last = (pressed.iter().filter_map(|&a| dir_of(a))).rfind(|&dir| dir != back);
+            let last = (pressed.iter().filter_map(|&a| UiAction::from_id(a)?.dir()))
+                .rfind(|&dir| dir != back);
             if last.is_some() {
                 *latched = last;
             }
@@ -666,8 +639,8 @@ impl TickSim for Offline {
         events
     }
 
-    fn hash(&self) -> u64 {
-        shuyi::core::prelude::state_hash(self).map_or(0, |hash| hash.0)
+    fn hash(&self) -> Result<StateHash, HashError> {
+        state_hash(self)
     }
 }
 

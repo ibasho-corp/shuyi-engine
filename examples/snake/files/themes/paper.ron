@@ -1,0 +1,26 @@
+// The Paper theme: dark on light. It has exactly the colors of
+// `palette.ron`; the Options screen's Colors row lists it by this file's
+// name (`theme.paper` in `en.ron`).
+{
+    // The engine's.
+    "text": "#2c2a26",
+    "text_dim": "#5e5a50",
+    "panel": "#e6dfcc",
+    "border": "#8c8470",
+    "highlight": "#8a4a00",
+    "warning": "#a82a10",
+    "focus": "#2a6a9c",
+    "background": "#f4efe0",
+    "accent": "#2f6a1c",
+    "bright": "#000000",
+    "key": "#6a2ca8",
+
+    // The board's.
+    "floor_fg": "#c8bfa8",
+    "floor_bg": "#e6dfcc",
+    "wall_fg": "#6e6654",
+    "wall_bg": "#a89e86",
+    "head": "#1c5a10",
+    "body": "#3c8a2c",
+    "food": "#c0203c",
+}

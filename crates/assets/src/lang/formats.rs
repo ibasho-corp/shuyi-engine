@@ -9,15 +9,17 @@ use serde::{Deserialize, Deserializer};
 
 use super::places::Places;
 use super::{
-    DATA_FILE, English, INFO_FILE, LangPack, NOT_A_LANGUAGE_FILE, PackRules, PackSources,
-    SourceLang, SourceText, UI_FILE, english_and_places_from_source, english_from_source,
-    is_copy_file, is_dialogue_file, pack_code, pack_from_files_in,
+    DATA_FILE, English, INFO_FILE, LangPack, NOT_A_LANGUAGE_FILE, NUMBERS_FILE, PackRules,
+    PackSources, Source, SourceLang, SourceText, UI_FILE, english_and_places_from_source,
+    english_from_source, is_dialogue_file, is_language_file, numbers, pack_code,
+    pack_from_files_in, tag,
 };
 use crate::dialogue::{DialogueLimits, NoTokens, Tokens};
 use crate::error::ContentError;
 use crate::font::{CellWidths, FontAtlasDef};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat, join};
 use crate::import_settings::is_settings_file;
+use crate::message::numbers::Numbers;
 
 impl AssetKind for LangPack {
     const NAME: &str = "language pack";
@@ -100,7 +102,9 @@ impl TextFormat for PlacedEnglishRon {
 /// [`LangPackRon::source_lang`]; or one file, [`LangPackRon::source_file`]),
 /// and its `data.ron` and
 /// `dialogue/*.ron`, checked against the game's data text when it gives it
-/// ([`LangPackRon::with_data`]; left out otherwise). Its copies of the
+/// ([`LangPackRon::with_data`]; left out otherwise). Its `numbers.ron`, or
+/// the one of its nearest shorter tag, says how its texts write numbers.
+/// Its copies of the
 /// game's files, `files/<path>`, are never read
 /// ([`localized_path`](super::localized_path)). Any other file in the
 /// folder is an error, and the source's folder is no pack. Checked as
@@ -285,6 +289,8 @@ impl TextFormat for LangPackRon {
         let ui = read(&join(dir, UI_FILE));
         let data_path = join(dir, DATA_FILE);
         let data = cx.has(&data_path).then(|| read(&data_path)).flatten();
+        let numbers_path = join(dir, NUMBERS_FILE);
+        let own_numbers = cx.has(&numbers_path).then(|| read(&numbers_path)).flatten();
         let mut dialogue = Vec::new();
         let mut unknown = Vec::new();
         for path in cx.files_under(dir) {
@@ -294,10 +300,7 @@ impl TextFormat for LangPackRon {
                 .unwrap_or(path);
             if is_dialogue_file(name) {
                 dialogue.extend(read(path));
-            } else if !is_settings_file(name)
-                && !is_copy_file(name)
-                && ![UI_FILE, INFO_FILE, DATA_FILE].contains(&name)
-            {
+            } else if !is_settings_file(name) && !is_language_file(name, false) {
                 unknown.push(ContentError::new(cx.shown(path), NOT_A_LANGUAGE_FILE));
             }
         }
@@ -312,6 +315,9 @@ impl TextFormat for LangPackRon {
                 .as_ref()
                 .map(|(shown, source)| (shown.as_str(), &**source)),
             dialogue: dialogue.iter().map(|(n, s)| (n.as_str(), &**s)).collect(),
+            numbers: own_numbers
+                .as_ref()
+                .map(|(shown, source)| (shown.as_str(), &**source)),
         };
         let widths = CellWidths::wide(self.wide.iter().copied());
         let rules = PackRules::new(self.data_problem, self.tokens, self.limits, &widths)
@@ -333,6 +339,10 @@ impl TextFormat for LangPackRon {
             );
             errors.push(ContentError::new(file.shown(), message));
         }
+        if let Ok(pack) = &pack {
+            let files = (sources.ui, sources.data);
+            check_styles(pack, (languages, code.as_str()), files, cx, &mut errors);
+        }
         match pack {
             Ok(pack) if errors.is_empty() => Ok(pack),
             Ok(_) => Err(errors),
@@ -342,4 +352,28 @@ impl TextFormat for LangPackRon {
             }
         }
     }
+}
+
+/// Adds an error for each text of `pack`, the language `tag` in the folder
+/// `languages`, that has a style neither its `numbers.ron` nor its nearest
+/// shorter tag's can write. A shorter tag's file is checked as its own pack
+/// is.
+fn check_styles(
+    pack: &LangPack,
+    (languages, tag): (&str, &str),
+    files: (Source<'_>, Option<Source<'_>>),
+    cx: &DecodeCx<'_>,
+    errors: &mut Vec<ContentError>,
+) {
+    let read = |tag| {
+        let path = join(&join(languages, tag), NUMBERS_FILE);
+        let text = cx.has(&path).then(|| cx.text(&path)).flatten()?;
+        let numbers = numbers::read((&cx.shown(&path), &text), &mut Vec::new())?;
+        Some((tag, numbers))
+    };
+    let shorter: Vec<_> = tag::ancestry(tag).skip(1).filter_map(read).collect();
+    let mut by_tag: BTreeMap<&str, &Numbers> = shorter.iter().map(|(t, n)| (*t, n)).collect();
+    by_tag.extend(pack.numbers.as_ref().map(|own| (tag, own)));
+    let numbers = numbers::served(tag, |tag| by_tag.get(tag).copied());
+    pack.check_styles(files, (tag, numbers), errors);
 }

@@ -434,7 +434,7 @@ fn the_language_row_steps_through_the_languages_by_their_own_names() {
         _ => Vec::new(),
     };
     c.debug_tools = true;
-    assert_eq!(names(&c), ["English", "Debug"]);
+    assert_eq!(names(&c), ["English", "Debug (machine translation)"]);
     let mut s = on(LANGUAGE_ROW);
     assert_eq!(focused_value(&s, &c).text(), Some("English"));
     assert_eq!(s.help(&c).plain(), c.text_styled(HELP_CHANGE, &[]).plain());
@@ -444,7 +444,10 @@ fn the_language_row_steps_through_the_languages_by_their_own_names() {
         Some("dbg")
     );
     assert_eq!(c.text("home.greeting"), "HELLO, {name}");
-    assert_eq!(focused_value(&s, &c).text(), Some("Debug"));
+    assert_eq!(
+        focused_value(&s, &c).text(),
+        Some("Debug (machine translation)")
+    );
     assert_eq!(sounds(&mut c), ["ui_move"]);
     // It stops at the end; Confirm goes round.
     press(&mut s, &mut c, &[CursorRight]);

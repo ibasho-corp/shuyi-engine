@@ -29,14 +29,16 @@ use shuyi_core::bots::playtest::{
     Check, PlayedTry, PlaytestReport, TickEntrant, Tries, play_tick_try,
 };
 use shuyi_core::tick::TickSim;
-use shuyi_core::{BalanceSettings, Balanced, Knob, Made, autobalance_by};
+use shuyi_core::{BalanceSettings, Balanced, Knob, Made, autobalance_beating};
 use shuyi_platform::session::{SessionRecord, Stamps};
+use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
+use shuyi_ui::{Ctx, Game, GameData, Screen, TextFault};
 
 use crate::contract::autobalance::AutobalanceInput;
 use crate::contract::codes::{self, Code};
 use crate::contract::import::Importers;
 use crate::contract::playtest::{DEFAULT_TRIES, PlaytestInput, Summary};
-use crate::contract::replay::{Record, ReplayRun};
+use crate::contract::replay::{PanicAt, Record, ReplayRun, caught};
 use crate::contract::session::Session;
 use crate::contract::voice::GameVoices;
 use crate::frame_png::{Capture, Script, Shot, then_frames};
@@ -126,6 +128,97 @@ pub fn check_start(options: &[GameOption], start: &[GameArg]) -> Result<(), Stri
             (Some(_), None) => return Err(format!("{} needs a value", arg.flag)),
             (None, Some(_)) => return Err(format!("{} takes no value", arg.flag)),
             _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// One screen a game lists, as [`GameTools::draw_screens`] drew it. Build
+/// it with [`DrawnScreen::new`] (ADR-0039).
+#[non_exhaustive]
+pub struct DrawnScreen<'a> {
+    /// The screen's name.
+    pub name: &'a str,
+    /// The frame it drew; `None` if it panicked first, or drew none.
+    pub buffer: Option<&'a GlyphBuffer>,
+    /// The faults of the text it asked for.
+    pub faults: Vec<TextFault>,
+    /// The panic drawing it ended in.
+    pub panic: Option<PanicAt>,
+}
+
+impl<'a> DrawnScreen<'a> {
+    /// The screen `name`, with nothing drawn, no fault and no panic.
+    pub fn new(name: &'a str) -> Self {
+        Self {
+            name,
+            buffer: None,
+            faults: Vec::new(),
+            panic: None,
+        }
+    }
+}
+
+/// The name the faults and the panic of making the screens go by
+/// ([`draw_each_screen`]).
+const AS_MADE: &str = "as the screens are made";
+
+/// Makes every screen a game lists on a context.
+type Listed<'a, G> = dyn Fn(&mut Ctx<G>) -> Vec<Box<dyn Screen<G>>> + 'a;
+
+/// Makes the game showing a screen.
+type ShownAt<'a, G> = dyn Fn(Ctx<G>, Box<dyn Screen<G>>) -> Result<Game<G>, String> + 'a;
+
+/// Draws each screen `screens` makes, once, and hands it to `each`: what a
+/// game's [`GameTools::draw_screens`] is made of. Each screen is made on a
+/// context of its own from `ctx`, which `game` turns into the game showing
+/// it; its text's faults are collected and a panic is caught. What the
+/// screens asked for as they were made is handed first, under
+/// "as the screens are made". An error (of `ctx` or of `game`) stops it.
+pub fn draw_each_screen<G: GameData>(
+    ctx: &mut dyn FnMut() -> Result<Ctx<G>, String>,
+    screens: &Listed<'_, G>,
+    game: &ShownAt<'_, G>,
+    each: &mut dyn FnMut(DrawnScreen<'_>),
+) -> Result<(), String> {
+    for at in 0.. {
+        let mut own = ctx()?;
+        own.collect_text_faults();
+        let all = match caught(|| screens(&mut own)) {
+            Ok(all) => all,
+            Err(panic) => {
+                let mut drawn = DrawnScreen::new(AS_MADE);
+                drawn.faults = own.take_text_faults();
+                drawn.panic = Some(panic);
+                each(drawn);
+                break;
+            }
+        };
+        let made = own.take_text_faults();
+        if at == 0 && !made.is_empty() {
+            let mut drawn = DrawnScreen::new(AS_MADE);
+            drawn.faults = made;
+            each(drawn);
+        }
+        let Some(screen) = all.into_iter().nth(at) else {
+            break;
+        };
+        let mut drawn = DrawnScreen::new(screen.name());
+        match caught(|| game(own, screen)) {
+            Ok(shown) => {
+                let mut shown = shown?;
+                drawn.panic = caught(|| {
+                    shown.frame(&[], 0.0);
+                })
+                .err();
+                drawn.faults = shown.ctx_mut().take_text_faults();
+                drawn.buffer = drawn.panic.is_none().then(|| shown.buffer());
+                each(drawn);
+            }
+            Err(panic) => {
+                drawn.panic = Some(panic);
+                each(drawn);
+            }
         }
     }
     Ok(())
@@ -341,8 +434,8 @@ pub type PlayTry = Box<dyn Fn(usize, u64, u32) -> Result<PlayedTry, String> + Se
 /// ([`GameTools::autobalance_plan`]): who plays it and how they are judged,
 /// as a [`PlaytestPlan`] says, and the stage it may change, its type the
 /// game's ([`Tunable`]). The command picks the entrants asked for and runs
-/// the search (`shuyi_core::autobalance_by`), each setting's tries played
-/// on every core and judged once. Build it with [`AutobalancePlan::new`]
+/// the search (`shuyi_core::autobalance_beating`), each setting's tries
+/// played on every core and judged once. Build it with [`AutobalancePlan::new`]
 /// and assign the rest (ADR-0039).
 #[non_exhaustive]
 pub struct AutobalancePlan {
@@ -440,6 +533,17 @@ pub type Evaluate<'a> = dyn FnMut(
     ) -> Result<PlaytestReport, String>
     + 'a;
 
+/// [`Evaluate`], told the distance the setting has to beat, if the search
+/// asks no more of it: once the entrants that played are that far from
+/// their bands, their report may be answered without playing the rest
+/// (`shuyi_core::autobalance_beating`).
+pub type EvaluateBeating<'a> = dyn FnMut(
+        &(dyn Fn(usize, u64, u32) -> Result<PlayedTry, String> + Sync),
+        &Tries,
+        Option<u64>,
+    ) -> Result<PlaytestReport, String>
+    + 'a;
+
 /// A [`Tunable`] of any stage type, as `autobalance` runs it.
 pub trait TunableStage {
     /// The search over the stage (`shuyi_core::autobalance_by`) as
@@ -453,6 +557,21 @@ pub trait TunableStage {
         should_stop: &mut dyn FnMut() -> bool,
         apply: bool,
     ) -> Result<Searched, String>;
+
+    /// [`search`](Self::search) with an `evaluate` that may cut a run
+    /// short: what `autobalance` calls. It finds the same, sooner. Unless a
+    /// stage overrides it, as [`Tunable`] does, every run is played whole.
+    fn search_beating(
+        &self,
+        settings: &BalanceSettings,
+        evaluate: &mut EvaluateBeating<'_>,
+        should_stop: &mut dyn FnMut() -> bool,
+        apply: bool,
+    ) -> Result<Searched, String> {
+        let whole = &mut |one: &(dyn Fn(usize, u64, u32) -> Result<PlayedTry, String> + Sync),
+                          tries: &Tries| evaluate(one, tries, None);
+        self.search(settings, whole, should_stop, apply)
+    }
 }
 
 /// What [`TunableStage::search`] found.
@@ -475,15 +594,28 @@ impl<S: Clone + Sync> TunableStage for Tunable<S> {
         should_stop: &mut dyn FnMut() -> bool,
         apply: bool,
     ) -> Result<Searched, String> {
+        let whole = &mut |one: &(dyn Fn(usize, u64, u32) -> Result<PlayedTry, String> + Sync),
+                          tries: &Tries,
+                          _: Option<u64>| evaluate(one, tries);
+        self.search_beating(settings, whole, should_stop, apply)
+    }
+
+    fn search_beating(
+        &self,
+        settings: &BalanceSettings,
+        evaluate: &mut EvaluateBeating<'_>,
+        should_stop: &mut dyn FnMut() -> bool,
+        apply: bool,
+    ) -> Result<Searched, String> {
         let knobs: Vec<&dyn Knob<S>> = self.knobs.iter().map(AsRef::as_ref).collect();
         let play = &self.play;
-        let found = autobalance_by(
+        let found = autobalance_beating(
             &self.stage,
             &knobs,
             settings,
-            |stage, tries| {
+            |stage, tries, beat| {
                 let one = |e: usize, seed: u64, turns: u32| play(stage, e, seed, turns);
-                evaluate(&one, tries)
+                evaluate(&one, tries, beat)
             },
             should_stop,
         )?;
@@ -729,6 +861,17 @@ pub trait GameTools {
     /// isn't checked against it. An error (the atlas doesn't load) fails
     /// the check.
     fn font_atlas(&self) -> Option<Result<FontAtlasDef, String>> {
+        None
+    }
+
+    /// `check`: draws each screen the game lists once, headless, with its
+    /// text's faults collected
+    /// ([`Ctx::collect_text_faults`](shuyi_ui::Ctx::collect_text_faults)),
+    /// and hands each to `each`. `None`, the default, doesn't offer it:
+    /// `check` then says no screen was drawn. An error (the game's files
+    /// don't load) fails the check.
+    fn draw_screens(&self, each: &mut dyn FnMut(DrawnScreen<'_>)) -> Option<Result<(), String>> {
+        let _ = each;
         None
     }
 
@@ -1011,6 +1154,93 @@ mod tests {
         assert!(plan.groups.is_empty() && plan.default_entrants.is_empty());
         let got = (plan.checks)(&["a"]);
         assert!(got.is_empty(), "{got:?}");
+    }
+
+    /// Lowers the stage's one number.
+    struct Lower;
+
+    impl Knob<i64> for Lower {
+        fn name(&self) -> &'static str {
+            "lower"
+        }
+
+        fn range(&self) -> std::ops::RangeInclusive<i32> {
+            0..=9
+        }
+
+        fn apply(&self, stage: &i64, step: i32) -> Option<i64> {
+            Some(stage - i64::from(step))
+        }
+
+        fn describe(&self, step: i32) -> String {
+            format!("{step} lower")
+        }
+    }
+
+    /// A game's own stage, which knows [`TunableStage::search`] alone.
+    struct Own(Tunable<i64>);
+
+    impl TunableStage for Own {
+        fn search(
+            &self,
+            settings: &BalanceSettings,
+            evaluate: &mut Evaluate<'_>,
+            should_stop: &mut dyn FnMut() -> bool,
+            apply: bool,
+        ) -> Result<Searched, String> {
+            self.0.search(settings, evaluate, should_stop, apply)
+        }
+    }
+
+    #[test]
+    fn a_stage_that_knows_no_early_stop_plays_whole_runs_for_the_same_answer() {
+        let tunable = || {
+            Tunable::new(
+                9_i64,
+                vec![Box::new(Lower) as Box<dyn Knob<i64>>],
+                Box::new(|&stage: &i64, _, seed, _| {
+                    let tried = shuyi_core::bots::playtest::Tried {
+                        seed,
+                        outcome: None,
+                        turns: 1,
+                        measures: [(
+                            "won".to_owned(),
+                            i64::from(seed % 10 >= stage.unsigned_abs()),
+                        )]
+                        .into(),
+                    };
+                    Ok(PlayedTry::new(tried, 1))
+                }),
+                Box::new(|_: &i64| Ok(vec!["s.ron".to_owned()])),
+            )
+        };
+        let won = shuyi_core::bots::playtest::Condition::new("won").with_min(Some(1));
+        let checks = [Check::rate("a", vec![won], Band { min: 30, max: 60 })];
+        let settings = BalanceSettings::new(Tries::new(10)).with_quick(10);
+        let search = |stage: &dyn TunableStage| {
+            let mut beats = Vec::new();
+            let found = stage.search_beating(
+                &settings,
+                &mut |one, tries, beat| {
+                    beats.push(beat.is_some());
+                    let played: Result<Vec<_>, String> =
+                        tries.seeds().map(|s| Ok(one(0, s, 1)?.tried)).collect();
+                    let parts = vec![("a".to_owned(), played?)];
+                    shuyi_core::bots::playtest::judge(parts, &checks).map_err(|e| e.to_string())
+                },
+                &mut || false,
+                true,
+            );
+            (found.unwrap(), beats)
+        };
+        let (own, whole) = search(&Own(tunable()));
+        let (cut, told) = search(&tunable());
+        assert_eq!(own, cut);
+        assert_eq!(own.balanced.changes[0].step, 2);
+        assert_eq!(own.written, Some(Ok(vec!["s.ron".to_owned()])));
+        // 9 whole, 8 and 7 against the best so far, then 8 again is known.
+        assert_eq!(told, [false, true, true]);
+        assert_eq!(whole, [false; 3]);
     }
 }
 

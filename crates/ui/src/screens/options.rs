@@ -9,7 +9,7 @@
 //! made ([`OptionRow::text_speed`], [`OptionRow::fullscreen`],
 //! [`OptionRow::frame_cap`], [`OptionRow::scale`],
 //! [`OptionRow::text_size`], a volume per sound group
-//! ([`OptionRow::volumes`]), [`OptionRow::language`],
+//! ([`OptionRow::volumes`]), [`OptionRow::language`], [`OptionRow::theme`],
 //! [`OptionRow::restore_defaults`]). A change of the language shows on
 //! every screen at once, and Discard puts it back.
 //!
@@ -46,13 +46,14 @@ pub mod view;
 
 use crate::prelude::*;
 use crate::text::StyledText;
+use alloc::format;
 use alloc::rc::Rc;
 use core::fmt;
 pub use view::{BoxMarksView, OptionsView, RowView, ValueView};
 
 use shuyi_assets::keymap::{ActionSet, UiAction};
 
-use super::{BackMark, clicked_outside, text_keys_help};
+use super::{BackMark, clicked_outside, language, text_keys_help};
 use crate::audio::MenuSound;
 use crate::audio::groups::{MASTER, MUSIC, SFX, UI, VOICE};
 use crate::ctx::{Ctx, GameData};
@@ -107,6 +108,11 @@ pub const FRAME_CAP_ROW: &str = "options.row.frame_cap";
 pub const SCALE_ROW: &str = "options.row.scale";
 /// Text key of the Language row's label ([`OptionRow::language`]).
 pub const LANGUAGE_ROW: &str = "options.row.language";
+/// Text key of the Colors row's label ([`OptionRow::theme`]).
+pub const THEME_ROW: &str = "options.row.theme";
+/// What the Colors row calls the palette the game starts with, as a theme's
+/// file would be named.
+const FIRST_THEME: &str = "default";
 
 /// How far the cursor's left and right keys move a volume's slider.
 /// *Tunable.*
@@ -307,9 +313,7 @@ impl<G: GameData> RowValue<G> {
     }
 
     /// A row of one of the names `values` gives, shown as written: `get`
-    /// says which it shows, `set` puts one in. A game that labels a
-    /// machine translation builds its own language row with it, on
-    /// [`Ctx::languages_offered`].
+    /// says which it shows, `set` puts one in.
     pub fn names(
         values: impl Fn(&Ctx<G>) -> Vec<String> + 'static,
         get: impl Fn(&Ctx<G>) -> usize + 'static,
@@ -543,31 +547,51 @@ impl<G: GameData> OptionRow<G> {
     /// Language ([`LANGUAGE_ROW`]): it steps through the languages the
     /// game offers, each by its own name ([`Ctx::languages_offered`]: the
     /// source, then the packs; the debug language only with debug tools),
-    /// shows the language in use (the first tag of its chain that is
+    /// a machine-made one with its pack's note
+    /// ([`MACHINE_NOTE`](crate::screens::language::MACHINE_NOTE)), shows the language in use (the first tag of its chain that is
     /// offered), and sets [`Settings::language`](crate::settings::Settings::language)
     /// as a preview: every screen changes at once, and Discard puts it
     /// back.
     pub fn language() -> Self {
         Self::new(
             LANGUAGE_ROW,
+            RowValue::<G>::names(language::names, language::in_use, |ctx, i| {
+                let Some((code, _)) = ctx.languages_offered().into_iter().nth(i) else {
+                    return false;
+                };
+                ctx.preview_settings(|s| s.language = Some(code))
+            }),
+        )
+    }
+
+    /// The colors the game draws with, labelled Colors ([`THEME_ROW`]): it
+    /// steps through the palette the game starts with, then its themes by
+    /// name ([`GameData::named_themes`]; on the short path, the files of
+    /// `themes/`), and sets
+    /// [`Settings::named_theme`](crate::settings::Settings::named_theme) as
+    /// a preview: the frame changes at once. Each shows the text
+    /// `theme.<name>` (`theme.default` for the first), or its bare name
+    /// where the game's text has none.
+    pub fn theme() -> Self {
+        Self::new(
+            THEME_ROW,
             RowValue::<G>::names(
                 |ctx| {
-                    let offered = ctx.languages_offered().into_iter();
-                    offered.map(|(_, name)| name).collect()
+                    let themes = ctx.game.named_themes();
+                    let names = core::iter::once(FIRST_THEME).chain(themes);
+                    names.map(|name| theme_label(ctx, name)).collect()
                 },
                 |ctx| {
-                    let offered = ctx.languages_offered();
-                    let chain = ctx.game.lang().chain(&ctx.lang);
-                    chain
-                        .iter()
-                        .find_map(|tag| offered.iter().position(|(code, _)| code == tag))
-                        .unwrap_or(0)
+                    let picked = ctx.settings().named_theme.as_deref();
+                    let names = ctx.game.named_themes();
+                    let at = names.iter().position(|&name| Some(name) == picked);
+                    at.map_or(0, |i| i + 1)
                 },
                 |ctx, i| {
-                    let Some((code, _)) = ctx.languages_offered().into_iter().nth(i) else {
-                        return false;
-                    };
-                    ctx.preview_settings(|s| s.language = Some(code))
+                    let names = ctx.game.named_themes();
+                    let picked = i.checked_sub(1).and_then(|i| names.get(i));
+                    let picked = picked.map(|&name| name.to_owned());
+                    ctx.preview_settings(|s| s.named_theme = picked)
                 },
             ),
         )
@@ -811,6 +835,17 @@ impl<G: GameData> OptionRow<G> {
             }
             RowValue::Action { .. } => {}
         }
+    }
+}
+
+/// What the Colors row shows for the theme `name`: the text
+/// `theme.<name>`, or `name` where the game's text has none.
+fn theme_label<G: GameData>(ctx: &Ctx<G>, name: &str) -> String {
+    let key = format!("theme.{name}");
+    if ctx.game.lang().has(&key) {
+        ctx.text(&key).to_owned()
+    } else {
+        name.to_owned()
     }
 }
 

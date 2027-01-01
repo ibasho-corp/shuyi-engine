@@ -32,6 +32,52 @@ fn record_of(inputs: &[TickInput]) -> TickRecord {
     record
 }
 
+/// A state that refuses to serialize from step 2 on.
+struct Sealed(u32);
+
+impl Serialize for Sealed {
+    fn serialize<S: serde::Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+        if self.0 >= 2 {
+            return Err(serde::ser::Error::custom("sealed"));
+        }
+        self.0.serialize(to)
+    }
+}
+
+impl TickSim for Sealed {
+    type Event = ();
+
+    fn step(&mut self, _: &TickInput) -> Vec<()> {
+        self.0 += 1;
+        Vec::new()
+    }
+
+    fn hash(&self) -> Result<StateHash, HashError> {
+        crate::state_hash(self)
+    }
+}
+
+#[test]
+fn a_replay_stops_at_a_state_that_cant_be_hashed_with_its_message() {
+    let record = record_of(&vec![TickInput::default(); 4]);
+    let mut sim = Sealed(0);
+    let error = replay(&mut sim, &record, &made()).unwrap_err();
+    let why = HashError("sealed".into());
+    assert_eq!(
+        error,
+        ReplayError::Hash {
+            step: 2,
+            error: why
+        }
+    );
+    let error: &dyn core::error::Error = &error;
+    assert_eq!(
+        alloc::format!("{error}"),
+        "step 2: the state could not be hashed: sealed"
+    );
+    assert_eq!(sim.0, 2, "it stopped there");
+}
+
 #[test]
 fn a_seat_says_what_it_pressed_held_and_released() {
     let input = TickInput::one(SeatInput::new(vec![UP], vec![UP, LEFT], vec![DOWN]));
@@ -196,7 +242,7 @@ fn a_replay_gives_a_hash_after_each_step() {
     assert_eq!(hashes.len(), 3);
     // The state is left at the record's end: two pixels right, stopped.
     assert_eq!((sim.x, sim.heading()), (2, None));
-    assert_eq!(hashes[2], sim.hash());
+    assert_eq!(Ok(hashes[2]), sim.hash());
     assert_ne!(hashes[0], hashes[1]);
 }
 
@@ -207,8 +253,11 @@ fn a_replay_refuses_a_record_of_another_build_naming_both() {
     now.content = ContentHash(8);
     let mut sim = Dot::default();
     let refused = replay(&mut sim, &record, &now).unwrap_err();
-    assert_eq!(refused.parts.len(), 1);
-    assert_eq!(refused.parts[0].part, Part::Content);
+    let ReplayError::Made(mismatch) = &refused else {
+        panic!("{refused:?}");
+    };
+    assert_eq!(mismatch.parts.len(), 1);
+    assert_eq!(mismatch.parts[0].part, Part::Content);
     assert_eq!(
         alloc::format!("{refused}"),
         "made with content 0000000000000007; this build: content 0000000000000008"

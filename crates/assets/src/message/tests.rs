@@ -177,10 +177,74 @@ fn walk_hands_out_text_numbers_and_arguments() {
                 Piece::Text(text) => format!("t:{text}"),
                 Piece::Number(n) => format!("n:{n}"),
                 Piece::Arg(name) => format!("a:{name}"),
+                Piece::Styled { name, style } => format!("s:{name} {style:?}"),
             });
         },
     );
     assert_eq!(pieces, ["t:Press ", "a:Confirm", "t:: ", "n:2", "t: left"]);
+}
+
+#[test]
+fn a_style_is_handed_out_with_its_argument() {
+    let text = "{t, duration} {n, plural, other {{ n , number , ::.00 } {t, number, integer}}}";
+    let message = Message::parse(text).unwrap();
+    let decimals = Style::Number(NumberStyle::Decimals(2));
+    let integer = Style::Number(NumberStyle::Integer);
+    let mut styles = Vec::new();
+    message.walk(
+        "en",
+        |_| Some(Arg::Int(2)),
+        |piece| {
+            if let Piece::Styled { name, style } = piece {
+                styles.push((name.to_owned(), style));
+            }
+        },
+    );
+    let found: Vec<(&str, Style)> = styles.iter().map(|(n, s)| (&**n, *s)).collect();
+    let want = [("t", Style::Duration), ("n", decimals), ("t", integer)];
+    assert_eq!(found, want);
+    let args = message.args();
+    assert_eq!(args[0], ArgUse::new("t", ArgKind::Styled(Style::Duration)));
+    assert_eq!(args[2], ArgUse::new("n", ArgKind::Styled(decimals)));
+    assert_eq!(message.names(), ["t", "n"]);
+    assert_eq!(message.forms(), ["{t} {n} {t}"]);
+    assert_eq!(with_n(text, "en", 61), "{t} 61.00 {t}");
+}
+
+#[test]
+fn a_scaled_number_is_its_digits_and_picks_other() {
+    let shown = |raw, digits| Arg::Scaled { raw, digits }.to_string();
+    let cases = [
+        (1_250, 2, "12.50"),
+        (-5, 2, "-0.05"),
+        (62, 0, "62"),
+        (-7, 0, "-7"),
+        (0, 3, "0.000"),
+        (i64::MIN, 19, "-0.9223372036854775808"),
+        (i64::MIN, 18, "-9.223372036854775808"),
+        (i64::MAX, 20, "0.09223372036854775807"),
+    ];
+    for (raw, digits, want) in cases {
+        assert_eq!(shown(raw, digits), want);
+    }
+    assert_eq!(shown(-1, u8::MAX).len(), 258);
+    let text = "{n, plural, =1 {just one} =0 {none} one {# one} other {# of them}}";
+    let message = Message::parse(text).unwrap();
+    let pick = |raw, digits| message.format("en", |_| Some(Arg::Scaled { raw, digits }));
+    assert_eq!(pick(10, 1), "just one");
+    assert_eq!(pick(0, u8::MAX), "none");
+    assert_eq!(pick(15, 1), "1.5 of them");
+    assert_eq!(pick(20, 1), "2.0 of them");
+    // Russian's 21 is `one`, its 21.0 isn't.
+    let one = Message::parse("{n, plural, one {one} other {other}}").unwrap();
+    let pick = |raw, digits| one.format("ru", |_| Some(Arg::Scaled { raw, digits }));
+    assert_eq!(pick(21, 0), "one");
+    assert_eq!(pick(210, 1), "other");
+    // A select compares its digits.
+    let select = Message::parse("{n, select, 1.5 {half more} other {else}}").unwrap();
+    let half = Arg::Scaled { raw: 15, digits: 1 };
+    assert_eq!(select.format("en", |_| Some(half.clone())), "half more");
+    assert_eq!(Arg::from(half.as_arg_ref()), half);
 }
 
 #[test]
@@ -256,27 +320,45 @@ fn each_error_says_where_and_what_was_expected() {
         ),
         (
             "{n,}",
-            "at character 3: expected plural, selectordinal, select or number, not \"\"",
+            "at character 3: expected plural, selectordinal, select, number or duration, not \"\"",
         ),
         (
             "{n, date}",
-            "at character 4: expected plural, selectordinal, select or number, not \"date\"",
+            "at character 4: expected plural, selectordinal, select, number or duration, not \"date\"",
         ),
         (
             "{n, choice, 0#a}",
-            "at character 4: expected plural, selectordinal, select or number, not \"choice\"",
+            "at character 4: expected plural, selectordinal, select, number or duration, not \"choice\"",
         ),
         (
             "{n, spellout}",
-            "at character 4: expected plural, selectordinal, select or number, not \"spellout\"",
+            "at character 4: expected plural, selectordinal, select, number or duration, not \"spellout\"",
         ),
         (
             "{n, number, ::compact}",
-            "at character 10: a number takes no style yet: expected `}`",
+            "at character 12: expected one style, integer, ::compact-short, ::sign-always, \
+             ::percent or ::.00 (1 to 18 zeros), not \"::compact\"",
         ),
         (
-            "{n, number, integer}",
-            "at character 10: a number takes no style yet: expected `}`",
+            "{n, number, }",
+            "at character 12: expected one style, integer, ::compact-short, ::sign-always, \
+             ::percent or ::.00 (1 to 18 zeros), not \"\"",
+        ),
+        (
+            "{n, number integer}",
+            "at character 11: expected `}` or `,` and a style after `number`",
+        ),
+        (
+            "{n, number, integer",
+            "at character 19: expected `}` after the number's style",
+        ),
+        (
+            "{n, number, integer{}}",
+            "at character 19: expected `}` after the number's style",
+        ),
+        (
+            "{t, duration, ::x}",
+            "at character 12: a duration takes no style: expected `}`",
         ),
         (
             "{n, plural}",

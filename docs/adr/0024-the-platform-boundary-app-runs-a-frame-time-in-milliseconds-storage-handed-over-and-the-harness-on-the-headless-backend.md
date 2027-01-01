@@ -31,6 +31,7 @@
 - **Extended by [ADR-0139](0139-cue-rules-decided-once-in-app-before-every-backend.md):** §2 (the platform boundary's `Audio` trait; a sound request carries the file and volume the cue rules picked)
 - **Extended by [ADR-0275](0275-the-time-away-from-a-wall-time-the-save-holds.md):** (a provided `Platform` method for the system's time, beside the frame's)
 - **Extended by [ADR-0290](0290-a-turn-games-time-and-the-work-time-of-a-frame.md):** (a provided `Platform` method for the time a frame has for long work)
+- **Amended by [ADR-0295](0295-screens-save-as-the-game-stops.md):** §5 (the screens save before the game's hook)
 - **Extended by [ADR-0308](0308-the-time-a-running-game-missed.md):** §4 (a provided `Platform` method for the time slept)
 <!-- /changed-by -->
 

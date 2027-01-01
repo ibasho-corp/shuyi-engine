@@ -47,11 +47,11 @@ None.
 - **Either order with 3386:** if 3386 is done, add its `Away` (time
   missed while the game runs) to the example's gains; if not, nothing to
   do (3386 adds it when it lands).
-- **Either order with 4129:** if 4129 is done, add `BigNum` as an `Arg`
-  that its `::compact-short` and scientific styles format from the
-  language pack; if not, format `BigNum` in English with a short scale and
-  scientific notation as this ticket says, and 4129 moves it onto the
-  pack's styles when it lands.
+- **From 4129 (done):** a language's `numbers.ron` and one integer
+  formatter write numbers (ADR-0302). Add `BigNum` as an `Arg` and an
+  `ArgRef` of its own, which `Numbers::write` formats in every style,
+  `::compact-short` with its scientific notation past the last suffix
+  among them.
 
 **Out (do not do):**
 - the time away at a load: 2794;

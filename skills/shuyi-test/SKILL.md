@@ -53,7 +53,8 @@ colours or the frame's text.
 
 ## Steps
 
-1. **The rules first.** In `crates/rules`, a test builds a state (its
+1. **The rules first.** In `crates/rules` (`shuyi add rules` writes it
+   into a game without one), a test builds a state (its
    map from a string, its luck from a seed), applies commands with
    `TurnRules::apply`, and checks the events, the state and the
    `outcome`. Check a refused command too: `check` refuses it and
@@ -184,17 +185,21 @@ colours or the frame's text.
    pause drawn over play is open), settings with rebinding, the HUD's values in the scene
    (`ship.hud`), a scenario won and one lost, restart, enough levels
    (`ship.levels: (at: "/scene/data/levels", min: 3)`), music and sounds
-   in `audio.ron`, credits, no `{{` or `TODO` left, a web export that
-   builds. Each part missing has its code (`SH2201`–`SH2213`): run
+   in `audio.ron` (or `ship.audio_file`), credits, no `{{` or `TODO`
+   left, a web export that builds (`ship.web_release: true`: a release
+   one). Each part missing has its code (`SH2201`–`SH2213`): run
    `cargo shuyi explain <code>`, fix the game, run it again. Fix the
    game, never the bar: lower it (a `min`, a screen's name) only when the
-   game truly differs.
+   game truly differs. A game with no win, loss, restart, levels or key
+   bindings says so, with why, and isn't checked for it:
+   `ship.not_ours: { win: "it never ends" }` (`rebinding` for key bindings).
 
 6. **A look as text.** `h.snapshot()` is the frame as text. Compare it
    with a file kept in the repository, written only when asked (an
    environment variable the test reads), and read the new file before
    keeping it. A changed word or layout fails it; write it again only if
-   the change was meant.
+   the change was meant. For one line or picture, `h.row(y)`, `h.shows(..)`
+   or `h.sprites_of(..)`; `Scripts` keeps a wrapped Harness's chains.
 
 7. **A look as a picture.** Render a frame with no window, and look at
    it:

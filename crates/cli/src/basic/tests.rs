@@ -7,6 +7,7 @@ use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
 use shuyi_ui::{Ctx, FrameInput, Screen, Transition};
 
 use shuyi_core::tick::{TickRecord, TickSim};
+use shuyi_core::{HashError, StateHash};
 
 use super::*;
 use crate::frame_png::Step;
@@ -14,6 +15,7 @@ use crate::frame_png::Step;
 mod formats;
 mod importers;
 mod refused;
+mod screens;
 mod tables;
 
 include!("../../../ui/src/basic/template_files.rs");
@@ -147,6 +149,41 @@ fn check_fails_on_a_colour_written_twice() {
     assert_eq!(
         error.message,
         "the key \"wall\" is written twice, here and on line 3: keep one"
+    );
+}
+
+/// The blank template's files, with a theme and a font that don't read.
+static BROKEN_FOLDERS: &[(&str, &[u8])] = &[
+    ("en.ron", EN),
+    ("font/atlas.png", ATLAS_PNG),
+    ("font/atlas.ron", ATLAS_RON),
+    (
+        "fonts/title.fnt",
+        b"info face=x\ncommon lineHeight=9 base=7 scaleW=8\n\
+          page id=0 file=title.png\nchars count=1\n\
+          char id=65 x=left y=0 width=1 height=1 xoffset=0 yoffset=0 xadvance=1\n",
+    ),
+    ("fonts/title.png", ATLAS_PNG),
+    ("keymap.ron", KEYMAP),
+    ("palette.ron", PALETTE),
+    ("themes/night.ron", b"{\n    \"text\": 7,\n}"),
+];
+
+#[test]
+fn check_fails_on_a_broken_theme_and_a_broken_font_with_their_lines() {
+    use crate::contract::check::{CheckInput, check};
+    let answer = check(&tools(BROKEN_FOLDERS), &CheckInput::default());
+    assert!(!answer.ok);
+    let errors = &answer.result.unwrap().errors;
+    let places: Vec<(&str, Option<u32>)> =
+        errors.iter().map(|e| (e.file.as_str(), e.line)).collect();
+    assert_eq!(
+        places,
+        [
+            ("files/themes/night.ron", Some(2)),
+            ("files/fonts/title.fnt", Some(5)),
+        ],
+        "{errors:?}"
     );
 }
 
@@ -465,8 +502,8 @@ impl TickSim for Sum {
         vec![Said::Counted(self.0)]
     }
 
-    fn hash(&self) -> u64 {
-        self.0
+    fn hash(&self) -> Result<StateHash, HashError> {
+        Ok(StateHash(self.0))
     }
 }
 
@@ -566,6 +603,44 @@ fn the_events_are_the_stages_in_order_each_as_its_debug_text() {
     h.wait(0.05);
     assert!(worded.events_of(&h)[0].ends_with(" counted"));
     assert_eq!(BasicTools::new(staged(GOOD)).events_of(&h), [""; 0]);
+}
+
+/// A tick game whose state refuses to serialize.
+#[derive(Debug)]
+struct Sealed;
+
+impl serde::Serialize for Sealed {
+    fn serialize<S: serde::Serializer>(&self, _: S) -> Result<S::Ok, S::Error> {
+        Err(serde::ser::Error::custom("sealed"))
+    }
+}
+
+impl TickSim for Sealed {
+    type Event = Said;
+
+    fn step(&mut self, _: &shuyi_core::tick::TickInput) -> Vec<Said> {
+        Vec::new()
+    }
+
+    fn hash(&self) -> Result<StateHash, HashError> {
+        shuyi_core::state_hash(self)
+    }
+}
+
+#[test]
+fn replay_fails_with_the_message_of_a_state_that_cant_be_hashed() {
+    use crate::contract::replay::{ReplayInput, replay};
+    let dir = std::env::temp_dir().join(format!("shuyi-sealed-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let tools = BasicTools::new(staged(GOOD)).with_replay(|_, _| Ok(Sealed), |_| None::<Said>);
+    let record = TickRecord::new(staged(GOOD).made(), 1);
+    std::fs::write(dir.join("r.ron"), ron::to_string(&record).unwrap()).unwrap();
+    let answer = replay(&tools, &dir, &ReplayInput::new("r.ron"));
+    assert!(!answer.ok);
+    assert_eq!(
+        answer.error.as_deref(),
+        Some("step 0: the state could not be hashed: sealed")
+    );
 }
 
 #[test]

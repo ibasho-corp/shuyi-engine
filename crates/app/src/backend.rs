@@ -53,7 +53,6 @@ use crate::focus::WindowFocus;
 use crate::ime::{Ime, ImeCall, caret_px};
 use crate::keys::InputStream;
 use crate::languages;
-use crate::pacing::Held;
 use crate::pads::PadInput;
 use crate::pictures::{self, PictureErrors, decode_each, remakes};
 use crate::player_files::{self, PlayerFiles};
@@ -61,12 +60,12 @@ use crate::pointer::PointerReader;
 use crate::render::{Renderer, Stretch, color, decode, physical, upload};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::watch::{Poller, RealDisk};
-#[cfg(windows)]
-use crate::window::Place;
 use crate::window::{
     CursorLook, CursorSeen, IdleCursor, Mouse, Opened, Pointed, Record, WindowMemory, facts_of,
-    wanted_fullscreen,
+    view, wanted_fullscreen,
 };
+#[cfg(windows)]
+use crate::window::{Place, win32::Composed};
 use crate::{AppConfig, keys, storage};
 use shuyi_platform::Millis;
 
@@ -74,9 +73,8 @@ use shuyi_platform::Millis;
 /// the game has loaded there is nothing to play.
 type Sound = PlayerDevice<InHouse>;
 
-/// The most sound files that arrived late loaded in one frame, as each is decoded
-/// whole on the game's thread.
-const LATE_SOUNDS: usize = 2;
+/// The most sound files a frame puts in the bank, each decoded ahead.
+const SOUNDS_A_FRAME: usize = 8;
 
 /// How long a frame may spend on work cut in slices: 8 ms, about half a
 /// frame at 60 a second, so the update and the drawing still fit.
@@ -110,6 +108,9 @@ pub(crate) struct Macroquad {
     /// Where the window was before it filled the screen (Windows).
     #[cfg(windows)]
     place: Place,
+    /// Keeps the window in the desktop's composition (Windows).
+    #[cfg(windows)]
+    composed: Composed,
     /// The controllers, once the game's stick thresholds are known.
     pads: Option<PadInput>,
     /// Whether the window has focus, from miniquad's events.
@@ -128,7 +129,7 @@ pub(crate) struct Macroquad {
     text_input: Option<Box<dyn TextInput>>,
     /// Whether [`start`](Self::start) has run.
     started: bool,
-    /// How many of the game's sound files are still on their way.
+    /// How many of the game's sound files aren't loaded yet.
     sounds_waiting: usize,
     /// Where the game runs: this build's target's facts.
     facts: PlatformFacts,
@@ -138,9 +139,6 @@ pub(crate) struct Macroquad {
     rest: Option<u16>,
     /// Its cap for a window without focus, if it had none.
     background_cap: Option<FrameCap>,
-    /// The input of frames that didn't run the game, for the next that
-    /// does (`hold_input`, on the web).
-    held: Held,
     /// What tells that the computer slept.
     #[cfg(not(target_arch = "wasm32"))]
     asleep: Asleep,
@@ -177,6 +175,14 @@ impl Macroquad {
         if !cfg!(target_arch = "wasm32") {
             prevent_quit();
         }
+        // Before macroquad shows its first frame.
+        #[cfg(windows)]
+        let mut composed = Composed::default();
+        #[cfg(windows)]
+        {
+            drops::install();
+            composed.keep();
+        }
         Self {
             player_files: PlayerFiles::new(&storage_at),
             facts: facts_of(
@@ -196,6 +202,8 @@ impl Macroquad {
             memory: WindowMemory::new(opened),
             #[cfg(windows)]
             place: Place::default(),
+            #[cfg(windows)]
+            composed,
             pads: None,
             focus: WindowFocus::default(),
             pointer: (PointerReader::default(), None),
@@ -209,7 +217,6 @@ impl Macroquad {
             frame_cap: (FrameCap::DEFAULT, 0),
             rest: None,
             background_cap: None,
-            held: Held::default(),
             #[cfg(not(target_arch = "wasm32"))]
             asleep: Asleep::default(),
             #[cfg(feature = "link")]
@@ -239,9 +246,10 @@ impl Macroquad {
     }
 
     /// The rate the last frame presented rests at: `None` for a game that
-    /// isn't at rest.
+    /// isn't at rest, and while its sounds load, which each frame does a share
+    /// of.
     pub(crate) fn rest(&self) -> Option<u16> {
-        self.rest
+        self.rest.filter(|_| self.sounds_waiting == 0)
     }
 
     /// The last frame presented's cap for a window without focus: `None`
@@ -250,41 +258,29 @@ impl Macroquad {
         self.background_cap
     }
 
-    /// Reads the input and the system's events of a frame that doesn't run
-    /// the game (the web's, while the browser checks the sounds) and keeps
-    /// them, in order, for the next frame that does: macroquad forgets a frame's key
-    /// presses and releases at its end. The system's events first, as
-    /// `App` reads them, so the pads hear this frame's focus.
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn hold_input(&mut self) {
-        let (mut input, mut system) = (Vec::new(), Vec::new());
-        self.system_events(&mut system);
-        self.poll_input(&mut input);
-        self.held.keep(input, system);
-        self.held.keep_press(mouse_pressed());
-    }
-
-    /// Readies what plays the loaded `game`: decodes its sounds (which takes
-    /// frames on the web only for a file the browser wasn't asked about yet,
-    /// `ask_sounds`) and starts watching for controllers
-    /// with its stick thresholds.
-    pub(crate) async fn start<G: GameData>(
-        &mut self,
-        game: &Game<G>,
-        sounds: &Files<'static>,
-        voice_dir: String,
-    ) {
-        let data = &game.ctx().game;
-        let player = Player::load(
-            self.sound.backend_mut(),
-            data.audio_manifest().clone(),
-            sounds,
-            audio::platform_folder(sounds.music_dir),
-            voice_dir,
-        )
-        .await;
+    /// Readies what plays the loaded `game`, and starts watching for controllers with
+    /// its stick thresholds. It waits for none of the game's sounds: they load between
+    /// its frames ([`load_waiting`](Self::load_waiting)), the menus' own first. The
+    /// output opens here, before the game's first picture is on the screen.
+    pub(crate) fn start<G: GameData>(&mut self, game: &Game<G>, music_dir: &str, voices: String) {
+        let ctx = game.ctx();
+        let data = &ctx.game;
+        let manifest = data.audio_manifest().clone();
+        if !manifest.sounds.is_empty() {
+            self.sound.backend_mut().open_output();
+        }
+        let mut player = Player::unloaded(manifest, audio::platform_folder(music_dir), voices);
+        let menu = ctx.audio.config();
+        player.load_first([
+            menu.cursor_cue,
+            menu.move_cue,
+            menu.select_cue,
+            menu.cancel_cue,
+            menu.denied_cue,
+        ]);
         self.sound.set_player(player);
-        self.sounds_waiting = self.sound.load_waiting(sounds, 0).await;
+        // Unknown until the first frame that loads some.
+        self.sounds_waiting = usize::MAX;
         self.pads = Some(PadInput::new(data.keymap_def().stick));
         self.started = true;
     }
@@ -294,31 +290,13 @@ impl Macroquad {
         self.sound.set_voice_dir(dir.to_owned());
     }
 
-    /// Loads the sound files that have arrived since [`start`](Self::start),
-    /// at most [`LATE_SOUNDS`] a call, which `run_app` makes once a frame:
-    /// nothing once none is waited for, as where every file is there at the start.
+    /// Does a frame's share of loading the game's sounds, and puts at most
+    /// [`SOUNDS_A_FRAME`] of those ready in the bank: nothing once all are.
+    /// `run_app` calls it after each frame.
     pub(crate) async fn load_waiting(&mut self, sounds: &Files<'static>) {
         if self.sounds_waiting > 0 {
-            self.sounds_waiting = self.sound.load_waiting(sounds, LATE_SOUNDS).await;
+            self.sounds_waiting = self.sound.load_waiting(sounds, SOUNDS_A_FRAME).await;
         }
-    }
-
-    /// Asks the browser about every sound file the loaded `game` names that
-    /// needs its word before a library reads it, all together. The answers
-    /// take frames: [`sounds_pending`](Self::sounds_pending) until they are in.
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn ask_sounds<G: GameData>(&mut self, game: &Game<G>, sounds: &Files<'_>) {
-        let manifest = game.ctx().game.audio_manifest();
-        let names = manifest.sounds.values().flat_map(|sound| &sound.files);
-        let backend = self.sound.backend_mut();
-        backend.ask_sounds(names.map(String::as_str), sounds);
-    }
-
-    /// Whether the browser still has a sound file of
-    /// [`ask_sounds`](Self::ask_sounds) to answer about: asked once a frame.
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn sounds_pending(&mut self, sounds: &Files<'_>) -> bool {
-        self.sound.backend_mut().sounds_pending(sounds)
     }
 
     /// After `run_app`'s frame at `now`: the window is seen, and its record
@@ -338,7 +316,7 @@ impl Macroquad {
             now,
             mouse: Mouse {
                 at: mouse_at(),
-                pressed: self.held.take_press() || mouse_pressed(),
+                pressed: mouse_pressed(),
             },
             fullscreen: self.fullscreen,
             focused: self.focus.is_focused(),
@@ -466,7 +444,7 @@ impl Macroquad {
     fn tell_ime(&mut self, frame: &Frame<'_>) {
         let caret = match frame.show {
             Show::Game { buffer, .. } if frame.typing => buffer.text_caret().map(|caret| {
-                let window = ((screen_width(), screen_height()), screen_dpi_scale());
+                let window = (view::size(), screen_dpi_scale());
                 caret_px(buffer.spec(), frame.scale, window, caret)
             }),
             _ => None,
@@ -489,7 +467,7 @@ impl Macroquad {
     /// `App` logs a failed load, and [`draw_game`](Self::draw_game) a
     /// renderer that can't start.
     fn draw_errors(text: &str) {
-        clear_background(BLACK);
+        view::clear(BLACK);
         let mut y = 40.0;
         for line in crate::wrap(text, crate::ERROR_WIDTH).lines() {
             draw_text(line, 20.0, y, 22.0, RED);
@@ -504,12 +482,12 @@ impl Macroquad {
         let glyph = measure_text("M", None, 22, 1.0).width.max(1.0);
         // The window's width in characters: a few, whatever the window is.
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let width = ((screen_width() - 24.0) / glyph).max(20.0) as usize;
+        let width = ((view::size().0 - 24.0) / glyph).max(20.0) as usize;
         let text = crate::wrap(&errors.join("\n"), width);
         let lines = text.lines().count();
         #[allow(clippy::cast_precision_loss)] // A few lines of text.
         let height = lines as f32 * 24.0 + 12.0;
-        draw_rectangle(0.0, 0.0, screen_width(), height, BLACK);
+        draw_rectangle(0.0, 0.0, view::size().0, height, BLACK);
         let mut y = 24.0;
         for line in text.lines() {
             draw_text(line, 12.0, y, 22.0, RED);
@@ -526,10 +504,10 @@ impl Macroquad {
         count: Option<(u32, u32)>,
         scale: ScaleMode,
     ) {
-        clear_background(color(card.background()));
+        view::clear(color(card.background()));
         let below = self.draw_card_face(card, scale);
         if let Some(count) = count {
-            let bar = card_bar((screen_width(), screen_height()), below, count);
+            let bar = card_bar(view::size(), below, count);
             let ink = color(card.ink());
             let (track, filled) = (bar.track, bar.filled);
             draw_rectangle_lines(track.x, track.y, track.w, track.h, 2.0, ink);
@@ -539,13 +517,14 @@ impl Macroquad {
 
     /// Draws the card's line or picture: the window's row just under it.
     fn draw_card_face(&mut self, card: &shuyi_platform::Card, scale: ScaleMode) -> f32 {
-        let middle = screen_height() / 2.0;
+        let (width, height) = view::size();
+        let middle = height / 2.0;
         match card {
             shuyi_platform::Card::Text { line, ink, .. } => {
                 let size = text_size();
                 let measured = measure_text(line, None, size, 1.0);
-                let x = (screen_width() - measured.width) / 2.0;
-                let y = f32::midpoint(screen_height(), measured.offset_y);
+                let x = (width - measured.width) / 2.0;
+                let y = f32::midpoint(height, measured.offset_y);
                 draw_text(line, x, y, f32::from(size), color(*ink));
                 y - measured.offset_y + measured.height
             }
@@ -607,7 +586,7 @@ fn card_bar(window: (f32, f32), below: f32, (done, of): (u32, u32)) -> CardBar {
 
 /// The card's text size: a twelfth of the window's height, within reason.
 fn text_size() -> u16 {
-    let size = (screen_height() / 12.0).clamp(16.0, 64.0);
+    let size = (view::size().1 / 12.0).clamp(16.0, 64.0);
     // Between 16 and 64, so it fits.
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let size = size as u16;
@@ -627,11 +606,7 @@ fn draw_centred(texture: &Texture2D, scale: ScaleMode, stretch: &mut Stretch) ->
     let dpi = screen_dpi_scale();
     // A texture's sides are whole pixels.
     let picture = (texture.width() as u32, texture.height() as u32);
-    let placed = place(
-        scale,
-        picture,
-        physical((screen_width(), screen_height()), dpi),
-    );
+    let placed = place(scale, picture, physical(view::size(), dpi));
     let size = |px: u32| px as f32 / dpi;
     if placed.is_whole(picture) {
         let params = DrawTextureParams {
@@ -676,9 +651,9 @@ fn window_size() -> (i32, i32) {
         return size;
     }
     let (width, height) = if cfg!(target_os = "macos") {
-        (screen_width(), screen_height())
+        view::size()
     } else {
-        miniquad::window::screen_size()
+        view::pixels()
     };
     let side = |x: f32| i32::try_from(pixels(x)).unwrap_or(i32::MAX);
     (side(width), side(height))
@@ -703,7 +678,8 @@ fn mouse_pressed() -> bool {
 impl Platform for Macroquad {
     fn display(&self) -> DisplayInfo {
         let dpi = screen_dpi_scale();
-        DisplayInfo::new(pixels(screen_width() * dpi), pixels(screen_height() * dpi))
+        let (width, height) = view::size();
+        DisplayInfo::new(pixels(width * dpi), pixels(height * dpi))
     }
 
     fn present(&mut self, frame: &Frame<'_>) {
@@ -716,6 +692,9 @@ impl Platform for Macroquad {
         {
             self.switch_fullscreen(wanted);
         }
+        #[cfg(windows)]
+        self.composed.keep();
+        view::set_window_camera();
         match frame.show {
             Show::Card(card) => self.draw_card(card, frame.loading, frame.scale),
             Show::Errors(text) => Self::draw_errors(text),
@@ -725,7 +704,7 @@ impl Platform for Macroquad {
                 look,
                 ..
             } => self.draw_game(frame, buffer, background, look),
-            _ => clear_background(BLACK),
+            _ => view::clear(BLACK),
         }
         self.tell_ime(frame);
         if !self.picture_errors.is_empty() {
@@ -740,21 +719,18 @@ impl Platform for Macroquad {
     fn poll_input(&mut self, out: &mut Vec<RawInputEvent>) {
         let (reader, drawn) = &mut self.pointer;
         let (stream, pads, focused) = (&mut self.stream, &mut self.pads, self.focus.is_focused());
-        self.held.take_input(out, reader, |reader| {
-            let reading = reader.read(focused);
-            let mut events = stream.poll(reader, *drawn, &reading);
-            if let Some(pads) = pads {
-                let at = keys::before_the_first_press(&events);
-                events.splice(at..at, pads.poll(focused));
-            }
-            events
-        });
+        let reading = reader.read(focused);
+        let mut events = stream.poll(reader, *drawn, &reading);
+        if let Some(pads) = pads {
+            let at = keys::before_the_first_press(&events);
+            events.splice(at..at, pads.poll(focused));
+        }
+        out.append(&mut events);
         #[cfg(feature = "link")]
         out.append(&mut self.link_input);
     }
 
     fn system_events(&mut self, out: &mut Vec<SystemEvent>) {
-        self.held.take_system(out);
         let start = out.len();
         self.focus.events(out);
         #[cfg(target_arch = "wasm32")]

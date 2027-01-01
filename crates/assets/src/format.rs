@@ -9,8 +9,9 @@
 //!
 //! The rules of the registry:
 //!
-//! - **Lookup.** For each file, the formats of the kind whose
-//!   [`sniff`](Format::sniff) says yes are tried first, in the order they
+//! - **Lookup.** For each file, a format of the kind that reads its whole
+//!   name ([`file_names`](Format::file_names)) is tried first, then those whose
+//!   [`sniff`](Format::sniff) says yes, in the order they
 //!   were registered, then the one that claims the file's extension. The
 //!   first that decodes the file gives the asset; when none does, the
 //!   errors are the first one's.
@@ -53,7 +54,7 @@ use serde::de::DeserializeOwned;
 use crate::bundle::{Bundle, LayerCopy};
 use crate::error::{ContentError, all_ok, codes};
 use crate::import_settings::{
-    self, CheckSection, ImportSettings, SETTINGS_EXTENSION, is_settings_file, settings_chain,
+    self, CheckSection, ImportSettings, SETTINGS_EXTENSION, is_settings_file,
 };
 use crate::lines::Rows;
 use crate::pack::Packed;
@@ -123,6 +124,13 @@ pub trait Format: Send + Sync + 'static {
     /// format that only stands in another's place (a one-bit picture at a
     /// PNG's path) claims none and is found by [`sniff`](Self::sniff).
     fn extensions(&self) -> &'static [&'static str];
+
+    /// Whole file names this format reads, whatever format claims their
+    /// extension (`sheet.ron` beside every `.ron` format). Matched in any
+    /// case, and tried before the formats that sniff or claim by extension.
+    fn file_names(&self) -> &'static [&'static str] {
+        &[]
+    }
 
     /// True if these bytes look like this format (magic bytes); `false`
     /// when the format has none.
@@ -216,6 +224,11 @@ pub trait TextFormat: Send + Sync + 'static {
         &["ron"]
     }
 
+    /// Whole file names it reads, as [`Format::file_names`].
+    fn file_names(&self) -> &'static [&'static str] {
+        &[]
+    }
+
     /// The most bytes it reads, as [`Format::max_bytes`]:
     /// [`TEXT_MAX_BYTES`] unless it says.
     fn max_bytes(&self) -> usize {
@@ -241,6 +254,10 @@ impl<T: TextFormat> Format for T {
 
     fn extensions(&self) -> &'static [&'static str] {
         TextFormat::extensions(self)
+    }
+
+    fn file_names(&self) -> &'static [&'static str] {
+        TextFormat::file_names(self)
     }
 
     fn max_bytes(&self) -> usize {
@@ -468,7 +485,8 @@ impl<'a> DecodeCx<'a> {
     }
 
     /// The import settings `S` of `file` (ADR-0057): its section in the
-    /// nearest settings file of [`settings_chain`] that has one (the file's
+    /// nearest settings file of
+    /// [`settings_chain`](import_settings::settings_chain) that has one (the file's
     /// own `.meta`, then each folder's `_folder.meta` up to the root),
     /// whole; `S::default()` without a bundle or when none has it. Each
     /// file looked for is read with [`bytes`](Self::bytes), so the
@@ -480,17 +498,12 @@ impl<'a> DecodeCx<'a> {
         file: &AssetPath,
     ) -> Result<S, Vec<ContentError>> {
         let max = TEXT_MAX_BYTES.min(self.limits.max_bytes);
-        for path in settings_chain(file.path()) {
-            let Some(bytes) = self.bytes(&path) else {
-                continue;
-            };
-            let shown = self.shown(&path);
-            let sections = import_settings::sections(&shown, &bytes, max)?;
-            if let Some(section) = sections.iter().find(|s| s.name == S::SECTION) {
-                return import_settings::read_section(&shown, section).map_err(|e| vec![e]);
-            }
-        }
-        Ok(S::default())
+        import_settings::nearest_in(
+            file.path(),
+            max,
+            |path| self.shown(path),
+            |path| self.bytes(path),
+        )
     }
 }
 
@@ -687,6 +700,21 @@ pub enum RegisterError {
         /// The section's name.
         section: &'static str,
     },
+    /// An earlier format of its kind reads a file name it reads.
+    #[error(
+        "{kind} format \"{format}\" reads files named \"{name}\", which {kind} format \
+         \"{earlier}\" reads already; replace \"{earlier}\""
+    )]
+    FileName {
+        /// The kind.
+        kind: &'static str,
+        /// The format refused.
+        format: &'static str,
+        /// The format that reads the name.
+        earlier: &'static str,
+        /// The file name.
+        name: &'static str,
+    },
 }
 
 /// A kind's formats, in the order they were registered.
@@ -769,7 +797,16 @@ fn claims<K: AssetKind>(format: &dyn Format<Asset = K>, extension: &str) -> bool
         .any(|claimed| claimed.eq_ignore_ascii_case(extension))
 }
 
-/// The first of `earlier` that has `format`'s id or one of its extensions,
+/// Whether `format` reads files of the name `name` (any case).
+fn named<K: AssetKind>(format: &dyn Format<Asset = K>, name: &str) -> bool {
+    format
+        .file_names()
+        .iter()
+        .any(|read| read.eq_ignore_ascii_case(name))
+}
+
+/// The first of `earlier` that has `format`'s id, one of its file names or
+/// one of its extensions,
 /// as the error that refuses `format`.
 fn conflict<F: Format>(
     earlier: &[Box<dyn Format<Asset = F::Asset>>],
@@ -781,6 +818,14 @@ fn conflict<F: Format>(
             return Some(RegisterError::Id {
                 kind,
                 format: format.id(),
+            });
+        }
+        if let Some(name) = format.file_names().iter().find(|&&n| named(&**old, n)) {
+            return Some(RegisterError::FileName {
+                kind,
+                format: format.id(),
+                earlier: old.id(),
+                name,
             });
         }
         let extension = format
@@ -931,8 +976,12 @@ impl Formats {
         self.register(dialogue::Dlg::<dialogue::NoDirective>::new())?;
         self.register(target::TargetRon)?;
         self.register(crate::atlas::AtlasRon::new())?;
+        self.register(crate::atlas::SheetRon::new())?;
         self.register(crate::anim::AnimationSetRon)?;
         self.register_import_settings::<bitmap::dither::OneBitSettings>()?;
+        // Its step runs in tools alone, with `std`.
+        #[cfg(feature = "std")]
+        self.register_import_settings::<bitmap::convert::ConvertSettings>()?;
         // The sheet of a game's workbook (ticket 3852), whose format a
         // game registers itself.
         #[cfg(feature = "workbook")]
@@ -980,6 +1029,7 @@ impl Formats {
         if let Some(list) = self.list_mut::<F::Asset>() {
             let clash = |old: &dyn Format<Asset = F::Asset>| {
                 old.id() == format.id()
+                    || format.file_names().iter().any(|&name| named(old, name))
                     || format
                         .extensions()
                         .iter()
@@ -1122,15 +1172,15 @@ impl Formats {
     }
 
     /// Whether a format of kind `K` claims the extension of the file at
-    /// `path`.
+    /// `path`, or reads its name.
     pub fn claims<K: AssetKind>(&self, path: &str) -> bool {
         let file = AssetPath::new(path);
-        let Some(extension) = file.extension() else {
-            return false;
-        };
-        self.list::<K>()
-            .iter()
-            .any(|format| claims(&**format, extension))
+        self.list::<K>().iter().any(|format| {
+            named(&**format, file.name())
+                || file
+                    .extension()
+                    .is_some_and(|extension| claims(&**format, extension))
+        })
     }
 
     /// The asset of kind `K` in `bytes`, the contents of `file`, by the
@@ -1186,12 +1236,21 @@ impl Formats {
         let formats = self.list::<K>();
         let sniffed: Vec<bool> = formats.iter().map(|format| format.sniff(bytes)).collect();
         let extension = file.extension();
-        let by_sniff = formats.iter().zip(&sniffed).filter(|&(_, &yes)| yes);
+        let name = file.name();
+        let by_name = formats
+            .iter()
+            .zip(&sniffed)
+            .filter(|&(format, _)| named(&**format, name));
+        let by_sniff = formats
+            .iter()
+            .zip(&sniffed)
+            .filter(|&(format, &yes)| yes && !named(&**format, name));
         let by_extension = formats.iter().zip(&sniffed).filter(|&(format, &yes)| {
-            !yes && extension.is_some_and(|extension| claims(&**format, extension))
+            !yes && !named(&**format, name)
+                && extension.is_some_and(|extension| claims(&**format, extension))
         });
         let mut first = None;
-        for (format, _) in by_sniff.chain(by_extension) {
+        for (format, _) in by_name.chain(by_sniff).chain(by_extension) {
             match decode_with(&**format, file, bytes, cx) {
                 Ok(asset) => return Ok(asset),
                 Err(errors) => {

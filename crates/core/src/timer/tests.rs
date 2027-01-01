@@ -67,7 +67,7 @@ fn a_restarted_countdown_fires_again_after_its_length() {
 }
 
 #[test]
-fn a_ready_countdown_needs_no_advance_and_a_length_of_zero_never_fires() {
+fn a_ready_countdown_needs_no_advance() {
     let mut ready = Countdown::new_ready(5);
     assert!(ready.ready());
     assert_eq!(ready.length(), 5);
@@ -75,11 +75,42 @@ fn a_ready_countdown_needs_no_advance_and_a_length_of_zero_never_fires() {
     ready.restart();
     assert_eq!(ready.remaining(), 5);
 
-    for mut zero in [Countdown::new(0), Countdown::default()] {
+    for mut zero in [Countdown::new_ready(0), Countdown::default()] {
         assert!(zero.ready());
         assert_eq!(zero.length(), 0);
         assert!(!zero.advance(1));
     }
+}
+
+#[test]
+fn a_length_of_zero_fires_on_the_next_step_once_each_time_it_starts() {
+    let read: Countdown = ron::from_str("(length: 0, left: 0)").expect("a timer's fields");
+    assert_eq!(read, Countdown::default(), "a saved length of 0 reads");
+    assert_eq!(ron::to_string(&read).unwrap(), "(length:0,left:0)");
+    let [mut ready, mut saved] = [Countdown::new_ready(0), read];
+    ready.restart();
+    saved.restart();
+    for mut zero in [Countdown::new(0), ready, saved] {
+        assert_eq!(zero, Countdown::new(1));
+        assert!(!zero.ready() && !zero.advance(0));
+        assert!(zero.advance(1));
+        assert!(zero.ready() && !zero.advance(1), "once");
+        assert_eq!((zero.elapsed(), zero.length()), (1, 1));
+        zero.restart();
+        assert!(zero.advance(1), "and once more when restarted");
+    }
+}
+
+#[test]
+fn a_countdown_with_another_first_wait_goes_back_to_its_length() {
+    let mut timer = Countdown::new(8).with_remaining(3);
+    assert_eq!((timer.length(), timer.remaining()), (8, 3));
+    assert!(!timer.advance(2) && timer.advance(1));
+    timer.restart();
+    assert_eq!(timer, Countdown::new(8));
+    // A longer first wait, and none.
+    assert!(Countdown::new(2).with_remaining(5).advance(5));
+    assert_eq!(Countdown::new(8).with_remaining(0), Countdown::new_ready(8));
 }
 
 #[test]
@@ -210,6 +241,17 @@ proptest! {
         prop_assert_eq!(split, whole);
         prop_assert_eq!(fires, usize::from(fired));
         prop_assert_eq!(fired, !start.ready() && n >= start.remaining());
+    }
+
+    #[test]
+    fn a_countdown_and_an_every_of_one_length_first_fire_on_the_same_step(
+        length in 0..200_u32,
+    ) {
+        let (mut countdown, mut every) = (Countdown::new(length), Every::new(length));
+        let once = (1..=400).find(|_| countdown.advance(1));
+        let first = (1..=400).find(|_| every.advance(1) > 0);
+        prop_assert_eq!(once, Some(length.max(1)));
+        prop_assert_eq!(once, first);
     }
 
     #[test]

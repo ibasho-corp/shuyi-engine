@@ -29,7 +29,7 @@ use serde::de::{DeserializeOwned, Deserializer, MapAccess, Visitor};
 
 use crate::bundle::Bundle;
 use crate::error::{ContentError, all_ok, codes, line_u32};
-use crate::format::join;
+use crate::format::{TEXT_MAX_BYTES, join};
 use crate::ron::{TextPlace, read, repeat_error_at};
 use crate::ron_text::RepeatedKey;
 
@@ -100,6 +100,52 @@ pub fn settings_chain(file: &str) -> Vec<String> {
     chain.extend(folders.map(|dir| join(dir, FOLDER_SETTINGS)));
     chain.push(FOLDER_SETTINGS.to_owned());
     chain
+}
+
+/// The settings `S` of the file at `file` (with `/` between folders):
+/// its section in the nearest file of [`settings_chain`] that has one,
+/// whole, or `S::default()` when none does. `lookup` gives the bytes of
+/// the settings file at a path, or `None` if there is none. It is what
+/// [`DecodeCx::import_settings`](crate::DecodeCx::import_settings) does in
+/// a bundle, for a build script or a tool that walks files itself; an
+/// error names the settings file by its path in the chain.
+///
+/// ```
+/// use shuyi_assets::bitmap::dither::{Dither, OneBitSettings};
+/// use shuyi_assets::import_settings::nearest;
+///
+/// let on_disk = |path: &str| {
+///     (path == "images/_folder.meta").then(|| b"(onebit: (dither: bayer))".to_vec())
+/// };
+/// let settings = nearest::<OneBitSettings>("images/hero.png", on_disk);
+/// assert_eq!(settings, Ok(OneBitSettings::new(Dither::Bayer)));
+/// ```
+pub fn nearest<S: ImportSettings>(
+    file: &str,
+    lookup: impl FnMut(&str) -> Option<Vec<u8>>,
+) -> Result<S, Vec<ContentError>> {
+    nearest_in(file, TEXT_MAX_BYTES, str::to_owned, lookup)
+}
+
+/// [`nearest`], a settings file read at most `max` bytes and named in
+/// errors as `shown` says.
+pub(crate) fn nearest_in<S: ImportSettings, B: AsRef<[u8]>>(
+    file: &str,
+    max: usize,
+    shown: impl Fn(&str) -> String,
+    mut lookup: impl FnMut(&str) -> Option<B>,
+) -> Result<S, Vec<ContentError>> {
+    for path in settings_chain(file) {
+        let Some(bytes) = lookup(&path) else {
+            continue;
+        };
+        let shown = shown(&path);
+        let sections = sections(&shown, bytes.as_ref(), max)?;
+        if let Some(section) = sections.iter().find(|s| s.name == S::SECTION) {
+            return read_section(&shown, section).map_err(|e| vec![e]);
+        }
+    }
+    Ok(S::default())
 }
 
 /// One section of a settings file: its name, its text (from right after
@@ -220,7 +266,7 @@ pub(crate) fn sections<'a>(
         vec![ContentError::new(shown, "file is not valid UTF-8").with_code(codes::NOT_TEXT)]
     })?;
     let raw: RawSections<'a> =
-        ::ron::from_str(source).map_err(|e| vec![crate::ron::error(shown, &e)])?;
+        ::ron::from_str(source).map_err(|e| vec![crate::ron::error(shown, source, &e)])?;
     let base = source.as_ptr().addr();
     let sections: Vec<Section<'a>> = raw
         .0

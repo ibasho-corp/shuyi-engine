@@ -143,6 +143,13 @@ pub(crate) const ENGLISH_UI: &str = r#"{"a.one": "One", "a.two": "Two {count}"}"
 /// A language pack's screen text, in [`fixtures`].
 pub(crate) const PACK_UI: &str = r#"[(key: "a.one", source: "One", text: "Un")]"#;
 
+/// How a language pack writes numbers, in [`fixtures`].
+pub(crate) const PACK_NUMBERS: &str = r#"(
+    group: "_", group_sizes: [3, 2], decimal: ",", percent: "{n} %",
+    suffixes: [(3, "k"), (6, " M")],
+    duration: (day: "j", hour: "h", minute: "min", second: "s"),
+)"#;
+
 /// The start of a 128 × 16 PNG file: a font atlas's picture.
 const ATLAS_PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\0\x80\0\0\0\x10\x08\x06\0\0\0";
 
@@ -171,6 +178,7 @@ const FIXTURES: &[(&str, &[u8])] = &[
     ("fonts/tiny_0.png", TINY_PAGE_0),
     ("fonts/tiny_1.png", TINY_PAGE_1),
     ("lang/en/ui.ron", ENGLISH_UI.as_bytes()),
+    ("lang/xx/numbers.ron", PACK_NUMBERS.as_bytes()),
     ("lang/xx/ui.ron", PACK_UI.as_bytes()),
     ("sprites/a.png", SPRITE_PNG),
 ];
@@ -185,12 +193,13 @@ const IN_FIXTURES: &[(&str, &str)] = &[
     ("audio-manifest", "audio/audio.ron"),
     ("lang-pack", "lang/xx/lang.ron"),
     ("atlas", "sprites/atlas.ron"),
+    ("sheet", "sprites/sheet.ron"),
     ("animation-set", "anim/water.ron"),
 ];
 
 /// The files the formats name, shown under `base`: a font atlas's picture,
-/// a proportional font's two pages, an audio manifest's sound, a language pack's English and screen text,
-/// a sprite atlas's folder and an animation set's picture.
+/// a proportional font's two pages, an audio manifest's sound, a language pack's English, screen text
+/// and numbers, a sprite atlas's folder (which a sheet reads too) and an animation set's picture.
 pub fn fixtures() -> &'static Bundle {
     static BUNDLE: OnceLock<Bundle> = OnceLock::new();
     BUNDLE.get_or_init(|| Bundle::new(vec![Layer::table("base", FIXTURES)]))

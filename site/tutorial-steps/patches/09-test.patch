@@ -208,7 +208,7 @@ diff --git 09-test/crates/game/src/tools.rs 09-test/crates/game/src/tools.rs
 new file mode 100644
 --- /dev/null
 +++ 09-test/crates/game/src/tools.rs
-@@ -0,0 +1,221 @@
+@@ -0,0 +1,225 @@
 +//! The game's tools: `BasicTools` has no scene, bot or replay, so this
 +//! `GameTools` adds them and calls `BasicTools` for the rest.
 +//! `examples/tools.rs` runs them, and the tests use them too.
@@ -225,7 +225,7 @@ new file mode 100644
 +use shuyi_cli::contract::session::{Headless, Scene, Session};
 +use shuyi_cli::frame_png::{Script, Shot};
 +use shuyi_cli::serde_json::json;
-+use shuyi_cli::{BasicTools, GameArg, GameLang, GameOption, GameTools, PlaytestPlan};
++use shuyi_cli::{BasicTools, DrawnScreen, GameArg, GameLang, GameOption, GameTools, PlaytestPlan};
 +
 +use crate::action::Action;
 +use crate::board::{Board, TERRAINS};
@@ -428,6 +428,10 @@ new file mode 100644
 +    /// Its keymap and every screen it can show.
 +    fn controls(&self) -> Option<Result<Box<dyn Controls>, String>> {
 +        self.basic().controls()
++    }
++
++    fn draw_screens(&self, each: &mut dyn FnMut(DrawnScreen<'_>)) -> Option<Result<(), String>> {
++        self.basic().draw_screens(each)
 +    }
 +}
 diff --git 09-test/crates/game/tests/frames/level1.txt 09-test/crates/game/tests/frames/level1.txt
