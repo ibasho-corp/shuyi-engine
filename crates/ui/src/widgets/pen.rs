@@ -349,8 +349,8 @@ impl WidgetLook {
         buf.fill_rect(cells, line);
         if boxed.frame.is_none() && boxed.style == BoxStyle::Single {
             let end = |glyph| Cell::new(glyph, boxed.border, boxed.bg);
-            buf.set(cells.x - 1, cells.y, end('├'));
-            buf.set(cells.x + cells.w, cells.y, end('┤'));
+            buf.set(cells.x.saturating_sub(1), cells.y, end('├'));
+            buf.set(cells.x.saturating_add(cells.w), cells.y, end('┤'));
         }
     }
 }

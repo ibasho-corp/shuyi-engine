@@ -451,7 +451,8 @@ pub fn paint_shed(
     let whole = buf.bounds();
     let mut pen = PanelPen::open(ctx, buf, whole, Some(title));
     let (w, h) = pen.size();
-    for ((y, i), (name, bags)) in (0..).zip(0..).zip(seeds) {
+    // The last row is the water's.
+    for ((y, i), (name, bags)) in (0..h - 1).zip(0..).zip(seeds) {
         let row = |pen: &mut PanelPen<'_, Data>| {
             let role = if *bags > 0 {
                 PenRole::Text
@@ -568,6 +569,20 @@ mod tests {
         let one_bit = ["╔═ Shed ═══════╗", "║ Moonflow… 12 ║", "║×Ferns      0 ║"];
         assert_eq!(shed(h.ctx())[..3], one_bit);
         assert_eq!(shed(h.ctx())[3], "║ ███░░░░░░░░░ ║");
+    }
+
+    #[test]
+    fn the_sheds_last_row_is_the_waters() {
+        let h = game().harness();
+        let painted = |kinds: usize| {
+            let mut buf = GlyphBuffer::new(16, 5, h.ctx().game.blank_cell(&h.ctx().palette));
+            let seeds = vec![("Ferns".to_owned(), 3); kinds];
+            paint_shed(h.ctx(), &mut buf, ("Shed", &seeds), 2, 5);
+            buf
+        };
+        // A third kind has no row, in focus or not.
+        assert_eq!(painted(3), painted(2));
+        assert_ne!(painted(2), painted(1));
     }
 
     #[test]

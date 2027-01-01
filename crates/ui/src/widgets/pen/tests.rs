@@ -390,6 +390,10 @@ fn a_rule_crosses_the_panel_and_joins_single_lines() {
         buf
     };
     assert_eq!(thin(true), thin(false));
+    // One far past the frame's edge has nothing to show.
+    let mut far = blank(&c, 14, 7);
+    PanelPen::open(&c, &mut far, Rect::new(i32::MAX - 5, 0, 10, 3), None).rule(0);
+    assert_eq!(far, blank(&c, 14, 7));
 }
 
 #[test]
