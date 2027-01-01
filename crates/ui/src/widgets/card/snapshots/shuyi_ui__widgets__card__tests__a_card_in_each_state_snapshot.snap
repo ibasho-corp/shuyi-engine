@@ -1,0 +1,17 @@
+---
+source: crates/ui/src/widgets/card/tests.rs
+expression: "states(&WidgetLook::GLYPH)"
+---
+┌──┐┌·─┐┌►─┐┌■─┐┌──┐┌►─┐
+│  ││  ││  ││  ││  ││  │
+└──┘└──┘└──┘└──┘└──┘└──┘
+--- colours ---
+aaaabbbbccccaaaaddddaaaa
+aeeabeebceecaeeadeedaeea
+aaaabbbbccccaaaaddddaaaa
+--- legend ---
+a = fg:border bg:panel
+b = fg:highlight bg:panel
+c = fg:focus bg:panel
+d = fg:text_dim bg:panel
+e = fg:text bg:panel
