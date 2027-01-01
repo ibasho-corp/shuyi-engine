@@ -14,7 +14,7 @@ use shuyi_ui::debug::DebugView;
 use shuyi_ui::frame::Rgb;
 use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
 use shuyi_ui::frame_cap::{FrameCap, Rest};
-use shuyi_ui::{Game, GameData};
+use shuyi_ui::{Game, GameData, RawInputEvent};
 
 use super::LookOf;
 use crate::alloc_prelude::*;
@@ -30,16 +30,43 @@ const UNCAPPED_FPS: u32 = 60;
 /// What a whole frame weighs in [`Counter`].
 const WHOLE_FRAME: u64 = 1_000;
 
+/// What a game's frame says of its rate and of the frame before it.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Pace {
+    /// [`Frame::rest`](crate::Frame::rest).
+    pub(super) rest: Option<u16>,
+    /// [`Frame::background_cap`](crate::Frame::background_cap).
+    pub(super) background_cap: Option<FrameCap>,
+    /// [`Frame::repeats`](crate::Frame::repeats).
+    pub(super) repeats: bool,
+}
+
+impl Pace {
+    /// That of a game's first frame.
+    pub(super) const fn first(background_cap: Option<FrameCap>) -> Self {
+        Self {
+            rest: None,
+            background_cap,
+            repeats: false,
+        }
+    }
+}
+
 /// The game's rest, a frame at a time.
 #[derive(Debug)]
 pub(super) struct Resting {
     policy: Rest,
+    /// The cap of a window without focus, while it has none.
+    pub(super) background_cap: Option<FrameCap>,
     counter: Counter,
     /// How long every frame has been quiet.
     alone: Duration,
     /// Whether something but its input keeps the frame that runs from being
     /// quiet: a system event, a reload.
     disturbed: bool,
+    /// Whether files were read again before the frame that runs: a picture
+    /// or a font may look different in an equal buffer.
+    reloaded: bool,
     /// What the last frame showed; `None` before one.
     last: Option<Box<Shown>>,
     /// The rate the last frame gave ([`rate_under`](Self::rate_under)).
@@ -50,9 +77,11 @@ impl Resting {
     pub(super) fn new(policy: Rest) -> Self {
         Self {
             policy,
+            background_cap: None,
             counter: Counter::default(),
             alone: Duration::ZERO,
             disturbed: false,
+            reloaded: false,
             last: None,
             rate: None,
         }
@@ -61,6 +90,13 @@ impl Resting {
     /// The frame that runs isn't quiet, whatever else it reads.
     pub(super) fn disturb(&mut self) {
         self.disturbed = true;
+    }
+
+    /// [`disturb`](Self::disturb), by files read again: nor does the frame
+    /// repeat the last.
+    pub(super) fn reloaded(&mut self) {
+        self.disturb();
+        self.reloaded = true;
     }
 
     /// The rate the last frame rests at, if it rests, under `cap`, which may
@@ -76,33 +112,57 @@ impl Resting {
         self.end_frame(!read, false, time, cap)
     }
 
-    /// Whether `game`, about to be shown with `look` by a frame that didn't
-    /// run it, still has the last frame's picture.
-    pub(super) fn repeats<G: GameData>(&mut self, game: &Game<G>, look: Option<LookOf<G>>) -> bool {
-        !self.compare(game, look).1
+    /// `game`'s last frame, about to be shown again with `look` and counted
+    /// for nothing.
+    pub(super) fn again<G: GameData>(&mut self, game: &Game<G>, look: Option<LookOf<G>>) -> Pace {
+        let cap = lower(game.ctx().settings().frame_cap, self.background_cap);
+        Pace {
+            rest: self.rate_under(cap),
+            background_cap: self.background_cap,
+            repeats: !self.compare(game, look).1,
+        }
+    }
+
+    /// [`again`](Self::again) in a frame of its own that doesn't run the
+    /// game (paused, or quit), counted as [`still`](Self::still), whose
+    /// `input` nothing took.
+    pub(super) fn paused<G: GameData>(
+        &mut self,
+        game: &Game<G>,
+        look: Option<LookOf<G>>,
+        input: &[RawInputEvent],
+        time: Duration,
+    ) -> Pace {
+        let cap = lower(game.ctx().settings().frame_cap, self.background_cap);
+        self.still(!input.is_empty(), time, cap);
+        self.again(game, look)
     }
 
     /// `game`'s frame, about to be shown with `look`: the rate it rests at,
-    /// if it rests, and whether its picture is the last frame's. `read` says whether it read input, and `time` how long
-    /// after the last it came, and `background` is the cap of a window
-    /// without focus.
+    /// if it rests, and whether its picture is the last frame's. `read` says
+    /// whether it read input, and `time` how long after the last it came.
     pub(super) fn game<G: GameData>(
         &mut self,
         game: &mut Game<G>,
         look: Option<LookOf<G>>,
         read: bool,
         time: Duration,
-        background: Option<FrameCap>,
-    ) -> (Option<u16>, bool) {
+    ) -> Pace {
         let awake = game.ctx_mut().take_keep_awake();
         let (same_state, changed) = self.compare(game, look);
+        let mut pace = Pace {
+            rest: None,
+            background_cap: self.background_cap,
+            repeats: !(core::mem::take(&mut self.reloaded) || changed),
+        };
         if self.policy.fps.is_none() && self.policy.idle_fps.is_none() {
             self.disturbed = false;
-            return (None, !changed);
+            return pace;
         }
         let quiet = same_state && !(read || awake || game.holds_input());
-        let cap = lower(game.ctx().settings().frame_cap, background);
-        (self.end_frame(quiet, changed, time, cap), !changed)
+        let cap = lower(game.ctx().settings().frame_cap, self.background_cap);
+        pace.rest = self.end_frame(quiet, changed, time, cap);
+        pace
     }
 
     /// Whether what `game` shows around its picture is as the last frame's,

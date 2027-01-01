@@ -96,7 +96,7 @@ mod missed;
 mod rest;
 
 use missed::Missed;
-use rest::Resting;
+use rest::{Pace, Resting};
 
 /// What a frame tells the backend's loop.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1166,18 +1166,15 @@ impl<G: GameData> App<G> {
     /// web under a frame cap, where the browser sets the rate and clears
     /// the picture each frame). Before anything is shown, shows nothing.
     pub fn present_again(&mut self, platform: &mut impl Platform) {
+        self.resting.background_cap = self.background_cap();
         match &self.phase {
             Phase::Loading {
                 card, shown: true, ..
             } => platform.present(&card_frame(card, self.load_ran.progress, self.card_scale)),
             Phase::Loading { .. } => {}
             Phase::Running(game) => {
-                let background_cap = self.background_cap();
-                let cap = rest::lower(game.ctx().settings().frame_cap, background_cap);
-                let rest = self.resting.rate_under(cap);
-                let repeats = self.resting.repeats(game, self.look);
-                let pace = (rest, background_cap);
-                present_tagged(platform, game, self.look, pace, repeats);
+                let pace = self.resting.again(game, self.look);
+                present_tagged(platform, game, self.look, pace);
             }
             Phase::Failed(errors) => {
                 let rest = self.resting.rate_under(FrameCap::DEFAULT);
@@ -1642,7 +1639,7 @@ impl<G: GameData> App<G> {
         let mut loading = None;
         let paused = self.is_paused();
         let muted = self.is_muted();
-        let background_cap = self.background_cap();
+        self.resting.background_cap = self.background_cap();
         match &mut self.phase {
             Phase::Loading { card, load, shown } => {
                 // A load never rests: its frames count towards none.
@@ -1663,12 +1660,9 @@ impl<G: GameData> App<G> {
                         .audio()
                         .play(&silent(&[], &[], game.gains()), elapsed.now);
                 }
-                let read = !self.lists.input.is_empty();
-                let cap = rest::lower(game.ctx().settings().frame_cap, background_cap);
-                let rest = self.resting.still(read, elapsed.time, cap);
-                let repeats = self.resting.repeats(game, self.look);
-                let pace = (rest, background_cap);
-                present_tagged(platform, game, self.look, pace, repeats);
+                let (input, time) = (&self.lists.input, elapsed.time);
+                let pace = self.resting.paused(game, self.look, input, time);
+                present_tagged(platform, game, self.look, pace);
             }
             Phase::Running(game) if self.quit.is_none() => {
                 let recording = self.recorder.as_ref().is_some_and(|r| r.is_on());
@@ -1685,7 +1679,7 @@ impl<G: GameData> App<G> {
                 }
                 let told = tell_changed(platform, game, &mut self.lists.changed);
                 if told {
-                    self.resting.disturb();
+                    self.resting.reloaded();
                     // A reloaded font atlas may have new wide glyphs.
                     use_look_widths(game, self.look);
                 }
@@ -1704,24 +1698,18 @@ impl<G: GameData> App<G> {
                     self.quit = Some(QuitCause::Game);
                 }
                 let read = !self.lists.input.is_empty();
-                let (rest, repeats) =
-                    self.resting
-                        .game(game, self.look, read, elapsed.time, background_cap);
+                let pace = self.resting.game(game, self.look, read, elapsed.time);
                 let painting = self.perf.now(game);
-                let pace = (rest, background_cap);
-                present_tagged(platform, game, self.look, pace, repeats && !told);
+                present_tagged(platform, game, self.look, pace);
                 let painted = self.perf.now(game);
                 self.perf.paint_us = painting.zip(painted).map(|(from, to)| micros(from, to));
             }
             Phase::Running(game) => {
                 // The game has quit: its last frame, in silence.
                 drain(platform, &mut self.lists.input);
-                let read = !self.lists.input.is_empty();
-                let cap = rest::lower(game.ctx().settings().frame_cap, background_cap);
-                let rest = self.resting.still(read, elapsed.time, cap);
-                let repeats = self.resting.repeats(game, self.look);
-                let pace = (rest, background_cap);
-                present_tagged(platform, game, self.look, pace, repeats);
+                let (input, time) = (&self.lists.input, elapsed.time);
+                let pace = self.resting.paused(game, self.look, input, time);
+                present_tagged(platform, game, self.look, pace);
             }
             Phase::Failed(errors) => {
                 drain(platform, &mut self.lists.input);
@@ -1822,8 +1810,8 @@ impl<G: GameData> App<G> {
         match loaded {
             Ok(mut game) => {
                 use_look_widths(&mut game, self.look);
-                let pace = (None, self.background_cap());
-                present_game(platform, &game, self.look, pace, false);
+                let pace = Pace::first(self.background_cap());
+                present_game(platform, &game, self.look, pace);
                 self.cues = Cues::new(game.ctx().music_seed);
                 self.phase = Phase::Running(game);
                 self.give_clock();
@@ -2267,15 +2255,12 @@ fn step<G: GameData>(
 }
 
 /// Presents `game`'s last frame, on its background, in the window mode,
-/// at the frame cap and the scale its settings ask for, the rate it rests
-/// at and a background's cap. `repeats` says whether it is the last frame
-/// presented again ([`Frame::repeats`]).
+/// at the frame cap and the scale its settings ask for, and at its `pace`.
 fn present_game<G: GameData>(
     platform: &mut impl Platform,
     game: &Game<G>,
     look: Option<LookOf<G>>,
-    (rest, background_cap): (Option<u16>, Option<FrameCap>),
-    repeats: bool,
+    pace: Pace,
 ) {
     let ctx = game.ctx();
     let show = Show::Game {
@@ -2287,13 +2272,13 @@ fn present_game<G: GameData>(
     frame.fullscreen = ctx.settings().fullscreen;
     frame.frame_cap = ctx.settings().frame_cap;
     frame.frame_cap_serial = ctx.frame_cap_serial();
-    frame.rest = rest;
-    frame.background_cap = background_cap;
+    frame.rest = pace.rest;
+    frame.background_cap = pace.background_cap;
     frame.reload_errors = ctx.reload_errors();
     frame.scale = ctx.scale_mode();
     frame.typing = ctx.is_taking_text();
     frame.cursor = game.cursor();
-    frame.repeats = repeats;
+    frame.repeats = pace.repeats;
     platform.present(&frame);
 }
 
@@ -2302,11 +2287,10 @@ fn present_tagged<G: GameData>(
     platform: &mut impl Platform,
     game: &Game<G>,
     look: Option<LookOf<G>>,
-    pace: (Option<u16>, Option<FrameCap>),
-    repeats: bool,
+    pace: Pace,
 ) {
     let tagged = enter(game.ctx().memory_scopes(), "paint");
-    present_game(platform, game, look, pace, repeats);
+    present_game(platform, game, look, pace);
     leave(tagged);
 }
 
