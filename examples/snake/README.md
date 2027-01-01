@@ -12,6 +12,12 @@ the run. A title, the board, and over it the engine's pause menu (Cancel)
 and end of a run (`shuyi::ui::screens::run`), which says how the run ended
 (Confirm plays again).
 
+Up on the title opens the Options screen: the engine's Colors row, which
+lists the theme of `files/themes/`, and a setting of the game's own, the
+floor's dots (`Prefs` in `src/lib.rs`). Both are kept for the next start.
+The title is drawn in a font of the game's own, `files/fonts/title.fnt`
+(ADR-0284).
+
 Without focus the game pauses (`BasicGame::background`), and a run that
 loses it waits in the pause menu (`BasicGame::pause_on_focus_lost`, on
 `SystemEvent::FocusLost`), as it does back from a suspend: the snake never
@@ -26,7 +32,7 @@ cargo shuyi web --release            # from this folder: the page in dist/web/
 cargo test -p snake                  # the tests
 ```
 
-Its own code is 937 lines without its tests and data (`cargo xtask
+Its own code is 824 lines without its tests and data (`cargo xtask
 template-lines examples/snake`).
 
 ## Real time on a grid
@@ -50,7 +56,7 @@ food, painted by the grid kit's glyph skin.
 | `src/lib.rs` | The game on the short path: its files, its own part (the board and the numbers) and its 50 × 15 console |
 | `src/tools.rs`, `examples/tools.rs` | Its tools (`frame-png`, `lang-status`, and the tool contract's `check`, `run`, `scene`, `replay`), its look on a one-bit screen, and the tool program `shuyi` runs them in |
 | `src/main.rs` | The binary (the default `window` feature) |
-| `files/` | Embedded: the board (`.map`), the run's numbers (`tuning.ron`), the keymap, the palette and its one-bit patterns, the English text, the two sounds (`.sfx.ron`) and the font atlas |
+| `files/` | Embedded: the board (`.map`), the run's numbers (`tuning.ron`), the keymap, the palette and its one-bit patterns, the color theme (`themes/`), the English text, the two sounds (`.sfx.ron`), the font atlas and the title's font (`fonts/`) |
 | `shuyi.ron` | The project file of the engine's tools |
 | `long/` | A long run, `cargo shuyi bench --long`: runs lost and started again for a million frames, its heap and sounds kept flat |
 | `tests/golden.rs`, `tests/golden/`, `tests/records/` | The golden table: the playthrough's record's hash at every step and its outcome. It builds without the window (`--no-default-features`), so it runs under wasmtime too |
@@ -93,5 +99,7 @@ Playdate yet: the short path has no one-bit look and reads no pack there
 
 Terminus Font 4.49.1 (the atlas in `files/font/`, copied from Hello,
 Grid's) is under the SIL Open Font License 1.1:
-`files/font/Terminus-LICENSE.txt`. Everything else here is the engine's
+`files/font/Terminus-LICENSE.txt`. So is the title's font in
+`files/fonts/`: its letters, twice the size, their empty columns cut.
+Everything else here is the engine's
 own: the sounds are the engine's presets `coin` and `explosion`.

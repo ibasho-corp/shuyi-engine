@@ -20,7 +20,10 @@
 //! under the cursor, and the threat arrows start in the middle of a unit's
 //! tile, over its picture.
 
+mod edges;
 mod ground;
+
+pub use edges::EdgeMarks;
 
 use crate::prelude::*;
 use alloc::rc::Rc;
@@ -55,6 +58,9 @@ pub struct SpriteSkin {
     /// The ground's pictures that move: none unless given
     /// ([`with_motion`](Self::with_motion)).
     motion: TileMotion,
+    /// The arrows at the sides the map goes on past, on terrain tiles: none
+    /// unless given ([`with_edge_marks`](Self::with_edge_marks)).
+    edge_marks: Option<EdgeMarks>,
 }
 
 impl SpriteSkin {
@@ -68,6 +74,7 @@ impl SpriteSkin {
             glyph,
             walk,
             motion: TileMotion::new(),
+            edge_marks: None,
         }
     }
 
@@ -77,6 +84,16 @@ impl SpriteSkin {
     #[must_use]
     pub fn with_motion(mut self, motion: TileMotion) -> Self {
         self.motion = motion;
+        self
+    }
+
+    /// The same skin, painting `marks` at the sides the map goes on past,
+    /// over the units and under the cursor. Without terrain tiles (the
+    /// glyph skin's ground) it paints the glyph skin's
+    /// [`style.edges`](glyph::GlyphStyle::edges) instead.
+    #[must_use]
+    pub fn with_edge_marks(mut self, marks: EdgeMarks) -> Self {
+        self.edge_marks = Some(marks);
         self
     }
 
@@ -308,8 +325,14 @@ impl<U> GridSkin<U> for SpriteSkin {
         }
         units.paint_over(scene, &grid, buf);
         if self.terrain.is_some() {
+            if let Some(marks) = &self.edge_marks {
+                edges::paint(marks, self.glyph.foot_px, scene, &grid, buf);
+            }
             self.paint_own_cursor(looks, scene, &grid, buf);
         } else {
+            if let Some(arrows) = &self.glyph.style.edges {
+                glyph::draw_edges(arrows, looks, buf, scene, &layout);
+            }
             self.glyph.draw_cursor(looks, buf, scene, &layout);
         }
         let colors = looks.threat(&self.glyph.colors);

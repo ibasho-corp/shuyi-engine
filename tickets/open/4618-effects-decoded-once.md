@@ -70,10 +70,15 @@ None.
   default way, so 4602's rule holds that it still plays with
   `shuyi-assets`' feature alone; if not, nothing to do (4602 does it).
 
-- **Either order with 4634** (sounds loaded while the game runs): if 4634
-  is done, its worker and its slices decode these bytes through the
-  mixer's decoder, and nothing goes back to a wait before the first frame;
-  if not, nothing to do (4634 changes when a load runs).
+- **From 4634 (done):** `crates/app/src/audio/in_house/loader.rs`
+  (`Decoding`) already hands a `.flac` or `.mp3` effect's bytes to the
+  mixer's decoder, off the frame or in slices, with the room for its samples
+  asked for once (at most 1,048,576). So `InHouse::load_sound_file`'s first
+  half above is there, and `read_all` no longer fills the bank: what is left
+  is the browser asked about these two kinds on the web, `shrink_to_fit` in
+  `Decoding::run` (an Ogg file says no length ahead), and `read_all`'s own
+  room for its other callers. Nothing goes back to a wait before the first
+  frame.
 
 **Out (do not do):**
 

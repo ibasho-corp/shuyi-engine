@@ -472,6 +472,41 @@ impl<H: DialogueHooks> DialoguePlayer<H> {
         self.options(index).get(option).map(|o| &o.line)
     }
 
+    /// The lines that can come after the one on screen, in order, so their
+    /// voice clips can be loaded in time
+    /// ([`Ctx::preload_voices`](crate::Ctx::preload_voices)): those of up to
+    /// `ahead` text boxes. At a choice they end with the first line each
+    /// reply leads to, however many replies there are. The line a choice
+    /// answers is on screen already, so it is left out.
+    pub fn coming_lines(&self, ahead: usize) -> Vec<LineId> {
+        let mut lines: Vec<LineId> = Vec::new();
+        let mut player = self.clone();
+        while lines.len() < ahead {
+            if let Showing::Choice(index, _) = player.showing {
+                for option in 0..player.options(index).len() {
+                    let mut reply = player.clone();
+                    reply.choose(option);
+                    // Replies with no reaction lead to the same line.
+                    if let Some(line) = reply.text_box_line().filter(|l| !lines.contains(l)) {
+                        lines.push(line.clone());
+                    }
+                }
+                break;
+            }
+            player.advance();
+            if player.is_finished() {
+                break;
+            }
+            lines.extend(player.text_box_line().cloned());
+        }
+        lines
+    }
+
+    /// The id of the line in the text box, unless a choice answers it.
+    fn text_box_line(&self) -> Option<&LineId> {
+        self.line().filter(|_| !self.is_choosing())
+    }
+
     /// The music the scene has asked for and [`take_music`](Self::take_music)
     /// hasn't taken yet, without taking it.
     pub fn pending_music(&self) -> Option<&MusicLine> {

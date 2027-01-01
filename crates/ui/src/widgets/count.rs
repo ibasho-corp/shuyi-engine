@@ -32,9 +32,9 @@ use crate::input::help_keys::HelpKeys;
 use crate::input::pointer::PointerInput;
 
 /// The text key of the Done mark.
-const DONE_KEY: &str = "count.done";
+pub(crate) const DONE_KEY: &str = "count.done";
 /// The text key of the Cancel mark.
-const CANCEL_KEY: &str = "count.cancel";
+pub(crate) const CANCEL_KEY: &str = "count.cancel";
 
 /// The item of the up arrow's hit area.
 const UP: u32 = 0;
@@ -75,7 +75,7 @@ impl Count {
 
     /// The item of the hit area covering the whole frame under the
     /// question's widget key: a click on it is a click outside the box.
-    pub const OUTSIDE: u32 = u32::MAX - 1;
+    pub const OUTSIDE: u32 = Hit::OUTSIDE;
 
     /// The question of the text key `key`, from 1 to `max`, at 1. A `max`
     /// of 0 counts as 1.

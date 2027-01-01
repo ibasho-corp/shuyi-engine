@@ -376,7 +376,7 @@ fn the_prune_removes_a_change_that_isnt_needed() {
         &9,
         &knobs,
         &SETTINGS,
-        |stage: &i32, tries: &Tries| playtest::run(stage, &entrants, tries, &checks),
+        |stage: &i32, tries: &Tries, _| playtest::run(stage, &entrants, tries, &checks),
         || false,
     );
     // The idle knob at +2 with target 3 (70%): the idle knob goes, and the
@@ -743,5 +743,205 @@ fn the_constructors_give_the_literals() {
             step: 4,
             what: "20%".into(),
         }
+    );
+}
+
+/// Three entrants of made-up tries: entrant `e`'s try of seed `s` is won
+/// when `(7 s + 3 e) % 10` reaches the stage's target of it.
+type Targets = [i32; 3];
+
+/// Moves the target of each entrant it names by its step.
+struct Shift(Vec<usize>, RangeInclusive<i32>, u32);
+
+impl Knob<Targets> for Shift {
+    fn name(&self) -> &'static str {
+        "shift"
+    }
+
+    fn range(&self) -> RangeInclusive<i32> {
+        self.1.clone()
+    }
+
+    fn stride(&self) -> u32 {
+        self.2
+    }
+
+    fn apply(&self, targets: &Targets, step: i32) -> Option<Targets> {
+        let mut targets = *targets;
+        for &e in &self.0 {
+            targets[e] += step;
+        }
+        Some(targets)
+    }
+
+    fn describe(&self, step: i32) -> String {
+        format!("{:?} by {step}", self.0)
+    }
+}
+
+/// The report of the entrants `order` of `targets`, played in that order
+/// until their distance is `beat`, and how many tries that took.
+fn played_to(
+    targets: Targets,
+    tries: &Tries,
+    bands: [Band; 3],
+    order: [usize; 3],
+    beat: Option<u64>,
+) -> (PlaytestReport, u32) {
+    let mut parts: [Option<Vec<Tried>>; 3] = [const { None }; 3];
+    let mut count = 0;
+    for e in order {
+        count += tries.count;
+        let one = |seed| {
+            let coins = i32::try_from((7 * seed + 3 * e as u64) % 10).unwrap();
+            Tried {
+                seed,
+                outcome: None,
+                turns: 1,
+                measures: [("won".to_string(), i64::from(coins >= targets[e]))].into(),
+            }
+        };
+        parts[e] = Some(tries.seeds().map(one).collect());
+        let named: Vec<_> = (parts.iter().enumerate())
+            .filter_map(|(e, part)| Some((e.to_string(), part.clone()?)))
+            .collect();
+        let checks: Vec<Check> = (named.iter())
+            .map(|(name, _)| Check::rate(name, won(), bands[name.parse::<usize>().unwrap()]))
+            .collect();
+        let report = judge(named, &checks).unwrap();
+        if count == 3 * tries.count || beat.is_some_and(|beat| distance(&report) >= beat) {
+            return (report, count);
+        }
+    }
+    unreachable!()
+}
+
+/// The entrants' orders a cut run may play in.
+const ORDERS: [[usize; 3]; 6] = [
+    [0, 1, 2],
+    [0, 2, 1],
+    [1, 0, 2],
+    [1, 2, 0],
+    [2, 0, 1],
+    [2, 1, 0],
+];
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(512))]
+
+    #[test]
+    fn runs_cut_short_never_change_what_the_search_finds(
+        targets in proptest::array::uniform3(0..=10_i32),
+        bands in proptest::array::uniform3((0..=100_u32, 0..=40_u32)),
+        strides in proptest::array::uniform3(1..=3_u32),
+        count in 1..=20_u32,
+        quick in 1..=20_u32,
+        evaluations in 1..=60_u32,
+        stop_after in 0..=60_u32,
+        orders in proptest::collection::vec(0..6_usize, 7),
+    ) {
+        let bands = bands.map(|(min, wide)| Band { min, max: (min + wide).min(100) });
+        let settings = BalanceSettings::new(Tries::new(count))
+            .with_quick(quick.min(count))
+            .with_evaluations(evaluations);
+        let all = Shift(vec![0, 1, 2], -6..=6, strides[0]);
+        let first = Shift(vec![0], -6..=6, strides[1]);
+        let last = Shift(vec![2], -6..=6, strides[2]);
+        let knobs: [&dyn Knob<Targets>; 3] = [&all, &first, &last];
+        // What each run was asked to play, and the tries it played.
+        let search = |cut: bool| {
+            let (mut runs, mut asked, mut order) = (Vec::new(), 0, orders.iter().cycle());
+            let found = autobalance_beating(
+                &targets,
+                &knobs,
+                &settings,
+                |&stage: &Targets, tries: &Tries, beat| {
+                    let order = ORDERS[*order.next().unwrap()];
+                    let (report, played) =
+                        played_to(stage, tries, bands, order, beat.filter(|_| cut));
+                    runs.push((stage, tries.count, beat, played));
+                    Ok::<_, UnknownEntrant>(report)
+                },
+                || {
+                    asked += 1;
+                    asked > stop_after
+                },
+            );
+            (found.unwrap(), runs)
+        };
+        let (whole, slow) = search(false);
+        let (cut, fast) = search(true);
+        prop_assert_eq!(&cut, &whole);
+        prop_assert_eq!(cut.before.entrants.len(), 3);
+        prop_assert_eq!(cut.after.entrants.len(), 3);
+        // The same runs in the same order, none with more tries.
+        prop_assert_eq!(slow.len(), fast.len());
+        for (slow, fast) in slow.iter().zip(&fast) {
+            prop_assert_eq!((slow.0, slow.1, slow.2), (fast.0, fast.1, fast.2));
+            prop_assert!(fast.3 <= slow.3);
+        }
+    }
+}
+
+#[test]
+fn a_run_is_told_the_distance_it_has_to_beat() {
+    let checks = band(60, 70);
+    let mut beats = Vec::new();
+    autobalance_beating(
+        &9,
+        &[&Target::new(-9..=0, 2)],
+        &SETTINGS,
+        |&stage: &i32, tries: &Tries, beat| {
+            beats.push(beat);
+            made_up(stage, tries, &checks)
+        },
+        || false,
+    )
+    .unwrap();
+    // Whole: the stage as authored in full and quick, and -6 in full. The
+    // quick runs of -2, -4 and -6 beat the setting they step from (10%,
+    // 30% and 50% of 10 tries, under a band from 60%); -5 and -4 in full
+    // must land in the band.
+    let from = |successes| Some(Band { min: 60, max: 70 }.distance(successes, 10));
+    let want = [
+        None,
+        None,
+        from(1),
+        from(3),
+        from(5),
+        None,
+        Some(1),
+        Some(1),
+    ];
+    assert_eq!(beats, want);
+}
+
+#[test]
+fn a_tie_or_a_last_entrant_out_of_its_band_drops_a_setting_and_a_nearer_one_wins() {
+    // Entrants 0 and 1 are in their bands whatever they do. Entrant 2 plays
+    // last, and only it decides: at 9 it wins 1 of 10, wanted 5 or more.
+    let any = Band { min: 0, max: 100 };
+    let bands = [any, any, Band { min: 50, max: 100 }];
+    let settings = BalanceSettings::new(Tries::new(10)).with_quick(10);
+    let (idle, eased) = (Shift(vec![0], 0..=3, 1), Shift(vec![2], -9..=0, 1));
+    let mut tries_played = Vec::new();
+    let found = autobalance_beating(
+        &[0, 0, 9],
+        &[&idle, &eased],
+        &settings,
+        |&stage: &Targets, tries: &Tries, beat| {
+            let (report, played) = played_to(stage, tries, bands, [2, 1, 0], beat);
+            tries_played.push((stage, played));
+            Ok::<_, UnknownEntrant>(report)
+        },
+        || false,
+    )
+    .unwrap();
+    assert_eq!((found.stop, found.stage), (Stop::InBands, [0, 0, 5]));
+    // The idle knob's step is a tie, dropped after the first entrant; each
+    // step nearer the band is played whole.
+    assert_eq!(
+        tries_played[..3],
+        [([0, 0, 9], 30), ([1, 0, 9], 10), ([0, 0, 8], 30)]
     );
 }

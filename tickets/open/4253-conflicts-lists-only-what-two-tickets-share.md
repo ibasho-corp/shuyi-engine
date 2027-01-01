@@ -84,10 +84,11 @@ None.
 - **Either order with 4213:** if 4213 is done, take the entries for
   `conflict_report/` off its guard's allowed list; if not, nothing to do
   (4213 leaves that folder alone).
-- **Either order with 4701:** if 4701 is done,
-  `registry:contract-version` is no longer `Exclusive`, so the tests take
-  another resource as their example; if not, nothing to do (4701 changes
-  the kind in `tools/resources.ron`).
+- **From 4701 (done, ADR-0320):** only a raise of the contract's version
+  writes `crates/cli/schemas/versions.json` now, so
+  `registry:contract-version` becomes `Ordinary(125)` in
+  `tools/resources.ron` (`contract.rs`' measured rate), and the tests that
+  use it as their `Exclusive` example take another resource.
 
 **Out (do not do):**
 - The messages between sessions, `tickets doubt` and the reserved

@@ -14,6 +14,8 @@ completed:
 
 # 3789 — The tool list the model reads
 
+> **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.4): at the back of the release, from an outside review Nick asked for. Measured again on 2026-12-31, with a build of 2026-12-30: 33 tools in 155,644 bytes, 4 under `TOOLS_LIST_BUDGET`, of which input schemas are 50,253, output schemas 86,219, descriptions 12,443 and annotations 4,129. Both schemas have grown since the table below.
+
 ## Context
 
 The harness audit of 2026-12-13 (see 3945's Context).

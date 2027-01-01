@@ -2,9 +2,14 @@
 //! on those files broken.
 
 use shuyi_assets::bundle::Layer;
+use shuyi_assets::font::CellWidths;
 use shuyi_assets::keymap::{Layout, UiAction};
+use shuyi_assets::lang::LangCode;
 
 use super::*;
+
+/// Its settings type, its themes and its fonts.
+mod folders;
 
 include!("template_files.rs");
 
@@ -25,6 +30,14 @@ fn files_named(errors: &[ContentError]) -> Vec<String> {
     let mut files: Vec<String> = errors.iter().map(|e| e.file.clone()).collect();
     files.dedup();
     files
+}
+
+#[test]
+fn the_templates_english_is_filled_as_a_new_games_is() {
+    let template =
+        include_str!("../../../../templates/shuyi-default/base/crates/game/files/en.ron");
+    let filled = template.replace("{{name}}", "Demo");
+    assert_eq!(core::str::from_utf8(EN), Ok(filled.as_str()));
 }
 
 #[test]
@@ -573,4 +586,144 @@ fn a_reloaded_keymap_without_the_layout_in_use_falls_back_to_its_first() {
     reload(&mut ctx, edited(KEYMAP, "id: \"Arrows\"", "id: \"Keys\""));
     assert_eq!(ctx.layout(), Some(keys));
     assert_eq!(ctx.keymap, ctx.keymap_for(keys));
+}
+
+/// The blank template's title in Japanese: its `lang.ron` and `ui.ron`.
+const JA_INFO: &[u8] = "(name: \"日本語\", made_by: Machine)\n".as_bytes();
+const JA_UI: &[u8] = "[\n    (key: \"title.subtitle\", source: \"made with Shuyi Engine\", \
+     text: \"Shuyi Engine製\"),\n]\n"
+    .as_bytes();
+const JA_INFO_RON: &str = "lang/ja/lang.ron";
+const JA_UI_RON: &str = "lang/ja/ui.ron";
+
+fn code(tag: &str) -> LangCode {
+    LangCode::new(tag).unwrap_or_else(|| panic!("{tag}"))
+}
+
+/// The template's files and its Japanese.
+fn with_japanese() -> Vec<(&'static str, &'static [u8])> {
+    let mut files = GOOD.to_vec();
+    files.extend([(JA_INFO_RON, JA_INFO), (JA_UI_RON, JA_UI)]);
+    files
+}
+
+/// The subtitle of `data` in Japanese.
+fn japanese<T: Debug>(data: &BasicData<UiAction, T>) -> &str {
+    data.lang().text(&code("ja"), "title.subtitle")
+}
+
+#[test]
+fn a_folder_in_lang_is_a_language_of_the_game() {
+    let data =
+        Data::load(disk(&with_japanese()), CONSOLE, NO_OWN).unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(japanese(&data), "Shuyi Engine製");
+    let codes: Vec<&str> = data.lang().codes().map(LangCode::as_str).collect();
+    assert_eq!(codes, ["ja"]);
+    assert_eq!(data.lang().source_lang(), &SourceLang::default());
+    // With no folder, the source alone.
+    let alone = Data::load(disk(GOOD), CONSOLE, NO_OWN).unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(alone.lang().codes().count(), 0);
+}
+
+#[test]
+fn a_game_written_in_another_language_names_it_and_may_have_english() {
+    let french = SourceLang::new(code("fr"), "Français");
+    let mut files = GOOD.to_vec();
+    files.extend([
+        (
+            "lang/en/lang.ron",
+            &b"(name: \"English\", made_by: Machine)"[..],
+        ),
+        ("lang/en/ui.ron", b"[]"),
+    ]);
+    let load = |source| Data::load_in(disk(&files), CONSOLE, NO_OWN, Data::formats(), source);
+    let mut data = load(french.clone()).unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(data.lang().source_lang(), &french);
+    assert!(data.lang().pack(&code("en")).is_some());
+    // A reload keeps the language it is written in.
+    let reloads = data.reload(&changed(&[ENGLISH_RON]));
+    assert_eq!(outcomes(&reloads), [(ENGLISH_RON, "reloaded")]);
+    assert_eq!(data.lang().source_lang(), &french);
+    // Written in English, English has no folder.
+    let errors = load(SourceLang::default()).err().unwrap_or_default();
+    assert_eq!(
+        files_named(&errors),
+        ["disk/lang/en/lang.ron", "disk/lang/en/ui.ron"]
+    );
+}
+
+#[test]
+fn a_broken_pack_joins_the_problems_of_the_other_files() {
+    let mut files = with_japanese();
+    files.retain(|(path, _)| ![JA_UI_RON, KEYMAP_RON].contains(path));
+    let ui = b"[\n    (key: \"title.nope\", source: \"x\", text: \"y\"),\n]\n";
+    files.push((JA_UI_RON, ui));
+    let errors = Data::load(disk(&files), CONSOLE, NO_OWN)
+        .err()
+        .unwrap_or_default();
+    let told: Vec<String> = errors.iter().map(ToString::to_string).collect();
+    assert!(told[0].starts_with("disk/lang/ja/ui.ron:2: "), "{told:?}");
+    assert_eq!(
+        files_named(&errors),
+        ["disk/lang/ja/ui.ron", "disk/keymap.ron"]
+    );
+}
+
+#[test]
+fn a_changed_pack_and_a_new_one_reload_the_languages() {
+    let mut data =
+        Data::load(disk(&with_japanese()), CONSOLE, NO_OWN).unwrap_or_else(|e| panic!("{e:?}"));
+    assert!(
+        data.bundle
+            .replace(JA_UI_RON, edited(JA_UI, "製", "で作成"))
+    );
+    let reloads = data.reload(&changed(&[JA_UI_RON]));
+    assert_eq!(outcomes(&reloads), [(ENGLISH_RON, "reloaded")]);
+    assert_eq!(japanese(&data), "Shuyi Engineで作成");
+    // A language's own copy of a picture is no text.
+    let copy = changed(&["lang/ja/files/logo.png"]);
+    assert_eq!(data.reload(&copy), NOTHING);
+
+    // A language no file of which was there at the start: half of it is an
+    // error that keeps the old ones, all of it joins them.
+    assert!(data.bundle.replace("lang/fr/ui.ron", b"[]".to_vec()));
+    let errors = failure(&data.reload(&changed(&["lang/fr/ui.ron"])));
+    assert!(errors[0].starts_with("disk/lang/fr/lang.ron"), "{errors:?}");
+    assert!(data.lang().pack(&code("fr")).is_none());
+    let info = "(name: \"Français\", made_by: Machine)".as_bytes().to_vec();
+    assert!(data.bundle.replace("lang/fr/lang.ron", info));
+    let reloads = data.reload(&changed(&["lang/fr/lang.ron"]));
+    assert_eq!(outcomes(&reloads), [(ENGLISH_RON, "reloaded")]);
+    assert!(data.lang().pack(&code("fr")).is_some());
+}
+
+#[test]
+fn a_language_new_as_the_game_runs_is_the_systems_at_once() {
+    let mut game = reloading();
+    game.ctx_mut().set_system_languages(vec![code("ja")]);
+    assert_eq!(game.ctx().lang, code("en"));
+    let bundle = &game.ctx().game.bundle;
+    assert!(bundle.replace(JA_UI_RON, JA_UI.to_vec()));
+    save(&mut game, JA_INFO_RON, JA_INFO.to_vec());
+    assert_eq!(game.ctx().lang, code("ja"));
+    assert_eq!(game.ctx().text("title.subtitle"), "Shuyi Engine製");
+}
+
+#[test]
+fn a_reloaded_packs_wide_punctuation_is_the_contexts() {
+    // The template's atlas has no wide characters: one is added by name.
+    let mut game = reloading();
+    let set = [('製', 0), ('…', 2)].into();
+    game.ctx_mut().game.font.wide_sets = [("ja".to_owned(), set)].into();
+    let widths = CellWidths::of(&game.ctx().game.font);
+    game.ctx_mut().set_widths(widths);
+    game.ctx_mut().set_system_languages(vec![code("ja")]);
+    let bundle = &game.ctx().game.bundle;
+    assert!(bundle.replace(JA_UI_RON, JA_UI.to_vec()));
+    let info =
+        "(name: \"日本語\", made_by: Machine, wide_font: Some(\"ja\"), wide_punctuation: true)";
+    assert!(!game.ctx().widths().is_wide('…'));
+    save(&mut game, JA_INFO_RON, info.as_bytes().to_vec());
+    assert_eq!(game.ctx().lang, code("ja"));
+    assert!(game.ctx().widths().is_wide('…'));
 }

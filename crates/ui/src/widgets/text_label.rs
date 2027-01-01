@@ -6,7 +6,7 @@
 
 use crate::ctx::{Ctx, GameData};
 use crate::frame::glyph_buffer::{GlyphBuffer, PxRect, Rect, TextRunId};
-use crate::frame::text::{TextStyle, measure_scaled};
+use crate::frame::text::{TextStyle, line_box, measure_scaled};
 use crate::text::Label;
 use crate::widgets::contract::{Handled, PaintCtx, Size, Widget, WidgetInput};
 
@@ -54,12 +54,12 @@ impl TextLabel {
         let face = ctx.game.fonts().get(self.style.font)?;
         let px = i32::from(buf.glyph_scale());
         let inner = inside(rect, &self.style, px)?;
-        let line_height = i32::from(face.font.line_height) * px;
+        let text = ctx.label(&self.label);
+        let line_height = line_box(face, &text).height() * px;
         let style = held(&self.style, (inner.w, inner.h), line_height);
         if style.max_lines == Some(0) {
             return None;
         }
-        let text = ctx.label(&self.label);
         buf.add_text_in(face, &text, (inner.x, inner.y), &style, rect)
     }
 }
@@ -85,7 +85,7 @@ impl<G: GameData> Widget<G> for TextLabel {
         let scale = ctx.glyph_scale();
         let px = i32::from(scale);
         let [left, top, right, bottom] = reach(&self.style, px);
-        let line_height = i32::from(face.font.line_height) * px;
+        let line_height = line_box(face, &text).height() * px;
         let inner = (
             room.w.saturating_sub(left + right).max(1),
             room.h.saturating_sub(top + bottom).max(line_height),

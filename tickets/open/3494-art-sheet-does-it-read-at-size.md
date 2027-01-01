@@ -29,7 +29,8 @@ What Shuyi has:
 - `frame_png` (one game frame, or a time sheet);
 - `frame-png --target playdate` (the device's picture, 3006);
 - one-bit role distinctness for *palette roles* (`onebit::check`, 3006);
-- the one-bit bake (`bitmap::dither::dither`, `OneBitSettings`; 2245 adds styles);
+- the one-bit bake (`bitmap::dither::dither`, `OneBitSettings`; several
+  styles by `ConvertSettings::make`);
 - target profiles with `display.color`, `min_text_px` and sizes (`crates/assets/src/target.rs`).
 
 Nothing looks at a game's *pictures* as a set: at their size, against the

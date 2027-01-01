@@ -1172,13 +1172,11 @@ const VOICE: &str = "Make the game's voice clips with Qwen3-TTS, an outside prog
      setup`, which only a person runs (SH1003 says so).";
 
 /// What `docs`'s tool does.
-const DOCS: &str = "Search the engine's docs, as this server embeds them at the game's engine \
-     revision: the Learn pages (with the book's code), the skills, the examples and the problem \
-     codes' pages. `query`: words or a name (`play a sound`, `add_sprite`, `Sprite`, `SH2003`). \
-     Answers the best `limit` hits (8, up to 50), each with its kind, title, source path, \
-     section anchor, the Learn page's Markdown URL, a score and an excerpt, and the \
-     \"how do I\" rows whose task the query asks. `kinds` keeps only `learn`, `skill`, \
-     `example` or `code` hits. Call it before guessing a type's or a function's name.";
+const DOCS: &str = "Search the engine's docs at the game's engine revision: Learn pages, guides, \
+     modules, skills, examples and problem codes (`kinds` keeps some). `query`: a job in plain \
+     words, or a name (`play a sound`, `Sprite`). Answers `limit` hits (8, up to 50) \
+     and up to three \"how do I\" rows. `read` a hit's `path#anchor` to get its text. Call it \
+     before guessing a name.";
 
 /// What `changes`'s tool does.
 const CHANGES: &str = "What changed in the engine since the game's pin (the engine's commit or \

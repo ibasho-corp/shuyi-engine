@@ -822,6 +822,20 @@ jobs:
           sed -e 's/%TITLE%/Render card/g' -e 's/%WASM%/render_card.wasm/g' -e 's/%WASM_BYTES%//g' -e 's/%PACK%//g' -e 's/%BUILD%/ci/g' crates/cli/web/index.html > "$page/index.html"
           "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py capture "$page" --size 896x784 \
             --out target/web-check/capture-render-card
+      # Ticket 4634: the game runs while its sounds load. Snake, given 40 made
+      # sound files, six of them 40 s long, keeps its frames coming. Last, as it
+      # changes Snake's files.
+      - name: A game with many sounds runs while they load
+        run: |
+          set -o pipefail
+          python3 tools/web-check/many_sounds.py examples/snake/files
+          (cd examples/snake && cargo shuyi web --release)
+          "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py boot examples/snake/dist/web --max-gap 100 \
+            --out target/web-check/boot-many-sounds | tee "$RUNNER_TEMP/many-sounds.txt"
+          if ! grep -qxF "sounds: the browser was asked about 40" "$RUNNER_TEMP/many-sounds.txt"; then
+            echo "::error::the page didn't load the 40 made sounds"
+            exit 1
+          fi
       - name: The consoles in the summary
         if: always()
         run: |
@@ -2574,11 +2588,12 @@ jobs:
   # and anchors (`@/…`; no network), and site/check-build.sh: two base URLs
   # give outputs that never name each other's, and no page loads anything
   # from another host. Then the docs for agents over a build (ticket 2808):
-  # no shortcode left unexpanded, every llms.txt link resolving but the API
-  # docs' (pages.yml builds those), each API link naming a crate of
-  # site/data/api.toml, every published engine crate with its row there
-  # (ticket 3955), and llms-full.txt's budget, which fails the PR that grew
-  # the file past it.
+  # no shortcode left unexpanded, every link of llms.txt, the topics and the
+  # lists resolving but the API docs' (pages.yml builds those), each API link
+  # naming a crate of site/data/api.toml, every published engine crate with
+  # its row there (ticket 3955), every page of Learn in one topic of
+  # site/data/doc-parts.toml, and the caps of each topic and of llms.txt,
+  # which fail the PR that grew the file past its own (4413, ADR-0291).
   # The feature cards' statuses come from their tickets (ticket 2815), the
   # playground's files from Hello, Grid's (ticket 2814), the Examples
   # cards' previews from each example's preview.png (ticket 2811), and the

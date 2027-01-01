@@ -42,7 +42,7 @@ unless the person who asked for the game wants one.
 | a language's own picture | a copy at the same path in the language's folder, `lang/<tag>/files/<path>` (`lang/ja/files/title/end.png`), for a picture with words in it; a screen draws `ctx.localized("lang", path, …)` each frame |
 | a palette | the palette file, `files/palette.ron`: colours by name |
 | a font atlas | `files/font/atlas.ron` and its `.png`, made from BDF fonts by `cargo shuyi font-atlas` (a TTF or OTF too, drawn at `--px <n>` pixels per em, its cell its widest advance unless `--cell <w>x<h>` pins it), with every character the game's text uses that the font has; `--wide <font.bdf>` adds Japanese or Chinese ones, two cells wide, from a font twice as wide, and `--wide <set>=<font.bdf>` a named set a pack's `lang.ron` draws from (`wide_font`), one a language; `cargo shuyi check` names one the atlas lacks |
-| a proportional font | for text runs off the grid (`GlyphBuffer::add_text`): a BMFont `.fnt` in its text form and its pages, or the RON form `cargo shuyi text-font --px <n>` bakes from a TTF or OTF (`fonts/ui.ron`, `fonts/ui_0.png` and, without `--smooth`, its outline page `fonts/ui_0_outline.png`, which draws an outline in one sprite a glyph); named by id, its path without the extension (`fonts/ui`), its pages and outline pages in the image table beside it; loaded with `FontTable::load` and handed to screens by `GameData::fonts`; the font atlas joins it with `FontTable::insert_cells` |
+| a proportional font | for text runs off the grid (`GlyphBuffer::add_text`): a BMFont `.fnt` in its text form and its pages, or the RON form `cargo shuyi text-font --px <n>` bakes from a TTF or OTF (`fonts/ui.ron`, `fonts/ui_0.png` and, without `--smooth`, its outline page `fonts/ui_0_outline.png`, which draws an outline in one sprite a glyph); named by id, its path without the extension (`fonts/ui`), its pages and outline pages in the image table beside it; loaded with `FontTable::load` and handed to screens by `GameData::fonts`; the font atlas joins it with `FontTable::insert_cells`; `FontTable::set_fallbacks` names the fonts it takes a character it lacks from, and a debug build logs one they all lack |
 | a grid map | the `.map` text format: a RON header, a `---` line, one character a tile (a stage's own format, registered by its tools) |
 | sounds and music | `.wav` and `.ogg`, and the audio manifest |
 | text and talk | the language files, `.dlg` scenes (`shuyi-dialogue`) |
@@ -84,6 +84,9 @@ sheet (8 × 2 pictures, mix `m` at column `m % 8`, row `m / 8`); the
 "tiles/water-corners.png"`, its cells counted in the sheet, rather than
 pasting it into the tileset's PNG. A test keeps it equal to its recipe with `shuyi_cli::corners::check`. The
 `corners` module's docs (`shuyi::assets::corners::recipe`) have a recipe.
+A tool reads a `.tsx` (corners, each tile's animation) with
+`shuyi::assets::tiled_tileset::parse`, asks which tile each mix takes with
+`Recipe::tiles`, and builds a recipe in code with `Recipe::from_make`.
 
 Named pictures for one id (a person's faces, a card's front and back)
 are a picture set: a `picture-set` RON file per id, named as its `id`,
@@ -190,4 +193,28 @@ For `blender run`:
 
 ## Worked example
 
-None yet: it comes with the engine's Tiled, LDtk and Aseprite formats.
+A sheet of equal cells (a bought icon pack) is cut into named pictures by a `sheet.ron`
+beside it, in `crates/game/files/icons/`:
+
+```ron
+(
+    image: "sheet.png",
+    cell: (16, 16),
+    origin: (1, 1),  // where the first cell starts, (0, 0) if left out
+    gap: (2, 2),     // between cells, (0, 0) if left out
+    names: ["sword", "shield", "coin"],  // the cells, row by row
+    skip_empty: true,  // a name goes to the next cell that isn't all transparent
+)
+```
+
+`names` may map each name to a cell `(column, row)` or to a rectangle
+`(x: 0, y: 40, w: 24, h: 8)`; `cell` may be left out when all are rectangles.
+The pictures are `icons/sword` and so on. Check it, and list them:
+
+```bash
+cargo shuyi import crates/game/files/icons/sheet.ron --print
+```
+
+An `atlas.ron` over the folder packs them beside its loose images
+(`recursive: true` to reach folders below), and a picture set names one as
+`"sheet.ron#sword"`.
