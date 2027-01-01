@@ -41,6 +41,7 @@ use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
 use shuyi_ui::frame_cap::FrameCap;
 use shuyi_ui::perf::{HeapCounts, HeapSnapshot, MemoryReading, MemoryScopes, PerfClock, TagClass};
 use shuyi_ui::player_files::Folder;
+use shuyi_ui::work::WorkSlice;
 use shuyi_ui::{Game, GameData, PlatformFacts, RawInputEvent};
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -76,6 +77,10 @@ type Sound = PlayerDevice<InHouse>;
 /// The most sound files that arrived late loaded in one frame, as each is decoded
 /// whole on the game's thread.
 const LATE_SOUNDS: usize = 2;
+
+/// How long a frame may spend on work cut in slices: 8 ms, about half a
+/// frame at 60 a second, so the update and the drawing still fit.
+const WORK_SLICE_US: u64 = 8_000;
 
 /// The macroquad backend.
 pub(crate) struct Macroquad {
@@ -811,6 +816,11 @@ impl Platform for Macroquad {
 
     fn clock(&self) -> Option<PerfClock> {
         Some(PerfClock::Real(now_us))
+    }
+
+    /// Half a frame, timed as `clock` is.
+    fn work_slice(&self) -> Option<WorkSlice> {
+        Some(WorkSlice::new(WORK_SLICE_US, PerfClock::Real(now_us)))
     }
 
     /// The system's own time, `Date.now()` on the web.

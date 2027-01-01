@@ -32,6 +32,7 @@ use shuyi_ui::perf::{
 };
 use shuyi_ui::player_files::Folder;
 use shuyi_ui::storage::{MemoryStorage, Storage};
+use shuyi_ui::work::WorkSlice;
 use shuyi_ui::{PlatformFacts, RawInputEvent, StoragePlace};
 
 use crate::app::Card;
@@ -583,6 +584,8 @@ pub struct HeadlessPlatform {
     slept: Duration,
     /// The slice a frame runs a load in steps for, if a test set one.
     load_slice: Option<LoadSlice>,
+    /// The time a frame has for work cut in slices, if a test set one.
+    work_slice: Option<WorkSlice>,
     /// Where its memory readings come from.
     memory: Memory,
     /// How many times `App` asked for the memory.
@@ -680,6 +683,7 @@ impl HeadlessPlatform {
             wall_time: None,
             slept: Duration::ZERO,
             load_slice: None,
+            work_slice: None,
             memory: Memory::None,
             memory_calls: 0,
             scopes: None,
@@ -814,6 +818,15 @@ impl HeadlessPlatform {
     #[must_use]
     pub fn with_load_slice(mut self, slice: LoadSlice) -> Self {
         self.load_slice = Some(slice);
+        self
+    }
+
+    /// The same backend giving each frame `slice` for work cut in slices
+    /// ([`Platform::work_slice`]), in a run neither recorded nor hashed.
+    /// Without it, a frame does one slice.
+    #[must_use]
+    pub fn with_work_slice(mut self, slice: WorkSlice) -> Self {
+        self.work_slice = Some(slice);
         self
     }
 
@@ -1054,6 +1067,10 @@ impl Platform for HeadlessPlatform {
 
     fn load_slice(&self) -> Option<LoadSlice> {
         self.load_slice
+    }
+
+    fn work_slice(&self) -> Option<WorkSlice> {
+        self.work_slice
     }
 
     fn memory_scopes(&self) -> Option<MemoryScopes> {
