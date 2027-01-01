@@ -92,6 +92,7 @@ as the notes in the pages say.
 | Button chord | Shuyi | Two controller buttons pressed together, with an action of their own, such as `East+West` | [Chapter 4](@/learn/book/actions.md#the-keymap-file) |
 | Layer button | Shuyi | A controller button that, held, gives the buttons it is in a chord with the chord's action, and tapped alone does its own | [Chapter 4](@/learn/book/actions.md#the-keymap-file) |
 | `UiAction`, `ActionSet` | Shuyi | The engine's six moves; the trait for a game's own actions | [Step 5](@/learn/book/box-pusher/05-undo.md#the-game-s-own-actions), [chapter 4](@/learn/book/actions.md#actions-of-a-game-s-own) |
+| Pointer | Shuyi | The mouse or the finger that points at a screen, clicks and scrolls | [Chapter 4](@/learn/book/actions.md#the-mouse-and-taps) |
 | Asset, bundle, embedded | Shuyi | A file the game reads; the game's files; built into its program | [Step 2](@/learn/book/box-pusher/02-board.md#reading-it-level-rs), [chapter 3](@/learn/book/assets-and-formats.md) |
 | Kind, format, registry | Shuyi | What you want from a file; what reads it; what finds the format | [Step 2](@/learn/book/box-pusher/02-board.md#reading-it-level-rs), [chapter 3](@/learn/book/assets-and-formats.md#reading-it-through-the-registry) |
 | Plugin | Shuyi | A format added to the registry, the engine's or your own | [Chapter 3](@/learn/book/assets-and-formats.md#a-format-of-your-own) |
@@ -105,6 +106,7 @@ as the notes in the pages say.
 | `History` | Shuyi | The first state and every command since | [Step 5](@/learn/book/box-pusher/05-undo.md#history), [chapter 5](@/learn/book/rules-as-commands.md#history-and-undo) |
 | `Menu` | Shuyi | The engine's menu widget | [Step 6](@/learn/book/box-pusher/06-levels.md#the-menu), [chapter 6](@/learn/book/games-and-screens.md#the-engine-s-own-screens-and-widgets) |
 | Storage | Shuyi | Where saves go, whatever the machine | [Step 7](@/learn/book/box-pusher/07-save.md#where-saves-go), [chapter 7](@/learn/book/saves-and-settings.md#storage) |
+| Graphics tier | Shuyi | How much moving decoration a target can draw, `Full`, `Reduced` or `Minimal`, so a skin knows where to show a still instead | [Chapter 9](@/learn/book/targets-and-export.md#where-the-game-runs) |
 | Profile | Shuyi | One player's saves and settings, kept apart from another's | [Chapter 7](@/learn/book/saves-and-settings.md#profiles) |
 | `SaveFormat`, `SaveHeader` | Shuyi | A save's name and version; reading only that version | [Step 7](@/learn/book/box-pusher/07-save.md#what-is-kept), [chapter 7](@/learn/book/saves-and-settings.md#a-save) |
 | `KeptSave` | Shuyi | One save of the game's own type, read and written in one call each, never written over when it couldn't be read | [Chapter 7](@/learn/book/saves-and-settings.md#a-save) |

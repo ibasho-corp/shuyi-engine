@@ -109,9 +109,8 @@ None.
   done, its call of `DecodeCx` that gives a named picture's size asks
   `Bundle::image_size` first; if not, nothing to do (3855 asks it when it
   adds the call).
-- **Either order with 4163:** if 4163 is done, the language packs a
-  short-path game bakes (`lang/<tag>/lang.ron`) join the files laid
-  first; if not, nothing to do (4163 lays them).
+- **From 4163 (done):** the language packs a short-path game bakes
+  (`lang/<tag>/lang.ron`, `BasicGame::bake`) join the files laid first.
 - **Either order with 3315:** if 3315 is done, give the bytes a start
   reads from the Playdate's source before and after; if not, nothing to do
   (3315 counts them).

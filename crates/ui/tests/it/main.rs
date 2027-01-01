@@ -24,6 +24,7 @@ mod plasma;
 mod pointer;
 mod pointer_screens;
 mod popup;
+mod press;
 mod rest;
 mod resume;
 mod row_readers;
