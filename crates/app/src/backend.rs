@@ -49,8 +49,6 @@ use crate::audio;
 use crate::audio::in_house::InHouse;
 use crate::drops;
 use crate::focus::WindowFocus;
-#[cfg(not(target_arch = "wasm32"))]
-use crate::frame_numbers::FrameNumbers;
 use crate::ime::{Ime, ImeCall, caret_px};
 use crate::keys::InputStream;
 use crate::languages;
@@ -67,7 +65,7 @@ use crate::window::{
     view, wanted_fullscreen,
 };
 #[cfg(windows)]
-use crate::window::{Place, still, win32::Composed};
+use crate::window::{Place, win32::Composed};
 use crate::{AppConfig, keys, storage};
 use shuyi_platform::Millis;
 
@@ -110,13 +108,6 @@ pub(crate) struct Macroquad {
     /// Keeps the window in the desktop's composition (Windows).
     #[cfg(windows)]
     composed: Composed,
-    /// Whether the picture is held for the snipping tool's still, and the
-    /// signs of it (Windows).
-    #[cfg(windows)]
-    still: (still::Still, still::Signs),
-    /// The frame's number over the picture, for a developer who asks.
-    #[cfg(not(target_arch = "wasm32"))]
-    numbers: FrameNumbers,
     /// The controllers, once the game's stick thresholds are known.
     pads: Option<PadInput>,
     /// Whether the window has focus, from miniquad's events.
@@ -213,10 +204,6 @@ impl Macroquad {
             place: Place::default(),
             #[cfg(windows)]
             composed,
-            #[cfg(windows)]
-            still: <(still::Still, still::Signs)>::default(),
-            #[cfg(not(target_arch = "wasm32"))]
-            numbers: FrameNumbers::start(),
             pads: None,
             focus: WindowFocus::default(),
             pointer: (PointerReader::default(), None),
@@ -272,27 +259,17 @@ impl Macroquad {
     }
 
     /// Reads the input and the system's events of a frame that doesn't run
-    /// the game (the web's, while the browser checks the sounds; on Windows,
-    /// while the picture is held) and keeps
+    /// the game (the web's, while the browser checks the sounds) and keeps
     /// them, in order, for the next frame that does: macroquad forgets a frame's key
     /// presses and releases at its end. The system's events first, as
     /// `App` reads them, so the pads hear this frame's focus.
-    #[cfg(any(windows, target_arch = "wasm32"))]
+    #[cfg(target_arch = "wasm32")]
     pub(crate) fn hold_input(&mut self) {
         let (mut input, mut system) = (Vec::new(), Vec::new());
         self.system_events(&mut system);
         self.poll_input(&mut input);
         self.held.keep(input, system);
         self.held.keep_press(mouse_pressed());
-    }
-
-    /// Whether to show the last picture again at `now`, in seconds, and run
-    /// nothing: Windows is taking a still of the screen
-    /// ([`still`]).
-    #[cfg(windows)]
-    pub(crate) fn holds_picture(&mut self, now: f64) -> bool {
-        let (keys, tool) = self.still.1.read(now, self.still.0);
-        self.still.0.holds(now, keys, tool)
     }
 
     /// Readies what plays the loaded `game`: decodes its sounds (which takes
@@ -359,8 +336,6 @@ impl Macroquad {
     /// changes: on the web the same call sets the canvas's CSS cursor.
     /// Reading the mouse here is not input: nothing of it reaches the game.
     pub(crate) fn after_frame(&mut self, now: Millis) {
-        #[cfg(not(target_arch = "wasm32"))]
-        self.numbers.ran();
         if std::mem::take(&mut self.refresh_fullscreen) {
             set_fullscreen(true);
         }
@@ -769,9 +744,6 @@ impl Platform for Macroquad {
         } else if !frame.reload_errors.is_empty() {
             Self::draw_reload_errors(frame.reload_errors);
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        self.numbers
-            .show(crate::pacing::seconds(), self.focus.is_focused());
     }
 
     fn poll_input(&mut self, out: &mut Vec<RawInputEvent>) {

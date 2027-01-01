@@ -22,8 +22,6 @@ use shuyi_ui::{PlatformFacts, WindowMode};
 
 use crate::Window;
 
-#[cfg(any(windows, test))]
-pub(crate) mod still;
 pub(crate) mod view;
 #[cfg(windows)]
 pub(crate) mod win32;

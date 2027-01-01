@@ -194,15 +194,6 @@ impl Pacer {
         self.ran(now);
     }
 
-    /// The game stood for a while, showing its last picture: the time isn't
-    /// a frame's, so the next frame starts afresh.
-    #[cfg(any(windows, test))]
-    pub(crate) fn stood(&mut self) {
-        self.start = None;
-        self.due = None;
-        self.wait_end = None;
-    }
-
     /// Whether something else already keeps the frames a period apart:
     /// vsync, the display or the machine.
     fn limited(&self, period: f64) -> bool {
@@ -272,9 +263,8 @@ fn fps(interval: f64) -> u16 {
 
 /// The input of frames that ran without the game, kept in order for the next
 /// that runs it: macroquad forgets a frame's key presses and releases at its
-/// end, so such a frame must still read them: on the web those of
-/// the wait for the browser's word on the sounds (`vet_sounds`), on Windows
-/// those of a held picture (`hold_picture`).
+/// end, so such a frame must still read them. Only the web has any: those of
+/// the wait for the browser's word on the sounds (`vet_sounds`).
 #[derive(Debug, Default)]
 pub(crate) struct Held {
     input: Vec<RawInputEvent>,
@@ -286,7 +276,7 @@ pub(crate) struct Held {
 impl Held {
     /// Keeps such a frame's input and system events, after those kept
     /// before.
-    #[cfg(any(windows, target_arch = "wasm32", test))]
+    #[cfg(any(target_arch = "wasm32", test))]
     pub(crate) fn keep(
         &mut self,
         input: impl IntoIterator<Item = RawInputEvent>,
@@ -329,7 +319,7 @@ impl Held {
     }
 
     /// Keeps whether such a frame had a mouse button pressed.
-    #[cfg(any(windows, target_arch = "wasm32", test))]
+    #[cfg(any(target_arch = "wasm32", test))]
     pub(crate) fn keep_press(&mut self, pressed: bool) {
         self.press |= pressed;
     }
@@ -493,21 +483,6 @@ mod tests {
         for interval in intervals(&frames) {
             assert!(near(interval, 1.0 / 60.0, 0.01 * MS), "{interval}");
         }
-    }
-
-    #[test]
-    fn time_the_game_stood_is_no_frame() {
-        let mut pacer = pacer(FrameCap::Fps(60));
-        for start in [0.0, 1.0 / 60.0] {
-            pacer.start(start);
-            pacer.wait(start + 0.002);
-            pacer.waited(start + 0.016);
-        }
-        let before = pacer.pacing().fps;
-        pacer.stood();
-        pacer.start(3.0);
-        assert_eq!(pacer.pacing().fps, before);
-        assert!(pacer.wait(3.002) > 0.0, "it paces on");
     }
 
     #[test]
