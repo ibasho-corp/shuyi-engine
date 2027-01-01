@@ -301,7 +301,7 @@ fn a_game_written_in_japanese_reads_its_folder_as_the_source() {
     .unwrap_err();
     assert_eq!(
         errors,
-        ["lang/en/ui.ron: \"title.nope\": no such key in the source language (ja)"]
+        ["lang/en/ui.ron:1: \"title.nope\": no such key in the source language (ja)"]
     );
 }
 

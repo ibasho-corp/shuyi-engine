@@ -184,11 +184,11 @@ fn a_data_entry_keeps_to_the_names_and_the_games_rules() {
     assert_eq!(
         errors,
         [
-            "xx/data.ron: \"names.king\": a name must not be empty",
-            "xx/data.ron: \"items.rope.name\": the text and its source must have the same placeholders",
-            "xx/data.ron: \"tips.a.text\": a tip is 5 cells",
-            "xx/data.ron: \"nope\": no such key in the data",
-            "xx/data.ron: \"items.rope.name\": the key is used twice",
+            "xx/data.ron:2: \"names.king\": a name must not be empty",
+            "xx/data.ron:3: \"items.rope.name\": the text and its source must have the same placeholders",
+            "xx/data.ron:4: \"tips.a.text\": a tip is 5 cells",
+            "xx/data.ron:5: \"nope\": no such key in the data",
+            "xx/data.ron:6: \"items.rope.name\": the key is used twice",
         ]
     );
     let brace = pack(
@@ -197,7 +197,7 @@ fn a_data_entry_keeps_to_the_names_and_the_games_rules() {
     );
     assert_eq!(
         brace.unwrap_err(),
-        ["xx/data.ron: \"names.king\": a name can't hold a brace"]
+        ["xx/data.ron:1: \"names.king\": a name can't hold a brace"]
     );
     assert!(
         pack(

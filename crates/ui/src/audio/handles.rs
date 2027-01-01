@@ -105,11 +105,12 @@ impl<V> AudioQueue<V> {
         self.handles.contains_key(&id)
     }
 
-    /// Advances the fades by `dt` seconds: each sends its volume, or the
+    /// Ends a frame and advances the fades by `dt` seconds: each sends its volume, or the
     /// stop on the frame it ends. [`Game`](crate::Game) calls it every
     /// frame before it takes the requests. Nonsense frame times pass no
     /// time.
     pub fn advance(&mut self, dt: f32) {
+        self.frame += 1;
         let dt = frame_seconds(dt);
         if dt <= 0.0 {
             return;
@@ -133,6 +134,11 @@ impl<V> AudioQueue<V> {
         for id in ended {
             self.stop_now(id);
         }
+    }
+
+    /// Which frame this is: how many [`advance`](Self::advance) has ended.
+    pub(super) fn frame(&self) -> u64 {
+        self.frame
     }
 
     /// Pauses every sound started with a handle that is playing now, for

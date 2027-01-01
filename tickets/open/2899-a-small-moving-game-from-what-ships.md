@@ -69,7 +69,7 @@ None.
 **Out (do not do):**
 - Any new engine API, a template part or a `shuyi add` module.
 - An example game: 2738 (parked). Slopes, one-way platforms, coyote time:
-  1127.
+  3618.
 
 **Estimated size:** about 450 lines (example 300, docs 150).
 

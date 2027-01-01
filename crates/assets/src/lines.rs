@@ -2,7 +2,10 @@
 //! asset itself.
 use crate::prelude::*;
 
+use alloc::sync::Arc;
+
 use crate::error::line_u32;
+use crate::ron_template::Expanded;
 use crate::ron_text;
 
 /// Lines of a source file kept in an asset for the messages of its later
@@ -29,6 +32,17 @@ pub(crate) struct Rows {
     /// Whether a row is a line of cells under a header (CSV), not a value
     /// [`ron_text`] reads (RON, JSON).
     pub(crate) cells: bool,
+    /// The entry of each row a template made, by its number, and the text
+    /// the rows were read from: `None` for a file with no template.
+    pub(crate) copies: Option<Arc<Copies>>,
+}
+
+/// The rows of a file with templates.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Copies {
+    pub(crate) expanded: Expanded,
+    /// Each row's entry: `None` for a row written by hand.
+    pub(crate) entries: Vec<Option<String>>,
 }
 
 impl Rows {
@@ -43,6 +57,29 @@ impl Rows {
                 .map(|item| counter.at(item.span().start))
                 .collect(),
             cells: false,
+            copies: None,
+        }
+    }
+
+    /// The items of the list `expanded` holds, each on the line its author
+    /// wrote.
+    pub(crate) fn in_expanded(expanded: Expanded) -> Self {
+        if !expanded.has_copies() {
+            return Self::in_tree(expanded.text());
+        }
+        let root = ron_text::parse(expanded.text()).ok();
+        let items = root.as_ref().map_or(&[][..], ron_text::Node::items);
+        let (lines, entries) = items
+            .iter()
+            .map(|item| {
+                let (line, entry) = expanded.line_back(item.span().start);
+                (line, entry.map(ToOwned::to_owned))
+            })
+            .unzip();
+        Self {
+            lines,
+            cells: false,
+            copies: Some(Arc::new(Copies { expanded, entries })),
         }
     }
 }
