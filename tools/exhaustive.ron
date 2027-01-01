@@ -364,6 +364,10 @@
                 // make one, and `WorkTime::none` or `WorkSlice::start` the
                 // other, so no game builds either by literal.
                 "shuyi_ui::TimedTurns", "shuyi_ui::timed_turns::TimedTurns", "shuyi_ui::work::WorkTime",
+                // Every field is private and each is built by its `new` and its
+                // `with_` methods: a field added later breaks no game.
+                "shuyi_ui::widgets::Button", "shuyi_ui::widgets::Card",
+                "shuyi_ui::widgets::button::Button", "shuyi_ui::widgets::card::Card",
             ],
         ),
         "shuyi-platform": (

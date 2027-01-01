@@ -89,9 +89,8 @@ None.
     `=1` for English counting's `one`, but not for its ranking's `one`,
     which is 1, 21, 31 and on. The same for packs. `Message::args` doesn't
     give the `=N` branches today; the way to read them breaks no game.
-  - **Either order with 4163:** if 4163 is done, a short-path game reads
-    its text through 4163's function, and the check runs there; if not,
-    `read_english` runs it, and 4163 carries it over.
+  - **From 4163 (done):** a short-path game reads its text through
+    `shuyi_assets::lang::from_bundle`, and the check runs there.
 - **The walk stops at the source.** `packs_along` ends when it reaches
   the source language's own tag, so its parents are not read. A property
   test over random tags and packs: no text ever comes from a pack past the

@@ -20,6 +20,8 @@
 //! their files change ([`pictures`]), and the sound player and the pads once
 //! the game has loaded ([`Macroquad::start`]).
 
+#[cfg(not(target_arch = "wasm32"))]
+use core::time::Duration;
 use std::borrow::Cow;
 
 use macroquad::prelude::*;
@@ -42,6 +44,8 @@ use shuyi_ui::player_files::Folder;
 use shuyi_ui::work::WorkSlice;
 use shuyi_ui::{Game, GameData, PlatformFacts, RawInputEvent};
 
+#[cfg(not(target_arch = "wasm32"))]
+use crate::asleep::{Asleep, Clocks};
 use crate::audio;
 use crate::audio::in_house::InHouse;
 use crate::drops;
@@ -137,6 +141,9 @@ pub(crate) struct Macroquad {
     /// The input of frames that didn't run the game, for the next that
     /// does (`hold_input`, on the web).
     held: Held,
+    /// What tells that the computer slept.
+    #[cfg(not(target_arch = "wasm32"))]
+    asleep: Asleep,
     /// The live link's input for the next frame, after the devices'.
     #[cfg(feature = "link")]
     link_input: Vec<RawInputEvent>,
@@ -203,6 +210,8 @@ impl Macroquad {
             rest: None,
             background_cap: None,
             held: Held::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            asleep: Asleep::default(),
             #[cfg(feature = "link")]
             link_input: Vec::new(),
             #[cfg(not(target_arch = "wasm32"))]
@@ -817,6 +826,17 @@ impl Platform for Macroquad {
     /// The system's own time, `Date.now()` on the web.
     fn wall_time(&mut self) -> Option<WallTime> {
         Some(WallTime(crate::sessions::unix_ms()))
+    }
+
+    /// What the system's time moved past the frame clock. The web needs
+    /// none: its frame clock is `Date.now()`, which goes on in a sleep.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn time_slept(&mut self) -> Duration {
+        let system = Duration::from_millis(crate::sessions::unix_ms());
+        self.asleep.slept(Clocks {
+            system,
+            frames: Duration::try_from_secs_f64(crate::pacing::seconds()).unwrap_or(Duration::ZERO),
+        })
     }
 
     /// The global heap counter's reading (`shuyi_alloc_count::global`):

@@ -147,6 +147,9 @@ colours or the frame's text.
    A turn game whose time moves by itself sends it with
    `shuyi::ui::timed_turns::TimedTurns` and `ctx.work_time()`: in the Harness, steps
    owed go one slice a frame. End its test with `check_record`.
+   While the game runs, the time it missed (a sleep, a hidden tab) comes
+   once as `input.away()`: hand `away.limited_to(limit)` to the same command.
+   `h.away(Duration::from_secs(3600))` fakes a sleep.
 
 5. **The game's scenarios: `play.ron`.** Read `cargo shuyi verify
    --guide` first: what the game is, its controls by screen from its

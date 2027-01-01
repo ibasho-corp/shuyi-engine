@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 3853 — A RON data file writes a row once over a list
@@ -157,20 +157,20 @@ stay here.
 
 ## Acceptance criteria
 
-- [ ] A list holding `Over(["iron", "copper"], (id: "lump_{m}", name: "{M} lump"))` reads as the two rows `lump_iron` / "Iron lump" and `lump_copper` / "Copper lump", in place.
-- [ ] A typed-read error in a copy (a field of the wrong type) is reported at the template's line and column, naming the entry.
-- [ ] `{m.tier}` with an entry that has no `tier` is an error at the placeholder's line and column.
-- [ ] A bare id of an inline list, with entries given, fills `{m.tier}` and
+- [x] A list holding `Over(["iron", "copper"], (id: "lump_{m}", name: "{M} lump"))` reads as the two rows `lump_iron` / "Iron lump" and `lump_copper` / "Copper lump", in place.
+- [x] A typed-read error in a copy (a field of the wrong type) is reported at the template's line and column, naming the entry.
+- [x] `{m.tier}` with an entry that has no `tier` is an error at the placeholder's line and column.
+- [x] A bare id of an inline list, with entries given, fills `{m.tier}` and
       `{M}` from its entry; an id with no entry is an error at its line and
       column.
-- [ ] A file with no `Over` reads exactly as with `Ron` (a test over the engine's own RON fixtures).
-- [ ] A row holding an enum variant (`kind: Ore`) survives the expansion.
-- [ ] The expander never panics on any text (a fuzz-style test).
-- [ ] The completion notes say which lines of Wurmvor Idle's `content/expand.rs` this lets it delete, and which it can't.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A file with no `Over` reads exactly as with `Ron` (a test over the engine's own RON fixtures).
+- [x] A row holding an enum variant (`kind: Ore`) survives the expansion.
+- [x] The expander never panics on any text (a fuzz-style test).
+- [x] The completion notes say which lines of Wurmvor Idle's `content/expand.rs` this lets it delete, and which it can't.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -182,6 +182,56 @@ stay here.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+Done: `shuyi_assets::ron_template` (`expand`, `Expanded`, `Lists`,
+`Entry`, `MAX_EXPANDED`), `Ron::templated` (`ron-templated`),
+`ron::parse_ron_templated`, `table::Place::entry`, the golden row
+`templated table: ron-templated`, its fuzz registry line, and the docs
+(`docs/formats.md`, the book's *Assets and formats*, ADR-0309).
+
+Choices and deviations:
+
+- The expanded text's places are mapped by `Expanded::placed` and, for a
+  table's wrong references, by `table/places.rs` looking through the
+  expanded text. An id two copies share says both entries through
+  `Place`, whose message and display name the copy.
+- A named list holds whole entries; only a bare id written in the file
+  takes the entries of `Lists::with_entries`. An empty list makes no copy
+  (a defined case). An id a list has twice is an error.
+- The copies of a file may take 16 MiB (`MAX_EXPANDED`), each copy and
+  placeholder counting 32 bytes beyond its own.
+- A text that isn't RON and has `Over` in it is reported by `ron_text`'s
+  parser, where it stops being RON; without `Over` the typed read says it.
+
+Wurmvor Idle's `crates/rules/src/content/expand.rs` (427 lines on its
+`main`):
+
+- It can delete the row expansion: `Template`'s scanning (`Parts`,
+  `parts`, `column_after`, `copy`, `expand_rows`, about lines 120–325),
+  `CopySpan`, `Expanded` and `material_at`, and `MatInfo`/`Mats` for
+  `Entry`/`Lists`, with their tests. Its rows move from an `over:` field to
+  `Over([…], (…))`, and a file it read with `parse_ron_implicit_some`
+  says `#![enable(implicit_some)]`. A `vars` map becomes fields.
+- It can't delete the arithmetic (`times_plus`, `sum`, lines 39–94; out of
+  scope), unless each entry is given the values already reckoned; `fill`,
+  `is_template` and the list of a template's ids and materials, which it
+  uses to fill text keys (map entries, 3893).
+
+Size: 1,992 counted lines, the split point's part (the named lists and the
+caller's entries) was written and tested with the rest, and the expander's
+errors and the format depend on its types.
+
+Skills: none, no skill teaches RON tables or their rows; `ron-templated`
+is for a game's own tables, which `docs/formats.md` holds.
+
+Behaviour: shuyi-assets: a table's `Place` shows `(the copy for "id")` for
+a row a template made, a new case only.
+
+Follow-ups: 3893
+Coordinated: none sent (the conductor's brief: send no messages to other runs).
+
+With #1261 (3847): it changes `ron::error` to take the text,
+`error(file, source, &e)`; whoever lands second passes
+`expanded.text()` in `templated` (`ron.rs`). With #1258 (4339): it edits
+`Table::append`, `table/set.rs` and `Place`'s neighbours; whoever lands
+second keeps both: the `entries` argument of `append` and
+`Source::copies`.

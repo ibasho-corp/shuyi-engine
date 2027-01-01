@@ -14,6 +14,8 @@ completed:
 
 # 1122 — Collision and movement kit
 
+> **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.4): free movement, collision and the camera are in this release, after the new renderer and the phones.
+
 > **Unparked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.3): real-time work starts once 0.1.0 is out. It no longer waits for Shuyi Crew and Shuyi Studio. 2005 in `blocked_by` holds it until then.
 
 > **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): the pure kit only, with no camera, so it waits only for Nick to unpark it. The top-down controller, the `stage-top-down` part and the stage-field example moved to 3610.
@@ -105,7 +107,7 @@ None.
   Completion notes name; if not, nothing to do (2728 builds them on
   this ticket's `Trigger`s).
 
-**Out (do not do):** slopes; the platformer controller (1127); rigid
+**Out (do not do):** slopes; the platformer controller (3618); rigid
 bodies (1128); queries that move nothing: segment casts, point and
 overlap queries, and mover probes (2124); code over a store. The kit is
 plain values and pure functions that name neither `shuyi_core::arena`

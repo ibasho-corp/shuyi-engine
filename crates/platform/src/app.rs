@@ -28,6 +28,11 @@
 //! last frame is shown again, and the time away is forgotten as after a
 //! resume; muted, its audio goes to the device at volume 0.
 //!
+//! The time those rules drop, with the steps a late frame is over
+//! [`MAX_STEPS`](crate::tick::MAX_STEPS) and the time the computer slept
+//! ([`Platform::time_slept`]), is told to the game once, in its next frame
+//! ([`Game::set_away`], ADR-0308), and never makes a step.
+//!
 //! `App` keeps the log (ADR-0030): at the end of every frame it takes the
 //! lines the game logged ([`Ctx::log`]), stamps them with the frame's
 //! number and keeps the last [`LOG_LINES`] for tests, tools and the
@@ -59,7 +64,7 @@ use shuyi_assets::dialogue::LineId;
 use shuyi_assets::font::CellWidths;
 use shuyi_assets::voice::clip_file;
 use shuyi_core::made::Made;
-use shuyi_core::{StateHash, WallTime, state_hash};
+use shuyi_core::{AwayCause, StateHash, WallTime, state_hash};
 use shuyi_ui::audio::{AudioRequest, Gains, MusicCommand};
 use shuyi_ui::frame::Rgb;
 use shuyi_ui::frame::console::ScaleMode;
@@ -85,10 +90,12 @@ use crate::platform::{DisplayInfo, Frame, LoadSlice, Look, Millis, Platform, Sho
 use crate::player_files::{self, Offered};
 use crate::session::{Recorder, SessionRecord};
 use crate::text_input::TextInput;
-use crate::tick::TickClock;
+use crate::tick::{Steps, TickClock};
 
+mod missed;
 mod rest;
 
+use missed::Missed;
 use rest::Resting;
 
 /// What a frame tells the backend's loop.
@@ -649,6 +656,13 @@ struct Elapsed {
     time: Duration,
     /// Fixed simulation steps due.
     ticks: u32,
+    /// The steps past those, dropped: the frame came too late for them.
+    dropped: u64,
+}
+
+/// `time` in whole milliseconds, the most there are for a longer one.
+fn whole_ms(time: Duration) -> u64 {
+    u64::try_from(time.as_millis()).unwrap_or(u64::MAX)
 }
 
 /// `App`'s clock: the backend's time at the last frame, or the driver's
@@ -664,28 +678,43 @@ struct Clock {
 }
 
 impl Clock {
-    /// A frame at `now` on the backend's clock.
-    fn at(&mut self, now: Millis) -> Elapsed {
+    /// A frame at `now` on the backend's clock. One the game is `held` in
+    /// (suspended, or paused without focus) owes no steps.
+    fn at(&mut self, now: Millis, held: bool) -> Elapsed {
         let elapsed = self.last.map_or(Duration::ZERO, |last| now.since(last));
         self.last = Some(now);
+        let steps = self.steps(elapsed, held);
         Elapsed {
             now,
             dt: elapsed.as_secs_f32(),
             time: elapsed,
-            ticks: self.ticks.advance(elapsed),
+            ticks: steps.run,
+            dropped: steps.dropped,
         }
     }
 
-    /// A frame `seconds` after the last on the driver's own clock.
-    fn after(&mut self, seconds: f32) -> Elapsed {
+    /// The steps due after `elapsed`: none in a frame the game is `held` in.
+    fn steps(&mut self, elapsed: Duration, held: bool) -> Steps {
+        if held {
+            Steps::default()
+        } else {
+            self.ticks.advance_counting(elapsed)
+        }
+    }
+
+    /// A frame `seconds` after the last on the driver's own clock, as
+    /// [`at`](Self::at).
+    fn after(&mut self, seconds: f32, held: bool) -> Elapsed {
         let dt = frame_seconds(seconds);
         let elapsed = Duration::try_from_secs_f32(dt).unwrap_or(Duration::ZERO);
         self.driven = self.driven.saturating_add(elapsed);
+        let steps = self.steps(elapsed, held);
         Elapsed {
             now: Millis(0).after(self.driven),
             dt,
             time: elapsed,
-            ticks: self.ticks.advance(elapsed),
+            ticks: steps.run,
+            dropped: steps.dropped,
         }
     }
 
@@ -696,10 +725,13 @@ impl Clock {
     }
 
     /// Forgets the time since the last frame and the steps owed: the next
-    /// frame starts counting again.
-    fn restart(&mut self) {
-        self.last = None;
+    /// frame starts counting again. Answers the time forgotten, up to `now`;
+    /// none on a driver's own clock, whose next frame says its time itself.
+    fn restart(&mut self, now: Millis) -> Duration {
         self.ticks.reset();
+        self.last
+            .take()
+            .map_or(Duration::ZERO, |last| now.since(last))
     }
 }
 
@@ -873,6 +905,8 @@ pub struct App<G: GameData> {
     /// ([`Start::pause_on_focus_lost`]).
     pause_over: Option<&'static str>,
     clock: Clock,
+    /// The time the game missed and hasn't been told.
+    missed: Missed,
     wall: Wall,
     suspended: bool,
     focused: bool,
@@ -997,6 +1031,7 @@ impl<G: GameData> App<G> {
             on_system,
             pause_over: None,
             clock: Clock::default(),
+            missed: Missed::default(),
             wall: Wall::default(),
             suspended: false,
             focused: true,
@@ -1070,7 +1105,7 @@ impl<G: GameData> App<G> {
         }
         self.begin(platform, now);
         self.warn_of_a_stop(now);
-        let elapsed = self.clock.at(now);
+        let elapsed = self.clock.at(now, self.is_held());
         self.end(platform, elapsed)
     }
 
@@ -1160,7 +1195,7 @@ impl<G: GameData> App<G> {
         }
         let now = self.clock.driven_to(seconds);
         self.begin(platform, now);
-        let elapsed = self.clock.after(seconds);
+        let elapsed = self.clock.after(seconds, self.is_held());
         self.end(platform, elapsed)
     }
 
@@ -1172,7 +1207,64 @@ impl<G: GameData> App<G> {
         self.perf.app_tag = enter(self.memory_scopes(), "app");
         self.begin_perf();
         self.read_wall_time(platform, now);
-        self.system_events(platform);
+        self.read_time_slept(platform);
+        self.system_events(platform, now);
+    }
+
+    /// Counts the time the computer slept since the last frame, which the
+    /// frame clock didn't, as missed. Whole milliseconds, as a record holds
+    /// it, and none before the game runs.
+    fn read_time_slept(&mut self, platform: &mut impl Platform) {
+        let slept = whole_ms(platform.time_slept());
+        if slept == 0 || !self.is_running() {
+            return;
+        }
+        if let Some(recorder) = &mut self.recorder {
+            recorder.slept(slept);
+        }
+        self.missed
+            .add(Duration::from_millis(slept), AwayCause::Suspended);
+    }
+
+    /// Counts what of a frame's time the running game misses, and tells it
+    /// what it missed if this frame runs it.
+    fn count_missed(&mut self, elapsed: Elapsed) {
+        if !self.is_running() {
+            return;
+        }
+        if self.suspended {
+            self.missed.add(elapsed.time, AwayCause::Suspended);
+        } else if self.is_paused() {
+            self.missed.add(elapsed.time, AwayCause::Unfocused);
+        } else {
+            self.missed.frame(elapsed.dropped);
+            if let Some(away) = self.missed.take()
+                && let Some(game) = self.game_mut()
+            {
+                game.set_away(away);
+            }
+        }
+    }
+
+    /// Whether the game has loaded and hasn't quit: time counts for it.
+    fn is_running(&self) -> bool {
+        matches!(self.phase, Phase::Running(_)) && self.quit.is_none()
+    }
+
+    /// Whether the game is suspended or paused without focus: no step runs,
+    /// and the time is missed.
+    fn is_held(&self) -> bool {
+        self.suspended || self.is_paused()
+    }
+
+    /// Starts the clock anew at `now`: what it forgets is time the running
+    /// game missed, for `cause`.
+    fn restart_clock(&mut self, now: Millis, cause: AwayCause) {
+        let forgotten = self.clock.restart(now);
+        if self.is_running() {
+            self.missed.add(forgotten, cause);
+            self.missed.end(cause);
+        }
     }
 
     /// Starts the count of the system's time anew from the platform's next
@@ -1206,6 +1298,7 @@ impl<G: GameData> App<G> {
     /// The rest of a frame, then the lines the game logged in it and its
     /// record.
     fn end(&mut self, platform: &mut impl Platform, elapsed: Elapsed) -> FrameOutcome {
+        self.count_missed(elapsed);
         let outcome = self.run(platform, elapsed);
         self.carry_out_file_requests(platform);
         self.take_game_log();
@@ -1409,7 +1502,7 @@ impl<G: GameData> App<G> {
     /// Reads the system's events and acts on them; a resume restarts the
     /// clock before this frame reads it. The answers to the last frame's
     /// requests about the player's files come first.
-    fn system_events(&mut self, platform: &mut impl Platform) {
+    fn system_events(&mut self, platform: &mut impl Platform, now: Millis) {
         let mut events = core::mem::take(&mut self.lists.system);
         events.clear();
         events.append(&mut self.lists.answers);
@@ -1422,7 +1515,7 @@ impl<G: GameData> App<G> {
             self.resting.disturb();
         }
         for event in events.drain(..) {
-            self.on_system_event(platform, event);
+            self.on_system_event(platform, event, now);
         }
         self.lists.system = events;
     }
@@ -1452,7 +1545,7 @@ impl<G: GameData> App<G> {
         }
     }
 
-    fn on_system_event(&mut self, platform: &mut impl Platform, event: SystemEvent) {
+    fn on_system_event(&mut self, platform: &mut impl Platform, event: SystemEvent, now: Millis) {
         if self.quit.is_some() {
             return;
         }
@@ -1463,7 +1556,7 @@ impl<G: GameData> App<G> {
             }
             SystemEvent::Resume => {
                 self.suspended = false;
-                self.clock.restart();
+                self.restart_clock(now, AwayCause::Suspended);
                 self.stops.last = None;
                 platform.audio().resume();
                 // A tick stage forgets what it kept from before, and the
@@ -1489,7 +1582,12 @@ impl<G: GameData> App<G> {
             SystemEvent::FocusGained => {
                 if self.is_paused() {
                     // As after a resume: the time away makes no steps.
-                    self.clock.restart();
+                    let cause = if self.suspended {
+                        AwayCause::Suspended
+                    } else {
+                        AwayCause::Unfocused
+                    };
+                    self.restart_clock(now, cause);
                 }
                 self.focused = true;
                 self.stops.last = None;
@@ -1662,7 +1760,7 @@ impl<G: GameData> App<G> {
         self.load_ran.steps = self.load_ran.steps.saturating_add(steps.calls);
         self.load_ran.progress = steps.count.or(self.load_ran.progress);
         match ran {
-            Ran::Over(loaded) => self.loaded(platform, loaded),
+            Ran::Over(loaded) => self.loaded(platform, loaded, now),
             Ran::More(step) => {
                 if let Phase::Loading { card, load, .. } = &mut self.phase {
                     *load = Some(Pending::Next(step));
@@ -1696,7 +1794,12 @@ impl<G: GameData> App<G> {
     }
 
     /// The load is over: shows the game it `loaded`, or why it couldn't.
-    fn loaded(&mut self, platform: &mut impl Platform, loaded: Result<Box<Game<G>>, String>) {
+    fn loaded(
+        &mut self,
+        platform: &mut impl Platform,
+        loaded: Result<Box<Game<G>>, String>,
+        now: Millis,
+    ) {
         match loaded {
             Ok(mut game) => {
                 use_look_widths(&mut game, self.look);
@@ -1712,8 +1815,10 @@ impl<G: GameData> App<G> {
                 self.phase = Phase::Failed(errors);
             }
         }
-        // The game's time starts now, not before its load.
-        self.clock.restart();
+        // The game's time starts now, not before its load: nor does a sleep
+        // during it count.
+        let _ = self.clock.restart(now);
+        let _ = platform.time_slept();
     }
 
     /// Turns recording on (ADR-0072): `false` once a frame has run, since a
