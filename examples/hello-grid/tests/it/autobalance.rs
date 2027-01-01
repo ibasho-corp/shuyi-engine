@@ -5,16 +5,19 @@
 //! limit, and `--apply` writing the tuning found.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use hello_grid::Hello;
-use hello_grid::rules::{Stage, Tuning};
+use hello_grid::rules::{Side, Stage, Tuning};
 use hello_grid::tools::{
-    BALANCE_FILE, ENTRANTS, HelloTools, autobalance_plan, balance, knobs, playtest_checks,
+    BALANCE_FILE, ENTRANTS, HeadStart, HelloTools, Hero, Trip, autobalance_plan, balance, knobs,
+    playtest_checks,
 };
-use shuyi::prelude::test::{BalanceSettings, Change, Entrant, Stop, Tries};
+use shuyi::core::prelude::Bot;
+use shuyi::prelude::test::{BalanceSettings, Change, Entrant, Measure, Stop, Tries, play_try};
 use shuyi_cli::prelude::{
     AutobalanceInput, AutobalanceOutput, AutobalancePlan, GameArg, GameLang, GameOption, GameTools,
-    Script, Shot, autobalance,
+    Script, Shot, Tunable, autobalance,
 };
 
 /// Seeds 0 to 49 decide, quick runs of 10, at most 40 runs: the search of
@@ -205,4 +208,113 @@ fn apply_writes_the_tuning_found_to_balance_ron() {
         hello_grid::tools::balance_text(&read).unwrap_or_else(|e| panic!("{e}"))
     );
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A hero of [`ENTRANTS`], counting the tries it starts.
+struct Counted {
+    hero: Hero,
+    tries: &'static AtomicU32,
+}
+
+impl Entrant<Stage, Stage> for Counted {
+    fn name(&self) -> &str {
+        self.hero.name
+    }
+
+    fn start(&self, stage: &Stage, seed: u64) -> Stage {
+        self.tries.fetch_add(1, Ordering::Relaxed);
+        self.hero.start(stage, seed)
+    }
+
+    fn bots(&self, seed: u64) -> Vec<(Side, Box<dyn Bot<Stage>>)> {
+        self.hero.bots(seed)
+    }
+
+    fn measure(&self) -> Box<dyn Measure<Stage>> {
+        self.hero.measure()
+    }
+}
+
+/// Hello, Grid's tools, whose autobalance's heroes are [`Counted`].
+struct Counting(&'static AtomicU32);
+
+impl GameTools for Counting {
+    fn frame_options(&self) -> &[GameOption] {
+        HelloTools.frame_options()
+    }
+
+    fn frame(
+        &self,
+        options: &[GameArg],
+        script: &Script,
+        scale: Option<u32>,
+    ) -> Result<Shot, String> {
+        HelloTools.frame(options, script, scale)
+    }
+
+    fn lang(&self) -> Result<GameLang, String> {
+        HelloTools.lang()
+    }
+
+    fn autobalance_plan(
+        &self,
+        stage: Option<&str>,
+        input: &AutobalanceInput,
+    ) -> Result<AutobalancePlan, String> {
+        let mut plan = HelloTools.autobalance_plan(stage, input)?;
+        let (stage, trip, head_start) = authored();
+        let heroes = ENTRANTS.map(|hero| Counted {
+            hero,
+            tries: self.0,
+        });
+        plan.stage = Box::new(Tunable::new(
+            stage,
+            vec![Box::new(trip), Box::new(head_start)],
+            Box::new(move |stage, entrant, seed, turns| {
+                play_try(stage, &heroes[entrant], seed, turns).map_err(|e| e.to_string())
+            }),
+            Box::new(|_: &Stage| Ok(Vec::new())),
+        ));
+        Ok(plan)
+    }
+}
+
+/// The stage `balance.ron` tunes, and its knobs.
+fn authored() -> (Stage, Trip, HeadStart) {
+    let game = Hello::load().unwrap_or_else(|e| panic!("{e:?}"));
+    let tuning = balance().unwrap_or_else(|e| panic!("{e}")).tuning;
+    let stage = Stage::with_tuning(&game.stage_map, 0, tuning).unwrap_or_else(|e| panic!("{e}"));
+    let (trip, head_start) = knobs(tuning);
+    (stage, trip, head_start)
+}
+
+#[test]
+fn a_setting_that_cant_win_is_dropped_for_the_same_answer_in_fewer_tries() {
+    static WHOLE: AtomicU32 = AtomicU32::new(0);
+    static CUT: AtomicU32 = AtomicU32::new(0);
+    // On one thread, so no entrant plays only to keep a thread busy.
+    let output = found(&Counting(&CUT), &input(|i| i.threads = Some(1)));
+    // The core's search, which plays every run whole.
+    let (stage, trip, head_start) = authored();
+    let heroes = ENTRANTS.map(|hero| Counted {
+        hero,
+        tries: &WHOLE,
+    });
+    let mut checks = playtest_checks().unwrap_or_else(|e| panic!("{e}"));
+    checks.extend(balance().unwrap_or_else(|e| panic!("{e}")).checks);
+    let whole = shuyi::prelude::test::autobalance(
+        &stage,
+        &[&trip, &head_start],
+        &[&heroes[0], &heroes[1]],
+        &checks,
+        &output.settings,
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(
+        (&output.changes, output.stop, output.evaluations),
+        (&whole.changes, whole.stop, whole.evaluations)
+    );
+    assert_eq!((output.before, output.after), (whole.before, whole.after));
+    let tries = [&WHOLE, &CUT].map(|tries| tries.load(Ordering::Relaxed));
+    assert_eq!(tries, [360, 310]);
 }
