@@ -1992,3 +1992,31 @@ fn a_new_games_ci_checks_its_skills_and_passes() {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
+
+// The engine's notice (ticket 4056).
+
+/// A new game's `engine-changes.yml` takes the `engine_sha` the engine's
+/// notice sends (`gh workflow run engine-changes.yml -f engine_sha=<sha>`),
+/// reads it through a step's `env` only, and gives `changes` no `--to`.
+#[test]
+fn a_new_games_engine_changes_takes_the_engines_commit() {
+    let text = text_of(
+        &built_in_plan("blank"),
+        ".github/workflows/engine-changes.yml",
+    );
+    let workflow: serde_norway::Value = serde_norway::from_str(&text).unwrap();
+    let input = &workflow["on"]["workflow_dispatch"]["inputs"]["engine_sha"];
+    assert_eq!(input["type"].as_str(), Some("string"), "{text}");
+    assert_eq!(input["required"].as_bool(), Some(false), "{text}");
+    assert_eq!(input["default"].as_str(), Some(""), "{text}");
+    let steps = workflow["jobs"]["changes"]["steps"].as_sequence().unwrap();
+    let env: Vec<&str> = steps
+        .iter()
+        .filter_map(|step| step["env"]["ENGINE_SHA"].as_str())
+        .collect();
+    assert_eq!(env, ["${{ inputs.engine_sha }}"]);
+    for run in steps.iter().filter_map(|step| step["run"].as_str()) {
+        assert!(!run.contains("inputs."), "{run}");
+        assert!(!run.split_whitespace().any(|word| word == "--to"), "{run}");
+    }
+}

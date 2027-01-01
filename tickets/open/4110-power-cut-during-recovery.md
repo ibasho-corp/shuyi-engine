@@ -51,9 +51,9 @@ None.
 - `power_cut_sequences`: a bounded-exhaustive run over pairs of
   operations on two keys, against a model.
 - 3045's mutants kept as teeth checks for the new promises.
-- **Either order with 3276:** if 3276 is done, add a slot write and an
-  autosave as operations in `power_cut_sequences`; if not, nothing to do
-  (3276 adds them to the sequences when it lands).
+- **From 3276 (done):** add a slot write and an autosave
+  (`shuyi_ui::saves::SaveSlots`, two writes each: the save, then its
+  header) as operations in `power_cut_sequences`.
 
 **Out (do not do):**
 - A new backend.
