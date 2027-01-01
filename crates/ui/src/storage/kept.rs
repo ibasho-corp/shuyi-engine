@@ -56,6 +56,9 @@ pub enum KeepError {
     Save(SaveError),
     /// The storage failed.
     Storage(StorageError),
+    /// There is no such slot: a number that is 0, or past the count the
+    /// game gave its [`SaveSlots`](crate::saves::SaveSlots).
+    NoSlot,
 }
 
 // check-text: not player text (for the log)
@@ -67,6 +70,7 @@ impl fmt::Display for KeepError {
             }
             Self::Save(e) => write!(f, "the save to write doesn't read back: {e}"),
             Self::Storage(e) => write!(f, "{e}"),
+            Self::NoSlot => f.write_str("there is no such save slot"),
         }
     }
 }

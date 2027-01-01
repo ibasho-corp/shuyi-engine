@@ -14,6 +14,7 @@ fn the_logic_modules_name_no_cells_or_colours() {
         ("levels.rs", include_str!("levels.rs")),
         ("options.rs", include_str!("options.rs")),
         ("question.rs", include_str!("question.rs")),
+        ("save_slots.rs", include_str!("save_slots.rs")),
     ];
     for (file, source) in sources {
         for name in ["EngineColor", "Rect", "BoxStyle", "Cell", "Rgb"] {
