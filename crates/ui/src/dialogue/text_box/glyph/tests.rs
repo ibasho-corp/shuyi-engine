@@ -29,6 +29,7 @@ fn text(lines: &[&str]) -> TextView {
 fn replies(labels: &[&str], focus: usize) -> MenuView {
     let item = |(i, &label): (usize, &&str)| MenuItemView {
         label: label.into(),
+        picture: None,
         suffix: None,
         note: None,
         enabled: true,

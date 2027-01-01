@@ -14,6 +14,8 @@ completed:
 
 # 3104 — The GPU 3D painter, `shuyi-app-3d`
 
+> **For 0.4.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.6): 3D up to a first small 3D game on the website's Examples page (3169) is in this release. What it waits for in the new renderer (3326 and 3330) is in 0.3.0.
+
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): 3D moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context

@@ -3,7 +3,7 @@ source: crates/ui/src/game/text_size_tests.rs
 expression: frame
 ---
 ┌─ Options ────────────────────────────┐
-│                                      │
+│ ◄ Back                               │
 │   Text speed                Normal   │
 │   Speed                     Calm     │
 │   Fullscreen                Off      │

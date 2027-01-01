@@ -107,8 +107,8 @@ None.
   - A waived part skips its check whatever the game has; an endless game waives each of the four it lacks.
   - `not_ours` is a map of string keys, checked against the five names.
   - The settings screen stays required: a game played by the pointer
-    still has settings (volume, language), and 4134 makes the engine's
-    screen usable by the pointer.
+    still has settings (volume, language), and the engine's
+    screen is used by the pointer alone (4134, done).
   - "`ship.rebinding` names another screen" means it differs from its
     default `"key_bindings"`: `Ship` keeps its `serde(default)`, and no
     field becomes an `Option`.

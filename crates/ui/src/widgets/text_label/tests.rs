@@ -338,3 +338,22 @@ fn it_uses_no_input() {
     let input = WidgetInput::new(Some(crate::toy::Action::Confirm), None);
     assert_eq!(widget.handle(&mut ctx, &input), Handled::Unused);
 }
+
+#[test]
+fn a_label_drawn_from_a_taller_fallback_keeps_the_lines_that_fit() {
+    let (mut ctx, _) = ctx();
+    let (fonts, id) = test_font::fonts_falling_back(false);
+    ctx.game.fonts = fonts;
+    // Lines of 12 pixels: 23 hold one, where the font's own 8 would two.
+    let label = |text: &str| TextLabel::new(Label::Text(text.into()), TextStyle::new(id));
+    let mut buf = buf();
+    let run = label("é\né")
+        .paint(&ctx, &mut buf, Rect::new(0, 0, 40, 23))
+        .unwrap();
+    assert!(buf.texts()[run.index()].cut);
+    assert_eq!(buf.sprites().len(), 1);
+    let room = |h| Size { w: 40, h };
+    assert_eq!(label("é\né").measure(&ctx, room(23)).h, 12);
+    assert_eq!(label("é\né").measure(&ctx, room(24)).h, 24);
+    assert_eq!(label("A\nA").measure(&ctx, room(23)).h, 16);
+}
