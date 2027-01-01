@@ -85,7 +85,7 @@ fn paint_tabs<G: GameData>(ctx: &Ctx<G>, view: &PreviewView, buf: &mut GlyphBuff
     }
     let room = usize::try_from(bottom - LIST_Y).unwrap_or(0);
     let width_cells = usize::from(buf.width()) - 2;
-    let items = items(view, width_cells, ctx.line_spacing(), buf);
+    let items = items(view, (width_cells, room), ctx.line_spacing(), buf);
     if let Some(note) = &view.note {
         buf.print(2, LIST_Y + i32::from(!items.is_empty()), note, dim, black);
     }
@@ -137,8 +137,16 @@ impl Item {
     }
 }
 
-/// The rows of the tab `view` shows, `width` cells wide at most.
-fn items(view: &PreviewView, width: usize, spacing: LineSpacing, buf: &GlyphBuffer) -> Vec<Item> {
+/// The rows of the tab `view` shows, `width` cells wide at most, in a list
+/// of `room` rows. A problem that `spacing` makes taller than the list has
+/// no rows between its lines: the keys move from problem to problem, never
+/// down one.
+fn items(
+    view: &PreviewView,
+    (width, room): (usize, usize),
+    spacing: LineSpacing,
+    buf: &GlyphBuffer,
+) -> Vec<Item> {
     match view.tab {
         Tab::Scenes => view
             .scenes
@@ -182,10 +190,18 @@ fn items(view: &PreviewView, width: usize, spacing: LineSpacing, buf: &GlyphBuff
             .map(|p| {
                 let at = p.line.map_or(String::new(), |l| format!(":{l}"));
                 let head = format!("{}{at}: {}", p.file, p.message);
-                let mut lines = spacing.spread(word_wrap(&head, width, buf.widths()), String::new);
-                if let Some(fix) = &p.fix {
-                    let fix = wrap_hanging(fix, width, FIX_INDENT, FIX_INDENT, buf.widths());
-                    lines.extend(spacing.spread(fix, String::new));
+                let spaced = |spacing: LineSpacing| {
+                    let head = word_wrap(&head, width, buf.widths());
+                    let mut lines = spacing.spread(head, String::new);
+                    if let Some(fix) = &p.fix {
+                        let fix = wrap_hanging(fix, width, FIX_INDENT, FIX_INDENT, buf.widths());
+                        lines.extend(spacing.spread(fix, String::new));
+                    }
+                    lines
+                };
+                let mut lines = spaced(spacing);
+                if lines.len() > room {
+                    lines = spaced(LineSpacing::default());
                 }
                 Item {
                     lines,

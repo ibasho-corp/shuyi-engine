@@ -52,7 +52,7 @@ impl LineSpacing {
     /// How many lines `rows` rows hold.
     #[must_use]
     pub fn lines_in(self, rows: usize) -> usize {
-        rows.saturating_add(usize::from(self.rows)) / (usize::from(self.rows) + 1)
+        rows.div_ceil(usize::from(self.rows) + 1)
     }
 
     /// `lines` of one wrapped text with the empty rows between them, each
@@ -76,6 +76,13 @@ mod tests {
     fn a_spacing_says_its_rows() {
         assert_eq!(LineSpacing::default().rows(), 0);
         assert_eq!(LineSpacing::new(3).rows(), 3);
+    }
+
+    #[test]
+    fn the_tallest_box_holds_every_line_that_fits() {
+        let half = usize::MAX / 2 + 1;
+        assert_eq!(LineSpacing::new(1).lines_in(usize::MAX), half);
+        assert_eq!(LineSpacing::new(1).lines_in(0), 0);
     }
 
     proptest! {
