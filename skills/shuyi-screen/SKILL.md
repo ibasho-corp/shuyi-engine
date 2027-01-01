@@ -361,14 +361,11 @@ Before writing one, look for it in the engine:
   hand. Its text keys go in `files/en.ron`: `levels.title`,
   `levels.level` (`{n}`, from 1), `levels.options`, `levels.help` (the
   help names the keys by action, `{Cursor}`, `{Confirm}`, `{Cancel}`).
-- **Save slots** (`shuyi::ui::screens::save_slots`):
-  `SaveSlotsScreen::load(3)` pops with a `SlotLoaded<F>`, and
-  `SaveSlotsScreen::save(3, save, SlotHeader::new(label, steps))` with a
-  `SlotSaved`; the screen below reads either in `uncovered`. It asks
-  before overwriting or deleting, and its text (keys
-  `slots.*`) needs nothing in `files/en.ron`. The slots themselves are
-  `SaveSlots`, in `shuyi::ui::saves` (`autosave`, `newest`). Don't write a
-  slot list or a load menu by hand.
+- **Save slots** (`shuyi::ui::screens::save_slots`), never a load menu
+  by hand: `SaveSlotsScreen::load(3)` pops with a `SlotLoaded<F>`,
+  `::save(3, save, SlotHeader::new(label, steps))` with a `SlotSaved`.
+  It asks before overwriting or deleting. The slots and the autosave are
+  `SaveSlots`, in `shuyi::ui::saves`.
 - **Pages in a frame that stays** (`shuyi::ui::screens::pages`):
   `PageHost::new(layout, "key", page)`, `.with_page("key", page)`: a side
   menu of pages, each an ordinary `Screen` drawn in the `PageLayout`'s
