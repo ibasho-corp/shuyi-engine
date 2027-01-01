@@ -1,12 +1,12 @@
 ---
 id: "2721"
-title: "Parked: The shuyi-vn module: a story as turn rules, stage directions as dialogue commands, and characters as data"
+title: "The shuyi-vn module: a story as turn rules, stage directions as dialogue commands, and characters as data"
 type: feature
 milestone: "Engine: visual novels"
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: xhigh
-status: blocked
+status: todo
 blocked_by: ["2003", "2116", "2140", "3874"]
 nick_input: none
 completed:
@@ -14,7 +14,7 @@ completed:
 
 # 2721 — The shuyi-vn module: a story as turn rules
 
-> **Parked** (Nick, 2026-12-16, `docs/decisions.md`, D-2026-12-16.3): new genre work, the genre packs among it, starts once Shuyi Crew and Shuyi Studio are fully ready. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **Unparked, for 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.7): "visual novel need not wait til 0.4.0". D-2026-12-16.3 no longer holds it.
 
 > **Unparked before that** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
@@ -245,6 +245,10 @@ None.
   (2726);
 - importing Ren'Py scripts (ADR-0016, *Alternatives*);
 - anything of the detective module (2727–2732).
+
+**Estimated size:** about 2,600 lines (code 1,400, tests 900, docs 300). A guess from the scope, written when it was unparked (2026-12-31).
+
+**Split:** past 1,000 lines, split off the character and settings formats, and then going back, into new tickets; the state, the rules and the stage directions stay. 2722 then waits for them too.
 
 ## Implementation steps
 

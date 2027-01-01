@@ -69,9 +69,11 @@ pixel-perfect picture for 5 % more of the screen.
 
 2. **`check --target` uses the same function**: `project::Scale` is
    `ScaleMode`, and `scale_on` is `console::scale`, so the text is
-   checked at the scale the window draws, the snap included. Comparing
-   each target's `scale` with the game's default (below) is ticket 3242:
-   until then `shuyi.ron` and `DEFAULT_SCALE` are kept equal by hand.
+   checked at the scale the window draws, the snap included. It compares
+   each target's `scale` with the game's default (below), which the game's
+   tools give (`GameTools::scale`, ticket 3242): one that differs is an
+   error, unless both place the frame the same on every size of a display
+   of fixed sizes (a Playdate).
 
 3. **The game picks, the frame carries it**: `GameSettings::DEFAULT_SCALE`
    (an associated const, `Integer` unless the game says otherwise), set
@@ -111,8 +113,8 @@ pixel-perfect picture for 5 % more of the screen.
 - The render target costs one texture of the frame at `draw_scale` (an
   800 × 512 frame at 2×: 1600 × 1024 RGBA, 6.5 MB of video memory) and
   one more draw a frame, only while a fraction shows.
-- Until ticket 3242, nothing checks that `shuyi.ron`'s `scale` and the
-  game's `DEFAULT_SCALE` agree.
+- `shuyi.ron`'s `scale` and the game's `DEFAULT_SCALE` agree, or
+  `check --target` fails (ticket 3242).
 - A filled frame's window isn't compared with the raster in CI until
   ticket 3241.
 

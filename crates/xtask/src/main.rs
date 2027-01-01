@@ -1804,8 +1804,6 @@ fn llms(root: &Path, args: &[String]) -> ExitCode {
     };
     let env = llms::Env {
         date: &date,
-        budget: llms::FULL_BUDGET_BYTES,
-        margin: llms::FULL_MARGIN_BYTES,
         learn_before: learn.as_ref().map(text_budget::Tree::root),
     };
     let outcome = llms::run(root, &options, &env);

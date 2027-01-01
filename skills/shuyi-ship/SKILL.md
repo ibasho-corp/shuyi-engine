@@ -46,8 +46,8 @@ Ship only what `check --target` passes.
    cargo shuyi check --target all
    ```
 
-   For each target it checks that the frame fits its display at the
-   game's scale, the smallest text is tall enough, and every screen's
+   For each target it checks that the frame fits its display, `scale` is
+   the game's (`DEFAULT_SCALE`), the smallest text is tall enough, and every screen's
    required actions fit its buttons, and `app` too. A problem names the
    setting to change (`targets` or `app` in `shuyi.ron`, or the keymap's
    `targets`).
@@ -234,7 +234,7 @@ Ship only what `check --target` passes.
 
    say what went in and prove the pack equal to its sources;
    `bake --out <file> --check` proves a pack file already made. A game made
-   with `shuyi new` bakes its English, palette and font atlas
+   with `shuyi new` bakes its English, languages, palette and font atlas
    (`BasicTools::bake`), and a release export bakes it for you (step 2).
    On the web the pack arrives while the game runs: a `BasicGame` waits for
    all of it, and a game with its own load (`Start::in_steps`) polls

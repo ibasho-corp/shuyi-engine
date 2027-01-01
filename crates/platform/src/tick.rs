@@ -24,6 +24,16 @@ pub struct TickClock {
     owed: u64,
 }
 
+/// What a frame's time comes to ([`TickClock::advance_counting`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Steps {
+    /// The steps the frame runs, at most [`MAX_STEPS`].
+    pub run: u32,
+    /// The whole steps past those, which never run.
+    pub dropped: u64,
+}
+
 impl TickClock {
     /// A clock owing nothing.
     pub const fn new() -> Self {
@@ -34,14 +44,34 @@ impl TickClock {
     /// is that late its extra time is dropped, keeping only the part of a
     /// step it was into.
     pub fn advance(&mut self, elapsed: Duration) -> u32 {
-        let nanos = u64::try_from(elapsed.as_nanos()).unwrap_or(u64::MAX);
-        self.owed = self
-            .owed
-            .saturating_add(nanos.saturating_mul(u64::from(STEPS_PER_SECOND)));
-        let due = self.owed / SECOND;
+        self.advance_counting(elapsed).run
+    }
+
+    /// As [`advance`](Self::advance), with the whole steps it drops: the
+    /// time a late frame missed. What it runs, what it drops and the part of
+    /// a step still owed are all of the time it was given, to the
+    /// nanosecond, however long.
+    pub fn advance_counting(&mut self, elapsed: Duration) -> Steps {
+        let rate = u64::from(STEPS_PER_SECOND);
+        // Under a step owed and a second's nanoseconds: far from overflow.
+        self.owed += u64::from(elapsed.subsec_nanos()) * rate;
+        let due = elapsed
+            .as_secs()
+            .saturating_mul(rate)
+            .saturating_add(self.owed / SECOND);
         self.owed %= SECOND;
-        // At most MAX_STEPS, which fits.
-        u32::try_from(due.min(u64::from(MAX_STEPS))).unwrap_or(MAX_STEPS)
+        let run = due.min(u64::from(MAX_STEPS));
+        Steps {
+            // At most MAX_STEPS, which fits.
+            run: u32::try_from(run).unwrap_or(MAX_STEPS),
+            dropped: due - run,
+        }
+    }
+
+    /// The time owed, in sixtieths of a nanosecond.
+    #[cfg(test)]
+    pub(crate) const fn owed(self) -> u64 {
+        self.owed
     }
 
     /// Forgets the time owed: after a sleep, or a load that took seconds.
@@ -98,6 +128,27 @@ mod tests {
         assert_eq!(clock.advance(Duration::ZERO), 0);
         // Three steps' worth is three steps.
         assert_eq!(clock.advance(Duration::from_nanos(3 * STEP_NS)), 3);
+    }
+
+    #[test]
+    fn the_steps_past_four_are_counted_as_dropped() {
+        let after = |elapsed: Duration| {
+            let mut clock = TickClock::new();
+            let Steps { run, dropped } = clock.advance_counting(elapsed);
+            (run, dropped, clock.owed)
+        };
+        let step = Duration::from_nanos(STEP_NS);
+        // `STEP_NS` is 20 sixtieths of a nanosecond over a step.
+        assert_eq!(after(step * 4), (4, 0, 80));
+        assert_eq!(after(step * 5), (4, 1, 100));
+        assert_eq!(after(Duration::from_millis(2_500)), (4, 146, 0));
+        // 31 years, and the most there is.
+        let years = Duration::from_secs(1_000_000_000);
+        assert_eq!(after(years), (4, 60_000_000_000 - 4, 0));
+        assert_eq!(after(Duration::MAX).1, u64::MAX - 4);
+        let mut clock = TickClock::new();
+        assert_eq!(clock.advance_counting(step / 2), Steps::default());
+        assert_eq!(clock.advance_counting(step * 5).dropped, 1);
     }
 
     #[test]
