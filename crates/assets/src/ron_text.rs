@@ -990,6 +990,37 @@ pub(crate) fn trim_ron_space(text: &str) -> &str {
     text.trim_matches(is_ron_space)
 }
 
+/// Where the last thing before byte `end` of `text` that is no space or
+/// comment stops: past a value, when `end` is the token after it.
+#[must_use]
+pub(crate) fn end_before(text: &str, end: usize) -> usize {
+    let mut parser = Parser::new(text);
+    let mut last = 0;
+    for _ in parser.steps() {
+        if parser.trivia().is_err() || parser.at >= end {
+            break;
+        }
+        let read = match (parser.peek(), parser.peek_at(1)) {
+            (Some(b'"'), _) => parser.string(),
+            (Some(b'\''), _) => parser.char_literal(),
+            _ if parser.at_raw_identifier() => {
+                parser.raw_identifier();
+                Ok(())
+            }
+            (Some(b'r'), Some(b'"' | b'#')) => parser.raw_string(),
+            _ => {
+                parser.advance(parser.peek_char().map_or(1, char::len_utf8));
+                Ok(())
+            }
+        };
+        if read.is_err() {
+            break;
+        }
+        last = parser.at;
+    }
+    last
+}
+
 /// Whether `b` may be in a raw identifier: `ron` takes `.`, `+` and `-`
 /// there too (`r#foo-bar`).
 fn is_raw_identifier_byte(b: u8) -> bool {

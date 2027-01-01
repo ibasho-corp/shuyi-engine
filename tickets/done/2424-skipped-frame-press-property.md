@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: low
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 2424 — A skipped frame never turns a press cut short into a click
@@ -67,13 +67,13 @@ None.
 
 ## Acceptance criteria
 
-- [ ] The property holds over 1,024 cases.
-- [ ] Removing the take-back in `take_input` fails it (checked by hand).
-- [ ] Guard (AGENTS.md rule 14): the proptest in `pacing.rs`.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [ ] ~~The property holds over 1,024 cases.~~ (not done: dropped, the code it tests is gone (4634))
+- [ ] ~~Removing the take-back in `take_input` fails it (checked by hand).~~ (not done: dropped, the code it tests is gone (4634))
+- [ ] ~~Guard (AGENTS.md rule 14): the proptest in `pacing.rs`.~~ (not done: dropped, the code it tests is gone (4634))
+- [ ] ~~The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.~~ (not done: dropped, the code it tests is gone (4634))
+- [ ] ~~The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).~~ (not done: dropped, the code it tests is gone (4634))
+- [ ] ~~Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).~~ (not done: dropped, the code it tests is gone (4634))
+- [ ] ~~`gates --fast` and the touched crates' clippy and tests pass locally.~~ (not done: dropped, the code it tests is gone (4634))
 
 ## Tests required
 
@@ -82,4 +82,15 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+**Dropped, with nothing built (2026-12-31).** 4634 loads a game's sounds
+while the game runs, so no frame runs without it any more, and no input is
+held for a later one: `Held`, `take_input` and the take-back of a kept press
+are deleted. A press cut short in the frame that reads it is still
+`crates/app/src/keys/merge_tests.rs`'s
+(`a_press_the_focus_loss_cut_short_is_taken_back`).
+
+Book: none, no code.
+
+Skills: none, no code.
+
+Follow-ups: none

@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from check import JS_TESTS, SHELL, JsTestsHandler, shell_file, suspended
+from check import JS_TESTS, SHELL, JsTestsHandler, long_gaps, shell_file, suspended
 
 
 def served(path: str) -> Path:
@@ -45,6 +45,20 @@ class JsTestsPaths(unittest.TestCase):
         for path in ["/../../../Cargo.toml", "/%2e%2e/%2e%2e/Cargo.toml"]:
             with self.subTest(path=path):
                 self.assertTrue(inside(served(path), SHELL), served(path))
+
+
+class LongGaps(unittest.TestCase):
+    def test_only_a_gap_over_the_most_fails(self) -> None:
+        seen = {"first": 300, "frames": 9, "longest": 100, "at": 1500}
+        self.assertEqual(long_gaps(seen, 100), [])
+        self.assertEqual(
+            long_gaps(seen, 99),
+            ["100.0 ms between two frames, 1.50 s after the first: more than 99"],
+        )
+
+    def test_a_page_with_no_second_frame_fails(self) -> None:
+        seen = {"first": 5, "frames": 0, "longest": 0, "at": 0}
+        self.assertEqual(long_gaps(seen, 100), ["no frame came after the game's first"])
 
 
 class ShellFile(unittest.TestCase):

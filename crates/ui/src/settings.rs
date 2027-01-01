@@ -419,6 +419,12 @@ pub struct Settings<S: GameSettings> {
     pub fullscreen: bool,
     /// The color theme: the palette the game draws with.
     pub theme: S::Theme,
+    /// The color theme the player picked by name, one of the game's
+    /// [`named_themes`](crate::GameData::named_themes): `None` until they
+    /// pick, and for the game's own palette. It goes before
+    /// [`theme`](Self::theme), and a name the game no longer has is kept
+    /// and shows as none.
+    pub named_theme: Option<String>,
     /// The volume of each sound group the player set; the others are at
     /// their defaults. Read one with [`Ctx::volume`](crate::Ctx::volume).
     pub volumes: Volumes,
@@ -481,6 +487,7 @@ impl<S: GameSettings> Default for Settings<S> {
             text_speed: TextSpeed::default(),
             fullscreen: false,
             theme: S::Theme::default(),
+            named_theme: None,
             volumes: Volumes::default(),
             voices: true,
             frame_cap: S::DEFAULT_FRAME_CAP,

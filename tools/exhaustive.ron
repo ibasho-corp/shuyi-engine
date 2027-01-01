@@ -122,6 +122,11 @@
                 "shuyi_core::BoundedHistory", "shuyi_core::history::BoundedHistory",
                 "shuyi_core::prelude::BoundedHistory",
 
+                // A scaled decimal (3847) is one private `i64` whose unit its
+                // type names: another field would be another type, and games'
+                // saves hold the bare number.
+                "shuyi_core::Dec", "shuyi_core::dec::Dec",
+
                 // The threat queries' types (2152) hold only private fields: a game
                 // makes each with its constructors and reads it with its methods, so a
                 // new field breaks none.

@@ -155,7 +155,11 @@ fn a_press_turns_the_rider_and_a_press_straight_back_is_ignored() {
 fn of_two_presses_in_a_move_the_last_wins_unless_it_is_straight_back() {
     let mut round = round(ROOM);
     let both = |a: Dir, b: Dir| {
-        let seat = SeatInput::new(vec![action_of(a), action_of(b)], Vec::new(), Vec::new());
+        let seat = SeatInput::new(
+            [a, b].map(|d| UiAction::of_dir(d).id()).to_vec(),
+            Vec::new(),
+            Vec::new(),
+        );
         TickInput::new(vec![seat])
     };
     round.step(&both(Dir::Up, Dir::Down));
@@ -388,14 +392,6 @@ fn an_arena_needs_a_spawn_for_each_seat_on_floor_and_to_fit() {
     assert!(refused.is_err());
     let nine = "############\n#0.2.4.6.8.#\n#1.3.5.7...#\n############";
     assert!(error(nine).contains("9 spawns"));
-}
-
-#[test]
-fn the_direction_actions_map_both_ways() {
-    for dir in Dir::ALL {
-        assert_eq!(dir_of(action_of(dir)), Some(dir));
-    }
-    assert_eq!(dir_of(UiAction::Confirm.id()), None);
 }
 
 /// Offline rounds of `rows` with one player, seeded 1.

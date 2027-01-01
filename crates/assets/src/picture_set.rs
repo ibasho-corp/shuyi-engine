@@ -22,6 +22,10 @@
 //! )
 //! ```
 //!
+//! A value may also name a picture of a [`sheet.ron`](crate::atlas::SheetRon),
+//! `"ana/sheet.ron#happy"`: its [`NamedPicture`] is then that rectangle of
+//! the sheet's image.
+//!
 //! Once the image table is known, [`PictureSetDef::resolve`] makes the
 //! [`PictureSet`] a game draws from, or reports each picture not in the
 //! table or bigger than the rules allow, at its line.
@@ -86,10 +90,11 @@ use core::fmt;
 
 use serde::{Deserialize, Serialize};
 
+use crate::atlas::{pixel_formats, sheet};
 use crate::bundle::Bundle;
 use crate::error::{ContentError, codes};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat, join};
-use crate::image::{ImageId, ImageInfo, ImageTable};
+use crate::image::{ImageId, ImageInfo, ImageRect, ImageTable};
 use crate::ron::parse_ron;
 
 /// What every picture set of a game must be: the names each has, and the
@@ -207,10 +212,41 @@ impl PictureSetDef {
     ) -> Result<PictureSet, Vec<ContentError>> {
         let mut pictures = Vec::new();
         let mut errors = Vec::new();
+        let mut sheets = BTreeMap::new();
         for (name, relative) in &self.pictures {
+            let (relative, cell) = match relative.split_once('#') {
+                Some((file, cell)) => (file, Some(cell)),
+                None => (relative.as_str(), None),
+            };
             let path = join(dir, relative);
             let shown = bundle.map_or_else(|| path.clone(), |b| b.display_path(&path));
-            let found = images.id(&path).and_then(|id| Some((id, images.info(id)?)));
+            let mut rect = None;
+            let image_path = match cell {
+                None => path,
+                Some(cell) => match sheet_picture(&mut sheets, bundle, &path, cell) {
+                    Ok((image, at)) => {
+                        rect = Some(at);
+                        image
+                    }
+                    Err(why) => {
+                        let mut e =
+                            ContentError::new(file, format!("picture \"{name}\": {shown}{why}"))
+                                .with_code(codes::MISSING_FILE);
+                        if let Some(&line) = self.lines.get(name) {
+                            e = e.at(line, None);
+                        }
+                        errors.push(e);
+                        continue;
+                    }
+                },
+            };
+            let found = images
+                .id(&image_path)
+                .and_then(|id| Some((id, images.info(id)?)))
+                .map(|(id, info)| {
+                    let size = rect.map_or(info, |r: ImageRect| ImageInfo::new(r.w, r.h));
+                    (id, size)
+                });
             let problem = match found {
                 None => Some((
                     format!("{shown} is not an image in the assets"),
@@ -227,7 +263,11 @@ impl PictureSetDef {
                     ))
                 }
                 Some((image, size)) => {
-                    pictures.push(NamedPicture::new(name.clone(), image, size));
+                    let mut picture = NamedPicture::new(name.clone(), image, size);
+                    if let Some(rect) = rect {
+                        picture.rect = rect;
+                    }
+                    pictures.push(picture);
                     None
                 }
             };
@@ -250,6 +290,33 @@ impl PictureSetDef {
         });
         Ok(PictureSet::new(self.id.clone(), pictures))
     }
+}
+
+/// The sheet's image path and the rectangle of the picture `cell` of the
+/// sheet at `path`, or the rest of the sentence that says why not. A sheet is
+/// read once for all the set's pictures.
+fn sheet_picture(
+    sheets: &mut BTreeMap<String, Result<sheet::Cut, String>>,
+    bundle: Option<&Bundle>,
+    path: &str,
+    cell: &str,
+) -> Result<(String, ImageRect), String> {
+    let Some(bundle) = bundle else {
+        return Err("'s pictures can't be read without the bundle".to_owned());
+    };
+    let cut = sheets.entry(path.to_owned()).or_insert_with(|| {
+        sheet::cut_at(bundle, path, &pixel_formats()).map_err(|errors| {
+            let told: Vec<String> = errors.iter().map(ToString::to_string).collect();
+            format!(" isn't a readable sheet: {}", told.join("; "))
+        })
+    });
+    let cut = cut.as_ref().map_err(Clone::clone)?;
+    let full = join(AssetPath::new(path).dir(), cell);
+    cut.pictures
+        .iter()
+        .find(|(name, _)| *name == full)
+        .map(|&(_, rect)| (cut.image.clone(), rect))
+        .ok_or_else(|| format!(" names no picture \"{cell}\""))
 }
 
 /// A picture set file (`picture-set`, `.ron`), checked as
@@ -324,18 +391,26 @@ pub struct NamedPicture {
     pub name: String,
     /// The image that shows it.
     pub image: ImageId,
-    /// That image's size in pixels.
+    /// Its size in pixels.
     pub size: ImageInfo,
+    /// Where it is on that image: all of it, or one picture of a sheet.
+    pub rect: ImageRect,
 }
 
 impl NamedPicture {
-    /// The picture `name`, image `image` of size `size`.
+    /// The picture `name`, the whole of image `image` of size `size`.
     #[must_use]
     pub fn new(name: impl Into<String>, image: ImageId, size: ImageInfo) -> Self {
         Self {
             name: name.into(),
             image,
             size,
+            rect: ImageRect {
+                x: 0,
+                y: 0,
+                w: size.width,
+                h: size.height,
+            },
         }
     }
 }

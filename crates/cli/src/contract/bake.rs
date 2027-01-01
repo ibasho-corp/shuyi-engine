@@ -359,6 +359,7 @@ fn content_args(input: &BakeInput, out: &str) -> Vec<String> {
 /// The `cargo` arguments that run `program`, the game's tool program, built
 /// in [`CONTENT_PROFILE`], for its `bake` of `input` into `out`.
 fn content_cargo_args(program: &GameProgram, input: &BakeInput, out: &str) -> Vec<String> {
+    let program = program.without_profile();
     let mut cargo = program.cargo_args("bake", &content_args(input, out));
     let profile = [
         "--profile".to_owned(),
