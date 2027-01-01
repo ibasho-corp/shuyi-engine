@@ -1,0 +1,30 @@
+---
+source: crates/ui/src/floating/tests.rs
+expression: buf.to_snapshot(&ctx.palette)
+---
+                    
+                    
+  -12     Miss!     
+                    
+                    
+                    
+--- colours ---
+aaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaa
+aabbbaaaaacccccaaaaa
+aaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:#000000 bg:#000000
+b = fg:#430101 bg:#000000
+c = fg:warning bg:#000000
+--- glyph styles ---
+2,2  +0,+13
+3,2  +0,+13
+4,2  +0,+13
+10,2  +0,+8
+11,2  +0,+8
+12,2  +0,+8
+13,2  +0,+8
+14,2  +0,+8

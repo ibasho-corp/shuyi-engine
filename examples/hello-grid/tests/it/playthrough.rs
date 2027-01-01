@@ -5,14 +5,17 @@
 use hello_grid::Hello;
 use hello_grid::map::MOVE;
 use hello_grid::rules::{Outcome, Side, TRIP_PERCENT};
+use hello_grid::screens::stage::TRIP_FRAMES;
 use hello_grid::screens::{End, Leave, StageScreen, Talk, Title};
+use hello_grid::settings::MapLook;
+use hello_grid::tools::Start;
 use shuyi::assets::dialogue::{DialogueTable, NoDirective, parse_dlg};
 use shuyi::core::prelude::{Pos, Sides, SimRng};
 use shuyi::prelude::grid::MapUnit;
 use shuyi::prelude::test::Harness;
 use shuyi::prelude::{Game, GameHooks};
 
-use crate::{play_out, stage, title, title_on, to_the_foe, to_the_goal, walk_to};
+use crate::{arrows, play_out, stage, title, title_on, to_the_foe, to_the_goal, walk_to};
 
 #[test]
 fn the_title_opens_the_stage_with_its_scene_read_over_it() {
@@ -369,4 +372,63 @@ fn the_foes_trip_is_said_until_your_next_move() {
     let said = s.view(h.ctx()).message;
     assert_eq!(said == "The foe tripped!", s.tripped, "{said}");
     assert_eq!(s.stage.foe() == Pos::new(9, 7), s.tripped);
+}
+
+#[test]
+fn a_tripped_foe_has_a_word_over_its_tile_until_its_time_is_up() {
+    for look in [MapLook::Glyphs, MapLook::Tiles] {
+        // Your first walk, up to the foe's turn.
+        let walked = |seed: u64| {
+            let mut h = Start {
+                seed,
+                look,
+                ..Start::default()
+            }
+            .harness();
+            h.keys("Enter Backspace");
+            let hero = stage(&h).stage.hero();
+            h.keys(&arrows(stage(&h).cursor.pos, hero));
+            h.keys("Enter");
+            h.keys(&arrows(hero, Pos::new(2, 7)));
+            h.keys("Enter");
+            for _ in 0..600 {
+                if stage(&h).walk.is_none() {
+                    break;
+                }
+                h.frame(&[], 1.0 / 60.0);
+            }
+            h
+        };
+        let seed = (0..1000)
+            .find(|&seed| stage(&walked(seed)).tripped)
+            .unwrap();
+        floats_over_the_foe(walked(seed), seed);
+    }
+}
+
+/// The word over a tripped foe: read from the scene, on the screen, and
+/// gone when its time is up.
+fn floats_over_the_foe(mut h: Harness<Hello>, seed: u64) {
+    let words = |h: &Harness<Hello>| {
+        let scene = hello_grid::tools::scene(h).unwrap_or_else(|e| panic!("{e}"));
+        scene.data.get("floating").cloned()
+    };
+    let s = stage(&h);
+    let word = &s.floating.view(h.ctx(), s.frame)[0];
+    let Some(tile) = s.tile_px(h.ctx(), s.stage.foe()) else {
+        panic!("the foe isn't shown");
+    };
+    assert_eq!(
+        (word.text.as_str(), word.x),
+        ("Oops!", tile.x + tile.w / 2),
+        "seed {seed}"
+    );
+    assert!(word.y <= tile.y, "{} {}", word.y, tile.y);
+    assert!(words(&h).is_some_and(|w| w.to_string().contains("Oops!")));
+    assert!(h.snapshot().contains("Oops!"));
+    for _ in 0..=TRIP_FRAMES {
+        h.frame(&[], 1.0 / 60.0);
+    }
+    assert_eq!(words(&h), None);
+    assert!(!h.snapshot().contains("Oops!"));
 }
