@@ -264,8 +264,8 @@ pub fn voice_over(ctx: &Ctx<Data>, line: &LineId, clip: &mut VoiceClip, dt: f32)
 
 // ANCHOR: game_data
 /// A game's data written by hand, for a game whose data outgrows
-/// `BasicData`: its own sounds, voices, themes or settings. Each method
-/// hands the engine a part it reads; the rest have defaults.
+/// `BasicData`: voices, say. Each method hands the engine a part it
+/// reads; the rest have defaults.
 #[derive(Debug)]
 pub struct OwnData {
     /// The text by key, in every language the game has.

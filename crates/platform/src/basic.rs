@@ -35,17 +35,20 @@ use crate::arrivals::Arrivals;
 use crate::platform::Look;
 
 /// The screen a game on the short path starts on, made on its context.
-pub type First<A, T> = fn(&mut Ctx<BasicData<A, T>>) -> Box<dyn Screen<BasicData<A, T>>>;
+pub type First<A, T, P = ()> =
+    fn(&mut Ctx<BasicData<A, T, P>>) -> Box<dyn Screen<BasicData<A, T, P>>>;
 
 /// Every screen a game on the short path can show, overlays on their own,
 /// for the check that its controls fit each target.
-pub type Screens<A, T> = fn(&mut Ctx<BasicData<A, T>>) -> Vec<Box<dyn Screen<BasicData<A, T>>>>;
+pub type Screens<A, T, P = ()> =
+    fn(&mut Ctx<BasicData<A, T, P>>) -> Vec<Box<dyn Screen<BasicData<A, T, P>>>>;
 
 /// The modules a game on the short path installs, made on its context
 /// each time its [`Game`] is, so a module can be made from the game's own
 /// part (`ctx.game.own`): `|_| shuyi::enabled_modules()`, for those its
 /// features turn on.
-pub type Modules<A, T> = fn(&Ctx<BasicData<A, T>>) -> Vec<Box<dyn Module<BasicData<A, T>>>>;
+pub type Modules<A, T, P = ()> =
+    fn(&Ctx<BasicData<A, T, P>>) -> Vec<Box<dyn Module<BasicData<A, T, P>>>>;
 
 /// What adds a game's or its modules' formats to a set
 /// ([`BasicGame::formats`]).
@@ -54,8 +57,9 @@ type AddFormats = fn(&mut Formats) -> Result<(), RegisterError>;
 /// The console of a game that doesn't say: 48 × 24 cells of 8 × 16 pixels.
 pub const BASIC_CONSOLE: ConsoleSpec = ConsoleSpec::text(48, 24);
 
-/// A game on the short path: its data is a [`BasicData`] of actions `A`
-/// and its own part `T`, read from one layer of files.
+/// A game on the short path: its data is a [`BasicData`] of actions `A`,
+/// its own part `T`, read from one layer of files, and its own settings
+/// `P` (`()`: none).
 ///
 /// # Example
 ///
@@ -121,7 +125,7 @@ pub const BASIC_CONSOLE: ConsoleSpec = ConsoleSpec::text(48, 24);
 /// assert_eq!(ctx.text("title.subtitle"), "made with Shuyi Engine");
 /// assert_eq!(ctx.console, ConsoleSpec::text(40, 20));
 /// ```
-pub struct BasicGame<A: ActionSet, T: Debug + 'static = ()> {
+pub struct BasicGame<A: ActionSet, T: Debug + 'static = (), P: GameSettings<Theme = ()> = ()> {
     app: AppInfo,
     files: Layer,
     /// Why its files couldn't be read, if they couldn't.
@@ -133,11 +137,11 @@ pub struct BasicGame<A: ActionSet, T: Debug + 'static = ()> {
     own: Own<T>,
     /// What adds its formats, if it has its own.
     formats: Option<AddFormats>,
-    first: First<A, T>,
+    first: First<A, T, P>,
     console: ConsoleSpec,
-    screens: Option<Screens<A, T>>,
-    modules: Option<Modules<A, T>>,
-    crash_record: Option<CrashRecord<BasicData<A, T>>>,
+    screens: Option<Screens<A, T, P>>,
+    modules: Option<Modules<A, T, P>>,
+    crash_record: Option<CrashRecord<BasicData<A, T, P>>>,
     /// Whether a crash report holds its record in a build without debug
     /// tools too.
     record_in_release: bool,
@@ -146,7 +150,7 @@ pub struct BasicGame<A: ActionSet, T: Debug + 'static = ()> {
     /// How its frame fills the window until the player picks, if it says.
     scale: Option<ScaleMode>,
     /// Its hook for the system's events, if it has one.
-    on_system: Option<SystemHook<BasicData<A, T>>>,
+    on_system: Option<SystemHook<BasicData<A, T, P>>>,
     /// The screen over which a lost focus opens the pause menu, if it
     /// names one.
     pause_over: Option<&'static str>,
@@ -159,7 +163,9 @@ pub struct BasicGame<A: ActionSet, T: Debug + 'static = ()> {
 }
 
 /// What a game on the short path is painted with: its font and pictures.
-fn look<A: ActionSet, T: Debug + 'static>(data: &BasicData<A, T>) -> Look<'_> {
+fn look<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>>(
+    data: &BasicData<A, T, P>,
+) -> Look<'_> {
     Look::new(&data.font, &data.images)
 }
 
@@ -182,19 +188,19 @@ fn once_arrived<G: GameData>(
     }
 }
 
-impl<A: ActionSet> BasicGame<A> {
+impl<A: ActionSet, P: GameSettings<Theme = ()>> BasicGame<A, (), P> {
     /// The game `app` (its name, and the storage its saves are kept
     /// under), its files in `files`, starting on the screen `first` makes.
-    pub fn new(app: AppInfo, files: Layer, first: First<A, ()>) -> Self {
+    pub fn new(app: AppInfo, files: Layer, first: First<A, (), P>) -> Self {
         // No part of its own: there is none to read.
         Self::with_own(app, files, |_| Ok(()), first)
     }
 }
 
-impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
+impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A, T, P> {
     /// As [`BasicGame::new`], for a game with a part of its own, which
     /// `own` reads from its files ([`BasicData::own`]).
-    pub fn with_own(app: AppInfo, files: Layer, own: Own<T>, first: First<A, T>) -> Self {
+    pub fn with_own(app: AppInfo, files: Layer, own: Own<T>, first: First<A, T, P>) -> Self {
         Self {
             app,
             files,
@@ -291,7 +297,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     /// The formats it reads with: [`BasicData::formats`], then what
     /// [`formats`](Self::formats) adds; or why that couldn't be added.
     pub fn format_set(&self) -> Result<Formats, Vec<ContentError>> {
-        let mut formats = BasicData::<A, T>::formats();
+        let mut formats = BasicData::<A, T, P>::formats();
         if let Some(add) = self.formats {
             add(&mut formats).map_err(|e| {
                 let message = format!("the game's formats (BasicGame::formats): {e}");
@@ -302,9 +308,10 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     }
 
     /// The same game, doing `policy` without focus ([`Start::background`]):
-    /// until said, `()`'s [`GameSettings::BACKGROUND`], which keeps it
-    /// running with its sound, at no more than 30 frames a second. A
-    /// policy said here keeps that cap only if it has one
+    /// until said, its settings' [`GameSettings::BACKGROUND`]. `()`'s keeps
+    /// it running with its sound, at no more than 30 frames a second; a type
+    /// of the game's own has no cap there unless it says one. A policy said
+    /// here keeps the cap only if it has one
     /// ([`Background::with_frame_cap`]).
     ///
     /// [`GameSettings::BACKGROUND`]: shuyi_ui::settings::GameSettings::BACKGROUND
@@ -316,9 +323,11 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
 
     /// The same game, its frame filling the window by `mode` until the
     /// player picks ([`OptionRow::scale`]): its loading card, its first
-    /// frame and "Restore defaults". Until said, `()`'s
+    /// frame and "Restore defaults". Until said, its settings'
     /// [`GameSettings::DEFAULT_SCALE`], a whole scale
-    /// ([`ScaleMode::Integer`]). Its `shuyi.ron`'s targets say the same
+    /// ([`ScaleMode::Integer`]) unless they say otherwise. A game says it
+    /// in one place: its files don't load ([`data`](Self::data)) when both
+    /// its settings and this do. Its `shuyi.ron`'s targets say the same
     /// `scale`.
     ///
     /// [`OptionRow::scale`]: shuyi_ui::screens::options::OptionRow::scale
@@ -333,7 +342,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     /// ([`Start::on_system`]; none until said): on
     /// [`FocusLost`](crate::SystemEvent::FocusLost) it may open a pause menu.
     #[must_use]
-    pub fn on_system(mut self, hook: SystemHook<BasicData<A, T>>) -> Self {
+    pub fn on_system(mut self, hook: SystemHook<BasicData<A, T, P>>) -> Self {
         self.on_system = Some(hook);
         self
     }
@@ -388,7 +397,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     /// The same game, with `screens` every screen it can show (its first
     /// alone until said).
     #[must_use]
-    pub fn screens(mut self, screens: Screens<A, T>) -> Self {
+    pub fn screens(mut self, screens: Screens<A, T, P>) -> Self {
         self.screens = Some(screens);
         self
     }
@@ -396,7 +405,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     /// The same game, with the modules `modules` makes on its context
     /// installed in its [`Game`] (none until said).
     #[must_use]
-    pub fn modules(mut self, modules: Modules<A, T>) -> Self {
+    pub fn modules(mut self, modules: Modules<A, T, P>) -> Self {
         self.modules = Some(modules);
         self
     }
@@ -404,7 +413,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     /// The same game, with `hook` its record of its play in a crash
     /// report ([`Start::crash_record`]; none until said).
     #[must_use]
-    pub fn crash_record(mut self, hook: CrashRecord<BasicData<A, T>>) -> Self {
+    pub fn crash_record(mut self, hook: CrashRecord<BasicData<A, T, P>>) -> Self {
         self.crash_record = Some(hook);
         self
     }
@@ -444,7 +453,21 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     /// How its frame fills the window until the player picks
     /// ([`scale`](Self::scale)).
     pub fn scale_mode(&self) -> ScaleMode {
-        self.scale.unwrap_or(<() as GameSettings>::DEFAULT_SCALE)
+        self.scale.unwrap_or(P::DEFAULT_SCALE)
+    }
+
+    /// Why its scale is said twice, if it is: by its settings, with another
+    /// default than the engine's, and by [`scale`](Self::scale).
+    // check-text: not player text, an error for the game's author
+    fn scale_said_twice(&self) -> Option<String> {
+        let said = P::DEFAULT_SCALE;
+        let here = self.scale?;
+        (said != <() as GameSettings>::DEFAULT_SCALE).then(|| {
+            format!(
+                "the scale is said twice: GameSettings::DEFAULT_SCALE is {said:?} and \
+                 BasicGame::scale is {here:?}; keep one"
+            )
+        })
     }
 
     /// The console it starts on.
@@ -493,9 +516,13 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
 
     /// Its data from its files, or every problem of every file; or why its
     /// files couldn't be read at all
-    /// ([`files_unreadable`](Self::files_unreadable)).
-    pub fn data(&self) -> Result<BasicData<A, T>, Vec<ContentError>> {
+    /// ([`files_unreadable`](Self::files_unreadable)); or that both its
+    /// settings and [`scale`](Self::scale) say how it fills the window.
+    pub fn data(&self) -> Result<BasicData<A, T, P>, Vec<ContentError>> {
         if let Some(why) = self.unreadable {
+            return Err(vec![ContentError::new(self.files.name, why)]);
+        }
+        if let Some(why) = self.scale_said_twice() {
             return Err(vec![ContentError::new(self.files.name, why)]);
         }
         let formats = self.format_set()?;
@@ -517,7 +544,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     /// Its context, in its keymap file's first layout
     /// ([`BasicData`]'s [default layout](shuyi_ui::GameData::default_layout));
     /// or every problem of its files, one per line.
-    pub fn ctx(&self) -> Result<Ctx<BasicData<A, T>>, String> {
+    pub fn ctx(&self) -> Result<Ctx<BasicData<A, T, P>>, String> {
         let data = self.data().map_err(|errors| {
             let lines: Vec<String> = errors.iter().map(ToString::to_string).collect();
             lines.join("\n")
@@ -534,8 +561,8 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     /// starts it over at its first screen.
     pub fn game(
         &self,
-        mut ctx: Ctx<BasicData<A, T>>,
-    ) -> Result<Game<BasicData<A, T>>, ModuleError> {
+        mut ctx: Ctx<BasicData<A, T, P>>,
+    ) -> Result<Game<BasicData<A, T, P>>, ModuleError> {
         let reload = shuyi_ui::DEBUG_TOOLS && ctx.debug_tools;
         let first = (self.first)(&mut ctx);
         let modules = self.modules.map(|modules| modules(&ctx));
@@ -569,8 +596,8 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     /// `ctx`.
     pub fn every_screen(
         &self,
-        ctx: &mut Ctx<BasicData<A, T>>,
-    ) -> Vec<Box<dyn Screen<BasicData<A, T>>>> {
+        ctx: &mut Ctx<BasicData<A, T, P>>,
+    ) -> Vec<Box<dyn Screen<BasicData<A, T, P>>>> {
         match self.screens {
             Some(screens) => screens(ctx),
             None => vec![(self.first)(ctx)],
@@ -596,7 +623,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     /// release export write, and what its data reads back
     /// ([`format_set`](Self::format_set)).
     pub fn bake(&self) -> Bake {
-        let bake = BasicData::<A, T>::bake(self.pack_stamp());
+        let bake = BasicData::<A, T, P>::bake(self.pack_stamp());
         pack_files(&self.bundle(), LANG_DIR)
             .into_iter()
             .fold(bake, Bake::asset::<LangPack>)
@@ -615,7 +642,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     /// [`background`](Self::background) policy, its [`scale`](Self::scale),
     /// its [`on_system`](Self::on_system) hook and the screen it
     /// [pauses over](Self::pause_on_focus_lost), if it says them.
-    pub fn start(self) -> Start<BasicData<A, T>> {
+    pub fn start(self) -> Start<BasicData<A, T, P>> {
         let made = self.made();
         let (crash_record, background, scale, on_system, pause_over) = (
             self.crash_record,
@@ -625,7 +652,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
             self.pause_over,
         );
         let card = Card::text(self.app.name);
-        let mut start = Start::in_steps(card, look::<A, T>, move |setup| {
+        let mut start = Start::in_steps(card, look::<A, T, P>, move |setup| {
             once_arrived(self.bundle(), move || {
                 let ctx = self.ctx()?;
                 self.game(setup.ctx(ctx)).map_err(|e| e.to_string())
@@ -647,12 +674,12 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     /// [`modules`](Self::modules) are installed, and no debug screen: it is
     /// a writer's program. Or why a module could not be installed.
     #[cfg(feature = "dialogue")]
-    pub fn preview_game<P: PreviewGame<BasicData<A, T>>>(
+    pub fn preview_game<V: PreviewGame<BasicData<A, T, P>>>(
         &self,
-        ctx: Ctx<BasicData<A, T>>,
+        ctx: Ctx<BasicData<A, T, P>>,
         folder: Layer,
-        preview: P,
-    ) -> Result<Game<BasicData<A, T>>, ModuleError> {
+        preview: V,
+    ) -> Result<Game<BasicData<A, T, P>>, ModuleError> {
         let root = DialoguePreview::new(&ctx, preview);
         let modules = self.modules.map(|modules| modules(&ctx));
         let game = Game::new(ctx, Box::new(root), GameHooks::default()).with_debug_screens(false);
@@ -675,15 +702,15 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     /// web, which has no folders, `folder` is an empty layer the writer
     /// drops their scenes in.
     #[cfg(feature = "dialogue")]
-    pub fn preview_start<P: PreviewGame<BasicData<A, T>>>(
+    pub fn preview_start<V: PreviewGame<BasicData<A, T, P>>>(
         self,
         folder: Result<Layer, String>,
-        preview: P,
-    ) -> Start<BasicData<A, T>> {
+        preview: V,
+    ) -> Start<BasicData<A, T, P>> {
         let made = self.made();
         let scale = self.scale_mode();
         let card = Card::text(self.app.name);
-        let start = Start::in_steps(card, look::<A, T>, move |setup| {
+        let start = Start::in_steps(card, look::<A, T, P>, move |setup| {
             once_arrived(self.bundle(), move || {
                 let folder = folder?;
                 let ctx = self.ctx()?;
@@ -695,7 +722,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
         .scale(scale)
         .state_hash(Game::state_hash);
         #[cfg(feature = "std")]
-        let start = start.on_system(dropped_scenes::<A, T>);
+        let start = start.on_system(dropped_scenes::<A, T, P>);
         start
     }
 
@@ -706,11 +733,11 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     ///
     /// As [`harness`](Self::harness).
     #[cfg(all(any(test, feature = "harness"), feature = "dialogue"))]
-    pub fn preview_harness<P: PreviewGame<BasicData<A, T>>>(
+    pub fn preview_harness<V: PreviewGame<BasicData<A, T, P>>>(
         &self,
         folder: Layer,
-        preview: P,
-    ) -> crate::harness::Harness<BasicData<A, T>> {
+        preview: V,
+    ) -> crate::harness::Harness<BasicData<A, T, P>> {
         let ctx = self
             .ctx()
             .unwrap_or_else(|errors| panic!("the game's files:\n{errors}"));
@@ -719,7 +746,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
             .unwrap_or_else(|e| panic!("the game's modules: {e}"));
         let harness = crate::harness::Harness::new(game);
         #[cfg(feature = "std")]
-        let harness = harness.with_system_hook(dropped_scenes::<A, T>);
+        let harness = harness.with_system_hook(dropped_scenes::<A, T, P>);
         harness
     }
 
@@ -730,7 +757,7 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     /// If its files don't load, or a module can't be installed: the panic
     /// gives every problem.
     #[cfg(any(test, feature = "harness"))]
-    pub fn harness(&self) -> crate::harness::Harness<BasicData<A, T>> {
+    pub fn harness(&self) -> crate::harness::Harness<BasicData<A, T, P>> {
         let ctx = self
             .ctx()
             .unwrap_or_else(|errors| panic!("the game's files:\n{errors}"));
@@ -748,8 +775,8 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     #[cfg(any(test, feature = "harness"))]
     pub fn harness_on(
         &self,
-        game: Game<BasicData<A, T>>,
-    ) -> crate::harness::Harness<BasicData<A, T>> {
+        game: Game<BasicData<A, T, P>>,
+    ) -> crate::harness::Harness<BasicData<A, T, P>> {
         let mut harness = crate::harness::Harness::new(game);
         if let Some(policy) = self.background {
             harness = harness.with_background(policy);
@@ -767,8 +794,8 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
 /// The dialogue preview's hook for the system's events: the `.dlg` files
 /// of a drop join its folder ([`drop_scenes`](shuyi_ui::dialogue::preview::drop_scenes)).
 #[cfg(all(feature = "std", feature = "dialogue"))]
-fn dropped_scenes<A: ActionSet, T: Debug + 'static>(
-    game: &mut Game<BasicData<A, T>>,
+fn dropped_scenes<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>>(
+    game: &mut Game<BasicData<A, T, P>>,
     event: crate::SystemEvent,
 ) {
     if let crate::SystemEvent::FilesDropped(files) = event {
@@ -781,15 +808,15 @@ fn dropped_scenes<A: ActionSet, T: Debug + 'static>(
 
 // By hand: a derive would ask `A` and `T` to be `Clone` and `Copy`, and
 // every field already is.
-impl<A: ActionSet, T: Debug + 'static> Clone for BasicGame<A, T> {
+impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> Clone for BasicGame<A, T, P> {
     fn clone(&self) -> Self {
         *self
     }
 }
 
-impl<A: ActionSet, T: Debug + 'static> Copy for BasicGame<A, T> {}
+impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> Copy for BasicGame<A, T, P> {}
 
-impl<A: ActionSet, T: Debug + 'static> Debug for BasicGame<A, T> {
+impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> Debug for BasicGame<A, T, P> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("BasicGame")
             .field("app", &self.app)

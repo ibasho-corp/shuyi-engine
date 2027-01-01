@@ -7,7 +7,9 @@
 //! How a picture is made one-bit is its import settings' `onebit`
 //! section ([`OneBitSettings`], ADR-0057): `images/hero.png.meta` holding
 //! `(onebit: (dither: bayer))` sets one picture, an `_folder.meta` a
-//! folder. The picture keeps its size: one dot a pixel.
+//! folder. The picture keeps its size: one dot a pixel. A picture whose
+//! `convert` section names a style is enlarged and made in its styles by
+//! that instead (`bitmap::convert`, with `std`).
 //!
 //! Each pixel is first a **brightness** from 0 (black) to 255 (white),
 //! `(77 r + 150 g + 29 b + 128) / 256`, turned over (`255 − b`) when the
@@ -30,6 +32,7 @@ use crate::onebit::BAYER;
 #[cfg(feature = "png")]
 use {
     super::OneBitPicture,
+    super::convert::ConvertSettings,
     crate::error::ContentError,
     crate::format::{AssetPath, DecodeCx, Format},
     crate::image::{MAX_PNG_BYTES, PNG_SIGNATURE, Png},
@@ -176,9 +179,10 @@ pub fn dither(image: &Image, settings: OneBitSettings) -> Result<Vec<u8>, String
         .map_err(ToString::to_string)
 }
 
-/// A PNG made a [`OneBitPicture`] by its `onebit` import settings
-/// (`dithered`, `.png`, with the `png` feature): its pixels read as
-/// [`Png`] reads them, then [`dither`]ed. A tool registers it; a one-bit
+/// A PNG made a [`OneBitPicture`] by its import settings (`dithered`,
+/// `.png`, with the `png` feature): its pixels read as [`Png`] reads them,
+/// then made as its `convert` section says when that names a style
+/// ([`ConvertSettings`]), else [`dither`]ed by its `onebit` one. A tool registers it; a one-bit
 /// device reads the pictures it made with
 /// [`OneBitFile`](super::OneBitFile).
 #[cfg(feature = "png")]
@@ -212,9 +216,14 @@ impl Format for Dithered {
         cx: &DecodeCx<'_>,
     ) -> Result<OneBitPicture, Vec<ContentError>> {
         let image = Png.decode(file, bytes, cx)?;
-        let settings = cx.import_settings::<OneBitSettings>(file)?;
+        let convert = cx.import_settings::<ConvertSettings>(file)?;
         let error = |message: String| vec![ContentError::new(file.shown(), message)];
-        let made = dither(&image, settings).map_err(error)?;
+        let made = if convert.is_on() {
+            convert.make(image.width, image.height, &image.rgba)
+        } else {
+            dither(&image, cx.import_settings::<OneBitSettings>(file)?)
+        };
+        let made = made.map_err(error)?;
         OneBitPicture::new(made).map_err(|e| error(e.to_owned()))
     }
 }

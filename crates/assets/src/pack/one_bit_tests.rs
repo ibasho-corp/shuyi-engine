@@ -128,6 +128,33 @@ fn decoding_a_baked_picture_equals_dithering_its_decoded_source() {
 }
 
 #[test]
+fn a_convert_section_bakes_its_styles_at_its_scale() {
+    let files = layer(
+        "convert",
+        vec![(
+            "images/_folder.meta".to_owned(),
+            b"(convert: (scale: (2, 1), styles: [(name: \"a\"), (name: \"b\", curve: 800)]))"
+                .to_vec(),
+        )],
+    );
+    let source = Bundle::new(vec![files, game()]);
+    let bake = one_bit();
+    let (pack, _) = baked(&bake, &source);
+    let (_, ramp) = fixtures().remove(0);
+    let bytes = pack.bytes("images/ramp.png").unwrap_or_default();
+    let bitmap = Bitmap::parse(&bytes).unwrap_or_else(|e| panic!("{e}"));
+    let size = (u32::from(bitmap.width()), u32::from(bitmap.height()));
+    assert_eq!(size, (ramp.width * 2, ramp.height * 2));
+    assert_eq!(bitmap.styles(), 2);
+    // The image table still reads the source's size, and the check finds
+    // every picture as its settings make it.
+    let formats = Formats::standard();
+    let info = formats.load::<ImageInfo>(&pack, "images/ramp.png");
+    assert_eq!(info, Ok(ImageInfo::new(ramp.width, ramp.height)));
+    assert_eq!(bake.check(&formats, &source, &pack), []);
+}
+
+#[test]
 fn a_one_bit_pack_reads_as_its_sources_did_for_sizes_and_kinds() {
     let source = Bundle::new(vec![game()]);
     let (pack, _) = baked(&one_bit(), &source);

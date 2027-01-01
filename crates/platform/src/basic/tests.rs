@@ -407,6 +407,58 @@ fn its_scale_is_its_cards_its_first_frames_and_the_restored_one() {
     assert_eq!(scales(&filled, Integer), [Fit, Fit, Integer, Fit]);
 }
 
+/// A game's own settings, which say it fills the window.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+struct Filled {
+    dots: bool,
+}
+
+impl GameSettings for Filled {
+    type Theme = ();
+    const DEFAULT_SCALE: ScaleMode = ScaleMode::Fit;
+}
+
+/// The first screen of a game whose settings are [`Filled`].
+struct Blank;
+
+impl Screen<BasicData<UiAction, (), Filled>> for Blank {
+    fn name(&self) -> &'static str {
+        "blank"
+    }
+
+    fn update(
+        &mut self,
+        _: &mut Ctx<BasicData<UiAction, (), Filled>>,
+        _: &FrameInput<UiAction>,
+    ) -> Transition<BasicData<UiAction, (), Filled>> {
+        Transition::None
+    }
+
+    fn draw(&self, _: &Ctx<BasicData<UiAction, (), Filled>>, _: &mut GlyphBuffer) {}
+}
+
+#[test]
+fn a_game_says_its_scale_in_its_settings_or_in_its_builder_never_in_both() {
+    use ScaleMode::{Fit, Integer};
+    let game: BasicGame<UiAction, (), Filled> =
+        BasicGame::new(DEMO, Layer::table("files", GOOD), |_| Box::new(Blank));
+    assert_eq!(game.scale_mode(), Fit);
+    let ctx = game.ctx().unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(ctx.game.default_scale(), Fit);
+    assert_eq!(ctx.settings().game, Filled::default());
+    for here in [Integer, Fit] {
+        let errors = game.scale(here).data().unwrap_err();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert_eq!(
+            errors[0].to_string(),
+            format!(
+                "files: the scale is said twice: GameSettings::DEFAULT_SCALE is Fit and \
+                 BasicGame::scale is {here:?}; keep one"
+            )
+        );
+    }
+}
+
 #[test]
 fn its_harness_pauses_and_hears_the_system_as_its_start_says() {
     let mut h = demo(GOOD).harness();

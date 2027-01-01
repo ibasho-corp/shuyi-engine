@@ -302,6 +302,12 @@ Grow a game by adding a part, never by rewriting its start:
   takes it. Rows that name each other by id (goods, quests, cards) are
   a `shuyi::assets::table::TableSet`, whose load reports each wrong id
   at its line; `cargo shuyi check` lists them.
+- **Settings of its own:** a type with `GameSettings` (`Theme = ()`),
+  the third of `BasicGame<UiAction, Own, Prefs>` and `BasicData`, and an
+  `OptionRow` for each in an `OptionsScreen`.
+- **Color themes and fonts:** files. `files/themes/<name>.ron` has
+  exactly `palette.ron`'s colors, and `OptionRow::theme()` lists them;
+  a font under `files/fonts/` is `ctx.game.fonts().id("fonts/<name>")`.
 - **Tools of its own:** a stage's scene, events, `--seed`, the replay
   of its `TickRecord`, the playtest of its pilots and its one-bit look
   are `BasicTools`' builder's: `with_scene`, `with_events`, `with_seed`,
@@ -309,10 +315,9 @@ Grow a game by adding a part, never by rewriting its start:
   the game's types. Turn bots and importers are a `GameTools` that adds
   them and calls `BasicTools`' methods for the rest; a `grid` game's
   stage has one.
-- **The long form:** a `GameData` of its own (sounds, voices, themes,
-  settings, `GameHooks`), and a plain `main` calling
-  `shuyi::app::run_app` with its `AppConfig` and its `Start`. Only when a
-  part can't do it.
+- **The long form:** a `GameData` of its own (voices, `GameHooks`), and a
+  plain `main` calling `shuyi::app::run_app` with its `AppConfig` and its
+  `Start`. Only when a part can't do it.
 
 ## When it fails
 
