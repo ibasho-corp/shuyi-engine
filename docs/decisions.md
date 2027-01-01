@@ -4154,7 +4154,8 @@ and it would hold the release for docs a game can do without.
   guides' planned directions, the genre packs, tier 2's kinds of game)
   starts once Shuyi Crew and Shuyi Studio are fully ready. Process
   investment is meant to pay off there: the line where it does is the
-  point where they are ready. **Narrowed by:** D-2026-12-21.3, D-2026-12-21.4, D-2026-12-31.3.
+  point where they are ready. **Narrowed by:** D-2026-12-21.3,
+  D-2026-12-21.4, D-2026-12-31.3, D-2026-12-31.7, D-2026-12-31.8.
 - **The release drops 15 process blockers and the cookbook.**
   `D-2026-12-16.4` (releases) 2035, 2786, 3560, 3563, 3580, 3583, 3904,
   3907, 3916, 3934, 3935, 3936, 3937, 3938 and 3960 leave 2005's
@@ -4457,10 +4458,12 @@ Asked whether Visions of Shuyi drops Intel Macs, as the engine did:
   and 4164 are unparked and wait for 2005, not for Shuyi Crew or Shuyi
   Studio. The genre packs still wait under D-2026-12-16.3.
 - **3D stays parked.** `D-2026-12-21.4` (parking, scope) 3101, 3102, 3103
-  and 4101 wait until Nick unparks them, with no date.
+  and 4101 wait until Nick unparks them, with no date. **Narrowed by:**
+  D-2026-12-31.6.
 - **One blind round, once.** `D-2026-12-21.5` (benchmarks, money) 2935's
   nine runs may use Nick's Claude plan. They run right after 0.1.0 is out,
   so the one round measures what a stranger gets. Another round asks again.
+  **Narrowed by:** D-2026-12-31.4.
 - **Visions of Shuyi has no Intel Mac build.** `D-2026-12-21.6` (targets,
   game) It follows D-2026-11-29.4: Macs from the M1 on. game#0936 does it.
 
@@ -4844,3 +4847,75 @@ template a game asked for, needs it:
 
 **Rule:** `D-2026-12-31.3` (parking, releases) 2798 is unparked and is in
 0.2.0. The other genre work still waits, as `D-2026-12-16.3` says.
+
+## 2026-12-31: what an outside review found goes in 0.3.0 and 0.4.0
+
+Source: Nick, with an outside review of the engine they had asked for:
+
+> "I asked Claude in an incognito session for constructive criticism of Shuyi Engine and it came up with the following, which I want made into new or amended tickets, and added to 0.3.0 or 0.4.0 near the back of the priority list"
+
+and on what to act on:
+
+> "focus the action on things in our control"
+
+> "I think the main actionable points of feedback are expanding into more genres and adding 3D which we're adding a couple genres per release but probably need to be more aggressive"
+
+The session proposed a split. At the back of 0.3.0: free movement, collision
+and the camera; turned sprites and Aseprite, Tiled and LDtk files; the blind
+test against Bevy; then a smaller set of agent tools, getting agents to use
+them, a faster first check and an updated comparison. In 0.4.0: particles,
+2D lights, custom shaders, full physics, rollback and matchmaking. Nick:
+
+> "im fine with this too"
+
+**Rules:**
+
+- **The review's points that are in our control are tickets, at the back of
+  0.3.0 and in 0.4.0.** `D-2026-12-31.4` (scope, releases, tools,
+  benchmarks) They follow the split above, after what 0.3.0 already holds.
+  The one blind round (2935) runs after 0.3.0's engine work.
+- **More kinds of game in each release, and 3D sooner.** `D-2026-12-31.5`
+  (scope, features, releases)
+
+What follows is the session's reading, not Nick's words. 0.3.0 gets the
+brick-breaker (2738), the platformer (1127), the match-3 (2736) and the card
+battle (2737); 0.4.0 gets 3D first, then the roguelike (2735), the racer
+(2795) and the tower defense (2796). Placing them doesn't start them: but for
+those the next parts name, `D-2026-12-16.3` still holds them until Nick says
+yes.
+
+## 2026-12-31: a first 3D demo by 0.4.0, and a side-view game as 0.3.0's demo
+
+Source: Nick, on what the next two releases show:
+
+> "but basically by 0.4.0 we should have a first demo 3D game on our examples page, for 0.3.0 need to think what we wanna demo, some advanced 2D game I guess, more advanced than even Delve"
+
+> "visual novel need not wait til 0.4.0"
+
+The session described a small, original side-view exploration game: one cave
+of about 12 rooms, three abilities that open new paths, a few kinds of foe
+and a boss, a map and saves, 20 to 30 minutes long, a sample and not a
+product, with touch controls on phones. It asked: "Should the 0.3.0 demo be
+the side-view exploration game, with 2D lights and particles moved up from
+0.4.0 for it?" Nick:
+
+> "Yes, side-view game"
+
+**Rules:**
+
+- **By 0.4.0 a first 3D demo game is on the website's Examples page.**
+  `D-2026-12-31.6` (examples, features, parking, releases)
+- **The visual novel is in 0.3.0.** `D-2026-12-31.7` (features, parking,
+  releases)
+- **0.3.0's demo is a small side-view exploration game, and 2D lights and
+  particles are in 0.3.0 for it.** `D-2026-12-31.8` (examples, features,
+  parking, releases)
+
+What follows is the session's reading, not Nick's words. The first rule
+unparks the 3D tickets that one game needs, and no others: 3101, 3102 and
+3103, with 3104, 3105, 3106 and 3108 and the game itself, 3169. 4101 and the
+rest of 3D stay as they were. The second lifts `D-2026-12-16.3` for the
+visual novel alone (2721 to 2726, 3874 and 4335). The third lifts it for the
+side-view direction (3618 and 1127), and unparks touch controls (2407), whose
+question on phones' browsers Nick still has to answer; the demo is 3619 to
+3627.

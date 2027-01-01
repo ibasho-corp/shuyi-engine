@@ -15,6 +15,8 @@ touches: ["crates/cli/src/mcp/server.rs", "crates/cli/src/mcp.rs", "docs/contrac
 
 # 4068 — Each tool group's cost, and groups on request where a client needs them
 
+> **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.4): at the back of the release, from an outside review Nick asked for. It put the whole list near 40,000 tokens for a client that loads every tool. 155,644 bytes at 4 bytes a token (an estimate) is about 39,000.
+
 ## Context
 
 The research of 2026-12-21 (ticket 2934,

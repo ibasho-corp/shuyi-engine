@@ -12,6 +12,7 @@ use crate::frame::key_cap::KeyCaps;
 use crate::platform_facts::ScreenColor;
 use crate::toy::{Action, Toy, ToyCtx, ctx};
 use shuyi_assets::font::CellWidths;
+use shuyi_core::{Away, AwayCause};
 
 type Log = Rc<RefCell<Vec<String>>>;
 
@@ -352,6 +353,20 @@ fn a_page_gets_keys_only_with_the_focus_and_the_hook_never() {
     press(&mut host, &[Action::Info]);
     assert_eq!(seen.borrow().as_ref(), Some(&keys(&[Action::Info])));
     assert_eq!(*hooked.borrow(), vec![quiet; 3]);
+}
+
+#[test]
+fn the_page_shown_and_the_hook_hear_the_time_missed() {
+    let away = Some(Away::new(9, AwayCause::Suspended));
+    let a = Probe::new("a", &Log::default());
+    let seen = Rc::clone(&a.seen);
+    let hooked = Rc::new(RefCell::new(None));
+    let hook = Rc::clone(&hooked);
+    let mut host = host_of(vec![a]).every_frame(move |_, input| *hook.borrow_mut() = input.away());
+    // The nav has the keys: the page gets the frame without them.
+    host.update(&mut ctx(), &keys(&[]).with_away(away));
+    assert_eq!(seen.borrow().as_ref().and_then(FrameInput::away), away);
+    assert_eq!(*hooked.borrow(), away);
 }
 
 #[test]

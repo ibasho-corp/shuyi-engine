@@ -13,6 +13,8 @@ completed:
 
 # 2776 — A maze chase example on TickSim
 
+> **For 0.4.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.5): the tower-defense example (2796) needs it.
+
 ## Context
 
 Nick asked on 2026-10-26 for an A/B against Bevy: how easily, and in how

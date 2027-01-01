@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 touches: ["crates/xtask/src/llms.rs", "crates/xtask/src/llms/**", "crates/xtask/src/main.rs", "crates/xtask/src/usage.txt", "site/data", "site/llms-header.md", "site/README.md", "docs/README.md", ".github/workflows/ci.yml", ".claude/skills/run-gates/reference/tickets.md"]
 ---
 
@@ -162,20 +162,20 @@ None.
 
 ## Acceptance criteria
 
-- [ ] On the built site `llms.txt` is at most 10,000 bytes and every
+- [x] On the built site `llms.txt` is at most 10,000 bytes and every
       `/llms/<id>.md` at most 40,000. The notes give each one's bytes.
-- [ ] Every page `llms-full.txt` holds, but the lists' own pages, is in
+- [x] Every page `llms-full.txt` holds, but the lists' own pages, is in
       exactly one part, and the parts together hold every section of them.
-- [ ] A new Learn page in no part fails the `site` job with the file to edit.
-- [ ] Every page `llms.txt` listed before is linked from `llms.txt`, a part
+- [x] A new Learn page in no part fails the `site` job with the file to edit.
+- [x] Every page `llms.txt` listed before is linked from `llms.txt`, a part
       or a list, and each of those links is checked.
-- [ ] `cargo xtask llms` passes on a fixture whose `llms-full.txt` is over
+- [x] `cargo xtask llms` passes on a fixture whose `llms-full.txt` is over
       400,000 bytes.
-- [ ] `--full-only` writes the same file as before but for its first
+- [x] `--full-only` writes the same file as before but for its first
       paragraph.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -186,6 +186,65 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+`cargo xtask llms` writes the topics (`crates/xtask/src/llms/parts.rs`) from
+`site/data/doc-parts.toml`, the lists at the end of the four sections' twins,
+`/llms/api.md` and a small `llms.txt`. `llms-full.txt` has no cap. ADR-0292.
+
+**The caps are held by 3989's rule** (ADR-0291), which was merged first:
+`crates/xtask/src/llms/growth.rs` cuts the base's Learn by the base's list, so
+over a cap only the branch that grew that topic, or `llms.txt`, fails, and the
+error names the pages and sections it grew. `llms-full.txt`'s budget and margin
+are gone, with their tests moved to a topic.
+
+**Bytes**, with `main` of 2026-12-31 (`2472c27`) merged: `llms.txt` 8,313
+(35,062 before), `api` 6,430. Each topic, and the same with the docs of 13
+waiting PRs merged over it (#1225 #1237 #1238 #1206 #1263 #1246 #1247 #1249
+#1260 #1270 #1271 #1275 #1277, both sides of a conflict kept):
+
+| Topic | Now | With the 13 PRs | Room then, of 40,000 |
+| --- | --- | --- | --- |
+| `start` | 24,096 | 24,096 | 15,904 |
+| `words` | 19,682 | 19,682 | 20,318 |
+| `frame` | 29,583 | 29,645 | 10,355 |
+| `pictures` | 22,338 | 22,338 | 17,662 |
+| `screens` | 31,102 | 30,181 | 9,819 |
+| `text` | 10,049 | 14,251 | 25,749 |
+| `story` | 20,957 | 20,574 | 19,426 |
+| `rules` | 27,845 | 27,845 | 12,155 |
+| `input` | 24,762 | 24,762 | 15,238 |
+| `assets` | 30,537 | 30,802 | 9,198 |
+| `saves` | 13,699 | 14,776 | 25,224 |
+| `settings` | 20,935 | 20,697 | 19,303 |
+| `testing` | 32,841 | 32,841 | 7,159 |
+| `tools` | 26,302 | 26,302 | 13,698 |
+| `export` | 28,268 | 28,268 | 11,732 |
+| `release` | 20,964 | 20,989 | 19,011 |
+
+`screens` would have been 41,240 with those PRs, so `text` was split from it,
+and `settings` from `saves`.
+
+Checked by a script on that build: each of the 187 links `llms.txt` had is in
+the new one, a part, a list or `api.md`, and each `#` and `##` heading of
+`llms-full.txt` but the guides' and the codes' own pages is in a part.
+
+**Deviations**
+- *Before you start*, written whole for a newcomer to programming, is in no
+  part and no list, so it keeps a line in `llms.txt`, as any such page does.
+- The ticket gave no words for `llms-full.txt`'s first paragraph. It sends a
+  game to `cargo shuyi docs`, and says that `llms.txt` is `main`'s: a released
+  copy is read too.
+- Past the split point (`/llms/api.md`), nothing was split: it is about 30
+  finished and tested lines.
+- No topic warns close under its cap. The first form of this change did, and
+  ADR-0291 found that nobody acts on a warning every PR shows.
+
+**For Nick:** `testing` has the least room, about 7,000 bytes. When a topic is
+full, move a section to another part in the list.
+
+Size: 1,810 counted lines, the new files, their check and the growth rule on them are one: without the rule, each topic's cap would fail every PR as the old one did, and about 400 lines are its tests
+Book: none, *Tools for agents* and the other pages that name the files are 4414's
+Skills: none, no schema, template, format or problem code changed
+Follow-ups: none
+
+The game's code names neither file but in its record of engine pins
+(`gh search code`, `llms.txt` and `llms-full.txt`): nothing there changes.

@@ -1,12 +1,12 @@
 ---
 id: "3102"
-title: "Parked: Meshes, materials, skeletons and clips as asset kinds, loaded from glTF 2.0, with OBJ as a second format"
+title: "Meshes, materials, skeletons and clips as asset kinds, loaded from glTF 2.0, with OBJ as a second format"
 type: feature
 milestone: "Engine: 3D"
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2201", "3101"]
 nick_input: none
 completed:
@@ -14,7 +14,9 @@ completed:
 
 # 3102 — Meshes, materials, skeletons and clips from glTF
 
-> **Parked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.4): 3D is "still a ways out". Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
+> **For 0.4.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.6): 3D up to a first small 3D game on the website's Examples page (3169) is in this release.
+
+> **Unparked** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.6): "by 0.4.0 we should have a first demo 3D game on our examples page". It was parked on 2026-12-21 (D-2026-12-21.4).
 
 > **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): **From 4007 (done):** `shuyi blender run` checks each `.glb` or `.gltf` a script promises for glTF 2.0 only (`gltf_2` in `crates/cli/src/contract/blender.rs`, `SH3026`, ADR-0227 §4). This ticket replaces that check with a load as its meshes, under the same code, and drops the answer's limit that names 3102.
 
@@ -134,6 +136,10 @@ None.
 - drawing (3103, 3104);
 - metallic-roughness, normal, occlusion and emissive maps, shading
   models and blend modes: 3116.
+
+**Estimated size:** about 1,900 lines (code 1,000, tests 650, docs 250). A guess from the scope, written when it was unparked (2026-12-31).
+
+**Split:** past 1,000 lines, split off the OBJ format, and then skeletons and clips, into new tickets; the meshes, the materials and glTF stay.
 
 ## Implementation steps
 

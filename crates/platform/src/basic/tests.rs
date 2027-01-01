@@ -3,6 +3,7 @@
 //! and every problem of broken files.
 
 use shuyi_assets::keymap::{Layout, UiAction};
+use shuyi_assets::lang::LangCode;
 use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
 use shuyi_ui::settings::Settings;
 use shuyi_ui::{FrameInput, Transition};
@@ -732,4 +733,37 @@ fn files_that_couldnt_be_read_are_its_one_problem_and_its_pack_has_its_stamp() {
         unread.ctx().err().as_deref(),
         Some(format!("files: {why}").as_str())
     );
+}
+
+/// The blank template's files with an empty English pack: a game written
+/// in another language.
+static IN_FRENCH: &[(&str, &[u8])] = &[
+    ("en.ron", EN),
+    ("font/atlas.png", ATLAS_PNG),
+    ("font/atlas.ron", ATLAS_RON),
+    ("keymap.ron", KEYMAP),
+    ("lang/en/lang.ron", b"(name: \"English\", made_by: Machine)"),
+    ("lang/en/ui.ron", b"[]"),
+    ("palette.ron", PALETTE),
+];
+
+#[test]
+fn a_game_says_which_language_it_is_written_in_and_bakes_its_packs() {
+    fn french() -> SourceLang {
+        let code = LangCode::new("fr").unwrap_or_else(|| panic!("a tag"));
+        SourceLang::new(code, "Français")
+    }
+    // English until said: an `en` folder is then its own language twice.
+    assert!(demo(IN_FRENCH).data().is_err());
+    let game = demo(IN_FRENCH).written_in(french);
+    let data = game.data().unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(data.lang().source_lang(), &french());
+    assert_eq!(
+        game.bake().kinds(),
+        ["english", "palette", "font atlas", "language pack"]
+    );
+    let plain = demo(GOOD);
+    assert_eq!(plain.bake().kinds(), ["english", "palette", "font atlas"]);
+    let data = plain.data().unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(data.lang().source_lang(), &SourceLang::default());
 }
