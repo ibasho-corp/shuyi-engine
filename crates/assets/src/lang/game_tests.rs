@@ -150,6 +150,83 @@ fn a_game_written_in_another_language_may_have_english_among_its_packs() {
     );
 }
 
+/// A million as `lang` writes it in `tag`, whole and short.
+fn million(lang: &Lang, tag: &str) -> [String; 2] {
+    use crate::message::ArgRef;
+    use crate::message::numbers::NumberStyle::{CompactShort, Integer};
+    let numbers = lang.numbers_in(tag);
+    [Integer, CompactShort].map(|style| numbers.write(ArgRef::Int(1_000_000), style.into()))
+}
+
+const SHORT: &str = "{\n    \"gold\": \"{n, number, ::compact-short}\",\n}\n";
+const JA_SHORT: &str = "[(key: \"gold\", source: \"{n, number, ::compact-short}\", text: \"{n, number, ::compact-short}\")]";
+const JA_NUMBERS: &str =
+    "(group: \"_\", decimal: \".\", percent: \"{n}%\", suffixes: [(4, \"万\")])";
+const NO_SUFFIXES: &str = "(group: \";\", decimal: \".\", percent: \"{n}%\")";
+
+#[test]
+fn a_language_added_by_its_folder_writes_numbers_by_its_own_file() {
+    let files = [
+        ("en.ron", SHORT),
+        ("lang/ja/lang.ron", JA_INFO),
+        ("lang/ja/ui.ron", JA_SHORT),
+        ("lang/ja/numbers.ron", JA_NUMBERS),
+    ];
+    let lang = read(&files).unwrap();
+    assert_eq!(million(&lang, "ja"), ["1_000_000", "100万"]);
+    assert_eq!(million(&lang, "en"), ["1,000,000", "1M"]);
+    // Without it, and with one that lacks what its text needs.
+    let errors = read(&files[..3]).unwrap_err();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(
+        errors[0].starts_with("files/lang/ja/ui.ron:1: \"gold\": ::compact-short needs to know"),
+        "{errors:?}"
+    );
+    let lacking = [&files[..3], &[("lang/ja/numbers.ron", NO_SUFFIXES)]].concat();
+    let errors = read(&lacking).unwrap_err();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(errors[0].contains("needs the suffixes"), "{errors:?}");
+}
+
+#[test]
+fn the_source_writes_numbers_by_the_file_in_its_folder() {
+    let japanese = || SourceLang::new(code("ja"), "日本語");
+    let one_file = || packs().source_lang(japanese());
+    let numbers = ("lang/ja/numbers.ron", JA_NUMBERS);
+    let in_folder = || LangPackRon::unlimited().source_lang(japanese());
+    for (packs, path) in [(one_file(), "en.ron"), (in_folder(), "lang/ja/ui.ron")] {
+        let lang = read_as(packs, &[(path, SHORT), numbers]).unwrap();
+        assert_eq!(million(&lang, "ja"), ["1_000_000", "100万"]);
+        assert_eq!(lang.codes().count(), 0);
+    }
+    // Its texts are checked against it, at their line.
+    for (numbers, needs) in [
+        (&[][..], "needs to know how ja writes numbers"),
+        (
+            &[("lang/ja/numbers.ron", NO_SUFFIXES)][..],
+            "needs the suffixes",
+        ),
+    ] {
+        let errors = read_as(one_file(), &[&[("en.ron", SHORT)], numbers].concat()).unwrap_err();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(
+            errors[0].starts_with("files/en.ron:2: \"gold\": "),
+            "{errors:?}"
+        );
+        assert!(errors[0].contains(needs), "{errors:?}");
+    }
+    // A broken one is an error of its own, and English's is read too.
+    let broken = [("en.ron", EN), ("lang/en/numbers.ron", "(")];
+    let errors = read(&broken).unwrap_err();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(
+        errors[0].starts_with("files/lang/en/numbers.ron:1:"),
+        "{errors:?}"
+    );
+    let lang = read(&[("en.ron", EN), ("lang/en/numbers.ron", JA_NUMBERS)]).unwrap();
+    assert_eq!(million(&lang, "en"), ["1_000_000", "100万"]);
+}
+
 #[test]
 fn with_no_source_file_the_source_is_in_its_folder() {
     let files = [
@@ -212,6 +289,8 @@ fn a_baked_pack_gives_the_same_languages_and_reads_no_text_of_a_language() {
         ("lang/ja/lang.ron", JA_INFO),
         ("lang/ja/ui.ron", JA_UI),
         ("lang/ja/files/lang.ron", "a copy"),
+        ("lang/ja/numbers.ron", JA_NUMBERS),
+        ("lang/en/numbers.ron", NO_SUFFIXES),
     ];
     let source = bundle(&files);
     assert_eq!(pack_files(&source, "lang"), ["lang/ja/lang.ron"]);
@@ -235,7 +314,9 @@ fn a_baked_pack_gives_the_same_languages_and_reads_no_text_of_a_language() {
     let packed = Bundle::new(vec![layer]);
     let from = |bundle: &Bundle| from_bundle(&formats, bundle, "lang", packs(), |_| Ok(()));
     assert_eq!(from(&packed), from(&source));
-    assert!(from(&packed).is_ok());
+    let lang = from(&packed).unwrap();
+    assert_eq!(million(&lang, "ja"), ["1_000_000", "100万"]);
+    assert_eq!(million(&lang, "en")[0], "1;000;000");
 }
 
 #[test]

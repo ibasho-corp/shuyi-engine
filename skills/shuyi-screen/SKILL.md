@@ -156,7 +156,10 @@ impl About {
 `ctx.text(key)` is the text of a key in the player's language;
 `ctx.text_with(key, args)` fills its placeholders: each `{name}` that
 `args` names (`&[("turn", &turn)]`), and each action's name (`{Cancel}`)
-with the player's own key for it.
+with the player's own key for it. Never format a number by hand: style
+it in the text (`{gold, number, ::compact-short}`, `{left, duration}`),
+or call `ctx.number(gold, NumberStyle::Integer)` and
+`ctx.duration(left)` (every style: the engine's `docs/formats.md`).
 
 The skin paints the view into the `GlyphBuffer`, a console of glyph
 cells: `fill_rect`, `draw_box`, `print` (it returns how many cells it

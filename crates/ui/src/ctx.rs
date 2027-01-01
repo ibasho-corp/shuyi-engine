@@ -30,6 +30,7 @@ use shuyi_assets::hot::Reload;
 use shuyi_assets::keymap::{ActionSet, KeymapDef, Layout};
 use shuyi_assets::lang::{GridPage, Lang, LangCode, best_match};
 use shuyi_assets::message;
+use shuyi_assets::message::numbers::{NumberStyle, Style};
 use shuyi_assets::palette::PaletteDef;
 use shuyi_assets::voice::{ClipVariant, Playable};
 use shuyi_core::{AwayFor, WallTime};
@@ -1365,6 +1366,40 @@ impl<G: GameData> Ctx<G> {
             .plain()
     }
 
+    /// `value` as a number in the language text is shown in
+    /// ([`effective_lang`](Self::effective_lang)), for one with no message
+    /// around it: a table's cell, a stack's count. It is what
+    /// `{n, number, …}` of the same style writes in a message, cut toward
+    /// zero and never rounded ([`Numbers::write`]).
+    ///
+    /// ```text
+    /// let gold = ctx.number(1_234_567, NumberStyle::CompactShort); // 1.2M
+    /// let price = Arg::Scaled { raw: 1_250, digits: 2 };
+    /// let price = ctx.number(price, NumberStyle::Decimals(2)); // 12.50
+    /// ```
+    ///
+    /// [`Numbers::write`]: shuyi_assets::message::numbers::Numbers::write
+    pub fn number(&self, value: impl ToArg, style: NumberStyle) -> String {
+        self.styled(&value, style.into())
+    }
+
+    /// `seconds` as a duration in the language text is shown in, in its two
+    /// largest units (`1h 05m`): what `{t, duration}` writes in a message.
+    /// Seconds with decimals ([`Arg::Scaled`](message::Arg::Scaled)) show a
+    /// tenth under a minute (`4.2s`), cut.
+    pub fn duration(&self, seconds: impl ToArg) -> String {
+        self.styled(&seconds, Style::Duration)
+    }
+
+    /// `value` in `style`, in the language text is shown in.
+    fn styled(&self, value: &dyn ToArg, style: Style) -> String {
+        let lang = self.effective_lang().as_str();
+        let numbers = self.game.lang().numbers_in(lang);
+        let mut text = String::new();
+        value.with_arg_ref(&mut |value| text = numbers.write(value, style));
+        text
+    }
+
     /// What `label` says to the player: a key's text filled in by
     /// [`text_with`](Self::text_with), or the text as it is. What a skin
     /// calls on the labels of the view it paints.
@@ -1491,6 +1526,7 @@ impl<G: GameData> Ctx<G> {
             }
             found
         };
+        let lang = (lang, self.game.lang().numbers_in(lang));
         crate::text::fill_form(form, lang, value, key_args, lookup)
     }
 

@@ -93,6 +93,7 @@ fn pack(data_ron: &str, dialogue: &[(&str, &str)]) -> Result<LangPack, Vec<Strin
         ui: ("xx/ui.ron", "[]"),
         data: Some(("xx/data.ron", data_ron)),
         dialogue: dialogue.to_vec(),
+        numbers: None,
     };
     pack_from_files(&sources, &BTreeMap::new(), Some(&source()), &RULES).map_err(|e| messages(&e))
 }
@@ -104,6 +105,7 @@ fn line_problems(entries: &str) -> Vec<ContentError> {
         ui: ("xx/ui.ron", "[]"),
         data: Some(("xx/data.ron", "[]")),
         dialogue: vec![("xx/dialogue/gate.ron", entries)],
+        numbers: None,
     };
     pack_from_files(&sources, &BTreeMap::new(), Some(&source()), &RULES)
         .err()
@@ -281,6 +283,7 @@ fn a_line_of_wide_characters_is_measured_in_cells() {
         ui: ("xx/ui.ron", "[]"),
         data: Some(("xx/data.ron", "[]")),
         dialogue: vec![("xx/dialogue/gate.ron", entries.as_str())],
+        numbers: None,
     };
     let errors = pack_from_files(&sources, &BTreeMap::new(), Some(&source()), &rules)
         .err()
@@ -306,6 +309,7 @@ fn a_packs_limits_count_its_punctuation_as_its_lang_ron_has_it() {
             ui: ("zh/ui.ron", "[]"),
             data: Some(("zh/data.ron", "[]")),
             dialogue: vec![("zh/dialogue/gate.ron", entries.as_str())],
+            numbers: None,
         };
         let errors = pack_from_files(&sources, &BTreeMap::new(), Some(&source()), &RULES)
             .err()
@@ -484,6 +488,7 @@ fn a_japanese_line_is_paged_as_the_box_breaks_it() {
         ui: ("xx/ui.ron", "[]"),
         data: Some(("xx/data.ron", "[]")),
         dialogue: vec![("xx/dialogue/gate.ron", entries.as_str())],
+        numbers: None,
     };
     let errors = pack_from_files(&sources, &BTreeMap::new(), Some(&source()), &rules)
         .err()
@@ -696,6 +701,7 @@ fn a_lang_ron_reads_its_name_grid_and_none_by_default() {
             ui: ("xx/ui.ron", "[]"),
             data: None,
             dialogue: Vec::new(),
+            numbers: None,
         };
         pack_from_files(&sources, &BTreeMap::new(), None, &RULES)
             .map(|pack| pack.info.name_grid)

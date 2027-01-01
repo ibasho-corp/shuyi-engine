@@ -9,6 +9,7 @@ mod decimals;
 mod fuzz;
 mod growing_types;
 mod hot;
+mod numbers;
 mod rows;
 mod saved_rows;
 mod tables;

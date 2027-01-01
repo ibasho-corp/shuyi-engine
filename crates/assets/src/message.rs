@@ -4,7 +4,13 @@
 //!
 //! ```text
 //! {name}                                     a value, or a key's name ({Confirm})
-//! {n, number}                                a number, as plain digits for now
+//! {n, number}                                a number, as plain digits
+//! {n, number, integer}                       1,234,567, as the language groups them
+//! {n, number, ::compact-short}               1.2M, with the language's suffixes
+//! {n, number, ::.00}                         12.50, with as many decimals as zeros
+//! {n, number, ::sign-always}                 +5
+//! {n, number, ::percent}                     62%, the number in percent already
+//! {t, duration}                              1h 05m, from seconds
 //! {n, plural, =0 {no keys} one {# key} other {# keys}}
 //! {n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}
 //! {device, select, playdate {Crank it} other {Turn it}}
@@ -19,14 +25,17 @@
 //! [`Message::parse`] reads one; [`Message::walk`] hands out what it says
 //! for some values, in [`Piece`]s, by the plural rules of a language
 //! ([`plural`]), and [`Message::walk_lent`] the same for values lent
-//! ([`ArgRef`]), copying none; [`Message::format`] writes it.
+//! ([`ArgRef`]), copying none; [`Message::format`] writes it. How a
+//! language writes a number with a style is its [`numbers::Numbers`].
 use crate::prelude::*;
 
 use alloc::borrow::Cow;
 use core::fmt::{self, Write as _};
 
+pub mod numbers;
 pub mod plural;
 
+use numbers::{ENGLISH, NumberStyle, Numbers, Style};
 use plural::{Category, Kind};
 
 /// What a built-in [`DEVICE`] argument may be: the kind of device the
@@ -56,9 +65,9 @@ pub const MAX_FORMS: usize = 64;
 /// How deep plurals and selects may nest.
 const MAX_DEPTH: usize = 8;
 
-/// A value a message is given: a whole number, or text.
+/// A value a message is given: a whole number, a scaled one, or text.
 ///
-/// A set that grows (ADR-0039, kind 6): fixed-point numbers come with 1119.
+/// A set that grows (ADR-0039, kind 6).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Arg {
@@ -67,14 +76,22 @@ pub enum Arg {
     Int(i64),
     /// Text: a plural picks `other` for it, a select compares it.
     Text(String),
+    /// A number with decimals, as an integer: `raw` / 10^`digits`, so
+    /// `raw: 1250, digits: 2` is 12.50. `{name}` and `#` write all its
+    /// decimals after a `.`, in any language; a style of
+    /// `{name, number, …}` writes it as the language does. A plural picks
+    /// `other` for one with decimals, but `=N` for one that is just `N`.
+    Scaled {
+        /// The number times 10^`digits`.
+        raw: i64,
+        /// How many of `raw`'s digits are decimals.
+        digits: u8,
+    },
 }
 
 impl fmt::Display for Arg {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Int(n) => write!(f, "{n}"),
-            Self::Text(text) => f.write_str(text),
-        }
+        self.as_arg_ref().with_str(|text| f.write_str(text))
     }
 }
 
@@ -84,6 +101,7 @@ impl Arg {
         match self {
             Self::Int(n) => ArgRef::Int(*n),
             Self::Text(text) => ArgRef::Text(text),
+            &Self::Scaled { raw, digits } => ArgRef::Scaled { raw, digits },
         }
     }
 }
@@ -101,20 +119,51 @@ pub enum ArgRef<'a> {
     Int(i64),
     /// Text: a plural picks `other` for it, a select compares it.
     Text(&'a str),
+    /// A number with decimals ([`Arg::Scaled`]): `raw` / 10^`digits`.
+    Scaled {
+        /// The number times 10^`digits`.
+        raw: i64,
+        /// How many of `raw`'s digits are decimals.
+        digits: u8,
+    },
 }
 
 impl ArgRef<'_> {
-    /// Hands `f` it as text: an [`Int`](Self::Int)'s digits, written on
-    /// the stack, or the text. What a select compares and a `{name}`
-    /// writes; nothing is allocated.
+    /// Hands `f` it as text: the digits of an [`Int`](Self::Int) or a
+    /// [`Scaled`](Self::Scaled), written on the stack, or the text. What a
+    /// select compares and a `{name}` writes; nothing is allocated.
     pub fn with_str<R>(self, f: impl FnOnce(&str) -> R) -> R {
         match self {
             Self::Int(n) => {
-                let mut digits = Digits::new();
+                let mut digits = Digits::<40>::new();
                 let _ = write!(digits, "{n}");
                 f(digits.as_str())
             }
+            Self::Scaled { raw, digits: 0 } => ArgRef::Int(raw).with_str(f),
+            Self::Scaled { raw, digits } => {
+                // A sign, 255 decimals at most, a mark and 19 digits.
+                let mut text = Digits::<280>::new();
+                let sign = if raw < 0 { "-" } else { "" };
+                let (all, width) = (raw.unsigned_abs(), usize::from(digits));
+                let one = 10u64.checked_pow(digits.into());
+                let (whole, rest) = one.map_or((0, all), |one| (all / one, all % one));
+                let _ = write!(text, "{sign}{whole}.{rest:0width$}");
+                f(text.as_str())
+            }
             Self::Text(text) => f(text),
+        }
+    }
+
+    /// The whole number it is just, if it is one: what a `=N` compares.
+    fn whole(self) -> Option<i64> {
+        match self {
+            Self::Int(n) => Some(n),
+            Self::Text(_) => None,
+            Self::Scaled { raw: 0, .. } => Some(0),
+            Self::Scaled { raw, digits } => {
+                let one = 10i64.checked_pow(digits.into())?;
+                (raw % one == 0).then_some(raw / one)
+            }
         }
     }
 }
@@ -124,21 +173,23 @@ impl From<ArgRef<'_>> for Arg {
         match arg {
             ArgRef::Int(n) => Self::Int(n),
             ArgRef::Text(text) => Self::Text(text.to_owned()),
+            ArgRef::Scaled { raw, digits } => Self::Scaled { raw, digits },
         }
     }
 }
 
-/// Text written on the stack: the digits of any integer (an `i128`'s
-/// take 40 bytes, its sign among them) or a character. More is cut off.
-struct Digits {
-    buf: [u8; 40],
+/// Text of at most `N` bytes written on the stack: the digits of any
+/// integer (an `i128`'s take 40 bytes, its sign among them) or of a scaled
+/// one. More is cut off.
+struct Digits<const N: usize> {
+    buf: [u8; N],
     len: usize,
 }
 
-impl Digits {
+impl<const N: usize> Digits<N> {
     fn new() -> Self {
         Self {
-            buf: [0; 40],
+            buf: [0; N],
             len: 0,
         }
     }
@@ -148,7 +199,7 @@ impl Digits {
     }
 }
 
-impl fmt::Write for Digits {
+impl<const N: usize> fmt::Write for Digits<N> {
     fn write_str(&mut self, s: &str) -> fmt::Result {
         let end = self.len + s.len();
         let room = self.buf.get_mut(self.len..end).ok_or(fmt::Error)?;
@@ -197,7 +248,7 @@ macro_rules! int_args {
                 if let Ok(n) = i64::try_from(*self).map_err(|_| ()) {
                     lend(ArgRef::Int(n));
                 } else {
-                    let mut digits = Digits::new();
+                    let mut digits = Digits::<40>::new();
                     let _ = write!(digits, "{self}");
                     lend(ArgRef::Text(digits.as_str()));
                 }
@@ -292,6 +343,15 @@ pub enum Piece<'p> {
     Number(i64),
     /// A `{name}`: the caller writes its value, or a key's name.
     Arg(&'p str),
+    /// A `{name, number, …}` with a style, or a `{name, duration}`: the
+    /// caller writes its value in `style` by the language's
+    /// [`Numbers::write`], or, with no value, as an [`Arg`](Self::Arg).
+    Styled {
+        /// The argument's name.
+        name: &'p str,
+        /// How its value is written.
+        style: Style,
+    },
 }
 
 /// Why a text isn't a message: where, in characters from its start, and
@@ -347,6 +407,8 @@ pub enum ArgKind<'a> {
         /// The values of its branches, in the order written.
         values: Vec<&'a str>,
     },
+    /// Written in a style: `{name, number, …}` or `{name, duration}`.
+    Styled(Style),
 }
 
 /// An argument a message uses, and how ([`Message::args`]).
@@ -400,6 +462,7 @@ enum Node {
     /// A `#`, and the name of the plural it stands for.
     Hash(Span),
     Simple(Span),
+    Styled(Span, Style),
     Choice(Choice),
 }
 
@@ -467,8 +530,9 @@ impl<'a> Message<'a> {
     /// # Errors
     ///
     /// Where `text` isn't one: an argument unclosed or with no name, a
-    /// type other than `plural`, `selectordinal`, `select` and `number`
-    /// (`date`, `choice`; a number's style), `offset:`, a plural branch
+    /// type other than `plural`, `selectordinal`, `select`, `number` and
+    /// `duration` (`date`, `choice`), a number's style other than
+    /// [`NumberStyle`]'s, `offset:`, a plural branch
     /// that is no category and no `=N`, a branch written twice, no
     /// `other`, nesting deeper than 8, or more than [`MAX_FORMS`] forms.
     pub fn parse(text: &'a str) -> Result<Self, MessageError> {
@@ -547,8 +611,29 @@ impl<'a> Message<'a> {
 
     /// What the message says in language `lang`, each argument written by
     /// `value`: an [`Arg::Int`] as its digits, and one with no value as
-    /// `{name}`.
+    /// `{name}`. A number with a style is written as English writes it
+    /// ([`ENGLISH`]): [`format_by`](Self::format_by) takes a language's.
     pub fn format(&self, lang: &str, value: impl Fn(&str) -> Option<Arg>) -> String {
+        self.format_by(lang, &ENGLISH, value)
+    }
+
+    /// [`format`](Self::format), a number or a duration with a style
+    /// written by `numbers`, the language's
+    /// ([`Lang::numbers_in`](crate::lang::Lang::numbers_in)).
+    ///
+    /// ```
+    /// use shuyi_assets::message::{Arg, Message, numbers::ENGLISH};
+    /// let text = Message::parse("{gold, number, ::compact-short} gold in {left, duration}")
+    ///     .unwrap();
+    /// let value = |name: &str| Some(Arg::Int(if name == "gold" { 1_234_567 } else { 3_900 }));
+    /// assert_eq!(text.format_by("en", &ENGLISH, value), "1.2M gold in 1h 05m");
+    /// ```
+    pub fn format_by(
+        &self,
+        lang: &str,
+        numbers: &Numbers,
+        value: impl Fn(&str) -> Option<Arg>,
+    ) -> String {
         let mut out = String::new();
         self.walk(lang, &value, |piece| match piece {
             Piece::Text(text) => out.push_str(text),
@@ -561,6 +646,12 @@ impl<'a> Message<'a> {
                     None => write!(out, "{{{name}}}"),
                 };
             }
+            Piece::Styled { name, style } => match value(name) {
+                Some(arg) => out.push_str(&numbers.write(arg.as_arg_ref(), style)),
+                None => {
+                    let _ = write!(out, "{{{name}}}");
+                }
+            },
         });
         out
     }
@@ -713,9 +804,13 @@ fn walk(
         match node {
             Node::Text(piece) => each(Piece::Text(piece.of(text))),
             Node::Simple(name) => each(Piece::Arg(name.of(text))),
+            Node::Styled(name, style) => each(Piece::Styled {
+                name: name.of(text),
+                style: *style,
+            }),
             Node::Hash(name) => match number {
                 Some(ArgRef::Int(n)) => each(Piece::Number(n)),
-                Some(ArgRef::Text(number)) => each(Piece::Text(number)),
+                Some(number) => number.with_str(|number| each(Piece::Text(number))),
                 None => each(Piece::Arg(name.of(text))),
             },
             Node::Choice(choice) => {
@@ -731,17 +826,22 @@ fn walk(
 
 impl Choice {
     /// The branch `arg` picks in `lang`: a plural's `=N`, else its
-    /// category's; a select's value (a number by its digits); else
-    /// `other`.
+    /// category's (a number with decimals has none); a select's value (a
+    /// number by its digits); else `other`.
     fn pick(&self, text: &str, lang: &str, arg: Option<ArgRef<'_>>) -> &Branch {
         let find = |key: Selector| self.branches.iter().find(|b| b.key == key);
         let found = match (self.plural, arg) {
-            (Some(kind), Some(ArgRef::Int(n))) => find(Selector::Exact(n)).or_else(|| {
-                let n = n.unsigned_abs();
-                find(Selector::Category(match kind {
-                    Kind::Cardinal => plural::cardinal(lang, n),
-                    Kind::Ordinal => plural::ordinal(lang, n),
-                }))
+            (Some(kind), Some(arg)) => arg.whole().and_then(|n| {
+                find(Selector::Exact(n)).or_else(|| {
+                    if matches!(arg, ArgRef::Scaled { digits: 1.., .. }) {
+                        return None;
+                    }
+                    let n = n.unsigned_abs();
+                    find(Selector::Category(match kind {
+                        Kind::Cardinal => plural::cardinal(lang, n),
+                        Kind::Ordinal => plural::ordinal(lang, n),
+                    }))
+                })
             }),
             (None, Some(arg)) => arg.with_str(|value| {
                 self.branches
@@ -758,6 +858,9 @@ fn uses<'a>(nodes: &[Node], text: &'a str, out: &mut Vec<ArgUse<'a>>) {
     for node in nodes {
         match node {
             Node::Simple(name) => out.push(ArgUse::new(name.of(text), ArgKind::Simple)),
+            Node::Styled(name, style) => {
+                out.push(ArgUse::new(name.of(text), ArgKind::Styled(*style)));
+            }
             Node::Choice(choice) => {
                 let kind = match choice.plural {
                     Some(kind) => ArgKind::Plural {
@@ -799,7 +902,7 @@ fn forms(nodes: &[Node], text: &str) -> Vec<String> {
             Node::Text(piece) => acc
                 .iter_mut()
                 .for_each(|form| form.push_str(piece.of(text))),
-            Node::Simple(name) | Node::Hash(name) => {
+            Node::Simple(name) | Node::Hash(name) | Node::Styled(name, _) => {
                 let name = name.of(text);
                 for form in &mut acc {
                     let _ = write!(form, "{{{name}}}");
@@ -982,15 +1085,20 @@ impl<'a> Parser<'a> {
         let plural = match kind {
             "number" if self.eat('}') => return Ok(Node::Simple(name)),
             "number" => {
-                let problem = "a number takes no style yet: expected `}`";
-                return Err(self.error(self.at, problem));
+                let style = Style::Number(self.number_style()?);
+                return Ok(Node::Styled(name, style));
+            }
+            "duration" if self.eat('}') => return Ok(Node::Styled(name, Style::Duration)),
+            "duration" => {
+                return Err(self.error(self.at, "a duration takes no style: expected `}`"));
             }
             "plural" => Some(Kind::Cardinal),
             "selectordinal" => Some(Kind::Ordinal),
             "select" => None,
             _ => {
-                let problem =
-                    format!("expected plural, selectordinal, select or number, not {kind:?}");
+                let problem = format!(
+                    "expected plural, selectordinal, select, number or duration, not {kind:?}"
+                );
                 return Err(self.error(type_at, problem));
             }
         };
@@ -1041,6 +1149,29 @@ impl<'a> Parser<'a> {
             branches,
             other,
         }))
+    }
+
+    /// A number's style, from the `,` before it to the argument's `}`.
+    fn number_style(&mut self) -> Result<NumberStyle, MessageError> {
+        if !self.eat(',') {
+            let problem = "expected `}` or `,` and a style after `number`";
+            return Err(self.error(self.at, problem));
+        }
+        self.skip_space();
+        let at = self.at;
+        let written = self.until(|c| matches!(c, '{' | '}')).of(self.text).trim();
+        let Some(style) = NumberStyle::parse(written) else {
+            let problem = format!(
+                "expected one style, integer, ::compact-short, ::sign-always, ::percent or ::.00 \
+                 (1 to {} zeros), not {written:?}",
+                numbers::MAX_DECIMALS
+            );
+            return Err(self.error(at, problem));
+        };
+        if !self.eat('}') {
+            return Err(self.error(self.at, "expected `}` after the number's style"));
+        }
+        Ok(style)
     }
 
     /// A branch's key `word`, at byte `at`: a plural's category or `=N`,
