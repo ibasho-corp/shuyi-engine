@@ -39,6 +39,7 @@ use super::walk::{self, Gait};
 #[cfg(not(feature = "std"))]
 use crate::float::Float;
 use crate::input::frame_seconds;
+use crate::prelude::*;
 
 /// How long the camera's slide to a moving piece lasts, in seconds.
 /// *Tunable.*

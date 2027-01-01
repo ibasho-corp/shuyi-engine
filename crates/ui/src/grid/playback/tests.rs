@@ -2,7 +2,6 @@ use proptest::prelude::*;
 
 use super::*;
 use crate::grid::walk::Facing;
-use crate::prelude::*;
 
 fn p(x: i32, y: i32) -> Pos {
     Pos::new(x, y)
