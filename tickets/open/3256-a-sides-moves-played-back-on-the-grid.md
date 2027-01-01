@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -111,6 +111,10 @@ None.
 - Unit: the times, the steps and the camera at chosen moments.
 - Property: `tiles_entered` over random splits of `dt` sums to the
   path's steps.
+
+## Progress
+
+- Steps 1-4: `grid::playback` with its tests, the two skills and the book. Next: notes, gates, PR.
 
 ## Completion notes
 
