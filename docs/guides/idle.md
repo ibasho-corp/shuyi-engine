@@ -46,7 +46,11 @@ over [`shuyi-core`](../../crates/core/), and keep every number in it:
   `AwayFor`, for the same command.
   Don't read a clock in the game or its rules, and don't loop one step a
   second for a week away: work the gains out from the count, or spend the
-  hours in slices over several frames (ticket 3616 builds the runner).
+  hours in slices over several frames, as `TimedTurns` does.
+- Move the time with `shuyi::ui::timed_turns::TimedTurns`, in the screen: it sends one
+  advance command a frame, the player's commands between, and steps owed
+  (`owe`) in slices, with the progress for a bar. Its record keeps the
+  advances in a row as one.
 - Keep the numbers integers. Past what `i64` holds, the kit's number
   type is ticket 2798's; until it lands, a game keeps a mantissa and an
   exponent of its own, both integers.
