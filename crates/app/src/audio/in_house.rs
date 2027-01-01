@@ -1,7 +1,7 @@
 //! The sound device (ADR-0066, ADR-0075): the shared player's rules over `shuyi-sound`'s mixer and `shuyi-sound-out`'s output.
 //!
-//! The mixer stays on the game's thread until the first play, so that sounds loading
-//! at the start go straight into its bank, and then moves to the callback, which only
+//! The mixer stays on the game's thread until the first play, so that sounds loaded
+//! before it go straight into its bank, and then moves to the callback, which only
 //! ever applies what comes and mixes. From there:
 //!
 //! - **Everything goes through one outbox** (`outbox`), which owns the way there. What
@@ -29,17 +29,20 @@
 //! browser's own decoder first, which runs off the page's thread and refuses a corrupt
 //! file with an error, and only a file it read goes on. A file that it reads and a
 //! library panics on would still stop the program; the game's own files are all that
-//! get here. The sounds a game starts with are asked about together, before any is
-//! loaded (`vets`), as an answer takes a frame at least; one whose bytes the page
-//! brings later is asked about once they are there. A `.sfx.ron`, `.flac` or
-//! `.mp3` sound is never asked about: it reaches the mixer as a WAV the engine wrote.
+//! get here. Sound files are asked about ahead, several at once (`vets`), as an answer
+//! takes a frame at least; one whose bytes the page brings later is asked about once
+//! they are there. A `.sfx.ron`, `.flac` or `.mp3` sound is never asked about.
+//!
+//! **The bank loads while the game runs** (ADR-0303): on a thread of its own, and in
+//! the browser a few milliseconds of each frame ([`loader`]).
 
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use shuyi_assets::audio::{Files, LoopRegion, decode_to_wav};
+use shuyi_assets::audio::{Files, LoopRegion};
 use shuyi_platform::audio::player::{Backend, Looping};
 use shuyi_sound::flac::FlacSource;
 use shuyi_sound::mix::queue::Inbox;
@@ -50,13 +53,15 @@ use shuyi_sound::mix::{
 use shuyi_sound::mp3::Mp3Source;
 use shuyi_sound::vorbis::{SEEK_LEAD, VorbisSource};
 use shuyi_sound::wav::WavSource;
-use shuyi_sound::{Channels, Error, Limits, Pcm, PcmFormat, Source, read_all};
+use shuyi_sound::{Channels, Error, Limits, Pcm, PcmFormat, Source};
 use shuyi_sound_out::{HandOut, HandTo, Output, OutputConfig, OutputError, handover};
 use shuyi_ui::audio::{Samples, SharedSamples};
 
 #[cfg(not(target_arch = "wasm32"))]
 use super::pending::Pending;
 
+mod loader;
+use loader::{Decoding, Found, Loader};
 mod outbox;
 use outbox::{Command, Outbox};
 #[cfg(any(test, target_arch = "wasm32"))]
@@ -126,16 +131,14 @@ impl Kind {
     }
 }
 
-/// `bytes` decoded whole, for the bank.
-fn decode(bytes: &[u8]) -> Result<SharedPcm, String> {
-    let limits = Limits::default();
-    let pcm = match Kind::of(bytes)? {
-        Kind::Wav => WavSource::new(bytes, &limits).and_then(|mut s| read_all(&mut s, &limits)),
-        Kind::Ogg => VorbisSource::new(bytes, &limits).and_then(|mut s| read_all(&mut s, &limits)),
-        Kind::Flac => FlacSource::new(bytes, &limits).and_then(|mut s| read_all(&mut s, &limits)),
-        Kind::Mp3 => Mp3Source::new(bytes, &limits).and_then(|mut s| read_all(&mut s, &limits)),
-    };
-    pcm.map(SharedPcm::new).map_err(|e| e.to_string())
+/// Looks for the sound file `file`, which may be there later while more files are
+/// `coming`.
+fn look(file: &str, coming: bool, files: &Files<'_>) -> Found {
+    match (files.sound)(file) {
+        Some(bytes) => Found::Bytes(bytes),
+        None if coming => Found::Later,
+        None => Found::Failed(ABSENT),
+    }
 }
 
 /// `samples` a game made, as the bank holds them: copied as they are.
@@ -865,7 +868,9 @@ pub struct InHouse {
     /// name one file share it. Never a sound the game made at run time, whose place
     /// is given back when it is removed.
     banked: BTreeMap<String, SoundId>,
-    /// What the browser said of the sound files it was asked about.
+    /// The sound files on their way to the bank.
+    loader: Loader,
+    /// The sound files the browser was asked about.
     #[cfg(any(test, target_arch = "wasm32"))]
     vets: vets::Vets,
     /// Whether more of the game's files are still to come, as a test says.
@@ -945,9 +950,18 @@ impl InHouse {
         }
     }
 
-    /// Puts `bytes`, decoded, in the bank.
-    fn load_effect(&mut self, bytes: &[u8]) -> Result<Clip, String> {
-        self.effect(decode(bytes)?)
+    /// Opens the output now, if it isn't: a system or a browser may take a tenth of a
+    /// second or more over it, which the first sound to load would else spend in
+    /// whichever frame it is ready.
+    pub(crate) fn open_output(&mut self) {
+        self.engine();
+    }
+
+    /// Puts the sound file `file`, which holds `bytes`, in the bank, decoded here and
+    /// now.
+    fn load_effect(&mut self, file: &str, bytes: &[u8]) -> Result<Clip, String> {
+        let decoded = Decoding::new(file, Cow::Borrowed(bytes))?.run(|| false);
+        self.effect(decoded.ok_or(UNREAD)??)
     }
 
     /// `pcm` in the bank, as a sound to play.
@@ -963,76 +977,41 @@ impl InHouse {
 
     /// The sound file `file`, if it needn't be read: from its place in the bank, which
     /// the cues that name one file share, each with a rate and voices of its own; or
-    /// as the browser answered about it, from the very bytes it was asked about.
+    /// as it was decoded ahead.
     fn load_known(&mut self, file: &str) -> Option<Result<Clip, String>> {
         if let Some(id) = self.banked.get(file) {
             return Some(Ok(Clip::effect(*id)));
         }
+        let decoded = self.loader.decoded(file)?.clone();
+        let loaded = decoded.and_then(|pcm| self.effect(pcm));
+        self.keep(file, &loaded);
+        Some(loaded)
+    }
+
+    /// Notes the place in the bank of the sound file `file`, if it was `loaded`.
+    fn keep(&mut self, file: &str, loaded: &Result<Clip, String>) {
+        if let Ok(Clip::Effect { id, .. }) = loaded {
+            self.banked.insert(file.to_owned(), *id);
+            self.loader.forget(file);
+        }
+    }
+
+    /// Whether more of the game's files are still to come.
+    fn coming(&self) -> bool {
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = self;
+            crate::pack_file::streaming()
+        }
+        #[cfg(test)]
+        {
+            self.coming.as_ref().is_some_and(|coming| coming())
+        }
         #[cfg(not(any(test, target_arch = "wasm32")))]
         {
-            None
+            let _ = self;
+            false
         }
-        #[cfg(any(test, target_arch = "wasm32"))]
-        Some(match self.vets.take(file)? {
-            vets::Answer::Read(bytes) => {
-                let loaded = self.bank_file(file, &bytes);
-                if loaded.is_err() {
-                    self.vets.put_back(file, bytes);
-                }
-                loaded
-            }
-            vets::Answer::Refused => Err(UNREAD.to_owned()),
-            vets::Answer::Absent => Err(ABSENT.to_owned()),
-        })
-    }
-
-    /// Puts the sound file `file`, which holds `bytes`, in the bank.
-    fn bank_file(&mut self, file: &str, bytes: &[u8]) -> Result<Clip, String> {
-        let clip = match decode_to_wav(file, bytes) {
-            Some(wav) => self.load_effect(&wav?)?,
-            None => self.load_effect(bytes)?,
-        };
-        if let Clip::Effect { id, .. } = &clip {
-            self.banked.insert(file.to_owned(), *id);
-        }
-        Ok(clip)
-    }
-
-    /// Whether the sound file `file` can't be loaded yet and may be later: it isn't
-    /// there while more files are `coming`, or `browser` hasn't said if it reads.
-    #[cfg(any(test, target_arch = "wasm32"))]
-    fn still_out(
-        &mut self,
-        file: &str,
-        coming: bool,
-        files: &Files<'_>,
-        browser: &mut impl vets::Browser,
-    ) -> bool {
-        if self.banked.contains_key(file) {
-            return false;
-        }
-        if shuyi_assets::audio::decodes_to_wav(file) {
-            return coming && (files.sound)(file).is_none();
-        }
-        self.vets.still_out(file, coming, files, browser)
-    }
-
-    /// Asks the browser about each of the sound files `names` that needs its word.
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn ask_sounds<'a>(
-        &mut self,
-        names: impl IntoIterator<Item = &'a str>,
-        files: &Files<'_>,
-    ) {
-        self.vets.ask(names, files, &mut web::Page);
-    }
-
-    /// Takes what the browser answered: whether it still has a sound file to answer
-    /// about.
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn sounds_pending(&mut self, files: &Files<'_>) -> bool {
-        self.vets.poll(files, &mut web::Page);
-        self.vets.pending()
     }
 
     /// Starts `track` from its first frame, its first frames decoded, so that it starts
@@ -1307,16 +1286,17 @@ impl Backend for InHouse {
         &mut self,
         bytes: &[u8],
     ) -> impl std::future::Future<Output = Result<Clip, String>> {
-        std::future::ready(self.load_effect(bytes))
+        std::future::ready(self.load_effect("", bytes))
     }
 
     #[cfg(target_arch = "wasm32")]
     async fn load_sound(&mut self, bytes: &[u8]) -> Result<Clip, String> {
         web::vetted(bytes).await?;
-        self.load_effect(bytes)
+        self.load_effect("", bytes)
     }
 
-    /// As by default, but once for a file that several cues name.
+    /// As by default, but once for a file that several cues name, and with nothing to
+    /// read or decode for one [`load_ahead`](Self::load_ahead) readied.
     #[cfg(not(target_arch = "wasm32"))]
     fn load_sound_file(
         &mut self,
@@ -1325,14 +1305,15 @@ impl Backend for InHouse {
     ) -> impl std::future::Future<Output = Result<Clip, String>> {
         std::future::ready(self.load_known(file).unwrap_or_else(|| {
             let bytes = (files.sound)(file).ok_or(ABSENT)?;
-            self.bank_file(file, &bytes)
+            let loaded = self.load_effect(file, &bytes);
+            self.keep(file, &loaded);
+            loaded
         }))
     }
 
-    /// As by default, but once for a file that several cues name, and a file played
-    /// from its own bytes at the browser's word: what it answered when it was asked
-    /// about them all ([`ask_sounds`](Self::ask_sounds)), with no wait, or, for a file
-    /// nobody asked about, what it answers now, frames later.
+    /// As by default, but once for a file that several cues name, and with nothing to
+    /// read or decode for one [`load_ahead`](Self::load_ahead) readied. Another waits
+    /// for the browser's word, frames later.
     #[cfg(target_arch = "wasm32")]
     async fn load_sound_file(&mut self, file: &str, files: &Files<'_>) -> Result<Clip, String> {
         if let Some(loaded) = self.load_known(file) {
@@ -1342,23 +1323,38 @@ impl Backend for InHouse {
         if !shuyi_assets::audio::decodes_to_wav(file) {
             web::vetted(&bytes).await?;
         }
-        self.bank_file(file, &bytes)
+        let loaded = self.load_effect(file, &bytes);
+        self.keep(file, &loaded);
+        loaded
     }
 
-    /// On the web, while the page streams the pack, or the browser reads the file.
-    #[cfg(target_arch = "wasm32")]
-    fn still_arriving(&mut self, file: &str, files: &Files<'_>) -> bool {
-        let coming = crate::pack_file::streaming();
-        self.still_out(file, coming, files, &mut web::Page)
-    }
-
-    /// As on the web, for a test that says what is still to come.
-    #[cfg(all(test, not(target_arch = "wasm32")))]
-    fn still_arriving(&mut self, file: &str, files: &Files<'_>) -> bool {
-        let Some(coming) = self.coming.as_ref().map(|coming| coming()) else {
-            return false;
+    /// Reads and decodes `wanted` ([`loader`]), on the web those the browser reads.
+    fn load_ahead(&mut self, wanted: &[&str], files: &Files<'_>) {
+        let coming = self.coming();
+        let banked = &self.banked;
+        let wanted = wanted.iter().filter(|file| !banked.contains_key(**file));
+        let wanted: Vec<&str> = wanted.copied().collect();
+        #[cfg(target_arch = "wasm32")]
+        let find = |file: &str| self.vets.find(file, coming, files, &mut web::Page);
+        // As on the web, for a test that says what is still to come.
+        #[cfg(test)]
+        let find = |file: &str| match self.coming {
+            Some(_) => self.vets.find(file, coming, files, &mut tests::Reads),
+            None => look(file, coming, files),
         };
-        self.still_out(file, coming, files, &mut tests::Reads)
+        #[cfg(not(any(test, target_arch = "wasm32")))]
+        let find = |file: &str| look(file, coming, files);
+        self.loader.share(&wanted, find, crate::pacing::seconds);
+    }
+
+    /// One [`load_ahead`](Self::load_ahead) isn't done with, or on the web one the page
+    /// still streams.
+    fn still_arriving(&mut self, file: &str, files: &Files<'_>) -> bool {
+        !self.banked.contains_key(file)
+            && (self.loader.waits(file)
+                || (self.coming()
+                    && self.loader.decoded(file).is_none()
+                    && (files.sound)(file).is_none()))
     }
 
     #[cfg(not(target_arch = "wasm32"))]

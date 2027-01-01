@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 3847 — Decimal text in a game's data reads exactly into a scaled integer
@@ -115,18 +115,18 @@ new ticket.
 
 ## Acceptance criteria
 
-- [ ] `"23.45"` and `23.45` in RON and in a CSV cell, and `"23.45"` in JSON, read to `Dec::<2>::from_raw(2345)`. A bare `23.45` in JSON is an error that says to quote it, and a bare `23` reads to 2300 hundredths.
-- [ ] A kind with `Dec` fields bakes and passes `Bake::check`, and the `state_hash` of a `Dec` equals that of its raw `i64`.
-- [ ] `23.456` into `Dec<2>` is an error naming the file and line.
-- [ ] A test's own unit type that reads `"62%"` through the trait works in RON and a CSV cell, and `"62"` or `"620%"` into it is an error naming the file and line.
-- [ ] The completion notes say which lines of Wurmvor Idle's `units/dec.rs` this lets it delete, and which it can't.
-- [ ] A value read and written back is byte-equal to its input for every golden case.
-- [ ] `0.45` into `Fixed<8>` through `fx::decimal` is an error; `0.5` reads to 128.
-- [ ] No float's value is used or converted on the way (`visit_f32` and `visit_f64` only refuse), and `cargo xtask check-layers`' float ban passes on `shuyi-core`.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] `"23.45"` and `23.45` in RON and in a CSV cell, and `"23.45"` in JSON, read to `Dec::<2>::from_raw(2345)`. A bare `23.45` in JSON is an error that says to quote it, and a bare `23` reads to 2300 hundredths.
+- [x] A kind with `Dec` fields bakes and passes `Bake::check`, and the `state_hash` of a `Dec` equals that of its raw `i64`.
+- [x] `23.456` into `Dec<2>` is an error naming the file and line.
+- [x] A test's own unit type that reads `"62%"` through the trait works in RON and a CSV cell, and `"62"` or `"620%"` into it is an error naming the file and line.
+- [x] The completion notes say which lines of Wurmvor Idle's `units/dec.rs` this lets it delete, and which it can't.
+- [x] A value read and written back is byte-equal to its input for every golden case.
+- [x] `0.45` into `Fixed<8>` through `fx::decimal` is an error; `0.5` reads to 128.
+- [x] No float's value is used or converted on the way (`visit_f32` and `visit_f64` only refuse), and `cargo xtask check-layers`' float ban passes on `shuyi-core`.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -139,6 +139,47 @@ new ticket.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+`shuyi_core` has `Dec<DIGITS>`, the `Scaled` trait, `DecError`, the
+`dec::serialize`, `dec::deserialize`, `dec::read` and `dec::write`
+functions, and the `fx::decimal` serde module (ADR-0300). The RON route
+was proven by the crate's own tests (bare, quoted, in a list, after
+`Some(`, in a variant, with comments, written back), so RON reads a bare
+decimal and the fallback wasn't needed.
+
+Deviations:
+
+- `Scaled` also has `MIN_RAW` (default `-MAX_RAW`; 0 for a unit that is
+  never negative) and `to_text`, so a unit writes back its own form. A
+  whole number goes through `parse_text` as its digits, so there is no
+  second entry for it.
+- `Dec` is listed in `tools/exhaustive.ron` as `private`, not `closed`: its
+  field is private, which is what that kind says.
+- `ron` moves past the value before the error is made, so
+  `crates/assets/src/ron.rs` goes back over spaces and comments to place a
+  `DecError` at the end of the value (ADR-0300 §3).
+- A zero after the last place a type holds is refused too (`1.500` into
+  `Dec<2>`): too many places, never cut.
+- CSV has no writer in the engine, so its golden round trip writes with
+  the `csv` crate, as a game's tool would.
+
+The requesting game's `crates/rules/src/units/dec.rs` (729 lines):
+
+- It can delete the `Scaled` trait (22-47), most of `DecError` and its
+  `Display` (145-185), the decimal reading (189-286: `split_decimal`,
+  `exact`, `parse_scaled`, `format_scaled`), the `Dec` and `SDec` wrappers
+  with their visitors (374-482), and their tests. A percent of a unit at
+  `DIGITS` places is `dec::read(number, DIGITS - 2, range)`.
+- It can't delete the units' own forms (75-141 and 291-372: duration,
+  chance, money, weight), which become `parse_text` and `to_text`; the
+  money's "no hundredths" message becomes `DecError::Expected`.
+- The engine's raw value is an `i64`, so a unit whose raw value reaches
+  `u64::MAX` (its money) stops at `i64::MAX`.
+
+Book: the data chapter has a *Decimal numbers* section.
+Skills: none, no schema, template, format or problem code changed: decimals are a type a game writes in Rust
+Behaviour: shuyi-assets: a RON error whose message starts `decimal: ` is placed at the value, not at the next token
+No break. The public API only gains items; data that read before reads the same.
+
+Size: 1,770 counted lines, the `fx::decimal` module (the split point) was already finished and tested
+
+Follow-ups: none

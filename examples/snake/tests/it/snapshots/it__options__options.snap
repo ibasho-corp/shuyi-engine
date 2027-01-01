@@ -1,0 +1,44 @@
+---
+source: examples/snake/tests/it/options.rs
+expression: h.snapshot()
+---
+                                                  
+                                                  
+                                                  
+┌─ Options ──────────────────────────────────────┐
+│ ◄ Back                                         │
+│   Colors                  ◄ Night ►            │
+│   Floor dots                On                 │
+│                                                │
+│                                                │
+│                                                │
+└────────────────────────────────────────────────┘
+                                                  
+                                                  
+                                                  
+   arrows move · Enter change · Backspace back    
+--- colours ---
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+bbcccccccccbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bddddddddddddddddddddddddddddddddddddddddddddddddb
+bddeeeeeeeedddddddddddddddddfdcccccdfddddddddddddb
+bddddddddddddddddddddddddddddddddddddddddddddddddb
+bddddddddddddddddddddddddddddddddddddddddddddddddb
+bddddddddddddddddddddddddddddddddddddddddddddddddb
+bddddddddddddddddddddddddddddddddddddddddddddddddb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaagggggghhhhhhhhggggghhhhhhhhhhggggggggghhhhhaaaa
+--- legend ---
+a = fg:text bg:background
+b = fg:border bg:panel
+c = fg:highlight bg:panel
+d = fg:text bg:panel
+e = fg:panel bg:focus
+f = fg:text_dim bg:panel
+g = fg:key bg:background
+h = fg:text_dim bg:background

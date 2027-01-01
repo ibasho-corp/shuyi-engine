@@ -150,6 +150,41 @@ fn check_fails_on_a_colour_written_twice() {
     );
 }
 
+/// The blank template's files, with a theme and a font that don't read.
+static BROKEN_FOLDERS: &[(&str, &[u8])] = &[
+    ("en.ron", EN),
+    ("font/atlas.png", ATLAS_PNG),
+    ("font/atlas.ron", ATLAS_RON),
+    (
+        "fonts/title.fnt",
+        b"info face=x\ncommon lineHeight=9 base=7 scaleW=8\n\
+          page id=0 file=title.png\nchars count=1\n\
+          char id=65 x=left y=0 width=1 height=1 xoffset=0 yoffset=0 xadvance=1\n",
+    ),
+    ("fonts/title.png", ATLAS_PNG),
+    ("keymap.ron", KEYMAP),
+    ("palette.ron", PALETTE),
+    ("themes/night.ron", b"{\n    \"text\": 7,\n}"),
+];
+
+#[test]
+fn check_fails_on_a_broken_theme_and_a_broken_font_with_their_lines() {
+    use crate::contract::check::{CheckInput, check};
+    let answer = check(&tools(BROKEN_FOLDERS), &CheckInput::default());
+    assert!(!answer.ok);
+    let errors = &answer.result.unwrap().errors;
+    let places: Vec<(&str, Option<u32>)> =
+        errors.iter().map(|e| (e.file.as_str(), e.line)).collect();
+    assert_eq!(
+        places,
+        [
+            ("files/themes/night.ron", Some(2)),
+            ("files/fonts/title.fnt", Some(5)),
+        ],
+        "{errors:?}"
+    );
+}
+
 #[test]
 fn check_fails_on_an_action_misspelled_in_the_text() {
     use crate::contract::check::{CheckInput, check};
