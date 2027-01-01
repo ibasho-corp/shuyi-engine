@@ -518,14 +518,14 @@ when the game bakes or runs for that target (`ctx.platform.target`), and leaves 
 other target's out.
 
 On a black-and-white screen a game bakes every picture once as a one-bit picture
-(`Bake::under_as` with `OneBitFile`), so the device never **dithers**, the job of
-turning colors into patterns of black and white dots. Each PNG is dithered by its
-`onebit` settings: `atkinson` for pictures, `bayer` for flat art and anything that
-moves, `threshold(N)` for line art, or `none` for art already black and white, unless
-the target's folder has its own. `cargo shuyi bake --target playdate --sheet sheet.png`
-names the pictures it dithered and draws each beside its source, so you see which ones
-are worth drawing by hand. The formats page says [what each dither
-does](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#the-onebit-section).
+(`Bake::under_as` with `OneBitFile`), so the device never **dithers**: turns colors into
+patterns of black and white dots. Each PNG is dithered by its `onebit` settings:
+`atkinson` for pictures, `bayer` for flat art and anything that moves, `threshold(N)`
+for line art, or `none` for art already black and white. A picture shown bigger than its
+PNG has `convert` settings instead: a scale, its styles, a lighter picture, a white rim.
+([Both sections](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#the-convert-section).)
+`cargo shuyi bake --target playdate --sheet sheet.png` draws each picture beside its
+source, to show which to draw by hand.
 
 ## A tool that edits a file
 

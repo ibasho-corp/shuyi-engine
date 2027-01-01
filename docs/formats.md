@@ -380,8 +380,8 @@ What each one reads:
   (`OneBitFile`), it is what a one-bit screen draws with no copying:
   `shuyi_ui`'s one-bit renderer takes a bundle's pictures as they lie.
 - **A PNG dithered** (`Dithered`) is made a one-bit picture by its
-  `onebit` import settings, below, in integers, so it is the same file on
-  every platform.
+  `convert` import settings when they name a style, else by its `onebit`
+  ones (both below). Either way it is the same file on every platform.
 - **WAV and OGG Vorbis** read the header: one or two channels at
   44.1 kHz. A music track must be a whole file, whose last Ogg page gives
   its length. `audio::format_problem`, which the manifest check uses,
@@ -1648,12 +1648,14 @@ the code is `shuyi_assets::import_settings`.
   a second section of one name, a type with a field that has no default,
   and a type that doesn't deny unknown fields, each with the attribute
   to add. The engine registers its own in `Formats::register_standard`:
-  `onebit`, below.
+  `onebit` and (with `std`) `convert`, below.
 - **Reading it in a format.** `cx.import_settings::<S>(file)` walks the
   chain through the bundle, so a front end that watches reads hears of
   every settings file looked for, and gives the section or its default.
   A settings file on the way that doesn't read is an error, even when a
-  farther one has the section.
+  farther one has the section. A build script or a tool that walks files
+  itself gets the same from `import_settings::nearest::<S>(path, lookup)`,
+  its `lookup` giving a settings file's bytes.
 - **The errors** name the settings file, a line and a column: bad RON, a
   section given twice, an unknown section (with the registered ones), an
   unknown field or a bad value inside a section, and a `<name>.meta`
@@ -1694,6 +1696,53 @@ out:
 A pixel's brightness is `(77 r + 150 g + 29 b + 128) / 256`, from 0 to
 255. The picture keeps its size, one dot a pixel. `bitmap::dither::dither`
 does it for a decoded picture, and `Dithered` for a PNG in a bundle.
+
+### The `convert` section
+
+How a picture is made one-bit at the size it is shown at, in one or more
+styles (`bitmap::convert::ConvertSettings`). A picture whose `convert`
+section names a style is made by it, and its `onebit` section isn't read;
+with no style the step is off, so `(convert: ())` beside one picture turns
+its folder's off. Every number is whole, and every field may be left out:
+
+```ron
+// portraits/_folder.meta: twice as big, in two styles
+(convert: (
+    scale: (2, 1),
+    styles: [
+        (name: "plain"),
+        (name: "lined", curve: 800, lines: Some((contrast: 300, dark: 150))),
+    ],
+))
+```
+
+The steps, in order:
+
+1. **`lift`** (`None`): `Some((scale: 600, floor: 120))` makes each colour
+   channel `v` `0.6 v + 120`, so a backdrop stays light behind its figures.
+   `scale` is in thousandths (1000), `floor` 0 to 255 (0).
+2. **`scale`** (`(1, 1)`): the first number over the second. A whole scale
+   doubles pixels, another resamples smoothly. The file keeps the PNG's
+   size as its source size.
+3. **`styles`** (none), each a style of the one file, in order:
+   - `name`: for people and tools; the file keeps the order only;
+   - `curve` (1000), in thousandths: a brightness `b` of 0 to 1 becomes
+     `b ^ curve`, so less than 1000 lightens the middle greys;
+   - `stretch` (30), in thousandths: that share of the pixels at each end
+     becomes black, and white;
+   - `levels` (0): each grey rounded to one of this many;
+   - `lines` (`None`): the art's dark lines drawn black on top, a pixel
+     `contrast` (300) thousandths darker than its brightest neighbour, or
+     at most `dark` (150) bright.
+
+   Each is then dithered by a 4 × 4 Bayer pattern. A pixel less than half
+   opaque is see-through.
+4. **`rim`** (0): a white rim this many pixels of the made picture wide,
+   round what it shows, by a round brush. It stops at the picture's edge.
+
+`ConvertSettings::make` does it for decoded pixels; `convert`, `lift` and
+`with_rim` are its steps. A scale that would make a file over 16 MiB is an
+error.
 
 ## Hot reload
 
