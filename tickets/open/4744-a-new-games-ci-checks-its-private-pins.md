@@ -73,7 +73,8 @@ None.
 
 ## Progress
 
-- Step 1 and 2 done (action plans the history, ci.yml has the depth and the step). Next: the test, then the golden.
+- Step 1 and 2 done (action plans the history, ci.yml has the depth and the step). 
+- Tests in `private_pins.rs` pass; docs, book and skill line written. Next: the golden, then the gates.
 
 ## Completion notes
 
