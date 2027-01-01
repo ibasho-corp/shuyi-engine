@@ -1,5 +1,7 @@
 //! [`Scripts`]: the [`Harness`]'s scripts on a game's own wrapper of it.
 
+use core::time::Duration;
+
 #[cfg(feature = "std")]
 use shuyi_assets::bundle::Layer;
 use shuyi_assets::keymap::CrankDef;
@@ -142,6 +144,12 @@ pub trait Scripts {
     /// [`Harness::system`].
     fn system(&mut self, event: SystemEvent) -> &mut Self {
         self.harness().system(event);
+        self
+    }
+
+    /// [`Harness::away`].
+    fn away(&mut self, time: Duration) -> &mut Self {
+        self.harness().away(time);
         self
     }
 
