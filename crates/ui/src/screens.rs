@@ -3,12 +3,14 @@
 //! [`options`] screen, the player [`profiles`] screen, the pause menu
 //! and end of a run over a game's stage ([`run`]), the level select
 //! of a game with levels ([`levels`]), every line of a message log
-//! ([`log_history`]), a frame whose pages swap while its menu and header
-//! stay ([`pages`]), one question on a screen of its own ([`question`])
-//! and which language to play in ([`language`]). Each
+//! ([`log_history`]), the rolling list of a game's credits ([`credits`]),
+//! a frame whose pages swap while its menu and header stay ([`pages`]),
+//! one question on a screen of its own ([`question`]) and which language
+//! to play in ([`language`]). Each
 //! says what it shows as plain data (a view) and a skin paints it
 //! (`glyph` for glyphs).
 
+pub mod credits;
 pub mod key_bindings;
 pub mod language;
 pub mod layout_picker;

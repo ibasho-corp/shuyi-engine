@@ -219,9 +219,9 @@ Ship only what `check --target` passes.
    A game made with `shuyi new` uses one, the Terminus font (its license
    is beside it, in `files/font/`). The worked example's
    [`credits.ron`](example/credits.ron) credits it. Music and sound
-   effects are credited in the game's audio manifest instead. A credits
-   screen of the game's own reads the file (`shuyi::assets::credits`:
-   `merge` makes one list of the file and the audio manifest).
+   effects are credited in the game's audio manifest instead. Show both,
+   `shuyi::assets::credits::merge`d, with the engine's `CreditsScreen`
+   (`shuyi-screen`).
 
 6. **A pack**, if the game ships its files baked into one (`.shuyipak`):
    its tools give `GameTools::bake`, and

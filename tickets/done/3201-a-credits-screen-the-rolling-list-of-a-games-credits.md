@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 3201 — A credits screen
@@ -167,26 +167,26 @@ are the pattern to follow; if not, nothing to do (Options' is).
 
 ## Acceptance criteria
 
-- [ ] `CreditsScreen::new(&ctx, &credits)` on a 100 × 32 console wraps
+- [x] `CreditsScreen::new(&ctx, &credits)` on a 100 × 32 console wraps
       headings, entries and details at 91, 89 and 87 characters.
-- [ ] Ported tests pass: rolling every `row_secs` after a rest, rest
+- [x] Ported tests pass: rolling every `row_secs` after a rest, rest
       then restart at the bottom, at most once round per frame, Confirm
       toggles, cursor stops rolling, Cancel pops with its sound.
-- [ ] A test in `crates/cli/src/contract/verify/ship/tests.rs`: the
+- [x] A test in `crates/cli/src/contract/verify/ship/tests.rs`: the
       bar's default `credits` is `CreditsScreen::NAME`, so a game whose
       controls list this screen passes the `credits` item with nothing
       set.
-- [ ] With `Motion::Reduced`, 10 seconds of frames change no row, and
+- [x] With `Motion::Reduced`, 10 seconds of frames change no row, and
       Confirm then rolls the list.
-- [ ] A notch of the wheel moves the list one row and stops it rolling.
-- [ ] An empty `Credits` shows `credits.none`.
-- [ ] A section at `First` is above the first group's heading, one
+- [x] A notch of the wheel moves the list one row and stops it rolling.
+- [x] An empty `Credits` shows `credits.none`.
+- [x] A section at `First` is above the first group's heading, one
       `Before` and one `After` a group stand beside it, a long line wraps,
       and a section alone rolls with no `credits.none`.
-- [ ] `.with_music("m")` asks for `m` once; without it, no music request.
-- [ ] Snapshots of the glyph look at 100 × 32 and 50 × 15.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] `.with_music("m")` asks for `m` once; without it, no music request.
+- [x] Snapshots of the glyph look at 100 × 32 and 50 × 15.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -196,5 +196,30 @@ are the pattern to follow; if not, nothing to do (Options' is).
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+- `shuyi_ui::screens::credits::CreditsScreen<G>` with `CreditsView`,
+  `CreditsLayout`, `CreditsPlace` and `glyph::{layout, paint, paint_in_look}`,
+  ported from the game's screen, with the empty list, reduced motion, the
+  wheel, sections of text and the builders the Scope lists. An entry with no
+  license or link shows only what it has, and no detail row with neither.
+- `PanelKind::Credits` (last) lets a game frame the panel as it does the
+  other screens'.
+- Built each frame from the console and the language, as `LogHistory` is.
+- A click stops nothing: the pointer stops and scrolls by the wheel only,
+  as the Scope says. A player with touch alone gets the Back mark from 4134
+  and, if wanted later, 4135's scroll bar.
+- The words are the game's keys in its language file (the toy's `en.ron`
+  holds the English); built-in English is 2351.
+- **Whoever lands second, 4134 (#1247):** the credits screen needs its Back
+  mark (`paint_back_mark`, `BACK_WIDGET`, a click pops with the Cancel
+  sound). **4135 (#1260):** nothing to reconcile; this screen keeps the
+  `▲`/`▼` marks. **3257 (#1237):** both add to `screens.rs`'s module
+  comment, the toy's `en.ron`, the book section and `shuyi-screen`.
+- About 1,300 counted lines. It would split between the screen and its
+  snapshots and builders, but the Scope is one screen.
+- Coordinated: no peers told (the conductor's instruction).
+
+Follow-ups: none
+Game: game#1211 moves the pin and
+deletes the game's screen.
+Behaviour: shuyi-ui: `PanelKind` has a new kind, `Credits`, which a game's
+`panel_look` is asked for on the credits screen.

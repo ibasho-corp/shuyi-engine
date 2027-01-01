@@ -281,6 +281,8 @@ pub enum PanelKind {
     /// A menu widget's box (`widgets::menu::glyph::paint`; `paint_with`
     /// keeps the look its caller gives).
     Menu,
+    /// The credits screen's panel (`screens::credits::glyph::paint`).
+    Credits,
 }
 
 /// The focused row of one of the engine's boxes, just painted as a bar of
