@@ -1032,7 +1032,7 @@ is done.
 | 2333 (done) | Scale modes: integer or fit, one placement for the window and `check --target`, fit drawn sharp |
 | 3240 (done) | The player's pick of the picture: sharp pixels or fill the screen, and a short-path game chooses its first scale (after 2333) |
 | 3241 | The capture mode compares a filled frame with the raster, in the render jobs (after 2333) |
-| 3242 | `check --target` compares each target's scale with the game's `DEFAULT_SCALE` (after 2333) |
+| 3242 (done) | `check --target` compares each target's scale with the game's `DEFAULT_SCALE` (after 2333) |
 | 2336 | Drawn shapes for every game: lines, circles and polygons |
 | 2337 (done) | Tints and blend modes on sprites and overlays |
 | 2338 (done) | Nine-slice and tiled pictures, and a picture frame for the engine's panels and text boxes |
@@ -1282,7 +1282,7 @@ Of these, the release waits for 4247 to 4250, split out of 2005, and
 | 4160 | A player who closes the window, quits from the menu or runs low on battery keeps their progress, because the screen that holds it is told to save |
 | 4161 (done) | A game that adds one setting saves only that one, and never forgets a player's volume, language or other engine setting |
 | 4162 | A small game adds a setting, a font or a color theme without rewriting how it starts (after 4161) |
-| 4163 | A game made with `shuyi new` gets a second language by adding a folder of text, with no Rust changed |
+| 4163 (done) | A game made with `shuyi new` gets a second language by adding a folder of text, with no Rust changed |
 | 4083 | A new game opens on a menu that the mouse and the keys both work, with pause, options, key bindings, credits and the end of a run already wired; Snake, Trails and the box pusher too |
 | 4080 | A player of a new game can rebind its six default moves: the Key bindings screen lists them, where today it opens empty |
 | 4317 | Real-time games move evenly on a 60 Hz screen: each steady frame runs exactly one step |
@@ -1303,8 +1303,8 @@ Of these, the release waits for 4247 to 4250, split out of 2005, and
 | Ticket | What |
 | ------ | ---- |
 | 4070 | When a game crashes while an agent plays it with a tool, the tool says what broke, where and on which frame, instead of printing nothing |
-| 4071 | Asking `shuyi docs` in plain words (a health bar, gravity, an inventory) finds the right guide, module or skill, or says the engine can't do it yet |
-| 4072 | `shuyi docs --read` opens the page, the section or the example's code that a search found, so nobody digs in the engine's source |
+| 4071 (done) | Asking `shuyi docs` in plain words (a health bar, gravity, an inventory) finds the right guide, module or skill, or says the engine can't do it yet |
+| 4072 (done) | `shuyi docs --read` opens the page, the section or the example's code that a search found, so nobody digs in the engine's source |
 | 4413 (done) | An agent starts from a docs index of about 2,500 tokens and fetches one topic at a time, and a topic that grows too big is split |
 | 4414 | A new game's agent searches the docs first and is never sent to one file of 100,000 tokens, and the eval counts what it read before its first edit |
 | 4073 | `check` draws every screen a game lists and names all its missing words at once, before a player opens the screen and it crashes |
@@ -1919,7 +1919,7 @@ the engine's words. None changes what the game gets.
 | 2431 (done) | A held pointer press repeats, a double click is reported, and the sideways wheel is read |
 | 2432 | A game may be played with the pointer alone: it says so, its actions need no key, and `check --target` asks the target for a pointer |
 | 2894 (done) | A game played on panels, with no stage or map, gets a direction: a `kind` answer and a guide |
-| 3386 | A running game is told the wall time it did not step: a suspend, and a frame too late to catch up |
+| 3386 (done) | A running game is told the wall time it did not step: a suspend, and a frame too late to catch up |
 | 3387 (done) | Web saves that last: the page asks to keep its storage, reports its use, and moves to IndexedDB past `localStorage` |
 | 3612 (done) | `RandomSource` draws binomial and multinomial counts, in integers, with a frozen bound on its draws |
 | 3613 (done) | A turn game keeps a bounded history: `BoundedHistory` drops the oldest commands behind a checkpoint of the live state |
@@ -1931,7 +1931,7 @@ the engine's words. None changes what the game gets.
 | 3850 | A sheet of equal cells is cut into named pictures by a `sheet.ron` beside it |
 | 3851 | A picture's smaller sizes are made with an integer box filter, and drawing picks the closest |
 | 3852 (done) | A game reads one sheet of a spreadsheet workbook (XLSX or ODS) as its table, behind a feature |
-| 3853 | A RON data file writes a row once over a list, its strings filled per entry, with problems on the template's line |
+| 3853 (done) | A RON data file writes a row once over a list, its strings filled per entry, with problems on the template's line |
 | 4050 (done) | A playtest reports a measure's p10, p50 and p90 and checks a quantile, and a try may keep no commands |
 | 4051 | A play guide says which ship-bar parts its game has none of (a win, a loss, levels, key bindings), with a reason, and its menus may be clicked |
 | 4052 (done) | `check-leaks` searches private language packs and tables, and fails a public file byte-equal to a private one |
@@ -1941,7 +1941,7 @@ the engine's words. None changes what the game gets.
 | 4056 | A new game's `engine-changes` workflow takes the engine's `notify-dependents` dispatch |
 | 4057 | A new game gets the supply-chain checks and one `ci-result` check to require |
 | 4129 | Messages format numbers and durations by the language pack |
-| 4130 | A button widget, a pressable card widget, and a menu item that shows a picture |
+| 4130 (done) | A button widget, a pressable card widget, and a menu item that shows a picture |
 | 4131 | A slot grid widget for long lists of one-cell entries |
 | 4132 (done) | `PageHost`: pages swap inside a screen whose side menu and header stay |
 | 4133 (done) | A pop-up menu opens beside a hit or the pointer |

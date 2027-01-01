@@ -134,9 +134,10 @@ None.
     `with_pseudo` after `with_engine_english`, so the engine's own keys
     get pseudo text too, and the users below do so; if not, 2351 puts
     its `with_engine_english` calls before `with_pseudo`.
-  - **Either order with 4163:** if 4163 is done, a short-path game's packs
-    are read by its one function in `shuyi_assets::lang`: `BasicData` adds
-    the pseudo pack to what that function gives. If not, 4163 does.
+  - **From 4163 (done):** a short-path game's packs are read by
+    `shuyi_assets::lang::from_bundle` (`read_languages` in
+    `crates/ui/src/basic.rs`): `BasicData` adds the pseudo pack to what
+    that function gives.
   - `LangPack::texts(&self) -> impl Iterator<Item = (&str, &str)>`: key
     and text of every screen and data entry and every one-text line, for
     the walk to name a key.

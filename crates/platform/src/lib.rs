@@ -95,7 +95,7 @@ pub use platform::{
     DisplayInfo, Frame, LoadSlice, Look, Millis, OneBitLook, Platform, Show, SystemEvent,
 };
 pub use player_files::{ChosenFile, Offered};
-pub use shuyi_core::WallTime;
+pub use shuyi_core::{Away, AwayCause, WallTime};
 pub use shuyi_ui::storage::Storage;
 pub use text_input::{TextAnswer, TextAsk, TextInput};
 
@@ -189,7 +189,10 @@ pub mod prelude {
             AudioManifest, Bytes, CreditRef, CueRules, Files, SoundCue, format_problem, playable,
         };
         pub use shuyi_assets::voice::ClipVariant;
-        pub use shuyi_ui::audio::{AudioConfig, AudioRequest, MenuSound, Samples, groups};
+        pub use shuyi_ui::audio::{
+            AudioConfig, AudioRequest, CueQueue, MenuSound, Rotation, RotationAsk, RotationTimes,
+            Samples, SoundBed, groups,
+        };
     }
 
     /// A game's tests, by one path (ADR-0161): `use
