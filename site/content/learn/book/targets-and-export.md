@@ -32,11 +32,16 @@ targets, check against them, and export.
 ## The targets a game ships on
 
 A game lists its targets in its project file, `shuyi.ron`, which is written in RON and read
-by the tools. Each has the size of its frame in pixels, how it scales (`integer`, whole
-multiples so pixels stay crisp, or `fit`, as big as the window allows) and the height of its
-smallest text:
+by the tools. Each has the size of its frame in pixels, the scale the game promises there
+(`integer`, whole multiples so pixels stay crisp, or `fit`, as big as the window allows) and
+the height of its smallest text:
 
 {{ snippet(file="project/shuyi.ron", anchor="targets", language="ron") }}
+
+A target's `scale` doesn't change the window. The window draws the game's own,
+`GameSettings::DEFAULT_SCALE` or `.scale(ScaleMode::Fit)` on a `BasicGame`, until the
+[player picks](@/learn/book/saves-and-settings.md#the-language-motion-and-the-window), and
+`check --target` fails a target whose `scale` would show the frame at another size.
 
 Here is Hello, Grid's stage on the desktop, 384 by 384 pixels in its colours, and on the
 Playdate, 400 by 240 in black and white, each palette colour drawn in the pattern its
@@ -64,7 +69,7 @@ screen you couldn't test:
 - `keyboard`, `pointer` and `touch` say what the player has.
 - `can_drop_files()` is true where the player can drop a file on the game's window (the desktop) or
   its page (the web): a screen says "drop a file here" only there.
-- `graphics` is the target's graphics tier (`GraphicsTier`): `Full` unless its profile says
+- `graphics` is the target's **graphics tier** (`GraphicsTier`): `Full` unless its profile says
   `graphics: Reduced` (the Playdate) or `Minimal`. A skin draws a moving look (a tile that loops
   through frames, particles, an effect over the screen) where `graphics.plays(lowest)` for the
   lowest tier the look plays at, and the look's still below it. A debug build on the desktop
