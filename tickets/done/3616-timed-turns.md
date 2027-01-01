@@ -162,6 +162,11 @@ the platform's part and `timed_turns.rs`, which needs it.
 
 Skills: `shuyi-test` names `TimedTurns` beside the time away.
 
+Also here, as it failed this pull request on macOS: a new game's
+`scripts/gate.sh` strips colors without `sed -i` or `\x1b`, which macOS's
+`sed` refuses. `main` had it from 3445 on, whose two tests in
+`crates/cli/tests/it/private_pins.rs` are the guard: they run the script.
+
 Coordinated: none told, as the course's conductor asked its workers to send
 no messages.
 
