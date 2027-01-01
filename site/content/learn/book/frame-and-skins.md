@@ -618,7 +618,8 @@ paints it. You say what each text is (`PenRole::Text`, `Highlight`, `Hint`, `War
 In black and white the box has double lines, and a seed you have run out of a `×`.
 `PenRole::Game(color)`, a color of your own, is plain text there: say what it means in a
 word too. For a picture, `pen.rect(x, y, w, h)` gives its cells and `pen.buffer()` the
-frame.
+frame. A list of rows under headings is one call, `pen.columns(y, rows, &view)`: a
+`TextColumnsView` of each column's width and side, its focus a `Menu`'s.
 
 ## Check yourself
 
