@@ -195,7 +195,8 @@ colours or the frame's text.
    with a file kept in the repository, written only when asked (an
    environment variable the test reads), and read the new file before
    keeping it. A changed word or layout fails it; write it again only if
-   the change was meant.
+   the change was meant. For one line or picture, `h.row(y)`, `h.shows(..)`
+   or `h.sprites_of(..)`; `Scripts` keeps a wrapped Harness's chains.
 
 7. **A look as a picture.** Render a frame with no window, and look at
    it:

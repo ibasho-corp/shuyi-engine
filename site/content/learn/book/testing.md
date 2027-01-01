@@ -75,6 +75,8 @@ in frames of 1/60 of a second. A test drives it and reads it:
   for, `quit_requested()` whether the game asked to quit, and `snapshot()` the frame as
   text.
 
+For a look, `shows(text)` reads the frame; a wrapper implements `Scripts`.
+
 [Chapter 6](@/learn/book/games-and-screens.md#a-test-of-it) has a test of the flow, and
 [chapter 2](@/learn/book/frame-and-skins.md#why-tests-read-the-view) one that reads a view.
 
@@ -99,7 +101,7 @@ picture:
 cargo shuyi frame-png garden.png --keys "Enter Right Enter" --scale 2
 ```
 
-That command makes this:
+It makes this:
 
 {{ try_it(name="book-frame-png") }}
 

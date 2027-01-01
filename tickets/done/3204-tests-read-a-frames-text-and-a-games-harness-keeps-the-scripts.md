@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 3204 — Tests read a frame's text, and a game's own Harness keeps the scripts
@@ -162,19 +162,19 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `GlyphBuffer::row_text`, `text_at`, `rows`, `shows` and
+- [x] `GlyphBuffer::row_text`, `text_at`, `rows`, `shows` and
       `glyphs_missing` exist, with unit tests in `glyph_buffer.rs`.
-- [ ] `Harness::row`, `text_at`, `rows`, `shows` and `glyphs_missing`
+- [x] `Harness::row`, `text_at`, `rows`, `shows` and `glyphs_missing`
       exist.
-- [ ] A test wrapper over `shuyi_ui::toy::game()`
+- [x] A test wrapper over `shuyi_ui::toy::game()`
       (`crates/platform/tests/it/harness.rs`) implements `Scripts` in
       three lines and compiles the chains `w.keys("…").own_method()` and
       `w.click_text("…").own_method()`.
-- [ ] The scripts' test fails when a script is added to `Harness` and not
+- [x] The scripts' test fails when a script is added to `Harness` and not
       to `Scripts` (checked once by hand, then removed).
-- [ ] The row readers' test finds none in `crates/ui`, and fails on one
+- [x] The row readers' test finds none in `crates/ui`, and fails on one
       put back.
-- [ ] `items_at`, `items_in`, `sprites_of` and `nothing_drawn_in` exist
+- [x] `items_at`, `items_in`, `sprites_of` and `nothing_drawn_in` exist
       on `GlyphBuffer` and `Harness`. Tests cover:
       - a sprite clipped by a panel: `items_at` inside its `dest` but
         outside its `clip` finds nothing;
@@ -182,8 +182,8 @@ None.
       - an image path no sprite uses: `sprites_of` gives an empty list;
       - a rect touching one cell holding `'@'`: `nothing_drawn_in` is
         false.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -194,5 +194,33 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+- `GlyphBuffer` reads its frame (`glyph_buffer/readers.rs`): `row_text`,
+  `text_at`, `rows`, `shows`, `glyphs_missing`, `items_at`, `items_in`,
+  `sprites_of`, `nothing_drawn_in`. The `Harness` has each for the current
+  frame (`row` for `row_text`). `Scripts` has its 35 scripts (33 when the
+  ticket was amended). The 14 row readers are gone.
+- Deviation: `row_text` and `text_at` leave out a wide letter's second cell,
+  as a snapshot does, so `shows` finds Japanese or Chinese text.
+- Deviation: `glyphs_missing` asks what a renderer asks, the frame's wide
+  set for a wide letter and then `glyph_rect`. `glyph_rect` alone, as the
+  ticket wrote it, lists every wide letter the font draws.
+- The readers read the frame's cells, not the backdrop's scene behind it.
+- Guard: `no_file_of_the_crate_reads_rows_its_own_way` (`shuyi-ui`,
+  `tests/it/row_readers.rs`) and
+  `every_script_of_the_harness_is_one_of_the_trait` (`shuyi-platform`,
+  `harness/scripts/tests.rs`; it failed by hand on an added script).
+- Book: `testing.md` names `shows` and `Scripts` only, to stay within its
+  word cap; `skills/shuyi-test` step 6 names more.
+- For whoever lands second: 3472 adds `down`, `up`, `point_hit` and
+  `click_hit` to the `Harness`; each needs its method in `Scripts`, and the
+  guard fails until it has one. 4195 changes what text runs can draw; if it
+  also changes where a renderer finds a cell's glyph, `glyphs_missing`
+  follows. 4073 (#1253) adds no second way to read a frame.
+- Coordinated: no message sent to the course's other runs, as the
+  conductor asked.
+- No API break.
+
+Game: game#1214, which deletes the game's copies once its pin has this.
+Follow-ups: none
+
+Size: 1522 counted lines, kept whole: the row readers can only go once the readers exist, and the guard holds both in one change; the excess is 22 lines of finished, tested work.

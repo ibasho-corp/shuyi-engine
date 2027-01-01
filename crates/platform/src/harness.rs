@@ -27,6 +27,8 @@
 //! [`Harness::start_recording`] records that run ([`session`]),
 //! and [`Harness::from_session`] plays such a record to any frame
 //! ([`play_to`](Harness::play_to)).
+//!
+//! A game that wraps the `Harness` keeps its scripts through [`Scripts`].
 
 use crate::alloc_prelude::*;
 use alloc::{format, vec};
@@ -63,8 +65,11 @@ use crate::session::{self, Playback, Played, SessionError, SessionRecord, Stamps
 #[cfg(feature = "std")]
 mod kept;
 mod pointer;
+mod readers;
+mod scripts;
 #[cfg(feature = "std")]
 pub use kept::assert_session;
+pub use scripts::Scripts;
 
 /// Simulated length of one frame, in seconds (60 fps): a script's frame.
 pub use crate::script::FRAME_DT;

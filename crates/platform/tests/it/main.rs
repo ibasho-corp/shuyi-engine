@@ -9,6 +9,7 @@ mod bare;
 #[cfg(feature = "std")]
 mod basic_reload;
 mod clip_clock;
+mod harness;
 mod player_files;
 mod pointer_timing;
 #[cfg(feature = "std")]

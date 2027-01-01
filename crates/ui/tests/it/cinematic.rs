@@ -116,18 +116,6 @@ fn draw(ctx: &ToyCtx, t: f32, brightness: f32) -> GlyphBuffer {
     buf
 }
 
-/// The screen's glyphs, a line per row.
-fn glyphs(buf: &GlyphBuffer) -> Vec<String> {
-    let b = buf.bounds();
-    let row = |y| {
-        (0..b.w)
-            .filter_map(|x| buf.get(x, y))
-            .map(|c| c.glyph)
-            .collect()
-    };
-    (0..b.h).map(row).collect()
-}
-
 #[test]
 fn a_toy_cinematic_is_read_with_the_games_own_shots() {
     let ctx = toy::ctx();
@@ -188,7 +176,7 @@ fn each_moment_shows_the_shot_it_falls_in() {
 fn a_frame_is_drawn_over_a_cleared_screen_and_faded_whole() {
     let ctx = toy::ctx();
     let a = draw(&ctx, 1.0, 1.0);
-    let rows = glyphs(&a);
+    let rows = a.rows();
     assert_eq!(rows[10], format!("{}A{}", " ".repeat(20), " ".repeat(19)));
     assert!(
         rows.iter()
@@ -202,7 +190,7 @@ fn a_frame_is_drawn_over_a_cleared_screen_and_faded_whole() {
         ctx.palette.engine(EngineColor::Text)
     );
     // The sweep's bar, in the glyph the player was given.
-    let sweep = glyphs(&draw(&ctx, 5.5, 1.0));
+    let sweep = draw(&ctx, 5.5, 1.0).rows();
     assert!(
         sweep
             .iter()
