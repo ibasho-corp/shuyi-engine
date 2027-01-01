@@ -1375,9 +1375,9 @@ fn description(op: Op, session: bool) -> &'static str {
         (Op::Verify, _) => VERIFY,
         (Op::Playtest, _) => {
             "Each of the game's named bots (`entrants`, or the game's choice) plays `tries` \
-             tries of a `stage` (or `every_stage`) on every core; the game's checks say per bot \
+             tries of a `stage` (or `every_stage`); the game's checks say per bot \
              whether it succeeded often enough (with none, a plain bot run), with each \
-             bot's time per try, outcomes, the spread of turns and measures, and the game's own \
+             bot's time per try, outcomes, spread of turns and measures, and the game's own \
              lines. Each try has its commands and any `record` for `replay`. A game that steps \
              in time plays pilots, its turns steps."
         }
