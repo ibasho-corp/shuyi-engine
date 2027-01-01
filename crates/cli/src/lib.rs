@@ -320,7 +320,9 @@ commands:
   web [--release] [--<feature>...]   build and package the web (WASM) build
   preview [--port N] [...]           serve the game to visitors as pictures from this
                                      machine, never its program or files (preview --help)
-  private-assets [--library | --pin] fetch the private files into their checkout, or pin it
+  private-assets [--library | --pin] fetch the private files into their checkout, or pin it;
+                                     with a folder of pin files, one a change, also --add,
+                                     --resolve, --check [--base <ref>] and --fold
   repos [--dry-run] [--json] [...]   put the game on GitHub: it creates its repository, its
                                      private files' one, their deploy keys and secrets on
                                      your account (repos --help)
@@ -1264,25 +1266,27 @@ fn web(project: &Project, args: &[String]) -> Outcome {
 fn private_assets(project: &Project, args: &[String]) -> Outcome {
     let rules = project.part(&project.config.private_assets, "private_assets")?;
     let command = project.config.command();
-    let mode = match private_assets::parse_args(rules, command, args) {
-        Ok(mode) => mode,
-        Err(e) => {
-            eprintln!("{e}");
-            return Ok(2);
+    let done = if let Some(step) = private_assets::pins::parse(rules, args) {
+        private_assets::pins::run(rules, command, &project.root, &step)
+    } else {
+        match private_assets::parse_args(rules, command, args) {
+            Ok(mode) => private_assets::run(rules, command, &project.root, &rules.url, mode),
+            Err(e) => {
+                eprintln!("{e}");
+                return Ok(2);
+            }
         }
     };
-    Ok(
-        match private_assets::run(rules, command, &project.root, &rules.url, mode) {
-            Ok(summary) => {
-                println!("{summary}");
-                0
-            }
-            Err(e) => {
-                eprintln!("private-assets: {e}");
-                1
-            }
-        },
-    )
+    Ok(match done {
+        Ok(summary) => {
+            println!("{summary}");
+            0
+        }
+        Err(e) => {
+            eprintln!("private-assets: {e}");
+            1
+        }
+    })
 }
 
 #[cfg(test)]

@@ -4,7 +4,7 @@ use insta::assert_snapshot;
 
 use super::*;
 use crate::frame::color::tests::engine_palette;
-use crate::frame::text::test_font::{face, fonts};
+use crate::frame::text::test_font::{self, face, face_falling_back, fonts};
 use crate::frame::text::{Shadow, TextAlign, TextStyle};
 
 /// The palette's `highlight`, `background` (black) and `panel`.
@@ -160,7 +160,7 @@ fn the_snapshot_line_names_every_option_set() {
     buf.add_text(&face(), "A\n\"B\"", (4, 4), &every);
     buf.add_text(&face(), "j", (40, 4), &style(|s| s.color = None));
     assert_snapshot!(overlays(&buf), @r#"
-    under text 26,3 9x13  fonts/test "A\n\"B\"" solid=#010203 outline=highlight shadow=#040506:-2,3 align=right width=30 lines=1 cut
+    under text 26,3 9x13  fonts/test "A\n\"B\"" solid=#010203 outline=highlight shadow=#040506:-2,3 align=right width=30 lines=1 missing="\"" cut
     over  text 40,4 4x8  fonts/test "j"
     "#);
 }
@@ -277,7 +277,119 @@ fn a_blit_over_a_run_cuts_it_before_bringing_its_own() {
     assert_eq!(tags(&buf), [Some(0), Some(1)]);
 }
 
+/// The page each sprite of `buf` is from, and where it goes.
+fn pages(buf: &GlyphBuffer) -> Vec<(&'static str, Rect)> {
+    let sprites = buf.sprites();
+    sprites.iter().map(|s| (s.image.path(), s.dest)).collect()
+}
+
+#[test]
+fn a_character_the_font_lacks_is_drawn_from_its_fallbacks_page() {
+    let mut buf = buffer();
+    let run = buf
+        .add_text(&face_falling_back(), "Aé", (10, 20), &style(|_| {}))
+        .unwrap();
+    // Each glyph's foot is on the baseline, 9 below the run's top.
+    assert_eq!(
+        pages(&buf),
+        [
+            (test_font::PAGE, Rect::new(10, 23, 4, 6)),
+            (test_font::ACCENTS_PAGE, Rect::new(15, 22, 3, 7)),
+        ]
+    );
+    let run = &buf.texts()[run.index()];
+    assert!(run.missing.is_empty(), "{:?}", run.missing);
+    assert_eq!(run.rect, Rect::new(10, 20, 9, 12));
+}
+
+#[test]
+fn a_run_lists_what_no_font_could_draw_and_a_copy_keeps_the_list() {
+    let mut buf = buffer();
+    buf.add_text(&face(), "AéBéñ", (0, 0), &style(|_| {}));
+    assert_eq!(buf.texts()[0].missing, ['é', 'ñ']);
+    assert_eq!(buf.clone().texts(), buf.texts());
+    let mut other = buffer();
+    other.add_text(&face(), "Z", (0, 0), &style(|_| {}));
+    other.clone_from(&buf);
+    assert_eq!(other.texts(), buf.texts());
+    let mut blitted = buffer();
+    blitted.blit(&buf, 0, 1);
+    assert_eq!(blitted.texts()[0].missing, ['é', 'ñ']);
+}
+
+#[test]
+fn a_run_prints_what_is_missing_and_nothing_of_its_fallbacks() {
+    let mut buf = buffer();
+    buf.add_text(&face_falling_back(), "Aéア", (2, 2), &style(|_| {}));
+    buf.add_text(&face_falling_back(), "éZ\"Q", (2, 20), &style(|_| {}));
+    buf.add_text(&face(), "éA", (57, 40), &style(|_| {}));
+    assert_snapshot!(overlays(&buf), @r#"
+    over  text 2,2 13x14  fonts/test "Aéア" solid=highlight
+    over  text 2,20 19x12  fonts/test "éZ\"Q" solid=highlight missing="Z\"Q"
+    over  text 57,40 10x8  fonts/test "éA" solid=highlight missing="é" cut
+    "#);
+}
+
+/// The sprites of `é` in `buf`, a run of `Aé` with a shadow and an outline.
+fn accent(outlined: bool) -> Vec<(&'static str, Rect, Paint)> {
+    let (table, id) = test_font::fonts_falling_back(outlined);
+    let mut buf = buffer();
+    let edge = style(|s| {
+        s.outline = Some(BLACK);
+        s.shadow = Some(Shadow::new(PANEL, 2, 1));
+    });
+    buf.add_text(table.get(id).unwrap(), "Aé", (10, 20), &edge);
+    let sprites = buf.sprites();
+    sprites
+        .iter()
+        .map(|s| (s.image.path(), s.dest, s.paint))
+        .filter(|s| s.0 != test_font::PAGE)
+        .collect()
+}
+
+#[test]
+fn an_outline_and_a_shadow_follow_a_fallbacks_glyph() {
+    let page = test_font::ACCENTS_PAGE;
+    let shadow = (page, Rect::new(17, 23, 3, 7), Paint::Solid(PANEL));
+    let glyph = (page, Rect::new(15, 22, 3, 7), Paint::Solid(HIGHLIGHT));
+    // Without an outline page: the glyph's eight copies.
+    let eight = accent(false);
+    assert_eq!(eight.len(), 10);
+    assert_eq!((eight[0], eight[9]), (shadow, glyph));
+    assert_eq!(
+        eight[1],
+        (page, Rect::new(14, 21, 3, 7), Paint::Solid(BLACK))
+    );
+    // With one, of the fallback alone: one sprite of it.
+    let edge = (
+        test_font::ACCENTS_OUTLINE,
+        Rect::new(14, 21, 5, 9),
+        Paint::Solid(BLACK),
+    );
+    assert_eq!(accent(true), [shadow, edge, glyph]);
+}
+
 proptest::proptest! {
+    #[test]
+    fn fallbacks_change_nothing_of_a_run_its_font_covers(
+        text in "[AVBj ?\n]{0,20}",
+        width in proptest::option::of(5u16..40),
+        lines in proptest::option::of(1u16..4),
+        outline in proptest::bool::ANY,
+    ) {
+        let style = style(|s| {
+            s.max_width = width;
+            s.max_lines = lines;
+            s.outline = outline.then_some(BLACK);
+            s.align = TextAlign::Center;
+        });
+        let (mut alone, mut backed) = (buffer(), buffer());
+        alone.add_text(&face(), &text, (4, 4), &style);
+        backed.add_text(&face_falling_back(), &text, (4, 4), &style);
+        proptest::prop_assert_eq!(alone.sprites(), backed.sprites());
+        proptest::prop_assert_eq!(alone.texts(), backed.texts());
+    }
+
     #[test]
     fn every_sprite_of_a_run_lies_inside_its_rect(
         text in "[AVBj ?\n]{0,20}",

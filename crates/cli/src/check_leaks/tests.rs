@@ -5,6 +5,10 @@
 use std::fs;
 use std::path::PathBuf;
 
+use proptest::collection::vec;
+use proptest::prelude::*;
+use proptest::sample::Index;
+
 use super::*;
 use crate::project::AllowedUpload;
 
@@ -709,4 +713,154 @@ fn the_workflows_folder_is_read_whole() {
     fs::write(dir.join("c.yml"), "jobs: [").unwrap();
     assert!(workflows(&root, &Leaks::default()).is_err());
     fs::remove_dir_all(&root).unwrap();
+}
+
+/// [`Sources::find`] as it was before the one pass, the slow answer: every
+/// run of words copied to be looked up, and every line asked for each short
+/// line and map row in turn.
+fn slow_find(sources: &Sources, text: &str) -> Vec<(usize, String)> {
+    let mut first: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut tokens = Vec::new();
+    for (index, line) in text.lines().enumerate() {
+        let line = line.replace('\u{2019}', "'").to_lowercase();
+        let runs = line.split(|c: char| !(c.is_alphanumeric() || c == '\''));
+        for word in runs.map(|w| w.trim_matches('\'')).filter(|w| !w.is_empty()) {
+            tokens.push((index + 1, word.to_owned()));
+        }
+    }
+    let mut quotes = Vec::new();
+    for run in tokens.windows(sources.phrase) {
+        let words: Vec<&str> = run.iter().map(|(_, w)| w.as_str()).collect();
+        if let Some(from) = sources.phrases.get(&words.join(" ")) {
+            quotes.push((from, run[0].0));
+        }
+    }
+    for (index, line) in text.lines().enumerate() {
+        let whole = sources.shorts.iter().chain(&sources.rows);
+        for (_, from) in whole.filter(|(said, _)| line.contains(said.as_str())) {
+            quotes.push((from, index + 1));
+        }
+    }
+    for (from, line) in quotes {
+        let at = first.entry(from).or_insert(line);
+        *at = (*at).min(line);
+    }
+    let mut found: Vec<(usize, String)> = first
+        .into_iter()
+        .map(|(from, line)| (line, from.to_owned()))
+        .collect();
+    found.sort();
+    found
+}
+
+#[test]
+fn rows_that_overlap_and_one_inside_another_are_each_found() {
+    let rules = Leaks {
+        row: 4,
+        ..Leaks::default()
+    };
+    let mut sources = Sources::new(&rules);
+    sources.add_map("m.map", "()\n---\n.T~#\nT~#=\n.T~#=+\n");
+    let found = [1, 2, 3].map(|row| (2, format!("m.map:{}", row + 2)));
+    assert_eq!(sources.find("a\n.T~#=+"), found);
+    assert_eq!(sources.find(".T~"), []);
+}
+
+#[test]
+fn a_row_at_a_lines_start_or_end_is_found_and_one_across_lines_is_not() {
+    let rules = Leaks {
+        row: 4,
+        ..Leaks::default()
+    };
+    let mut sources = Sources::new(&rules);
+    sources.add_map("m.map", "()\n---\n.T~#\n");
+    let from = || "m.map:3".to_owned();
+    assert_eq!(sources.find(".T~# and after"), [(1, from())]);
+    assert_eq!(sources.find("x\r\nbefore .T~#\r\n.T~#"), [(2, from())]);
+    assert_eq!(sources.find(".T\n~#"), []);
+}
+
+#[test]
+fn rows_that_start_alike_past_eight_bytes_are_told_apart() {
+    let mut sources = Sources::new(&Leaks::default());
+    sources.add_map(
+        "m.map",
+        "()\n---\n..........T~.#\n..........T~\n..........~T\n",
+    );
+    let found = |rows: &[usize]| -> Vec<(usize, String)> {
+        rows.iter().map(|row| (1, format!("m.map:{row}"))).collect()
+    };
+    assert_eq!(sources.find("x..........T~.#x"), found(&[3, 4]));
+    assert_eq!(sources.find("..........~T"), found(&[5]));
+    assert_eq!(sources.find("..........T."), []);
+}
+
+#[test]
+fn letters_of_more_than_one_byte_are_found_whole_and_as_words() {
+    let rules = Leaks {
+        phrase: 3,
+        short: 2,
+        row: 3,
+        ..Leaks::default()
+    };
+    let mut sources = Sources::new(&rules);
+    sources.add_string("short", "Ça brûle");
+    sources.add_string("long", "L’été très chaud");
+    sources.add_map("m.map", "()\n---\n≈▲·≈\n");
+    assert_eq!(sources.find("é≈▲·≈é"), [(1, "m.map:3".to_owned())]);
+    assert_eq!(sources.find("« Ça brûle »"), [(1, "short".to_owned())]);
+    assert_eq!(
+        sources.find("ω\nL'ÉTÉ,\ntrès CHAUD"),
+        [(2, "long".to_owned())]
+    );
+}
+
+#[test]
+fn a_source_added_after_a_search_is_looked_for() {
+    let mut sources = sources();
+    assert_eq!(sources.find("one two three four"), []);
+    sources.add_string("later", "one two three four");
+    assert_eq!(
+        sources.find("one two three four"),
+        [(1, "later".to_owned())]
+    );
+    sources.add_map("m.map", "()\n---\n.T~#.T~#.T~#\n");
+    assert_eq!(sources.find(".T~#.T~#.T~#"), [(1, "m.map:3".to_owned())]);
+}
+
+/// Text of few letters, so that lines overlap and hold one another, with
+/// breaks, apostrophes, tokens and letters of more than one byte.
+const SOUP: &str = "([abAÉ~.'’ ]|\r|\n|\\{t\\}|≈){0,24}";
+
+proptest! {
+    #[test]
+    fn the_one_pass_gives_exactly_the_slow_answer(
+        phrase in 1_usize..5,
+        short in 1_usize..4,
+        row in 1_usize..5,
+        lines in vec(SOUP, 0..8),
+        maps in vec(SOUP, 0..3),
+        noise in vec(SOUP, 0..6),
+        quoted in vec(any::<Index>(), 0..6),
+    ) {
+        let rules = Leaks { phrase, short, row, ..Leaks::default() };
+        let mut sources = Sources::new(&rules);
+        for (n, line) in lines.iter().enumerate() {
+            sources.add_string(&format!("s{n}"), line);
+        }
+        for (n, map) in maps.iter().enumerate() {
+            sources.add_map(&format!("m{n}"), &format!("()\n---\n{map}"));
+        }
+        // The text is noise with pieces of the sources through it.
+        let mut text = noise;
+        let said: Vec<&String> = lines.iter().chain(&maps).collect();
+        for index in quoted {
+            if !said.is_empty() {
+                let at = index.index(text.len() + 1);
+                text.insert(at, (*index.get(&said)).clone());
+            }
+        }
+        let text = text.concat();
+        prop_assert_eq!(sources.find(&text), slow_find(&sources, &text));
+    }
 }

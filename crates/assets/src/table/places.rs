@@ -9,7 +9,12 @@ use core::ops::Range;
 use super::walk::Wrong;
 use crate::bundle::Bundle;
 use crate::ron::TextPlace;
+use crate::ron_template::Expanded;
 use crate::ron_text::{self, Node};
+
+/// Where a wrong reference is written, and the entry of the template's copy
+/// that wrote it.
+pub(super) type Spot = (TextPlace, Option<String>);
 
 /// The files of rows that hold wrong references, each parsed once: a
 /// table's rows are asked about file by file.
@@ -34,15 +39,20 @@ impl<'b> Texts<'b> {
 
     /// Where each of `wrong`, the wrong references of row `row` of the RON
     /// or JSON file at `path`, is written, counting that file's rows from 0:
-    /// `None` when the text doesn't tell.
+    /// `None` when the text doesn't tell. A file with templates is looked
+    /// through as `expanded` writes it out, and the places are the author's.
     pub(super) fn places(
         &mut self,
         path: &str,
         row: usize,
         wrong: &[Wrong],
-    ) -> Vec<Option<TextPlace>> {
+        expanded: Option<&Expanded>,
+    ) -> Vec<Option<Spot>> {
         if self.last.as_ref().is_none_or(|(last, _)| last != path) {
-            let text = self.bundle.file(path);
+            let text = match expanded {
+                Some(expanded) => Some(Cow::Owned(expanded.text().to_owned())),
+                None => self.bundle.file(path),
+            };
             let read = text.and_then(|text| {
                 let root = ron_text::parse(&text).ok()?;
                 Some(Text {
@@ -68,7 +78,13 @@ impl<'b> Texts<'b> {
             // In the order of the text, which is then counted through once.
             starts.sort_unstable();
             for (start, at) in starts {
-                places[at] = Some(reached.go(text, start));
+                places[at] = Some(match expanded {
+                    Some(expanded) => {
+                        let (place, entry) = expanded.back(start);
+                        (place, entry.map(ToOwned::to_owned))
+                    }
+                    None => (reached.go(text, start), None),
+                });
             }
         }
         places

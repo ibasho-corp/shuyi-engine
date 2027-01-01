@@ -1,6 +1,7 @@
 //! Every line a [`MessageLog`] keeps, oldest at the top, opening on the
-//! newest. Up and Down (and the wheel) scroll it by whole rows; Cancel or
-//! Confirm pops back to the screen below (ADR-0018).
+//! newest. Up and Down (and the wheel) scroll it by whole rows; Cancel,
+//! Confirm or a click on the Back mark pops back to the screen below
+//! (ADR-0018).
 //!
 //! A game pushes one on its own action, with a copy of its log:
 //!
@@ -30,6 +31,7 @@ use crate::frame::glyph_buffer::GlyphBuffer;
 use crate::message_log::{LogRow, MessageLog};
 use crate::prelude::*;
 use crate::screen::{FrameInput, Screen, Transition};
+use crate::screens::{BackMark, BackView};
 use crate::text::StyledText;
 use crate::widgets::ListCursor;
 
@@ -63,6 +65,8 @@ pub struct LogHistoryView {
     pub below: bool,
     /// The help line.
     pub help: StyledText,
+    /// The Back mark, where a click can reach it.
+    pub back: Option<BackView>,
 }
 
 /// The screen of every line of the log it was given.
@@ -72,6 +76,7 @@ pub struct LogHistory {
     /// Over the rows; none until it is first updated, which shows the
     /// newest.
     cursor: Option<ListCursor>,
+    back: BackMark,
 }
 
 impl LogHistory {
@@ -81,7 +86,11 @@ impl LogHistory {
 
     /// The history of `log`.
     pub fn new(log: MessageLog) -> Self {
-        Self { log, cursor: None }
+        Self {
+            log,
+            cursor: None,
+            back: BackMark::default(),
+        }
     }
 
     /// The log it shows.
@@ -118,6 +127,7 @@ impl LogHistory {
             above,
             below,
             help: ctx.text_styled(LOG_HELP, &[]),
+            back: self.back.view(ctx),
         }
     }
 }
@@ -137,6 +147,9 @@ impl<G: GameData> Screen<G> for LogHistory {
     }
 
     fn update(&mut self, ctx: &mut Ctx<G>, input: &FrameInput<G::Action>) -> Transition<G> {
+        if self.back.clicked(input.pointer()) {
+            return Transition::Pop;
+        }
         let (_, mut cursor, shown) = self.rows(ctx);
         cursor.window(shown);
         // A notch away from the player shows older rows.
