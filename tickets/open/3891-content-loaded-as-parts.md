@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -147,6 +147,10 @@ None.
   the order of the calls changes neither the values nor the set of problems.
 - Snapshot / integration: a toy game loaded at once, in steps and after a
   changed file.
+
+## Progress
+
+- Steps 2 to 5 done: `content_parts.rs`, its tests, and the toy in `crates/platform/tests/it/content_parts.rs`. Next: clippy, the ADR (0322), the book, the skill.
 
 ## Completion notes
 
