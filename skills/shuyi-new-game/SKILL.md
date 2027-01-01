@@ -21,7 +21,8 @@ game one part at a time.
 
 ## When not to
 
-- Adding a screen: `shuyi-screen`. A turn-based grid stage: `shuyi-stage-grid`.
+- Adding a screen: `shuyi-screen`. A turn-based grid stage:
+  `shuyi-stage-grid`. A stage in real time: `shuyi-stage-field`.
 - Keys and controls: `shuyi-input`. The checks before a commit:
   `shuyi-gates`. Tests: `shuyi-test`.
 - A task no skill names: search the engine's docs, as the engine the
@@ -29,6 +30,7 @@ game one part at a time.
   `cargo shuyi docs play a sound` (or the MCP tool `docs`) answers the
   book's sections, the skills, the examples and the problem codes that
   hold the words, best first, each with its file and section.
+  `--read <file>#<section>` (MCP: `read`) opens one.
 - Moving the engine's pin: run `cargo shuyi changes` (or the MCP tool
   `changes`) first. It lists what changed since the pin, and every place
   the game's code holds what a migration renames: that is the plan.
@@ -101,8 +103,10 @@ game one part at a time.
    `docs/guides/` in a clone, which a game's `AGENTS.md` names with the
    engine's other docs once the game exists. It says which
    template starts it, which kits and modules it uses, which look related
-   but aren't for it, and which example to read. Only the top-down grid
-   with turns is built; a guide marked planned says what not to use
+   but aren't for it, and which example to read. The top-down grid is
+   built, with turns (`--template grid`) or in real time, as snake is:
+   start that one from `blank`, and read the `shuyi-stage-field` skill
+   and the engine's Snake example. A guide marked planned says what not to use
    meanwhile. A game with no stage, all menus, panels and numbers (an
    idle or management game), reads the guide *Idle or management,
    played on panels* (`idle.md`): it starts from `blank` and adds a

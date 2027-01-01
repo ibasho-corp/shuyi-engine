@@ -33,11 +33,13 @@
 //! **The pointer** works beside the keys, never instead of them
 //! (ADR-0134): hover moves the focus to a row, a click on a row does what
 //! Confirm does there, and a click on the `◄` or `►` round a focused
-//! value does what Left or Right does. The question asked on leaving
-//! takes it too ([`Ask::point`]); the yes/no questions and the volume box
-//! are answered with their keys. [`glyph::paint`] records the rows' hit
-//! areas (its module says which, and under which key), and a game's own
-//! painter records the same.
+//! value does what Left or Right does. A click on a volume's label opens
+//! its box holding the volume, with arrows that step it by one, Done and
+//! Cancel beside it. An open question takes the pointer alone
+//! ([`Ask::point`]), and so does the box: a click outside either does what
+//! Cancel does. The Back mark leaves, as Cancel does. [`glyph::paint`]
+//! records the hit areas (its module says which, and under which key), and
+//! a game's own painter records the same.
 
 pub mod glyph;
 pub mod view;
@@ -46,11 +48,11 @@ use crate::prelude::*;
 use crate::text::StyledText;
 use alloc::rc::Rc;
 use core::fmt;
-pub use view::{OptionsView, RowView, ValueView};
+pub use view::{BoxMarksView, OptionsView, RowView, ValueView};
 
 use shuyi_assets::keymap::{ActionSet, UiAction};
 
-use super::text_keys_help;
+use super::{BackMark, clicked_outside, text_keys_help};
 use crate::audio::MenuSound;
 use crate::audio::groups::{MASTER, MUSIC, SFX, UI, VOICE};
 use crate::ctx::{Ctx, GameData};
@@ -62,6 +64,8 @@ use crate::input::pointer::PointerInput;
 use crate::profiles::ProfileId;
 use crate::screen::{FrameInput, Screen, Transition};
 use crate::settings::{GameSettings, MAX_SHAKE_STRENGTH, MAX_VOLUME, Motion, TextSpeed};
+use crate::widgets::ask::{NO_MARK, YES_MARK};
+use crate::widgets::count::{CANCEL_KEY, DONE_KEY};
 use crate::widgets::{Ask, ListCursor};
 
 /// Text key ([`Ctx::text`]) of the screen title.
@@ -114,6 +118,43 @@ const ROWS_WIDGET: WidgetKey = WidgetKey(0);
 /// The widget key of the question asked on leaving ([`LeaveChoice::ask`]):
 /// another than the rows'.
 pub const LEAVE_WIDGET: WidgetKey = WidgetKey(1);
+/// The widget key of a yes/no question ([`Question::ask`]).
+pub const QUESTION_WIDGET: WidgetKey = WidgetKey(2);
+/// The widget key of the volume box: the frame round it
+/// ([`Hit::OUTSIDE`]), the box ([`Hit::AREA`]), then its marks
+/// ([`BoxMark`]).
+pub const BOX_WIDGET: WidgetKey = WidgetKey(3);
+
+/// What a click on the volume box lands on: each one's item under
+/// [`BOX_WIDGET`] is its place here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum BoxMark {
+    /// `◄`: the number one less.
+    Down,
+    /// `►`: the number one more.
+    Up,
+    /// Keeps the number.
+    Done,
+    /// Leaves the volume as it was.
+    Cancel,
+}
+
+impl BoxMark {
+    /// Every mark, in the order of their items.
+    pub const ALL: [Self; 4] = [Self::Down, Self::Up, Self::Done, Self::Cancel];
+
+    /// Its hit area's item under [`BOX_WIDGET`].
+    pub const fn item(self) -> u32 {
+        self as u32
+    }
+
+    /// The mark `hit` is on, if any.
+    fn at(hit: Hit) -> Option<Self> {
+        let mut all = Self::ALL.into_iter();
+        all.find(|mark| hit.widget == BOX_WIDGET && hit.item == mark.item())
+    }
+}
 
 /// [`TextSpeed::ALL`] with their text keys, as [`OptionRow::choice`] takes
 /// them.
@@ -356,9 +397,9 @@ impl<G: GameData> Question<G> {
     }
 
     /// The question as it is asked: yes on Confirm, no on Cancel, its keys
-    /// named under it ([`QUESTION_ANSWERS`]).
+    /// named under it ([`QUESTION_ANSWERS`]), keyed [`QUESTION_WIDGET`].
     pub fn ask(&self) -> Ask<bool> {
-        Ask::yes_no(self.key, QUESTION_ANSWERS)
+        Ask::yes_no(self.key, QUESTION_ANSWERS).keyed(QUESTION_WIDGET)
     }
 }
 
@@ -821,13 +862,14 @@ fn stepped_volume(volume: u8, forward: bool) -> u8 {
 /// The box that takes a volume's exact number. From the keyboard the
 /// digits are typed (the game's keys do nothing meanwhile; the text box's
 /// fixed keys finish, delete and cancel). Opened with a controller button
-/// it holds the volume, and the cursor steps it by one.
+/// or a click it holds the volume, and the cursor and the arrows round it
+/// step it by one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NumberBox {
-    /// What is typed so far (on a controller, the number as stepped).
+    /// What is typed so far (in a stepped box, the number).
     digits: String,
-    /// Whether a controller opened it.
-    pad: bool,
+    /// Whether it is stepped: a controller or a click opened it.
+    stepped: bool,
 }
 
 impl NumberBox {
@@ -887,7 +929,8 @@ pub type Rows<G> = Rc<dyn Fn(&Ctx<G>) -> Vec<OptionRow<G>>>;
 /// ([`OptionsScreen::painted_by`]).
 pub type Paint<G> = fn(&Ctx<G>, &OptionsView, &mut GlyphBuffer);
 
-/// The options screen. Cancel closes it, asking first if anything changed.
+/// The options screen. Cancel and the Back mark close it, asking first if
+/// anything changed.
 pub struct OptionsScreen<G: GameData> {
     /// The game's rows.
     rows: Rows<G>,
@@ -904,12 +947,14 @@ pub struct OptionsScreen<G: GameData> {
     opened_unsaved: Vec<(&'static str, usize)>,
     /// The question asked on leaving, while it is open.
     leaving: Option<Ask<LeaveChoice>>,
-    /// The question open, if any.
-    asking: Option<Question<G>>,
+    /// The question open, if any, and how it is asked.
+    asking: Option<(Question<G>, Ask<bool>)>,
     /// The volume box, while it is open on the focused volume row.
     typing: Option<NumberBox>,
     /// The text key of the message under the panel, if any.
     message: Option<&'static str>,
+    /// The Back mark.
+    back: BackMark,
 }
 
 impl<G: GameData> fmt::Debug for OptionsScreen<G> {
@@ -942,6 +987,7 @@ impl<G: GameData> OptionsScreen<G> {
             asking: None,
             typing: None,
             message: None,
+            back: BackMark::default(),
         }
     }
 
@@ -998,7 +1044,7 @@ impl<G: GameData> OptionsScreen<G> {
 
     /// The key of the question open, if any.
     pub fn asking(&self) -> Option<&'static str> {
-        self.asking.as_ref().map(|q| q.key)
+        self.asking.as_ref().map(|(question, _)| question.key)
     }
 
     /// The answer in focus while the question asked on leaving with
@@ -1084,7 +1130,7 @@ impl<G: GameData> OptionsScreen<G> {
             let value = match self.typing.as_ref().filter(|_| focused) {
                 Some(typing) => ValueView::NumberBox {
                     digits: typing.digits.clone(),
-                    typing: !typing.pad,
+                    typing: !typing.stepped,
                 },
                 None => Self::value(ctx, &row),
             };
@@ -1100,12 +1146,20 @@ impl<G: GameData> OptionsScreen<G> {
             title: ctx.text(TITLE).to_owned(),
             rows: rows.collect(),
             message: self.message.map(|key| ctx.text(key).to_owned()),
-            question: self
-                .asking
-                .as_ref()
-                .map(|question| question.ask().view(ctx)),
+            question: self.asking.as_ref().map(|(_, ask)| ask.view(ctx)),
             leaving: self.leaving.as_ref().map(|ask| ask.view(ctx)),
             help: self.help(ctx),
+            box_marks: self
+                .typing
+                .as_ref()
+                .filter(|b| b.stepped && ctx.pointer_reaches())
+                .map(|_| {
+                    BoxMarksView::new(
+                        ctx.text_or(DONE_KEY, YES_MARK),
+                        ctx.text_or(CANCEL_KEY, NO_MARK),
+                    )
+                }),
+            back: self.back.view(ctx),
         }
     }
 
@@ -1152,14 +1206,15 @@ impl<G: GameData> OptionsScreen<G> {
     }
 
     /// Opens the volume box on the focused volume row: empty, to type in;
-    /// or, opened with a controller button (`pad`), holding the volume.
-    fn open_box(&mut self, ctx: &mut Ctx<G>, volume: u8, pad: bool) {
-        let digits = if pad {
+    /// or, opened with a controller button or a click (`stepped`), holding
+    /// the volume.
+    fn open_box(&mut self, ctx: &mut Ctx<G>, volume: u8, stepped: bool) {
+        let digits = if stepped {
             volume.to_string()
         } else {
             String::new()
         };
-        self.typing = Some(NumberBox { digits, pad });
+        self.typing = Some(NumberBox { digits, stepped });
         ctx.audio.menu(MenuSound::Select);
     }
 
@@ -1181,9 +1236,39 @@ impl<G: GameData> OptionsScreen<G> {
         }
     }
 
-    /// One frame of the volume box.
+    /// Steps the number of the volume box one up or down.
+    fn step_box(&mut self, ctx: &mut Ctx<G>, up: bool) {
+        let Some(b) = &mut self.typing else { return };
+        let now = b.value().unwrap_or(0);
+        let to = if up {
+            now.saturating_add(1).min(MAX_VOLUME)
+        } else {
+            now.saturating_sub(1)
+        };
+        if to != now {
+            b.digits = to.to_string();
+            ctx.audio.menu(MenuSound::Move);
+        }
+    }
+
+    /// This frame's pointer while the volume box is open: a click on one of
+    /// its marks, or outside it, which cancels. Returns whether it closed.
+    fn point_box(&mut self, ctx: &mut Ctx<G>, pointer: Option<&PointerInput>) -> bool {
+        let clicked = pointer.and_then(|p| p.clicked);
+        match clicked.and_then(BoxMark::at) {
+            Some(BoxMark::Down) => self.step_box(ctx, false),
+            Some(BoxMark::Up) => self.step_box(ctx, true),
+            Some(BoxMark::Done) => self.close_box(ctx, true),
+            Some(BoxMark::Cancel) => self.close_box(ctx, false),
+            None if clicked_outside(pointer, BOX_WIDGET) => self.close_box(ctx, false),
+            None => {}
+        }
+        self.typing.is_none()
+    }
+
+    /// One frame of the volume box, its pointer aside.
     fn type_number(&mut self, ctx: &mut Ctx<G>, input: &FrameInput<G::Action>) {
-        if self.typing.as_ref().is_some_and(|b| b.pad) {
+        if self.typing.as_ref().is_some_and(|b| b.stepped) {
             for &action in &input.actions {
                 let up = match action.ui() {
                     Some(UiAction::Up | UiAction::Right) => true,
@@ -1192,17 +1277,7 @@ impl<G: GameData> OptionsScreen<G> {
                     Some(UiAction::Cancel) => return self.close_box(ctx, false),
                     _ => continue,
                 };
-                let Some(b) = &mut self.typing else { return };
-                let now = b.value().unwrap_or(0);
-                let to = if up {
-                    now.saturating_add(1).min(MAX_VOLUME)
-                } else {
-                    now.saturating_sub(1)
-                };
-                if to != now {
-                    b.digits = to.to_string();
-                    ctx.audio.menu(MenuSound::Move);
-                }
+                self.step_box(ctx, up);
             }
             return;
         }
@@ -1229,8 +1304,9 @@ impl<G: GameData> OptionsScreen<G> {
         }
     }
 
-    /// Confirm on the focused row (`pad`: with a controller button).
-    fn confirm(&mut self, ctx: &mut Ctx<G>, pad: bool) -> Transition<G> {
+    /// Confirm on the focused row (`stepped`: with a controller button or
+    /// a click, which can't type a number).
+    fn confirm(&mut self, ctx: &mut Ctx<G>, stepped: bool) -> Transition<G> {
         self.message = None;
         let Some(row) = self.focused_row(ctx) else {
             return Transition::None;
@@ -1238,7 +1314,7 @@ impl<G: GameData> OptionsScreen<G> {
         match row.value {
             RowValue::Volume { get, .. } => {
                 let volume = get(ctx);
-                self.open_box(ctx, volume, pad);
+                self.open_box(ctx, volume, stepped);
             }
             RowValue::Action { confirm, .. } => match confirm(ctx) {
                 RowAction::Open(screen) => {
@@ -1246,7 +1322,8 @@ impl<G: GameData> OptionsScreen<G> {
                     return Transition::Push(screen);
                 }
                 RowAction::Ask(question) => {
-                    self.asking = Some(question);
+                    let ask = question.ask();
+                    self.asking = Some((question, ask));
                     ctx.audio.menu(MenuSound::Select);
                 }
                 RowAction::Refuse(message) => {
@@ -1261,20 +1338,32 @@ impl<G: GameData> OptionsScreen<G> {
         Transition::None
     }
 
-    /// An action while `question` is open: Confirm does it, Cancel backs
+    /// An action while a question is open: Confirm does it, Cancel backs
     /// out; either closes the question (and returns `true`). Nothing else
     /// does anything.
-    fn answer(&mut self, ctx: &mut Ctx<G>, question: &Question<G>, action: G::Action) -> bool {
-        match question.ask().handle(action, &mut ctx.audio) {
-            Some(true) => {
-                self.message = Some((question.yes)(ctx));
-                ctx.audio.menu(MenuSound::Select);
-            }
-            Some(false) => ctx.audio.menu(MenuSound::Cancel),
-            None => return false,
-        }
-        self.asking = None;
+    fn answer(&mut self, ctx: &mut Ctx<G>, action: G::Action) -> bool {
+        let Some((_, ask)) = &mut self.asking else {
+            return true;
+        };
+        let Some(yes) = ask.handle(action, &mut ctx.audio) else {
+            return false;
+        };
+        self.answer_with(ctx, yes);
         true
+    }
+
+    /// `yes` or no, answered to the open question (by a key or the
+    /// pointer), which closes.
+    fn answer_with(&mut self, ctx: &mut Ctx<G>, yes: bool) {
+        let Some((question, _)) = self.asking.take() else {
+            return;
+        };
+        if yes {
+            self.message = Some((question.yes)(ctx));
+            ctx.audio.menu(MenuSound::Select);
+        } else {
+            ctx.audio.menu(MenuSound::Cancel);
+        }
     }
 
     /// Cancel on the rows: leaves, or with anything changed asks whether
@@ -1334,10 +1423,11 @@ impl<G: GameData> OptionsScreen<G> {
         }
     }
 
-    /// This frame's pointer, before its actions: the question asked on
-    /// leaving takes it while it is open; with no box or question open,
-    /// hover focuses a row, a click on a row does what Confirm does on it
-    /// (as from the keys), and one on its arrows what Left or Right does.
+    /// This frame's pointer, before its actions: an open question takes
+    /// it alone; with no box or question open, hover focuses a row, a
+    /// click on a row does what Confirm does on it (a volume's box opens
+    /// holding the volume), one on its arrows what Left or Right does, and
+    /// one on the Back mark what Cancel does.
     /// Returns the transition when what it did ends the frame's input (an
     /// answer, or a click that opened a box, a question or a screen).
     fn point(&mut self, ctx: &mut Ctx<G>, pointer: Option<&PointerInput>) -> Option<Transition<G>> {
@@ -1347,8 +1437,13 @@ impl<G: GameData> OptionsScreen<G> {
             return Some(self.leave_with(ctx, choice));
         }
         // (The volume box takes the frame before the pointer: `update`.)
-        if self.asking.is_some() {
-            return None;
+        if let Some((_, ask)) = &mut self.asking {
+            let yes = ask.point(Some(pointer), &mut ctx.audio)?;
+            self.answer_with(ctx, yes);
+            return Some(Transition::None);
+        }
+        if self.back.clicked(Some(pointer)) {
+            return Some(self.leave(ctx));
         }
         let keys: Vec<_> = self.rows(ctx).iter().map(|r| r.key).collect();
         let at = |hit: Option<Hit>| {
@@ -1360,7 +1455,7 @@ impl<G: GameData> OptionsScreen<G> {
             self.row = Some(key);
             match part {
                 0 => {
-                    let transition = self.confirm(ctx, false);
+                    let transition = self.confirm(ctx, true);
                     let opened = self.asking.is_some() || self.typing.is_some();
                     if opened || !matches!(transition, Transition::None) {
                         return Some(transition);
@@ -1398,7 +1493,7 @@ impl<G: GameData> OptionsScreen<G> {
     pub fn help(&self, ctx: &Ctx<G>) -> StyledText {
         match &self.typing {
             // Typing: the text box's own keys.
-            Some(b) if !b.pad => text_keys_help(ctx),
+            Some(b) if !b.stepped => text_keys_help(ctx),
             Some(_) => ctx.text_styled(HELP_NUMBER_PAD, &[]),
             None => {
                 let key = if self.leaving.is_some() {
@@ -1444,7 +1539,9 @@ impl<G: GameData> Screen<G> for OptionsScreen<G> {
         self.take_opened(ctx);
         if self.typing.is_some() {
             // The game's keys do nothing while the box is open.
-            self.type_number(ctx, input);
+            if !self.point_box(ctx, input.pointer()) {
+                self.type_number(ctx, input);
+            }
             return Transition::None;
         }
         if let Some(transition) = self.point(ctx, input.pointer()) {
@@ -1459,9 +1556,9 @@ impl<G: GameData> Screen<G> for OptionsScreen<G> {
                 }
                 continue;
             }
-            if let Some(question) = self.asking.clone() {
+            if self.asking.is_some() {
                 // The answer ends this frame's keys.
-                if self.answer(ctx, &question, action) {
+                if self.answer(ctx, action) {
                     break;
                 }
                 continue;

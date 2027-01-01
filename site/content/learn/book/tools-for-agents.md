@@ -74,13 +74,12 @@ answer loses something or an input asks for something new. While it stays the sa
 engines keep every field your script reads and may add more, so a script reading `--json`
 checks that number and skips fields or values it doesn't know.
 
-`cargo shuyi docs <words>` searches this book, the skills, the examples and the problem
-codes' pages as the engine your game pins has them, sending nothing over the network:
-`cargo shuyi docs play a sound` answers the section that says how, and `cargo shuyi docs
-add_sprite` the places that use that name. Each hit names its file, section and Markdown
-copy on the site. It finds the words the pages use, so a name beats a sentence (`Sprite`,
-not "a picture that moves"), and a short table of tasks in other words ("save the game")
-points at the page for each.
+`cargo shuyi docs <words>` searches this book, the direction guides, the modules, the skills,
+the examples and the problem codes' pages, as the engine your game pins has them, offline:
+`cargo shuyi docs play a sound` answers the section that says how first, and `cargo shuyi docs
+add_sprite` the places that use that name. Each hit names its file, section and Markdown copy
+on the site; `--read <file>` opens it. It finds the words the pages use, so `Sprite` beats "a picture that moves", and a
+table of tasks in other words ("save the game") points at the page for each.
 
 `cargo shuyi changes` says what changed in the engine since your game's pin, the engine's
 commit in `Cargo.lock`. It reads the change feed on the engine's website, the one
@@ -275,11 +274,12 @@ and errors since the last answer that read it, naming the first in its limits.
 
 The server tells the agent to call `docs` before it guesses a name.
 
-It also serves what `docs` finds, to read whole, at the engine version the game builds with. Each skill of the pack is served as a skill to a client that speaks MCP's
-skills extension: Claude Code lists `shuyi-input` as `shuyi:shuyi-input`, and loads it when the work
-needs it. Each page of this book is a **resource**, a document the agent lists and reads by its URI:
-`shuyi://learn/book/actions.md` is the chapter on actions, as its Markdown twin reads. A skill's
-files are resources too (`skill://shuyi-input/SKILL.md`), and so is each schema of the answers
+It also serves what `docs` finds, to read whole, at the engine version the game builds with. Each
+skill of the pack is served as a skill to a client that speaks MCP's skills extension: Claude Code
+lists `shuyi-input` as `shuyi:shuyi-input`, and loads it when the work needs it. Each page of this
+book is a **resource**, read by its URI: `shuyi://learn/book/actions.md` is the chapter on actions,
+as its Markdown twin reads (`#<anchor>`: one section). A direction guide (`shuyi://guides/isometric.md`) and a skill's files
+are resources too (`skill://shuyi-input/SKILL.md`), and so is each schema of the answers
 (`shuyi://schema/run.output`).
 
 The tool list costs the agent too: its client reads every tool's description and schemas

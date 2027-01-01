@@ -349,6 +349,9 @@ fn level_select_snapshot() {
 #[test]
 fn level_select_snapshot_on_a_playdate() {
     let mut c = ctx();
+    // No pointer and no touch screen: no Back mark.
+    c.platform.pointer = false;
+    c.platform.touch = false;
     let select = twelve(&mut c);
     let frame = snapshot(&select, &c, ConsoleSpec::text(50, 15));
     insta::assert_snapshot!(frame);
