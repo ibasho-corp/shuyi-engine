@@ -196,7 +196,8 @@ Open pull requests that touch the same files: #1281 (3201) adds
 `PanelKind::Credits` where this adds `PanelKind::Game`, and both take tile 8
 of the toy's card for theirs. Whoever lands second keeps both kinds, gives its
 own tile 9, and lists both in `marked_rows`; the card's size is the same in
-both. #1249 (4130), #1247 (4134) and #1237 (3257) change other lines of
-`widgets.rs`, the book's page and the skill: a merge keeps both sides.
+both. #1247 (4134) and #1237 (3257) change other lines of the book's page
+and the skill: a merge keeps both sides. `cut` is one cell too wide where the
+`…` takes two, as for every caller: 4117 fixes it.
 
 Follow-ups: none
