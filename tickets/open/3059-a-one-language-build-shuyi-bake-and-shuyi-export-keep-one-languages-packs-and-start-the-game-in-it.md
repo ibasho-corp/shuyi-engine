@@ -5,7 +5,7 @@ type: feature
 milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["2226", "2349", "2278", "3004"]
 nick_input: none
 completed:

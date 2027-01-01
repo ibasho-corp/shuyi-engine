@@ -76,6 +76,7 @@ use crate::bundle::Layer;
 use crate::error::ContentError;
 use crate::fnv::Hasher;
 use crate::format::{AssetKind, AssetPath, DecodeCx, Format};
+use crate::lang::LangCode;
 use crate::recipient::{CODE_BYTES, Code, Stream};
 
 mod bake;
@@ -117,12 +118,14 @@ pub const MAGIC: [u8; 8] = *b"SHUYIPAK";
 /// proportional font its outline pages
 /// (`ProportionalFont::outline_pages`), and version 33's target profile
 /// its double click's time and distance (`Input::double_click_ms`), and
-/// version 35's language pack how it writes numbers (`LangPack::numbers`).
+/// version 35's language pack how it writes numbers (`LangPack::numbers`),
+/// and version 36's info the language a one-language pack was baked for
+/// ([`PackInfo::lang`]).
 ///
 /// No version is 34, the byte of `"`: a program's text `"SHUYIPAK"` holds
 /// the magic bytes and then that one, which an export's search for the packs
 /// in a program would take for a pack.
-pub const VERSION: u32 = 35;
+pub const VERSION: u32 = 36;
 
 /// The bytes a baked file in a pack starts with.
 pub const BAKED_MAGIC: [u8; 8] = *b"SHUYIBKD";
@@ -168,6 +171,10 @@ pub struct PackInfo {
     /// ([`Bundle::fingerprint`](crate::bundle::Bundle::fingerprint)),
     /// which its layer stands for.
     pub content: ContentHash,
+    /// The canonical tag of the one language the pack was baked for
+    /// (`shuyi bake --lang`, [`Bake::bake_for_language`]), if any: its game
+    /// starts in it.
+    pub lang: Option<String>,
 }
 
 impl PackInfo {
@@ -179,6 +186,26 @@ impl PackInfo {
             stamp: stamp.into(),
             target,
             content,
+            lang: None,
+        }
+    }
+
+    /// The language the pack was baked for ([`lang`](Self::lang)), parsed.
+    #[must_use]
+    pub fn lang_code(&self) -> Option<LangCode> {
+        self.lang
+            .as_deref()
+            .and_then(|tag| LangCode::parse(tag).ok())
+    }
+
+    /// The layer of `name` over this pack's files, with what the info says
+    /// of them: the content it stands for, and its language.
+    fn describe(&self, layer: Layer) -> Layer {
+        let layer = layer.standing_for(self.content);
+        match &self.lang {
+            // Kept for the run, as the layer is.
+            Some(lang) => layer.in_language(Box::leak(lang.clone().into_boxed_str())),
+            None => layer,
         }
     }
 }
@@ -1354,7 +1381,6 @@ impl Pack<'static> {
     /// `include_bytes!`): the files it unpacked are kept for the rest of
     /// the run, as the files a game embeds are.
     pub fn into_layer(self, name: &'static str) -> Layer {
-        let content = self.info.content;
         let table: Vec<(&'static str, &'static [u8])> = self
             .files
             .into_iter()
@@ -1367,7 +1393,8 @@ impl Pack<'static> {
                 (path, bytes)
             })
             .collect();
-        Layer::table(name, Box::leak(table.into_boxed_slice())).standing_for(content)
+        self.info
+            .describe(Layer::table(name, Box::leak(table.into_boxed_slice())))
     }
 }
 

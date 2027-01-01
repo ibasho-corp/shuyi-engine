@@ -376,3 +376,21 @@ proptest::proptest! {
         proptest::prop_assert_eq!(unique.len(), chain.len(), "{:?}", chain);
     }
 }
+
+#[test]
+fn the_folders_off_a_chain_are_the_packs_not_on_it() {
+    let packs = ["fr", "pt", "pt-BR"].map(|tag| (code(tag), pack(tag, &[], &[], &[])));
+    let lang = Lang::new(BTreeMap::new(), BTreeMap::from(packs));
+    let off = |tag| folders_off_chain("lang", &lang, &code(tag));
+    assert_eq!(off("pt-BR"), ["lang/fr"]);
+    assert_eq!(off("pt"), ["lang/fr", "lang/pt-BR"]);
+    assert_eq!(off("en"), ["lang/fr", "lang/pt", "lang/pt-BR"]);
+    // A folder at the root, named with a `/` or not at all.
+    assert_eq!(folders_off_chain("lang/", &lang, &code("pt-BR")), ["lang/fr"]);
+    assert_eq!(folders_off_chain("", &lang, &code("pt-BR")), ["fr"]);
+    // The source's own pack stays: every chain ends at it.
+    let packs = ["en", "fr"].map(|tag| (code(tag), pack(tag, &[], &[], &[])));
+    let lang = Lang::new(BTreeMap::new(), BTreeMap::from(packs));
+    assert_eq!(folders_off_chain("lang", &lang, &code("fr")), Vec::<String>::new());
+    assert_eq!(folders_off_chain("lang", &lang, &code("en")), ["lang/fr"]);
+}

@@ -22,18 +22,28 @@ impl Bundle {
     /// build that ships one pack has the fingerprint of the files it was
     /// baked from, and a layer laid over it counts as it would over them.
     ///
+    /// A file hidden by [`without`](Self::without) doesn't count; a layer
+    /// standing for a bundle counts its own files where one of them is
+    /// hidden.
+    ///
     /// It reads every byte that ships, without telling the
     /// [`watch`](super::watch)er: compute it once and keep it.
     pub fn fingerprint(&self) -> ContentHash {
         let mut hash = Hasher::new();
         for layer in self.shipped().iter().rev() {
-            if let Some(content) = layer.stands_for {
-                hash = Hasher(content.0);
-                continue;
-            }
             let mut paths = Vec::new();
             layer.files.list("", true, &mut paths);
             paths.sort_unstable();
+            if let Some(content) = layer.stands_for {
+                // With a file of it hidden, what it stands for is not what
+                // is left: its own files count, and none below.
+                if !paths.iter().any(|path| self.hides(path)) {
+                    hash = Hasher(content.0);
+                    continue;
+                }
+                hash = Hasher::new();
+            }
+            paths.retain(|path| !self.hides(path));
             for path in paths {
                 hash.sized(path.as_bytes());
                 hash.sized(
