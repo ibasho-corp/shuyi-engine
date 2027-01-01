@@ -119,7 +119,7 @@ again. The engine's examples set `workspace: "../.."`. It needs the program name
 `default-members`. Without a name `shuyi` builds the package alone. A game made by `shuyi
 new` needs none of this: its game crate's tests depend on the crate with `tools` on, so
 `cargo test --workspace` builds the tools' crates with their features, and the first `cargo shuyi` compiles
-nothing again.
+nothing again. A cargo `profile` (`"release"`, or your own) builds the program so, for faster bots.
 
 ## One value of the game
 

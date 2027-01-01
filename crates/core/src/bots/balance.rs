@@ -239,14 +239,17 @@ struct Search<'a, S, F, G> {
     stage: &'a S,
     knobs: &'a [&'a dyn Knob<S>],
     settings: &'a BalanceSettings,
-    /// Plays a setting: [`autobalance_by`]'s `evaluate`.
+    /// Plays a setting: [`autobalance_beating`]'s `evaluate`.
     evaluate: F,
     /// Whether to stop before the next run: [`autobalance_by`]'s
     /// `should_stop`.
     should_stop: G,
     /// Whether `should_stop` has said so.
     stopped: bool,
-    /// The distance of every setting run, by its steps and try count.
+    /// The distance of every setting run, by its steps and try count. One
+    /// at or over what its run had to beat may be lower than the setting's
+    /// own, whose run was cut short: a later run of the search at that
+    /// count never has more to beat, so it decides the same.
     distances: BTreeMap<(Vec<i32>, u32), u64>,
     /// The report of every setting run at the full try count.
     reports: BTreeMap<Vec<i32>, PlaytestReport>,
@@ -256,7 +259,7 @@ struct Search<'a, S, F, G> {
 
 impl<'a, S: Clone, E, F, G> Search<'a, S, F, G>
 where
-    F: FnMut(&S, &Tries) -> Result<PlaytestReport, E>,
+    F: FnMut(&S, &Tries, Option<u64>) -> Result<PlaytestReport, E>,
     G: FnMut() -> bool,
 {
     /// A search of `stage` by `knobs` that has made no run yet.
@@ -307,14 +310,14 @@ where
         d
     }
 
-    /// Plays `stage`, the setting `point`, at `count` tries, and records
-    /// it.
-    fn run(&mut self, point: &[i32], count: u32, stage: &S) -> Result<u64, E> {
+    /// Plays `stage`, the setting `point`, at `count` tries against
+    /// `beat`, and records it.
+    fn run(&mut self, point: &[i32], count: u32, stage: &S, beat: Option<u64>) -> Result<u64, E> {
         let tries = Tries {
             count,
             ..self.settings.tries
         };
-        let report = (self.evaluate)(stage, &tries)?;
+        let report = (self.evaluate)(stage, &tries, beat)?;
         self.used += 1;
         Ok(self.record(point, count, report))
     }
@@ -322,8 +325,10 @@ where
     /// The distance of `point` at `count` tries, run unless it was run
     /// before. A run at fewer tries than the full count keeps one
     /// evaluation back, for the full run of the setting it ends on. Once
-    /// `should_stop` says so, it runs nothing more.
-    fn eval(&mut self, point: &[i32], count: u32) -> Result<Eval, E> {
+    /// `should_stop` says so, it runs nothing more. With `beat`, the search
+    /// only asks whether the distance is under it: at or over it, the
+    /// distance may be short of the setting's own.
+    fn eval(&mut self, point: &[i32], count: u32, beat: Option<u64>) -> Result<Eval, E> {
         if let Some(&d) = self.distances.get(&(point.to_vec(), count)) {
             return Ok(Eval::Distance(d));
         }
@@ -338,13 +343,16 @@ where
         if self.stopped {
             return Ok(Eval::Ended(Stop::Stopped));
         }
-        Ok(Eval::Distance(self.run(point, count, &stage)?))
+        Ok(Eval::Distance(self.run(point, count, &stage, beat)?))
     }
 
     /// Whether `point` is in every band at the full try count.
     fn in_bands(&mut self, point: &[i32]) -> Result<bool, E> {
         let full = self.full();
-        Ok(matches!(self.eval(point, full)?, Eval::Distance(0)))
+        Ok(matches!(
+            self.eval(point, full, Some(1))?,
+            Eval::Distance(0)
+        ))
     }
 
     /// One round over the knobs from `point`, which is `here` from its
@@ -372,7 +380,7 @@ where
                 }
                 let mut next = point.clone();
                 next[k] = to;
-                match self.eval(&next, count)? {
+                match self.eval(&next, count, Some(here))? {
                     Eval::Distance(d) if d < here => {
                         *point = next;
                         return Ok(Move::Better(d));
@@ -403,7 +411,7 @@ where
             .iter()
             .map(|k| i32::try_from(k.stride()).unwrap_or(i32::MAX))
             .collect();
-        let mut here = match self.eval(&point, count)? {
+        let mut here = match self.eval(&point, count, None)? {
             Eval::Distance(d) => d,
             Eval::Ended(stop) => return Ok((point, stop)),
             Eval::Inapplicable => return Ok((point, Stop::Budget)),
@@ -412,7 +420,7 @@ where
             let strides: Vec<i32> = bases.iter().map(|&b| (b >> level).max(1)).collect();
             for _ in 0..=self.settings.evaluations {
                 if here == 0 {
-                    match self.eval(&point, full)? {
+                    match self.eval(&point, full, None)? {
                         Eval::Distance(0) => return Ok((self.prune(point)?, Stop::InBands)),
                         Eval::Distance(d) => {
                             count = full;
@@ -469,7 +477,7 @@ where
             return Ok(Some(d));
         }
         match self.build(point) {
-            Some(stage) => Ok(Some(self.run(point, full, &stage)?)),
+            Some(stage) => Ok(Some(self.run(point, full, &stage, None)?)),
             None => Ok(None),
         }
     }
@@ -587,12 +595,35 @@ pub fn autobalance_by<S: Clone, E>(
     stage: &S,
     knobs: &[&dyn Knob<S>],
     settings: &BalanceSettings,
-    evaluate: impl FnMut(&S, &Tries) -> Result<PlaytestReport, E>,
+    mut evaluate: impl FnMut(&S, &Tries) -> Result<PlaytestReport, E>,
+    should_stop: impl FnMut() -> bool,
+) -> Result<Balanced<S>, E> {
+    let whole = |stage: &S, tries: &Tries, _: Option<u64>| evaluate(stage, tries);
+    autobalance_beating(stage, knobs, settings, whole, should_stop)
+}
+
+/// [`autobalance_by`], telling `evaluate` when a run may be cut short.
+///
+/// Given `Some(beat)`, the search asks only whether the setting's
+/// [`distance`] is under `beat`. A distance never falls as more entrants
+/// play, so once that of the entrants played so far, each over all its
+/// tries, is `beat` or more, `evaluate` may return their report without
+/// playing the rest: the setting is dropped as it would have been. Given
+/// `None` it plays every entrant: a run the search measures by, or reports.
+///
+/// It then finds what [`autobalance_by`] finds, in as many evaluations: the
+/// same changes, stop and reports. Only an error of an entrant left out of
+/// a cut run goes unseen.
+pub fn autobalance_beating<S: Clone, E>(
+    stage: &S,
+    knobs: &[&dyn Knob<S>],
+    settings: &BalanceSettings,
+    evaluate: impl FnMut(&S, &Tries, Option<u64>) -> Result<PlaytestReport, E>,
     should_stop: impl FnMut() -> bool,
 ) -> Result<Balanced<S>, E> {
     let mut search = Search::new(stage, knobs, settings, evaluate, should_stop);
     let origin = vec![0; knobs.len()];
-    let before = (search.evaluate)(stage, &settings.tries)?;
+    let before = (search.evaluate)(stage, &settings.tries, None)?;
     search.used = 1;
     let (point, stop) = if search.record(&origin, settings.tries.count, before.clone()) == 0 {
         (origin, Stop::AlreadyInBands)

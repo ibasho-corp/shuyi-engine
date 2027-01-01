@@ -32,7 +32,9 @@ pub mod rollout;
 pub mod tick;
 pub mod weigh;
 
-pub use balance::{BalanceSettings, Balanced, Knob, Stop, autobalance, autobalance_by};
+pub use balance::{
+    BalanceSettings, Balanced, Knob, Stop, autobalance, autobalance_beating, autobalance_by,
+};
 pub use determinize::{Determinize, Evaluate};
 pub use order::{Ranked, ranked_order};
 pub use plan::{PlanSearch, PlanSettings, TurnPlan};

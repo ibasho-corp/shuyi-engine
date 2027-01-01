@@ -26,6 +26,9 @@ use shuyi::assets::ron::Ron;
 use shuyi::core::prelude::{Made, TerrainId};
 use shuyi::prelude::grid::MapText;
 use shuyi::prelude::*;
+use shuyi::ui::settings::GameSettings;
+
+use serde::{Deserialize, Serialize};
 
 use rules::{Board, Feature, Snake, Tuning};
 
@@ -94,16 +97,34 @@ pub fn own(bundle: &Bundle) -> Result<Own, Vec<ContentError>> {
     })
 }
 
+/// The player's settings of the game's own, kept with the engine's.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Prefs {
+    /// Whether the floor is dotted.
+    pub dots: bool,
+}
+
+impl Default for Prefs {
+    fn default() -> Self {
+        Self { dots: true }
+    }
+}
+
+impl GameSettings for Prefs {
+    /// Its color themes are files (`files/themes/`).
+    type Theme = ();
+}
+
 /// The game's data and state, which its screens share: the engine's, read
 /// from `files/`, with the six moves of `files/keymap.ron` as its actions,
-/// and its own part.
-pub type Data = BasicData<UiAction, Own>;
+/// its own part and its settings.
+pub type Data = BasicData<UiAction, Own, Prefs>;
 
 /// The game: who it is ([`app_info::APP`]), its files and its part of them,
 /// its console, its title first, and every screen it can show. Without
 /// focus it pauses ([`Background`]), and a run waits in the engine's pause
 /// menu, opened over the stage.
-pub fn game() -> BasicGame<UiAction, Own> {
+pub fn game() -> BasicGame<UiAction, Own, Prefs> {
     // check-text: not player text, a folder
     BasicGame::with_own(app_info::APP, Layer::dir("files", FILES), own, |_| {
         Box::new(screens::Title)
