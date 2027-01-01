@@ -1,0 +1,16 @@
+---
+source: crates/ui/src/widgets/card/tests.rs
+expression: "states(&WidgetLook::ONE_BIT)"
+---
+╔══╗╔·═╗╔►═╗╔■═╗╔×═╗╔×═╗
+║  ║║  ║║  ║║  ║║  ║║  ║
+╚══╝╚══╝╚══╝╚══╝╚══╝╚══╝
+--- colours ---
+aaaabbbbccccaaaaddddcccc
+abbabbbbcbbcabbadbbdcbbc
+aaaabbbbccccaaaaddddcccc
+--- legend ---
+a = fg:border bg:panel
+b = fg:text bg:panel
+c = fg:focus bg:panel
+d = fg:text_dim bg:panel

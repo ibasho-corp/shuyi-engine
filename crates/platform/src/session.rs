@@ -217,6 +217,12 @@ pub struct FrameRecord {
     /// ([`Platform::wall_time`](crate::Platform::wall_time)).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wall: Option<WallTime>,
+    /// How long the computer slept before this frame, in whole milliseconds
+    /// ([`Platform::time_slept`](crate::Platform::time_slept)). With the
+    /// frames' times and the system's events, it gives the playback the
+    /// same time missed ([`Away`](crate::Away)).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slept: Option<u64>,
     /// The frame's hash, when it differs from the last frame's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hash: Option<u64>,
@@ -539,6 +545,13 @@ impl Recorder {
     pub(crate) fn wall(&mut self, now: WallTime) {
         if self.on {
             self.frame.wall = Some(now);
+        }
+    }
+
+    /// The milliseconds the computer slept before the frame.
+    pub(crate) fn slept(&mut self, ms: u64) {
+        if self.on {
+            self.frame.slept = Some(ms);
         }
     }
 

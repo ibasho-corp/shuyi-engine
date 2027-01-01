@@ -155,6 +155,9 @@ with `set.get(id)`. Numbers move when rows do, so write and read a RON or
 JSON save inside `with_names(&set, || ...)`, which puts the ids in it. A binary save
 must keep ids of its own.
 
+`Ron::templated` also reads `Over(["iron", "copper"], (id: "lump_{m}"))` in a list: one
+row for each.
+
 ## When a file is wrong
 
 A broken file should never crash a game, or be half read. A format says where each
