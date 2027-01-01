@@ -95,7 +95,7 @@ pub use platform::{
     DisplayInfo, Frame, LoadSlice, Look, Millis, OneBitLook, Platform, Show, SystemEvent,
 };
 pub use player_files::{ChosenFile, Offered};
-pub use shuyi_core::WallTime;
+pub use shuyi_core::{Away, AwayCause, WallTime};
 pub use shuyi_ui::storage::Storage;
 pub use text_input::{TextAnswer, TextAsk, TextInput};
 

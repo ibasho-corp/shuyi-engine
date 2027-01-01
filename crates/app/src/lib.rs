@@ -194,6 +194,8 @@
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![warn(clippy::exhaustive_structs, clippy::exhaustive_enums)]
 
+#[cfg(any(not(target_arch = "wasm32"), test))]
+mod asleep;
 mod audio;
 mod backend;
 #[cfg(feature = "capture")]

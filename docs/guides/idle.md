@@ -41,6 +41,9 @@ over [`shuyi-core`](../../crates/core/), and keep every number in it:
   `ctx.away_since(written, limit)` gives the seconds since, capped, as an
   `AwayFor` ([the book, *The time
   away*](../../site/content/learn/book/saves-and-settings.md#the-time-away)).
+  The time a running game missed (a laptop asleep, a hidden tab) is
+  `input.away()` in one update: `away.limited_to(limit)` is the same
+  `AwayFor`, for the same command.
   Don't read a clock in the game or its rules, and don't loop one step a
   second for a week away: work the gains out from the count, or spend the
   hours in slices over several frames (ticket 3616 builds the runner).
