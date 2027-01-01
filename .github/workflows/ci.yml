@@ -1325,6 +1325,49 @@ jobs:
             echo "::error::an SH3023 answer didn't fail the step, or made a body"
             exit 1
           fi
+          # Ticket 4056: the engine's commit as the input `engine_sha`. One
+          # the feed holds says nothing more. One it doesn't prints a notice
+          # and the run is the weekly run: the open issue is edited from the
+          # feed as it is, not closed. Anything but 7 to 40 hex digits fails
+          # the step, naming the input, and isn't printed.
+          held=c3c3c3c3c3c3
+          unheld=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+          bad='abc1234;echo injected'
+          for input in held unheld bad short; do
+            case "$input" in
+              held) sha=$held ;;
+              unheld) sha=$unheld ;;
+              bad) sha=$bad ;;
+              short) sha=abc123 ;;
+            esac
+            mkdir -p "$guard/$input"
+            status=0
+            ENGINE_SHA="$sha" TEXT=report PATH="$guard/bin:$PATH" RUNNER_TEMP="$guard/$input" \
+              GITHUB_OUTPUT="$guard/$input/output" FEED_URL="$feed" \
+              bash -e "$guard/step.sh" > "$guard/$input/log" 2>&1 || status=$?
+            echo "== engine_sha $input"; cat "$guard/$input/log"
+            echo "$status" > "$guard/$input/status"
+          done
+          grep -qx 0 "$guard/held/status"
+          if grep -qF "hasn't published" "$guard/held/log"; then
+            echo "::error::a commit the feed holds was called unpublished"
+            exit 1
+          fi
+          grep -qx 0 "$guard/unheld/status"
+          grep -qF "hasn't published $unheld yet" "$guard/unheld/log"
+          grep -qx 'current=false' "$guard/unheld/output"
+          for input in bad short; do
+            if grep -qx 0 "$guard/$input/status" || [ -e "$guard/$input/body.md" ] \
+              || ! grep -qF "the input engine_sha isn't" "$guard/$input/log" \
+              || grep -qF injected "$guard/$input/log"; then
+              echo "::error::a bad engine_sha ($input) didn't fail the step by its name"
+              exit 1
+            fi
+          done
+          if grep -qE -- '(^|[[:space:]])--to([[:space:]=]|$)' .github/workflows/engine-changes.yml; then
+            echo "::error::the workflow passes --to"
+            exit 1
+          fi
           # The steps after it: the keep step closes the issue when the pin
           # is past the feed, and a last step fails the run then; the
           # changes step asks GitHub with the game's token.
@@ -1378,6 +1421,17 @@ jobs:
             fi
             grep -qF 'left as it was' "$guard/keep-$name-other/log"
           done
+          # Ticket 4056: the unpublished commit's run edits the open issue.
+          dir="$guard/unheld"
+          : > "$dir/gh.log"
+          PATH="$guard/bin:$PATH" RUNNER_TEMP="$dir" GH_LOG="$dir/gh.log" OPEN_ISSUE=7 \
+            CURRENT=false PAST_FEED= REF=refs/heads/main DEFAULT_REF=refs/heads/main \
+            bash -e "$guard/keep.sh"
+          grep -q '^issue edit 7' "$dir/gh.log"
+          if grep -q '^issue close' "$dir/gh.log"; then
+            echo "::error::an engine_sha past the feed closed the issue"
+            exit 1
+          fi
           grep -qF 'the engine pin is current' "$guard/keep-current-other/log"
           grep -qF '51 commits past the change feed' "$guard/keep-past-other/log"
           grep -qF 'the engine: a1a1a1a1a1a1' "$guard/keep-edit-other/log"
