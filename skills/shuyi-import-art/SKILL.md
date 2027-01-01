@@ -193,4 +193,28 @@ For `blender run`:
 
 ## Worked example
 
-None yet: it comes with the engine's Tiled, LDtk and Aseprite formats.
+A sheet of equal cells (a bought icon pack) is cut into named pictures by a `sheet.ron`
+beside it, in `crates/game/files/icons/`:
+
+```ron
+(
+    image: "sheet.png",
+    cell: (16, 16),
+    origin: (1, 1),  // where the first cell starts, (0, 0) if left out
+    gap: (2, 2),     // between cells, (0, 0) if left out
+    names: ["sword", "shield", "coin"],  // the cells, row by row
+    skip_empty: true,  // a name goes to the next cell that isn't all transparent
+)
+```
+
+`names` may map each name to a cell `(column, row)` or to a rectangle
+`(x: 0, y: 40, w: 24, h: 8)`; `cell` may be left out when all are rectangles.
+The pictures are `icons/sword` and so on. Check it, and list them:
+
+```bash
+cargo shuyi import crates/game/files/icons/sheet.ron --print
+```
+
+An `atlas.ron` over the folder packs them beside its loose images
+(`recursive: true` to reach folders below), and a picture set names one as
+`"sheet.ron#sword"`.

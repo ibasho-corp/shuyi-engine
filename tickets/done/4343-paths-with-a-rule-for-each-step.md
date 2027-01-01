@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: todo
+status: done
 blocked_by: ["2151"]
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 4343 — Paths over a grid take a rule for each step, from one tile to the next: one-way passages, doors open from one side, ledges to jump down
@@ -95,16 +95,16 @@ None.
 
 ## Acceptance criteria
 
-- [ ] On a corridor with a one-way step, `reachable_by` reaches past it from one side and not from the other.
-- [ ] `flow_field_by` gives a distance on the open side and `None` on the closed side of the same step.
-- [ ] `find_path_by` goes round a door that only opens from the other side.
-- [ ] A stopping tile beside two neighbours, one of them behind a one-way step, is entered from the other, and `walk_cost`'s form refuses the closed step with its index.
-- [ ] Every existing path test passes unchanged, and a property test holds the old and new forms equal for a rule that ignores `from`.
-- [ ] `reachable` and `flow_field` take no more instructions than before, within 3 %.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] On a corridor with a one-way step, `reachable_by` reaches past it from one side and not from the other.
+- [x] `flow_field_by` gives a distance on the open side and `None` on the closed side of the same step.
+- [x] `find_path_by` goes round a door that only opens from the other side.
+- [x] A stopping tile beside two neighbours, one of them behind a one-way step, is entered from the other, and `walk_cost`'s form refuses the closed step with its index.
+- [x] Every existing path test passes unchanged, and a property test holds the old and new forms equal for a rule that ignores `from`.
+- [x] `reachable` and `flow_field` take no more instructions than before, within 3 %.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -116,6 +116,29 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+`reachable_by`, `reachable_with_stops_by`, `walk_cost_by`, `flow_field_by`,
+`find_path_by` and `GoalDistance::distance_by` take `step(from, to)`, asked
+the way a walker steps. The `_on` forms, `find_path` and `walk_cost_on` call
+them with a rule that ignores `from`. `flow_field_on` keeps its own call of
+the one Dijkstra, so it still asks each tile's cost once.
+
+- **A tile nothing enters has no flow distance** (and no
+  `GoalDistance::distance_by`), though `reachable_by` and `find_path_by`
+  walk from it. A rule alone can't tell it from a wall, and a rule that
+  ignores `from` must answer as `flow_field_on` does.
+- `distance_by` takes a `Topology`; `distance` stays four-way.
+- **Instructions** (callgrind, a 64 × 64 map, 200 runs each, Rust 1.99.1,
+  musl): `reachable` 329.9M before, 277.9M after; `flow_field` 370.7M
+  before, 306.5M after; `find_path` 1249.6M and 1252.8M. With the search's
+  `steps_by` iterator kept it was 375M and 408M, 10 to 14 % worse; a plain
+  loop over the directions fixed that.
+- **Same answers:** a temporary test held the new code equal to the old on
+  3,000 random maps (reach, stops, paths, ties, both topologies and every
+  corner rule, flow fields, partial paths). `by.rs` keeps the property tests.
+
+Book: none, the book has no chapter on paths over a grid; the module docs,
+the grid guide and the grid skill carry it.
+
+Game: game#0338
+
+Follow-ups: none

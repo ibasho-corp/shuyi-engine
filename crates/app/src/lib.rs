@@ -266,6 +266,7 @@ use shuyi_ui::basic::{BasicData, FONT_PNG};
 use shuyi_ui::dialogue::preview::PreviewGame;
 use shuyi_ui::frame::ConsoleSpec;
 use shuyi_ui::log::{LogFilter, LogLine};
+use shuyi_ui::settings::GameSettings;
 
 /// The sound backend, for the engine's own sound gates
 /// (the example `sound_probe`, ADR-0066). Not for games, and not covered by
@@ -321,9 +322,9 @@ pub(crate) fn watched_layers() -> Watched {
 /// files: its files' folder [`over`](BasicGame::over) them, and its private
 /// files' folder in place of its embedded ones (ADR-0111). `None` when it
 /// named none.
-fn watched_game<A: ActionSet, T: Debug + 'static>(
-    game: &BasicGame<A, T>,
-) -> Option<BasicGame<A, T>> {
+fn watched_game<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>>(
+    game: &BasicGame<A, T, P>,
+) -> Option<BasicGame<A, T, P>> {
     let Watched { files, private } = watched_layers();
     let game = game.over(files?);
     Some(match private {
@@ -760,12 +761,10 @@ async fn run<G: GameData>(
         if let Some(dir) = voices.follow(&mut app) {
             platform.set_voice_dir(dir);
         }
-        if platform.started() {
-            // The sounds the page brought since (the web).
-            platform.load_waiting(&config.sounds).await;
-        } else {
-            start_loaded(&mut app, &mut platform, &config.sounds, voices.dir()).await;
+        if let Some(game) = app.game().filter(|_| !platform.started()) {
+            platform.start(game, config.sounds.music_dir, voices.dir().to_owned());
         }
+        platform.load_waiting(&config.sounds).await;
         // Native: leaving the loop closes the window. The web page can't be
         // closed, so it keeps showing the last frame.
         if outcome == FrameOutcome::Quit && !cfg!(target_arch = "wasm32") {
@@ -802,43 +801,6 @@ impl Drop for LastLine {
         } else if let Some(why) = self.0 {
             log_sink::end(why);
         }
-    }
-}
-
-/// Once `app`'s game has loaded, readies what plays it, with its `sounds` and
-/// its voices in `voice_dir`.
-async fn start_loaded<G: GameData>(
-    app: &mut App<G>,
-    platform: &mut Macroquad,
-    sounds: &Files<'static>,
-    voice_dir: &str,
-) {
-    #[cfg(target_arch = "wasm32")]
-    vet_sounds(app, platform, sounds).await;
-    if let Some(game) = app.game() {
-        platform.start(game, sounds, voice_dir.to_owned()).await;
-    }
-}
-
-/// Waits for the browser's word on the loaded game's sound files, all asked
-/// about at once (nothing before the game has loaded), those the pack brings
-/// meanwhile included: [`Macroquad::start`], right after, waits for none. The
-/// game steps nothing, so no sound it asks for is lost: each frame shows its
-/// last picture again, as the canvas starts black, and keeps the input for
-/// the game's next frame.
-#[cfg(target_arch = "wasm32")]
-async fn vet_sounds<G: GameData>(
-    app: &mut App<G>,
-    platform: &mut Macroquad,
-    sounds: &Files<'static>,
-) {
-    let Some(game) = app.game() else { return };
-    platform.ask_sounds(game, sounds);
-    while platform.sounds_pending(sounds) {
-        next_frame().await;
-        pack_file::pump();
-        platform.hold_input();
-        app.present_again(platform);
     }
 }
 
@@ -1032,7 +994,9 @@ fn answer_link<G: GameData>(link: &mut impl LinkEnd, app: &App<G>, platform: &mu
 ///     shuyi_app::run_game(game());
 /// }
 /// ```
-pub fn run_game<A: ActionSet, T: Debug + 'static>(game: BasicGame<A, T>) {
+pub fn run_game<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>>(
+    game: BasicGame<A, T, P>,
+) {
     run_game_checked(game, &[]);
 }
 
@@ -1044,7 +1008,10 @@ pub fn run_game<A: ActionSet, T: Debug + 'static>(game: BasicGame<A, T>) {
 /// The book's exercises' own (ADR-0117): not part of the API, which semver
 /// doesn't cover (ADR-0119). A game that wants checks asks for them.
 #[doc(hidden)]
-pub type PageCheck<A, T> = (&'static str, fn(&BasicData<A, T>) -> Result<String, String>);
+pub type PageCheck<A, T, P = ()> = (
+    &'static str,
+    fn(&BasicData<A, T, P>) -> Result<String, String>,
+);
 
 /// [`run_game`], with checks a page may ask for (the book's exercises,
 /// ADR-0117): when the page names one ([`page::page_check`]) and its files
@@ -1057,9 +1024,9 @@ pub type PageCheck<A, T> = (&'static str, fn(&BasicData<A, T>) -> Result<String,
 /// The book's exercises' own (ADR-0117): not part of the API, which semver
 /// doesn't cover (ADR-0119). A game that wants checks asks for them.
 #[doc(hidden)]
-pub fn run_game_checked<A: ActionSet, T: Debug + 'static>(
-    game: BasicGame<A, T>,
-    checks: &[PageCheck<A, T>],
+pub fn run_game_checked<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>>(
+    game: BasicGame<A, T, P>,
+    checks: &[PageCheck<A, T, P>],
 ) {
     let game = if let Some(watched) = watched_game(&game) {
         watched
@@ -1084,11 +1051,11 @@ pub fn run_game_checked<A: ActionSet, T: Debug + 'static>(
 /// The result of the check `asked` (the page's [`page::page_check`]) of
 /// `checks` on `game` as [`lay_page`] left it, once the page heard `heard`:
 /// none when the page asks for none, or heard problems.
-fn page_checked<A: ActionSet, T: Debug + 'static>(
-    game: &BasicGame<A, T>,
+fn page_checked<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>>(
+    game: &BasicGame<A, T, P>,
     heard: Option<&str>,
     asked: Option<String>,
-    checks: &[PageCheck<A, T>],
+    checks: &[PageCheck<A, T, P>],
 ) -> Option<page::CheckReport> {
     let name = asked?;
     if heard.is_some_and(|text| !text.is_empty()) {
@@ -1117,10 +1084,10 @@ const PAGE_FOLDER: &str = "files";
 /// own when its data loads with them, and what the page hears: `""` then,
 /// every problem one a line when it doesn't (and `game` plays its own
 /// files), and nothing when the page holds no file.
-fn lay_page<A: ActionSet, T: Debug + 'static>(
-    game: &BasicGame<A, T>,
+fn lay_page<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>>(
+    game: &BasicGame<A, T, P>,
     page: Result<Option<Layer>, page::PageError>,
-) -> (BasicGame<A, T>, Option<String>) {
+) -> (BasicGame<A, T, P>, Option<String>) {
     let layer = match page {
         Ok(Some(layer)) => layer,
         Ok(None) => return (*game, None),
@@ -1148,11 +1115,12 @@ fn lay_page<A: ActionSet, T: Debug + 'static>(
 /// `run_dialogue_preview(game(), Path::new("scenes"), MyPreview)`. With the
 /// `dialogue` feature, on by default.
 #[cfg(feature = "dialogue")]
-pub fn run_dialogue_preview<A, T, P>(game: BasicGame<A, T>, folder: &Path, preview: P)
+pub fn run_dialogue_preview<A, T, V, P>(game: BasicGame<A, T, P>, folder: &Path, preview: V)
 where
     A: ActionSet,
     T: Debug + 'static,
-    P: PreviewGame<BasicData<A, T>>,
+    V: PreviewGame<BasicData<A, T, P>>,
+    P: GameSettings<Theme = ()>,
 {
     let scenes = preview_folder(folder);
     let game = watched_game(&game).unwrap_or(game);
@@ -1186,7 +1154,9 @@ const BASIC_MARGIN: u16 = 16;
 /// The window of a game on the short path: its console at twice its size
 /// and a small margin, titled with its name (`AppInfo::name`), with its
 /// icon (`AppInfo::window_icon`).
-fn basic_window<A: ActionSet, T: Debug + 'static>(game: &BasicGame<A, T>) -> Window {
+fn basic_window<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>>(
+    game: &BasicGame<A, T, P>,
+) -> Window {
     Window::console(game.name(), game.console_spec(), 2, BASIC_MARGIN)
         .with_icon(game.app().window_icon)
 }
@@ -1218,7 +1188,9 @@ fn sound_left_out(_: &str) -> bool {
 /// picture, its sounds from the same bundle (those its `audio.ron` names,
 /// `BasicData::load`), and its version in its crash reports
 /// (`AppInfo::version`); no music folder, no voices and no system keyboard.
-fn basic_config<A: ActionSet, T: Debug + 'static>(game: &BasicGame<A, T>) -> AppConfig {
+fn basic_config<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>>(
+    game: &BasicGame<A, T, P>,
+) -> AppConfig {
     let sounds = Files::new(&installed_sound, &sound_shown, &sound_left_out, "music");
     let mut config = AppConfig::new(
         basic_window(game),

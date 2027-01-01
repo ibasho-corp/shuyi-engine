@@ -7,6 +7,7 @@ mod contract;
 mod files;
 mod focus;
 mod frames;
+mod options;
 mod playtest;
 mod playthrough;
 mod props;
@@ -22,10 +23,10 @@ use shuyi::prelude::UiAction;
 use shuyi::prelude::test::Harness;
 use shuyi_cli::prelude::BasicTools;
 use snake::screens::Stage;
-use snake::{Data, Own};
+use snake::{Data, Own, Prefs};
 
 /// The game's tools.
-fn tools() -> BasicTools<UiAction, Own> {
+fn tools() -> BasicTools<UiAction, Own, Prefs> {
     snake::tools::tools()
 }
 

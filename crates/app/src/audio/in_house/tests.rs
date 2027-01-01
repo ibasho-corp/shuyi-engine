@@ -4,15 +4,17 @@
 use std::time::{Duration, Instant};
 
 use shuyi_platform::audio::player::RATE_ONE;
+use shuyi_sound::read_all;
 
 use super::outbox::NOTHING;
+
 use super::*;
 
 const RATE: u32 = 48_000;
 
 /// A stereo 16-bit WAV at `RATE` of `frames` frames, left counting up from 1, right
 /// counting down from -1.
-fn wav(frames: i16) -> Vec<u8> {
+pub(super) fn wav(frames: i16) -> Vec<u8> {
     wav_at(RATE, frames)
 }
 
@@ -63,7 +65,9 @@ fn left(side: &mut AudioSide, frames: usize) -> Vec<i16> {
 }
 
 fn effect(backend: &mut InHouse, bytes: &[u8]) -> Clip {
-    backend.load_effect(bytes).unwrap_or_else(|e| panic!("{e}"))
+    backend
+        .load_effect("", bytes)
+        .unwrap_or_else(|e| panic!("{e}"))
 }
 
 /// A track of `bytes`, as `poll_music` makes one.
@@ -185,9 +189,9 @@ fn with_every_voice_busy_a_sound_is_skipped_and_said_and_what_plays_goes_on() {
 #[test]
 fn a_file_that_is_neither_format_is_an_error_not_a_crash() {
     let (mut backend, _side) = backend();
-    let refused = backend.load_effect(b"not a sound");
+    let refused = backend.load_effect("", b"not a sound");
     assert_eq!(refused.err().as_deref(), Some(UNREAD));
-    let refused = backend.load_effect(b"RIFF too short");
+    let refused = backend.load_effect("", b"RIFF too short");
     assert!(refused.is_err());
     assert!(Track::new("bad.ogg", b"OggS is all it has".to_vec()).is_err());
 }
@@ -417,47 +421,45 @@ fn two_cues_of_one_file_share_its_place_and_nothing_else() {
 }
 
 #[test]
-fn a_file_the_browser_refuses_is_the_players_warning_and_the_others_play() {
+fn a_missing_and_a_damaged_file_give_one_warning_each_and_the_rest_play() {
     use shuyi_assets::audio::{AudioManifest, CreditRef, SoundCue};
+    use shuyi_platform::audio::SoundRequest;
     use shuyi_platform::audio::player::Player;
-    /// Refuses every file but a WAV, at once.
-    struct Strict(Vec<bool>);
-    impl vets::Browser for Strict {
-        fn ask(&mut self, bytes: &[u8]) -> u32 {
-            self.0.push(bytes.starts_with(b"RIFF"));
-            u32::try_from(self.0.len() - 1).unwrap_or(u32::MAX)
-        }
-        fn answer(&self, number: u32) -> Option<bool> {
-            self.0.get(usize::try_from(number).ok()?).copied()
-        }
-    }
-    let bytes = wav(3);
-    let read = |file: &str| {
-        Some(match file {
-            "good.wav" => std::borrow::Cow::Owned(bytes.clone()),
-            // As much of an Ogg file as the library is ever given.
-            _ => std::borrow::Cow::Borrowed(&b"OggS"[..]),
-        })
+    let read = |file: &str| match file {
+        "good.wav" => Some(wav(3).into()),
+        // As much of an Ogg file as the library is ever given.
+        "bad.ogg" => Some(b"OggS"[..].into()),
+        "worse.flac" => Some(b"no FLAC file"[..].into()),
+        _ => None,
     };
     let files = Files::new(&read, &|file| file.to_owned(), &|_| false, "music");
     let mut manifest = AudioManifest::default();
-    for (id, file) in [("bad", "bad.ogg"), ("good", "good.wav")] {
+    for file in ["bad.ogg", "good.wav", "missing.wav", "worse.flac"] {
         let cue = SoundCue::new(vec![file.to_owned()], 100, CreditRef::Own);
-        manifest.sounds.insert(id.to_owned(), cue);
+        manifest.sounds.insert(file.to_owned(), cue);
     }
-    let (mut backend, _side) = backend();
-    let mut browser = Strict(Vec::new());
-    let names = ["bad.ogg", "good.wav"];
-    backend.vets.ask(names, &files, &mut browser);
-    backend.vets.poll(&files, &mut browser);
-    let (music, voice) = ("music".to_owned(), "voice".to_owned());
-    let load = Player::load(&mut backend, manifest, &files, music, voice);
-    let mut player = block_on(load);
+    let (mut backend, mut side) = backend();
+    let mut player = Player::unloaded(manifest, "music".to_owned(), "voice".to_owned());
+    until(&mut side, "the sounds never loaded", |_| {
+        block_on(player.load_waiting(&mut backend, &files, 8)) == 0
+    });
+    let mut warnings = player.take_warnings();
+    warnings.sort();
+    assert_eq!(warnings.len(), 3, "{warnings:?}");
+    assert!(warnings[0].starts_with("sound \"bad.ogg\": bad.ogg: "));
     assert_eq!(
-        player.take_warnings(),
-        ["sound \"bad\": bad.ogg: not a readable OGG, WAV, FLAC or MP3 file"]
+        warnings[1],
+        format!("sound \"missing.wav\": missing.wav: {ABSENT}")
     );
+    assert!(warnings[2].contains("not a readable FLAC file"));
     assert_eq!(backend.banked.keys().collect::<Vec<_>>(), ["good.wav"]);
+    player.play(
+        &mut backend,
+        &[SoundRequest::sound("good.wav", 1.0)],
+        &[],
+        0.0,
+    );
+    assert_eq!(left(&mut side, 4), [1, 2, 3, 0]);
 }
 
 /// A browser that reads every file, at once.
@@ -472,35 +474,52 @@ impl vets::Browser for Reads {
     }
 }
 
-/// A game's hook may hand over other bytes, or none, the next time it is asked for a
-/// file: the bank gets those the browser read, and nothing it didn't.
+/// A game's hook may hand over other bytes the next time it is asked for a file: the
+/// bank gets those the browser read.
 #[test]
 fn the_bank_gets_the_very_bytes_the_browser_read() {
     let reads = Cell::new(0);
-    let read = |file: &str| {
+    let read = |_: &str| {
         reads.set(reads.get() + 1);
-        match (file, reads.get()) {
-            ("late.wav", 1) => None,
-            ("late.wav", _) => Some(wav(3).into()),
-            (_, 1) => Some(wav(2_000).into()),
-            _ => Some(b"RIFF, and nothing a library reads".into()),
-        }
+        Some(match reads.get() {
+            1 => wav(2_000).into(),
+            _ => b"RIFF, and nothing a library reads"[..].into(),
+        })
     };
     let files = Files::new(&read, &|file| file.to_owned(), &|_| false, "music");
     let (mut backend, mut side) = backend();
-    backend.vets.ask(["changes.wav"], &files, &mut Reads);
-    // As the browser's answer comes, with no other read of the file.
-    backend.vets.poll(&files, &mut Reads);
+    backend.coming = Some(Box::new(|| false));
+    until(&mut side, "the file never loaded", |_| {
+        backend.load_ahead(&["changes.wav"], &files);
+        !backend.still_arriving("changes.wav", &files)
+    });
     let clip = block_on(backend.load_sound_file("changes.wav", &files));
     let clip = clip.unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(reads.get(), 1);
     backend.play(&clip, 1.0, false);
     assert_eq!(left(&mut side, 3), [1, 2, 3]);
-    // One that came after the last look at it isn't loaded unasked.
-    reads.set(0);
-    backend.vets.ask(["late.wav"], &files, &mut Reads);
-    let late = block_on(backend.load_sound_file("late.wav", &files));
-    assert_eq!(late.err().as_deref(), Some(ABSENT));
+}
+
+/// Before any sound is there, and once.
+#[test]
+fn the_output_opens_when_told_and_once() {
+    let opened = Arc::new(Mutex::new(0));
+    let count = Arc::clone(&opened);
+    let mut backend = InHouse {
+        open_with: Some((
+            RATE,
+            Box::new(move |config, fill| {
+                *count.lock().unwrap() += 1;
+                (Output::null(config, fill), None)
+            }),
+        )),
+        ..InHouse::default()
+    };
+    assert_eq!(*opened.lock().unwrap(), 0);
+    backend.open_output();
+    assert_eq!(*opened.lock().unwrap(), 1);
+    effect(&mut backend, &wav(3));
+    assert_eq!(*opened.lock().unwrap(), 1);
 }
 
 /// An output whose device wakes late calls back seconds after a track was started,
@@ -970,14 +989,15 @@ fn a_region_far_into_a_long_file_is_gone_round_by_a_seek_exactly() {
 }
 
 /// Ticket 2203's fixtures: 50 ms of a tone, stereo FLAC and mono MP3, at 44.1 kHz.
-const FLAC: &[u8] = include_bytes!("../../../../assets/tests/fixtures/formats/tone.flac");
-const MP3: &[u8] = include_bytes!("../../../../assets/tests/fixtures/formats/tone.mp3");
+pub(super) const FLAC: &[u8] =
+    include_bytes!("../../../../assets/tests/fixtures/formats/tone.flac");
+pub(super) const MP3: &[u8] = include_bytes!("../../../../assets/tests/fixtures/formats/tone.mp3");
 const MP3_UNTAGGED: &[u8] =
     include_bytes!("../../../../assets/tests/fixtures/formats/tone-untagged.mp3");
 
 /// The samples of the WAV `decode_to_wav` makes of `bytes`, named `name`: the
 /// whole file decoded apart from the streams (ticket 2234).
-fn decoded_to_wav(name: &str, bytes: &[u8]) -> Vec<i16> {
+pub(super) fn decoded_to_wav(name: &str, bytes: &[u8]) -> Vec<i16> {
     let wav = shuyi_assets::audio::decode_to_wav(name, bytes)
         .unwrap_or_else(|| panic!("{name} is decoded"))
         .unwrap_or_else(|e| panic!("{e}"));
@@ -1737,13 +1757,18 @@ mod streamed {
         assert_eq!(game.hear(), [0; 4], "none is there");
         assert_eq!(game.player.take_warnings(), Vec::<String>::new());
         game.stream.push(&game.rest);
-        // The first frame asks the browser, and each after loads two at the most.
-        let mut banked = Vec::new();
+        // The first frame asks the browser, and each after loads two at the most, of
+        // those the thread has decoded by then.
+        let mut banked = vec![0];
+        let start = Instant::now();
         while game.load_late() > 0 {
             banked.push(game.backend.banked.len());
-            assert!(banked.len() < 10, "{banked:?}");
+            assert!(start.elapsed() < Duration::from_secs(20), "{banked:?}");
+            std::thread::sleep(Duration::from_millis(1));
         }
-        assert_eq!(banked, [0, 2]);
+        assert_eq!(banked[1], 0);
+        let steps = banked.windows(2).map(|pair| pair[1] - pair[0]);
+        assert!(steps.max() <= Some(2), "{banked:?}");
         assert_eq!(game.backend.banked.len(), 3);
         assert_eq!(game.hear(), [3, 6, 9, 0]);
         // The file that is in no pack is said once, now that no more comes.

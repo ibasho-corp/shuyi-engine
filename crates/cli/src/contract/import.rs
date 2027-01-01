@@ -19,6 +19,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use shuyi_assets::ContentError;
 use shuyi_assets::anim::{AnimationSet, AnimationSetRon};
+use shuyi_assets::atlas::Atlas;
 use shuyi_assets::audio::{AudioManifest, MusicTrack, Sound};
 use shuyi_assets::bundle::{Bundle, Layer};
 use shuyi_assets::credits::CreditsFile;
@@ -556,6 +557,20 @@ impl Importers {
                     )
                 },
                 crate::text_font::font_ron,
+            )
+            .kind_with_text::<Atlas>(
+                |a| {
+                    let names: Vec<&str> = a.sprites().map(|(name, _)| name).collect();
+                    format!(
+                        "{}: {}",
+                        count(names.len(), "picture", "pictures"),
+                        names.join(", ")
+                    )
+                },
+                |a| {
+                    let names: Vec<&str> = a.sprites().map(|(name, _)| name).collect();
+                    names.join("\n") + "\n"
+                },
             )
             .kind::<PaletteDef>(|p| count(p.colors.len(), "color", "colors"))
             .kind::<Lighting>(|l| count(l.lights.len(), "light", "lights"))
