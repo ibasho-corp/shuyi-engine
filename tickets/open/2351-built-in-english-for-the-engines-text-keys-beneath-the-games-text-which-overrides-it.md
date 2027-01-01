@@ -187,9 +187,9 @@ None.
   `skills/shuyi-dialogue`, the preview) say it need only write the ones
   it words itself.
 - **Either order:**
-  - **4163:** if 4163 is done, one function in `shuyi_assets::lang` reads
-    a game's English and its packs: lay the engine's English beneath the
-    game's there, not at each `Lang::new`. If not, 4163 does.
+  - **From 4163 (done):** `shuyi_assets::lang::from_bundle` reads a
+    game's English and its packs: lay the engine's English beneath the
+    game's there, not at each `Lang::new`.
   - **4083:** if 4083 is done, move the English of its title menu and
     credits here too. If not, nothing to
     do: 4083 then finds the engine's English and copies no text.

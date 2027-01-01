@@ -35,9 +35,9 @@ completed:
 5. **An example from another genre:** a farming game with one text file a
    season, a role-playing game with one for weapons and one for monsters.
 
-**Why it waits for 4163.** That ticket makes the one function that reads a
-game's English and every pack, for the game, the bake and the tools. This
-one teaches that function more files; before it there are several readers.
+**From 4163 (done):** `shuyi_assets::lang::from_bundle` is the one function
+that reads a short-path game's English and every pack, for the game, the bake
+and the tools. This ticket teaches that function more files.
 
 ## Nick input
 
