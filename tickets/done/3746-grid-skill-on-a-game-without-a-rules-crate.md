@@ -140,9 +140,6 @@ A trial on a fresh `blank` game: `cargo test`, clippy with `-D warnings`
 over all targets and features, `lint` and `rustfmt --check` of both
 `lib.rs` passed.
 
-`crates/cli/schemas/versions.json` gains a line here, as in other open
-pull requests: whichever lands second makes the fingerprint line again.
-
 CI's `coverage` job failed twice on a torn profile. The likely cause,
 not reproduced here: the test's builds of a made game inherited the
 coverage run's variables and wrote into its profiles. The test now takes
