@@ -259,8 +259,9 @@ read back from it (a bare window at 240 Hz, the real shortcut and Esc):
 
 **In the real game** (Hello, Grid in full screen, frame numbers on), the
 shortcut and Esc twice, a dim sheet, a window over the whole screen that takes
-the focus, F11 out and in: 300 numbers read back on NVIDIA and 291 on Intel,
-none lower than the one before, no display change.
+the focus, F11 out and in, Alt+Tab away and back five times: 1008 numbers read
+back on NVIDIA and 952 on Intel, none lower than the one before, no display
+change.
 
 - **The big step was the tool's still,** not the game's buffers: the tool takes
   it, and shows it about 0.1 s later over newer frames. The game now stands on
