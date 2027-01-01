@@ -266,6 +266,7 @@ fn a_game_paused_without_focus_quit_or_shown_again_repeats_its_frame() {
     run.platform.push_system(SystemEvent::FocusLost);
     assert!((0..5).all(|_| run.repeats()), "paused");
     run.platform.push_system(SystemEvent::FocusGained);
+    run.frame(); // The clock starts again: no time passed in it.
     assert!(!run.repeats(), "it moves on");
     run.platform.push_system(SystemEvent::QuitRequested);
     assert!((0..5).all(|_| run.repeats()), "quit");
