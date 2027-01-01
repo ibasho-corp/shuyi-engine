@@ -1687,7 +1687,7 @@ fn a_menu_row_is_clicked_only_in_a_game_that_takes_a_pointer() {
 fn two_wide_sets() -> shuyi_assets::font::FontAtlasDef {
     let mut atlas = shuyi_assets::font::FontAtlasDef::default();
     for (name, cell) in [("round", 2), ("square", 4)] {
-        let set = std::collections::BTreeMap::from([('直', cell)]);
+        let set = alloc::collections::BTreeMap::from([('直', cell)]);
         atlas.wide_sets.insert(name.to_owned(), set);
     }
     atlas
