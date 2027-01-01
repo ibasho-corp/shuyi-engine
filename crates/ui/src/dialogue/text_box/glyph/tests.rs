@@ -6,6 +6,7 @@ use crate::frame::Cell;
 use crate::frame::color::tests::engine_palette;
 use crate::text::LineSpacing;
 use crate::widgets::menu::MenuItemView;
+use core::fmt::Write as _;
 use shuyi_assets::font::{CellWidths, FontAtlasDef};
 
 /// A 40-cell box on rows 10 to 16, its text from (3, 12).
@@ -326,9 +327,9 @@ fn a_text_box_in_each_wide_set_at_each_spacing() {
             let mut buf = GlyphBuffer::new(16, 7, Cell::new(' ', black, black)).with_widths(widths);
             paint(&c, &mut buf, place, &view, None);
             let drawn = atlas.wide_cell(buf.widths().wide_font(), '静');
-            shots += &format!("{set} (cell {drawn:?}), spacing {spacing}\n");
+            let _ = writeln!(shots, "{set} (cell {drawn:?}), spacing {spacing}");
             for y in 0..7 {
-                shots += &format!("{}\n", buf.row_text(y));
+                let _ = writeln!(shots, "{}", buf.row_text(y));
             }
         }
     }

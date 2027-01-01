@@ -1713,7 +1713,7 @@ fn the_setting_picks_the_wide_set_of_the_next_frame() {
         assert_eq!(game.ctx().widths().wide_font(), Some(name));
         assert!(game.ctx().widths().is_wide('直'));
     }
-    assert!(game.ctx_mut().take_warnings().is_empty());
+    assert_eq!(game.ctx_mut().take_warnings(), Vec::<String>::new());
 }
 
 #[test]
