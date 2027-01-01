@@ -11,6 +11,7 @@
 - **Extended by [ADR-0272](0272-ui-layout-in-whole-units.md):** §1 (who calls `measure`, and with what room; a widget may measure in pixels)
 - **Amended by [ADR-0276](0276-a-modal-questions-outside-hit-covers-the-frame.md):** §7 (an open pop-up is no longer the only widget with a hit outside its rectangle)
 - **Extended by [ADR-0289](0289-one-painter-a-look-of-roles-picked-by-the-screens-colours.md):** (`PaintCtx` carries the look)
+- **Amended by [ADR-0294](0294-the-pointer-leaves-every-engine-screen.md):** §3 (a yes/no shows its no)
 <!-- /changed-by -->
 
 ## Context

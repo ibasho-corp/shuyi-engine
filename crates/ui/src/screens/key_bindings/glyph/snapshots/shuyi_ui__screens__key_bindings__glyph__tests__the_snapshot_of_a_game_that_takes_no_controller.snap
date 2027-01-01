@@ -2,7 +2,7 @@
 source: crates/ui/src/screens/key_bindings/glyph/tests.rs
 expression: buf.to_snapshot(&c.palette)
 ---
-                                                                                                    
+   ◄ Back                                                                                           
   ┌─ Key bindings ───────────────────────────────────────────────────────────────────────────────┐  
   │                                                                                              │  
   │                           Key 1             Key 2             Key 3                          │  
