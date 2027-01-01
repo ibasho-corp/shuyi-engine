@@ -4,7 +4,7 @@
 //! profiles screen, each clicked against the keys that do the same.
 
 use shuyi_platform::harness::Harness;
-use shuyi_ui::frame::{ConsoleSpec, Hit, WidgetKey, grid_item};
+use shuyi_ui::frame::{ConsoleSpec, WidgetKey, grid_item};
 use shuyi_ui::screens::BACK_WIDGET;
 use shuyi_ui::screens::key_bindings::{
     CHOICES_WIDGET, KeyBindingsScreen, RESTORE_WIDGET, Side, SlotView,
