@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 4594 — The ship bar reads the audio manifest a game names, and may build the web part as a release
@@ -72,14 +72,14 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A fixture with its manifest at `sound/list.ron` and `audio_file` set to it passes `audio`; without the field it fails with `SH2210`.
-- [ ] `audio_file` naming no file fails, and the message holds the path and `ship.audio_file`.
-- [ ] With `web_release: true` the export the bar asks for is a release one (a test reads the `ExportInput`).
-- [ ] A `play.ron` with neither field behaves as before (the existing tests pass unchanged).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A fixture with its manifest at `sound/list.ron` and `audio_file` set to it passes `audio`; without the field it fails with `SH2210`.
+- [x] `audio_file` naming no file fails, and the message holds the path and `ship.audio_file`.
+- [x] With `web_release: true` the export the bar asks for is a release one (a test reads the `ExportInput`).
+- [x] A `play.ron` with neither field behaves as before (the existing tests pass unchanged).
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -88,6 +88,14 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+`Ship` has `audio_file` and `web_release`. `audio` reads the named
+manifest; the `web` part is exported with `release` when the flag is set;
+`verify --guide` prints both when set. `ship::web` and `ship::bar` keep
+their signatures. A missing `wasm-opt` is the export's own message, as
+`web` passes its error through.
+
+Follow-ups: none
+No break.
+Behaviour: shuyi-cli: a missing audio manifest's `audio` failure now names `ship.audio_file`.
+Book: none, the fields are optional facts of a game off the defaults; `docs/contract.md`, the pages `SH2210` and `SH2213` and the two skills say them, and Learn's text is over its budget on `main`.
+Game: game#1532 and game#1533 are the tickets that adopt it at the next pin bump.
