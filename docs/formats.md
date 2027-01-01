@@ -791,7 +791,9 @@ What each one reads:
   it or an `inside` list of 4), or a quarter kit (`make: Quarters(…)`, `layout: RpgMaker`
   or `Cells(…)`; ticket 3803). A patch, an inside corner or a kit's cell outside its
   picture fails naming the recipe's file and line and the picture; a quarter kit's tile
-  has even sides.
+  has even sides. A Tiled tileset's own facts (image, grid, corners and
+  each tile's `<animation>`) read with `shuyi_assets::tiled_tileset`; a
+  `<frame>` elsewhere, or with a missing or bad attribute, is refused.
 - **`.dlg`, `.map`, keymaps, cinematics, event sequences, quests and the
   RON sidecars** read what their parsers read (`dialogue::parse_dlg`,
   `grid_map::parse`, `KeymapDef::from_source`, `cinematic::parse`,

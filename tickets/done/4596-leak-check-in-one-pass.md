@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 4596 — shuyi check-leaks looks for every private line in one pass over a file, with the same findings
@@ -74,13 +74,13 @@ None.
 
 ## Acceptance criteria
 
-- [ ] On random texts and patterns, overlapping ones and one inside another among them, the new search gives exactly the slow answer's list.
-- [ ] The completion notes give the time before and after on the same two trees, and the made-up tree takes at most a third of it, or the notes say step 1 stopped the work.
-- [ ] Every existing test of `check_leaks` passes unchanged.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] On random texts and patterns, overlapping ones and one inside another among them, the new search gives exactly the slow answer's list.
+- [x] The completion notes give the time before and after on the same two trees, and the made-up tree takes at most a third of it, or the notes say step 1 stopped the work.
+- [x] Every existing test of `check_leaks` passes unchanged.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -90,6 +90,44 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+**Done.** `Sources::find` searches each line once for every short line and
+map row, with a table of our own in std: the patterns sorted by their
+bytes, narrowed one byte at a time, behind a bit per hash of a pattern's
+first bytes. It is built at the first search and dropped when a source is
+added. A run of words is a slice of one string of the text's words. The
+findings are the old ones: a property test holds `find` equal to the old
+loops, kept in the tests.
+
+**Timing.** `quotes` alone, `shuyi-cli` optimized as a game builds it
+(`opt-level = 2`), the same files before and after, 4 runs each, on
+Windows:
+
+| Tree | Before | After |
+| --- | --- | --- |
+| Made up: 20,000 files, 1.2 million lines, 500 short lines and rows | 13.8–18.5 s | 2.6–2.8 s |
+| The game: 1,834 files, 1.18 million lines, 502 short lines and rows | 10.3–12.0 s | 1.1–1.7 s |
+
+Reading the made-up tree's files alone takes about 1.4 s. No threads: the
+largest repository at hand is under 5 s.
+
+**No new crate.** `aho-corasick` (MIT OR Unlicense) was built and timed
+first, then dropped: it was no faster, and every new game would have
+built one crate more, over `tools/compile-budget.ron`'s number, with
+every lock file changed. The two builds alternated, 12 runs each:
+
+| Tree | `aho-corasick` | std |
+| --- | --- | --- |
+| Made up, 500 short lines and rows | 2.1–2.9 s | 2.1–3.8 s, one run 15.3 s |
+| The game | 1.0–1.5 s | 0.9–1.5 s |
+| Made up, 50,000 short lines | 1.4–2.3 s | 1.4–1.9 s |
+
+Book: none, the check finds and says what it did before
+
+Skills: none, no schema, template, format or problem code changed
+
+No guide changes: no direction, module or move. No break of the public
+API, and no behaviour changes.
+
+Game: game#1400, which puts the game's own leak check on the engine's.
+
+Follow-ups: none

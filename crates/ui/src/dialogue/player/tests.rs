@@ -1338,6 +1338,69 @@ guide: Both.
     }
 }
 
+/// The text of the lines [`DialoguePlayer::coming_lines`] gives.
+fn coming(p: &DialoguePlayer<Plain>, ahead: usize) -> Vec<String> {
+    let lines = p.scene().lines();
+    let text = |id| lines.iter().find(|l| *l.id == id).unwrap().text.to_string();
+    p.coming_lines(ahead).into_iter().map(text).collect()
+}
+
+#[test]
+fn the_coming_lines_are_the_next_text_boxes_up_to_as_many_as_asked() {
+    let mut p = plain(HALL);
+    let before = p.clone();
+    assert_eq!(coming(&p, 0), [""; 0]);
+    assert_eq!(coming(&p, 2), ["Welcome in.", "Thanks."]);
+    assert_eq!(coming(&p, 9), ["Welcome in.", "Thanks.", "Alone again."]);
+    assert_eq!(p, before, "looking ahead plays nothing");
+    p.skip_to_choice();
+    assert!(p.is_finished());
+    assert_eq!(coming(&p, 3), [""; 0]);
+}
+
+#[test]
+fn at_a_choice_the_coming_lines_are_the_first_after_each_reply() {
+    let src = "\
+@scene ask
+> Ready?
+@choice
+* yes: Yes.
+  > Good.
+  > She nods.
+* no: Not yet.
+  > Fine.
+@endchoice
+> Rain.
+@end
+";
+    let mut p = plain(src);
+    // The line the choice answers is on screen; its replies' come next.
+    assert_eq!(coming(&p, 3), ["Good.", "Fine."]);
+    p.advance();
+    assert!(p.is_choosing());
+    assert_eq!(coming(&p, 3), ["Good.", "Fine."]);
+    assert_eq!(
+        coming(&p, 1),
+        ["Good.", "Fine."],
+        "each reply's, all of them"
+    );
+    p.choose(0);
+    assert_eq!(coming(&p, 3), ["She nods.", "Rain."]);
+}
+
+#[test]
+fn a_reply_with_no_reaction_leads_to_the_line_after_the_choice() {
+    let mut p = plain(ASK);
+    p.advance();
+    assert_eq!(coming(&p, 3), ["Good.", "Let's go.", "Fine."]);
+    // Two such replies lead to one line, named once.
+    let src = "@scene a\n> A?\n@choice\n* x: X.\n* y: Y.\n@endchoice\n> B.\n@end\n";
+    assert_eq!(coming(&plain(src), 3), ["B."]);
+    // A reply that leads to another choice, or to the end, has none.
+    let src = "@scene a\n> A?\n@choice\n* x: X.\n* y: Y.\n  > B.\n@endchoice\n@end\n";
+    assert_eq!(coming(&plain(src), 3), ["B."]);
+}
+
 /// A portrait a game builds, through its constructor.
 #[test]
 fn a_portrait_is_who_and_their_expression() {

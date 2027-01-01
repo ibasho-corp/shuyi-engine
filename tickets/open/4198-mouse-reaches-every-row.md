@@ -86,7 +86,7 @@ None.
 
 **Out (do not do):**
 - A bar to drag (4135 does it), and scrolling these lists by a finger.
-- The Back mark and the rest of the screens by pointer (4134 does it).
+- The Back mark and the rest of the screens by pointer (4134, done).
 - The Key bindings screen's focus on a grid cursor (2354 does it).
 - One shared hit-to-row function for the widgets: the screens' own ones
   stay.
