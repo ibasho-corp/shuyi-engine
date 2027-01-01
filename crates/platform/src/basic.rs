@@ -581,9 +581,9 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
     /// what `check` draws each of [`every_screen`](Self::every_screen) in.
     pub fn game_at(
         &self,
-        ctx: Ctx<BasicData<A, T>>,
-        first: Box<dyn Screen<BasicData<A, T>>>,
-    ) -> Result<Game<BasicData<A, T>>, ModuleError> {
+        ctx: Ctx<BasicData<A, T, P>>,
+        first: Box<dyn Screen<BasicData<A, T, P>>>,
+    ) -> Result<Game<BasicData<A, T, P>>, ModuleError> {
         let modules = self.modules.map(|modules| modules(&ctx));
         let game = Game::new(ctx, first, GameHooks::default());
         match modules {
