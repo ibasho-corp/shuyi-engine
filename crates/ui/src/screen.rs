@@ -544,9 +544,9 @@ impl<G: GameData> ScreenStack<G> {
 
     /// Tells every screen to save, top first ([`Screen::stopping`]).
     pub fn stopping(&mut self, ctx: &mut Ctx<G>) {
-        for (depth, screen) in self.screens.iter_mut().enumerate().rev() {
+        for (depth, layer) in self.screens.iter_mut().enumerate().rev() {
             ctx.audio.set_owner(depth);
-            screen.stopping(ctx);
+            layer.screen.stopping(ctx);
         }
         self.own_top(ctx);
     }
