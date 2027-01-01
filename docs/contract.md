@@ -256,7 +256,10 @@ Refuses:
 Whether the game's frame at its scale fits a target's display inside its
 safe area, and its smallest text is as tall as the target asks (ADR-0008
 §1; a `fit` scale placed as the window places it, ADR-0140). With the
-game's tools, that each screen's required actions fit the target's inputs
+game's tools, that its `scale` is the one the game draws until the player
+picks (`GameTools::scale`; a problem of `targets."<id>".scale`), unless
+both give the frame the same scale on every size of a display of fixed
+sizes; that each screen's required actions fit the target's inputs
 (ADR-0025; for a game that takes no controller, only that the target has
 a keyboard,
 [ADR-0246](adr/0246-a-game-may-take-no-controller.md)), and on a one-bit target that every palette role has patterns
