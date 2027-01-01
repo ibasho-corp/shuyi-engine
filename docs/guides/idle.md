@@ -46,7 +46,11 @@ over [`shuyi-core`](../../crates/core/), and keep every number in it:
   `AwayFor`, for the same command.
   Don't read a clock in the game or its rules, and don't loop one step a
   second for a week away: work the gains out from the count, or spend the
-  hours in slices over several frames (ticket 3616 builds the runner).
+  hours in slices over several frames, as `TimedTurns` does.
+- Move the time with `shuyi::ui::timed_turns::TimedTurns`, in the screen: it sends one
+  advance command a frame, the player's commands between, and steps owed
+  (`owe`) in slices, with the progress for a bar. Its record keeps the
+  advances in a row as one.
 - Keep the numbers integers. Past what `i64` holds, the kit's number
   type is ticket 2798's; until it lands, a game keeps a mantissa and an
   exponent of its own, both integers.
@@ -66,7 +70,8 @@ itself is a `PageHost` (`shuyi::ui::screens::pages`): a side menu and a
 header that stay while the page beside them, an ordinary screen, swaps,
 with a hook run every frame for the rules' time. A buy button and a
 pressable card are `Button` and `Card`, and a menu entry takes a picture
-(`MenuItem::with_picture`). The rest
+(`MenuItem::with_picture`). The engine's own screens (options, key
+bindings, profiles) are used and left with the pointer alone. The rest
 of what a panel game needs is ticketed. Until a ticket lands, the screen
 paints that piece itself, as a view its skin draws, and its painter
 records a `Hit` for each area the pointer can press:
@@ -80,7 +85,7 @@ records a `Hit` for each area the pointer can press:
 | Toasts | 4102 |
 | Floating text that rises and fades | 3277 |
 | Numbers and durations in messages: grouped digits, compact suffixes, hours and minutes | 4129 |
-| A game played with the pointer alone, and the engine's screens too | 2432, 4134 |
+| A statement that a game is played with the pointer alone, for `check --target` | 2432 |
 
 A game that paints one of these now keeps it behind a view of its own,
 so the engine's widget replaces the painter and not the screen.

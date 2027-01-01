@@ -14,10 +14,15 @@
 //! credit ([`PrivateAssets::credits`]). A full clone made by hand is left
 //! whole. With no pin yet (the pin file missing or empty), a fetch says how
 //! to make the first.
+//!
+//! With a folder of pin files ([`PrivateAssets::pin_dir`]), each change in
+//! flight pins its own private branch in a file of its own: a fetch puts the
+//! checkout at the pin file's commit merged with each of them, and `--add`,
+//! `--resolve`, `--check` and `--fold` keep them (ADR-0280).
 
 use std::fmt::Write as _;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use shuyi_assets::credits::{self, Places};
@@ -26,19 +31,21 @@ use crate::contract::paths::{kept_below, readied};
 use crate::project::{Credited, PrivateAssets};
 use crate::web::copy_tree;
 
+pub(crate) mod pins;
+
 /// The folder of the checkout that a game made from the engine's template
 /// lays over its files, as a private layer (ADR-0111): its `crates/game/build.rs`
 /// embeds it, and `run --watch` watches it.
 pub const PRIVATE_FILES: &str = "files";
 
+/// The flags of a project with pin files, as the usage line ends.
+pub(crate) const PIN_FLAGS: &str = " | --add | --resolve | --check [--base <ref>] | --fold";
+
 /// The usage line, with `command` as the tool's name.
 pub fn usage(rules: &PrivateAssets, command: &str) -> String {
-    let flags = if rules.library.is_some() {
-        "[--library | --pin]"
-    } else {
-        "[--pin]"
-    };
-    format!("usage: {command} private-assets {flags}")
+    let library = rules.library.as_ref().map_or("", |_| "--library | ");
+    let pins = rules.pin_dir.as_ref().map_or("", |_| PIN_FLAGS);
+    format!("usage: {command} private-assets [{library}--pin{pins}]")
 }
 
 /// What the command was asked to do.
@@ -69,9 +76,21 @@ pub fn parse_args(rules: &PrivateAssets, command: &str, args: &[String]) -> Resu
 /// Runs `git <args>` in `dir`: its output, or what it printed as the error.
 /// It never stops to ask for a password on the terminal.
 fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
+    git_with(dir, args, &[])
+}
+
+/// [`git`], with these environment variables. It runs on the repository in
+/// `dir`, whatever one the environment names, as a git hook's does.
+fn git_with(dir: &Path, args: &[&str], vars: &[(&str, &str)]) -> Result<String, String> {
     let output = Command::new("git")
         .args(args)
         .current_dir(dir)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
+        .env_remove("GIT_COMMON_DIR")
+        .env_remove("GIT_OBJECT_DIRECTORY")
+        .envs(vars.iter().copied())
         .env("GIT_TERMINAL_PROMPT", "0")
         .output()
         .map_err(|e| format!("spawn git: {e}"))?;
@@ -93,6 +112,12 @@ fn no_access(rules: &PrivateAssets, url: &str, said: &str) -> String {
 fn read_pin(rules: &PrivateAssets, root: &Path) -> Result<String, String> {
     let file = &rules.pin_file;
     let text = fs::read_to_string(root.join(file)).map_err(|e| format!("{file}: {e}"))?;
+    parse_pin(file, &text)
+}
+
+/// The commit `text`, a pin file's, names; `file` is what its error calls
+/// it.
+fn parse_pin(file: &str, text: &str) -> Result<String, String> {
     let pin = text.trim();
     let is_hex = |c: char| c.is_ascii_digit() || ('a'..='f').contains(&c);
     if pin.len() != 40 || !pin.chars().all(is_hex) {
@@ -144,6 +169,7 @@ fn fetch(
         return Err(no_pin_message(rules, command, url));
     }
     let pin = read_pin(rules, root)?;
+    let pins = pins::read(rules, root)?;
     let checkout = root.join(name);
     let (first, others) = rules
         .folders
@@ -180,15 +206,12 @@ fn fetch(
         git(&checkout, &["sparse-checkout", "add", dir])?;
     }
 
-    // A clone whose files were never checked out (new, or a first fetch that
-    // stopped half-way) has an empty index. Otherwise a checkout already at
-    // the pin is left as it is (on its branch, if any).
-    let never_checked_out = git(&checkout, &["ls-files"])?.is_empty();
-    if never_checked_out || git(&checkout, &["rev-parse", "HEAD"])? != pin {
-        git(&checkout, &["checkout", "--quiet", "--detach", &pin]).map_err(|e| {
-            format!("can't check out the pinned commit {pin} in {name}/\n  git said: {e}")
-        })?;
-    }
+    let at = if pins.is_empty() {
+        put_at(&checkout, name, &pin)?;
+        pin.clone()
+    } else {
+        pins::resolve(rules, command, &checkout, &pin, &pins)?
+    };
 
     let holds = if sparse {
         let folders = git(&checkout, &["sparse-checkout", "list"])?;
@@ -207,7 +230,22 @@ fn fetch(
             );
         }
     }
-    Ok(format!("{name}/ is at {pin} ({holds}){copied}"))
+    let merged = pins::made_of(&pin, &pins);
+    Ok(format!("{name}/ is at {at} ({holds}){merged}{copied}"))
+}
+
+/// Puts the checkout at the commit `pin`. A clone whose files were never
+/// checked out (new, or a first fetch that stopped half-way) has an empty
+/// index. Otherwise a checkout already there is left as it is (on its
+/// branch, if any). `name` is what the error calls the checkout.
+fn put_at(checkout: &Path, name: &str, pin: &str) -> Result<(), String> {
+    let never_checked_out = git(checkout, &["ls-files"])?.is_empty();
+    if never_checked_out || git(checkout, &["rev-parse", "HEAD"])? != pin {
+        git(checkout, &["checkout", "--quiet", "--detach", pin]).map_err(|e| {
+            format!("can't check out the pinned commit {pin} in {name}/\n  git said: {e}")
+        })?;
+    }
+    Ok(())
 }
 
 /// Replaces the folder `to` of the project at `root` with a copy of the
@@ -277,11 +315,9 @@ fn uncredited(
     Ok(uncredited.into_iter().map(str::to_owned).collect())
 }
 
-/// Writes the commit the checkout is at into the pin file. Refuses when
-/// there are uncommitted changes, when a file in a credited folder has no
-/// credit, or when the commit isn't on the private repository's `main`
-/// yet: the builds that ship fetch the pin from there.
-fn pin(rules: &PrivateAssets, command: &str, root: &Path, url: &str) -> Result<String, String> {
+/// The checkout, once its commit may be pinned: there are no uncommitted
+/// changes, and every file in a credited folder has a credit.
+fn ready_to_pin(rules: &PrivateAssets, command: &str, root: &Path) -> Result<PathBuf, String> {
     let name = &rules.checkout;
     let checkout = root.join(name);
     if !checkout.join(".git").exists() {
@@ -314,6 +350,16 @@ fn pin(rules: &PrivateAssets, command: &str, root: &Path, url: &str) -> Result<S
             }
         }
     }
+    Ok(checkout)
+}
+
+/// Writes the commit the checkout is at into the pin file. Refuses when
+/// there are uncommitted changes, when a file in a credited folder has no
+/// credit, or when the commit isn't on the private repository's `main`
+/// yet: the builds that ship fetch the pin from there.
+fn pin(rules: &PrivateAssets, command: &str, root: &Path, url: &str) -> Result<String, String> {
+    let name = &rules.checkout;
+    let checkout = ready_to_pin(rules, command, root)?;
     git(&checkout, &["fetch", "--quiet", "origin"]).map_err(|e| no_access(rules, url, &e))?;
     let head = git(&checkout, &["rev-parse", "HEAD"])?;
     let pushed = git(&checkout, &["branch", "--remotes", "--contains", &head])?;
@@ -364,6 +410,7 @@ mod tests {
             url: "https://example.org/private.git".to_owned(),
             checkout: "private".to_owned(),
             pin_file: "private.rev".to_owned(),
+            pin_dir: None,
             folders: strings(&["game", "test", "voice"]),
             library: Some("library".to_owned()),
             copies: vec![CopyOut {

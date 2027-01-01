@@ -129,3 +129,30 @@ fn a_hit_past_the_last_choice_does_nothing() {
         assert!(!s.capturing);
     }
 }
+
+#[test]
+fn a_click_outside_the_choices_closes_them() {
+    let mut c = ctx();
+    let mut s = screen(&c);
+    s.choice = Some(1);
+    let outside = Hit::new(Rect::new(0, 0, 1, 1), CHOICES_WIDGET, Hit::OUTSIDE);
+    assert!(!s.point_choices(&mut c, Some(&over(outside, false))));
+    assert_eq!(s.choice, Some(1), "a hover there does nothing");
+    assert!(s.point_choices(&mut c, Some(&over(outside, true))));
+    assert_eq!((s.choice, s.capturing), (None, false));
+    assert_eq!(sounds(&mut c), ["ui_cancel"]);
+}
+
+#[test]
+fn a_click_on_a_filled_slot_opens_the_choices_and_on_an_empty_one_captures() {
+    let mut c = ctx();
+    let mut s = screen(&c);
+    let (action, _) = s.focus().unwrap_or_else(|| panic!("no action"));
+    assert!(s.slot_names(&c, action)[0].is_some(), "the slot is filled");
+    assert!(s.point(&mut c, Some(&over(table(0, 0), true))));
+    assert_eq!((s.choice, s.capturing), (Some(0), false));
+    s.choice = None;
+    s.bindings.clear(action, 0);
+    assert!(s.point(&mut c, Some(&over(table(0, 0), true))));
+    assert_eq!((s.choice, s.capturing), (None, true));
+}
