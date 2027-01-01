@@ -123,7 +123,7 @@ impl Screen<Data> for About {
   what it popped with, `None` after a plain `Pop`. The transition it
   returns is applied at once.
 - `stopping(ctx)`: save now, the game may not run again. Every screen on
-  the stack hears it, when the window closes, a web tab is hidden or
+  the stack hears it, when the window closes, the player signs out, a web tab is hidden or
   left, the device sleeps or runs low, or a screen quits. The screen with
   the run writes it to `ctx.storage` and logs a failed write. The game may
   go on, so it changes nothing else. A screen that holds others hands it

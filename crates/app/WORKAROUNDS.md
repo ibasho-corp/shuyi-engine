@@ -89,7 +89,7 @@ above.
 here, and never through a PR or an issue upstream. For macroquad and
 miniquad that means one of two ways, with a row added above:
 
-- **a workaround in `shuyi-app`**, as `drops/windows.rs` is: code of
+- **a workaround in `shuyi-app`**, as `subclass.rs` is: code of
   ours around the library's, behind the backend;
 - **a local patch to the vendored JS** in `crates/cli/web`, as 3307's
   is, written in `crates/cli/web/README.md` and kept by a test.

@@ -565,6 +565,12 @@ jobs:
           cargo build -p shuyi-app --example render_card --features capture --locked
           SHUYI_CAPTURE_OUT=target/capture/card \
             xvfb-run -a -s "-screen 0 1280x1024x24" target/debug/examples/render_card
+      # Ticket 4633: SIGTERM and SIGHUP reach a game as a closed window does.
+      - name: A game the system ends saves first
+        run: |
+          cargo build -p shuyi-app --example stop_save --locked
+          xvfb-run -a -s "-screen 0 1280x1024x24" \
+            cargo test -p shuyi-app --test session_end --locked -- --ignored
       - name: Build Hello, Grid with the capture mode
         run: cargo build -p hello-grid --features capture --locked
       - name: Hello, Grid's plan, twice, the same pictures both times

@@ -20,6 +20,11 @@ const STARTS: Duration = Duration::from_secs(60);
 /// How long it may take to end once told.
 const ENDS: Duration = Duration::from_secs(10);
 
+/// What `result` holds, or a panic that says `what` failed.
+fn ok<T>(result: std::io::Result<T>, what: &str) -> T {
+    result.unwrap_or_else(|e| panic!("{what}: {e}"))
+}
+
 /// The example running, its saves in a folder of its own. Dropped, it is
 /// ended.
 struct Running {
@@ -30,18 +35,18 @@ struct Running {
 impl Running {
     /// Starts the example, and waits until it plays.
     fn start() -> Self {
-        let data = tempfile::tempdir().expect("a folder");
-        let child = Command::new(example())
+        let data = ok(tempfile::tempdir(), "a folder");
+        let started = Command::new(example())
             .env("APPDATA", data.path())
             .env("XDG_DATA_HOME", data.path())
             .env("HOME", data.path())
             .stdout(Stdio::null())
-            .spawn()
-            .expect("the example starts");
+            .spawn();
+        let child = ok(started, "the example");
         let mut running = Self { child, data };
         let since = Instant::now();
         while running.kept("playing").is_none() {
-            let ended = running.child.try_wait().expect("its status");
+            let ended = ok(running.child.try_wait(), "its status");
             assert_eq!(ended, None, "it ended before it played");
             assert!(since.elapsed() < STARTS, "it never played");
             std::thread::sleep(Duration::from_millis(20));
@@ -59,7 +64,7 @@ impl Running {
     fn end(&mut self) -> ExitStatus {
         let since = Instant::now();
         loop {
-            if let Some(status) = self.child.try_wait().expect("its status") {
+            if let Some(status) = ok(self.child.try_wait(), "its status") {
                 return status;
             }
             assert!(since.elapsed() < ENDS, "it never ended");
@@ -75,8 +80,8 @@ impl Running {
 
     /// The last line of its log.
     fn last_line(&self) -> String {
-        let log = find(self.data.path(), "latest.log").expect("a log");
-        let text = std::fs::read_to_string(log).expect("its text");
+        let log = find(self.data.path(), "latest.log").unwrap_or_else(|| panic!("no log"));
+        let text = ok(std::fs::read_to_string(log), "the log");
         text.lines().last().unwrap_or_default().to_owned()
     }
 }
@@ -91,22 +96,25 @@ impl Drop for Running {
 /// The example's program, in the build folder this test's is in.
 fn example() -> PathBuf {
     let name = format!("examples/stop_save{}", std::env::consts::EXE_SUFFIX);
-    let test = std::env::current_exe().expect("this program");
+    let test = ok(std::env::current_exe(), "this program");
     (test.ancestors().map(|dir| dir.join(&name)))
         .find(|program| program.is_file())
-        .expect("the example built first: cargo build -p shuyi-app --example stop_save")
+        .unwrap_or_else(|| panic!("run first: cargo build -p shuyi-app --example stop_save"))
 }
 
 /// The file `name` in `dir` or a folder under it.
 fn find(dir: &Path, name: &str) -> Option<PathBuf> {
     let entries = std::fs::read_dir(dir).ok()?;
-    entries.flatten().map(|entry| entry.path()).find_map(|path| {
-        if path.is_dir() {
-            find(&path, name)
-        } else {
-            path.ends_with(name).then_some(path)
-        }
-    })
+    entries
+        .flatten()
+        .map(|entry| entry.path())
+        .find_map(|path| {
+            if path.is_dir() {
+                find(&path, name)
+            } else {
+                path.ends_with(name).then_some(path)
+            }
+        })
 }
 
 /// What the log's last line says of a game the system ended.
@@ -121,7 +129,7 @@ mod unix {
         let pid = running.child.id().to_string();
         for signal in signals {
             let sent = Command::new("kill").args(["-s", signal, &pid]).status();
-            assert!(sent.expect("kill").success(), "{signal}");
+            assert!(ok(sent, "kill").success(), "{signal}");
         }
     }
 
@@ -199,7 +207,7 @@ mod windows {
         let (_, took) = send(window, WM_ENDSESSION, 1);
         // Windows may end the process from here on.
         let (saved, last) = (running.saved(), running.last_line());
-        println!("answered after {took:?}, saved: {saved}, last line: {last}");
+        eprintln!("answered after {took:?}, saved: {saved}, last line: {last}");
         assert!(saved, "answered after {took:?} with nothing saved");
         assert!(last.contains(ENDED), "{last}");
         assert_eq!(running.end().code(), Some(0));

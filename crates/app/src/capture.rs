@@ -318,7 +318,7 @@ impl Platform for Capturing {
     }
 
     fn system_events(&mut self, out: &mut Vec<SystemEvent>) {
-        if is_quit_requested() {
+        if crate::backend::quit_asked() {
             out.push(SystemEvent::QuitRequested);
         }
     }
