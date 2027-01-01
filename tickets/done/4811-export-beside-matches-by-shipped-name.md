@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 4811 — A web export with music kept in another folder ships it once, matched by the name it ships under
@@ -84,20 +84,20 @@ None.
 
 ## Acceptance criteria
 
-- [ ] With the two settings above and a track in `private/files/music`, a
+- [x] With the two settings above and a track in `private/files/music`, a
       web export has the track once, at `music/`, and a desktop export has
       it at `music/` too.
-- [ ] The same with `web.voice`.
-- [ ] The folder missing and not `optional`: the web export is refused,
+- [x] The same with `web.voice`.
+- [x] The folder missing and not `optional`: the web export is refused,
       naming it. `optional: true`: it exports, with an empty folder.
-- [ ] `beside: [(path: "music")]` with `web.music: "music"` exports as
+- [x] `beside: [(path: "music")]` with `web.music: "music"` exports as
       today, byte for byte.
-- [ ] A `beside` file or folder that ships under any other name the
+- [x] A `beside` file or folder that ships under any other name the
       package holds is still refused.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -107,10 +107,37 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+A web export, and `shuyi web`, now copy `web.music` and `web.voice` from
+the folder `export.beside` ships under that path, once
+(`crates/cli/src/export/web_folders.rs`). An edition's `beside` counts.
+The exposure report names that folder (`export.beside: <folder>/<file>`).
+
+Choices the ticket left open:
+
+- Two files under one name are refused, naming both: two `beside` folders
+  under it, and a track or voice file of the project's own folder that the
+  shipped folder doesn't hold under the same name with the same bytes
+  (before, the web export refused any project's folder there). A folder
+  whose files are all in the shipped one is accepted.
+- A name that differs from the web folder's by case alone is refused on
+  every system; Windows already refused it, Linux shipped two folders.
+- A missing `optional` folder leaves the project's own folder to ship:
+  empty for music if there is none; no `voice/` at all, as before.
+- A `web.music` of two or more folders (`assets/music`) is matched by no
+  `beside` row, whose name is one plain name; nothing changes for it.
+- `beside: [(path: "./music")]` with `web.music: "music"` was refused and
+  now exports: the two are compared as package paths.
+
+The criteria were checked by the tests of
+`crates/cli/src/export/tests/web_folders.rs` (web packages' file lists with
+a stand-in binary; the desktop copy by `copy_beside`). No export of a
+real wasm build and no `shuyi web` run was made.
+
+Breaking: none
+Behaviour: shuyi-cli: a web export and `shuyi web` copy music and voice from the folder `export.beside` ships under `web.music`'s or `web.voice`'s path, instead of refusing the export (or, for `shuyi web`, copying the project's folder)
+Behaviour: shuyi-cli: a web export refuses a `beside` folder named as the web folder but for case, and `shuyi web` refuses what an export would of those folders
+Book: none, the chapter's words on `beside` stay true; the site's llms-full.txt is over its budget, and docs/targets/desktop.md and docs/contract.md say the new match
+Web: none, the web shell's files didn't change, only which folder the export copies sounds from
+Playdate: none, only a test's context gained the new field; the Playdate export is unchanged
+Follow-ups: none
+Guard: `a_web_package_holds_tracks_and_voices_kept_elsewhere_once` and `a_track_of_the_projects_folder_is_never_left_out_without_a_word` (`crates/cli/src/export/tests/web_folders.rs`)

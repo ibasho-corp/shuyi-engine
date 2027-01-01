@@ -1070,7 +1070,9 @@ replaces the package and the features for one target, and is all the
 
 Every package carries `NOTICES.txt`, the `windows` and `macos` ones
 `HOW-TO-OPEN.txt` for players, and each but `playdate`'s what
-`export.beside` names. The desktop packages say who the game is, from
+`export.beside` names. A folder it ships under `web.music`'s or
+`web.voice`'s path is where `web` copies those files from, once. The
+desktop packages say who the game is, from
 `shuyi.ron`'s `app` part: `windows` links the icon and a version resource
 into the program (compiled by `windres` in `target/shuyi-export/`, never
 shipped), the `.app` of `macos` is named after `app.name` and holds an
@@ -1162,7 +1164,8 @@ Refuses:
   list lacks; an export folder inside `web.dist`; a version number or
   build over 65535 on `windows`, naming `app.version` or `app.build`; an
   icon that can't be read, naming its file; a missing `export.beside`
-  file, by its path, unless `optional`; a line of `disclosure` that can't
+  file, by its path, unless `optional`; on `web`, two files that would ship
+  under one name of the music or voice folder, or names differing by case; a line of `disclosure` that can't
   match, before any build; with `--edition`, an edition it doesn't have,
   a content root that isn't a folder of the project, a `bin` the package
   lacks, a feature it both turns on and lists in `never_features`, or a

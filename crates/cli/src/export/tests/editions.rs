@@ -723,6 +723,7 @@ fn playdate_cx(project: &Project, edition: &str) -> ExportCx {
         title: "Game".to_owned(),
         game: Vec::new(),
         web: None,
+        web_folders: crate::export::web_folders::Folders::default(),
         app: None,
         features: args(&[playdate::FEATURE]),
         turned_on: Vec::new(),

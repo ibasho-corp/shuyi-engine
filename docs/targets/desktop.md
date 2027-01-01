@@ -313,7 +313,11 @@ export: (
   `optional`; a name the package already holds is refused too.
 - **Windows, Linux and the web:** they go next to the program. The web build
   already ships its `web.music` and `web.voice` folders, so a row naming one
-  adds nothing there.
+  adds nothing there. A folder a row ships *under* such a path (`(path:
+  "private/music", name: "music")`) is where the web build, `shuyi web`'s too,
+  copies its tracks or voices from, once. Refused: two folders under that
+  name, a name differing by case alone, and a track or voice file in the
+  project's own folder that the shipped one doesn't hold alike.
 - **macOS:** a folder goes in the `.app`'s `Contents/Resources`, before it is
   signed. The backend's `music` and `voice` folders look there as well as next
   to the program, so a game reads them the same way on each system. A file

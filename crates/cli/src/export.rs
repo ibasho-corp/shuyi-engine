@@ -66,6 +66,7 @@ pub mod playdate;
 pub(crate) mod recipient;
 pub(crate) mod try_package;
 mod web;
+pub(crate) mod web_folders;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -77,6 +78,7 @@ use serde::Deserialize;
 pub(crate) use self::desktop::assembler;
 pub use self::desktop::{SNIPER, windres};
 use self::disclosure::Shipped;
+use self::web_folders::Folders;
 use crate::contract::codes::{self, Code};
 use crate::contract::export::ExportInput;
 pub use crate::contract::export::{ExportOutput as ExportReport, FileSize, Host, Signing};
@@ -322,6 +324,8 @@ pub struct ExportCx {
     pub game: Vec<Work>,
     /// The game's web build, if it has one.
     pub web: Option<Web>,
+    /// The folders `beside` gave the web export's `music` and `voice`.
+    pub(crate) web_folders: Folders,
     /// Who the game is, if `shuyi.ron` says.
     pub app: Option<AppPart>,
     /// The cargo features of the game's package.
@@ -455,7 +459,7 @@ impl ExportCx {
             None => Vec::new(),
         };
         let turned_on = choice.turned_on(&input.without, &input.with, &package, &features)?;
-        let beside = beside_of(root, exporter, part, edition, web.as_ref())?;
+        let (beside, web_folders) = beside_of(root, exporter, part, edition, web.as_ref())?;
         let edition = edition
             .map(|(name, edition)| EditionBuild::of(root, name, edition, &turned_on))
             .transpose()?;
@@ -476,6 +480,7 @@ impl ExportCx {
             version,
             game,
             web,
+            web_folders,
             app: config.app.clone(),
             features,
             turned_on,
@@ -1153,27 +1158,30 @@ fn program_and_web(
 }
 
 /// What ships beside the program `exporter` packages: `edition`'s list, else
-/// `part`'s, those there, less what the web build `web` already ships; none
-/// for a target that takes no `export` part.
+/// `part`'s, those there, less what the web build `web` already ships, and
+/// the folders of that list the web build copies; none for a target that
+/// takes no `export` part.
 fn beside_of(
     root: &Path,
     exporter: &dyn Exporter,
     part: Option<&ExportPart>,
     edition: Option<(&str, &Edition)>,
     web: Option<&Web>,
-) -> Result<Vec<Beside>, ExportError> {
+) -> Result<(Vec<Beside>, Folders), ExportError> {
     if !exporter.takes_export_part() {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), Folders::default()));
     }
     let listed = match edition.and_then(|(_, edition)| edition.beside.as_deref()) {
         Some(beside) => beside,
         None => part.map_or(&[][..], |part| &part.beside),
     };
     let mut beside = present(root, listed)?;
+    let mut folders = Folders::default();
     if let Some(web) = web.filter(|_| exporter.id() == "web") {
-        beside.retain(|item| !in_web_build(item, web));
+        folders = Folders::of(root, web, &beside)?;
+        beside.retain(|item| !folders.feeds(item, web));
     }
-    Ok(beside)
+    Ok((beside, folders))
 }
 
 /// The program `bin` that `edition` names, which `package`, whose programs
@@ -1230,13 +1238,6 @@ impl EditionBuild {
             content: edition.content.clone(),
         })
     }
-}
-
-/// Whether the web build already ships `item`: its `music` or `voice` folder.
-fn in_web_build(item: &Beside, web: &Web) -> bool {
-    [&web.music, &web.voice]
-        .into_iter()
-        .any(|folder| folder.as_deref() == Some(item.path.as_str()))
 }
 
 /// The name `item` has in the package: one plain name, never a path.

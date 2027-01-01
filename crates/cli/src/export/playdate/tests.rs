@@ -22,6 +22,7 @@ fn cx(release: bool) -> ExportCx {
         title: "Moon Garden".to_owned(),
         game: Vec::new(),
         web: None,
+        web_folders: crate::export::web_folders::Folders::default(),
         app: None,
         features: vec![FEATURE.to_owned()],
         turned_on: Vec::new(),
