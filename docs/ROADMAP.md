@@ -1448,7 +1448,7 @@ already. In each table the tickets the audit valued most come first.
 | 4587 | `shuyi lint` skips the whole of a generic test helper, and the line count keeps a file named `notice.rs` |
 | 4588 | Hello, Grid ends its stage on the engine's `RunOver` and centres its text with the engine's helpers |
 | 4589 | A game's tools fail with a typed ToolError: a broken file keeps its code and line, and "not offered" is no text prefix |
-| 4590 | A playtest plan adds lines of its own to the report: notes on the stage, and a table worked out from an entrant's tries |
+| 4590 (done) | A playtest plan adds lines of its own to the report: notes on the stage, and a table worked out from an entrant's tries |
 | 4591 | Two agents in one checkout: a second export waits for the first instead of deleting its files, and start says when it waits for another build |
 | 4592 (done) | Investigate the debug heap counter's cost when threads allocate at once, and choose a way that keeps a game's tests fast |
 | 4593 (done) | `check` and `verify` fail on every data file the engine refuses, also one a game reads itself, and name the file, the key and the line |
