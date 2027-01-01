@@ -209,6 +209,34 @@ fn check_workbook_rows(rows: &mut Rows) {
     rows.format(&Workbook::<Table, TableRow>::ods(), "t.ods", ods, None);
 }
 
+/// A game's rows written once over a list, read by `ron-templated`.
+#[derive(Debug, Serialize, serde::Deserialize)]
+struct Templated {
+    rows: Vec<String>,
+}
+
+impl AssetKind for Templated {
+    const NAME: &str = "templated table";
+}
+
+/// Rows of a game's table written once over a list (ticket 3853).
+fn check_templated_row(rows: &mut Rows) {
+    use crate::ron_template::{Entry, Lists};
+    let lists = Lists::new().with_list(
+        "metals",
+        [
+            Entry::new("iron").with_field("tier", "1"),
+            Entry::new("tin")
+                .with_display("Tin ore")
+                .with_field("tier", "2"),
+        ],
+    );
+    let source =
+        br#"(rows: ["by hand", Over("metals", "{m}: {M} {{{m.tier}}}"), Over(["a"], r"{m}")])"#;
+    let templated = Ron::<Templated>::templated(lists);
+    rows.format(&templated, "t.ron", source, None);
+}
+
 /// Checks every row of `formats.ron` but the guard's, and returns them.
 fn check_rows() -> Rows {
     let mut rows = Rows {
@@ -286,6 +314,7 @@ fn check_rows() -> Rows {
     let info = pack.bytes("lang/xx/lang.ron").unwrap_or_default();
     rows.format(&lang_pack(), "lang/xx/lang.ron", &info, Some(pack));
     rows.format(&Ron::<Table>::new(), "t.ron", TABLE.as_bytes(), None);
+    check_templated_row(&mut rows);
     // A game's own table in JSON and CSV (ticket 2230): the RON row's value.
     #[cfg(feature = "json")]
     rows.format(
