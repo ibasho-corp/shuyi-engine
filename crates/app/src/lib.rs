@@ -194,6 +194,8 @@
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![warn(clippy::exhaustive_structs, clippy::exhaustive_enums)]
 
+#[cfg(any(not(target_arch = "wasm32"), test))]
+mod asleep;
 mod audio;
 mod backend;
 #[cfg(feature = "capture")]
@@ -1007,7 +1009,7 @@ fn answer_link<G: GameData>(link: &mut impl LinkEnd, app: &App<G>, platform: &mu
 /// #     }
 /// #     fn draw(&self, _: &Ctx<Data>, _: &mut GlyphBuffer) {}
 /// # }
-/// # const EN: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/en.ron");
+/// # const EN: &[u8] = include_bytes!("../../ui/src/basic/template_en.ron");
 /// # const ATLAS_PNG: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.png");
 /// # const ATLAS_RON: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.ron");
 /// # const KEYMAP: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/keymap.ron");
@@ -1395,7 +1397,7 @@ mod tests {
     static TEMPLATE: &[(&str, &[u8])] = &[
         (
             "en.ron",
-            include_bytes!("../../../templates/shuyi-default/base/crates/game/files/en.ron"),
+            include_bytes!("../../ui/src/basic/template_en.ron"),
         ),
         (
             "font/atlas.png",

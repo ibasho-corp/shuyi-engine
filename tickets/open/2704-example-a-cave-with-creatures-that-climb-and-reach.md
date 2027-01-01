@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2703", "1121", "1127", "1134", "2004"]
+blocked_by: ["2703", "1121", "3618", "1134", "2004"]
 nick_input: sign-off
 completed:
 ---
@@ -24,7 +24,7 @@ ticket finishes `shuyi-procanim` (2701–2703) with a small side-view
 game, then finishes the README, the skill, the guide and the catalog
 row.
 
-The example is a `SideView` stage (1127, ADR-0009 §3). It shows the
+The example is a `SideView` stage (3618, ADR-0009 §3). It shows the
 module in the direction it serves first (ADR-0010 §1).
 
 Rain World inspired the module. The example is our own: its creatures,

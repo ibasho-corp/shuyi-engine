@@ -18,6 +18,7 @@ use shuyi::prelude::grid::GridMap;
 use shuyi::prelude::test::{Harness, Measures, PlayedTry, SessionRecord, Stamps, Tried, bot_seed};
 use shuyi::prelude::text::FontAtlasDef;
 use shuyi::prelude::*;
+use shuyi::ui::frame::console::ScaleMode;
 use shuyi::ui::input::fit::Controls;
 use shuyi_cli::prelude::{
     BasicTools, GameArg, GameBake, GameLang, GameOption, GameTools, Headless, Importers,
@@ -308,6 +309,10 @@ impl GameTools for Tools {
 
     fn controls(&self) -> Option<Result<Box<dyn Controls>, String>> {
         self.basic().controls()
+    }
+
+    fn scale(&self) -> Option<ScaleMode> {
+        self.basic().scale()
     }
 
     /// The engine's bake of the game's files, its stage's maps among them as

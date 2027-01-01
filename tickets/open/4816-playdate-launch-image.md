@@ -2,7 +2,7 @@
 id: "4816"
 title: "A Playdate export ships the game's launch image, beside its card and icon"
 type: feature
-milestone: After MVP
+milestone: "Engine: Playdate"
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
@@ -13,6 +13,8 @@ completed:
 ---
 
 # 4816 — A Playdate export ships the game's launch image, beside its card and icon
+
+> **After 0.2.0 and 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.2): the Playdate ships later than the releases lined up so far. A game asks for this ticket (game#1052), and the request was questioned (D-2026-12-30.5).
 
 ## Context
 

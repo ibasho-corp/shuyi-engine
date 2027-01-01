@@ -34,8 +34,8 @@ counts a heading's words twice (ADR-0154 §4). Three subjects have none:
   the project's step 8.
 - So chapter 6 sends the reader to "chapter 3" for messages with no anchor
   (line 308), the glossary's *Message* row points at
-  `#when-a-file-is-wrong` (`glossary.md:98`), and the how-do-I row "play a
-  sound" points at `#the-context` (`site/data/how-do-i.toml:13`), whose
+  `#when-a-file-is-wrong` (`glossary.md:98`), and the how-do-I row "play
+  music" points at `#the-context` (`site/data/how-do-i.toml`), whose
   first screen of text is about globals.
 
 No open ticket covers it: 2891 splits chapter 2 only, and 4071 works on the
@@ -61,10 +61,12 @@ None.
   comes first under *Settings*. Then `### Sound groups` and `### How a
   sound plays`.
 - **What points at them:** chapter 6's link to messages, `glossary.md:98`,
-  the row "play a sound", and new how-do-I rows for a font, for plurals and
-  for a sound group's volume.
-- `crates/cli/src/contract/docs/tests.rs:206` pins the old anchor: it
-  follows.
+  and new how-do-I rows for plurals and for a sound group's volume.
+- **From 4071 (done):** the row "play a sound" now goes to
+  `skill/shuyi-new-game#sounds`: leave it. Move to the new headings the
+  rows "play music" (`games-and-screens.md#the-context`) and "font from a
+  ttf" (`assets-and-formats.md#when-a-file-is-wrong`), with the questions
+  of `evals/discovery.ron` that name an old anchor.
 
 **Out (do not do):**
 - Moving text from one page to another, or rewriting it past what a new
