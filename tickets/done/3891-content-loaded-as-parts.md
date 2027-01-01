@@ -138,7 +138,7 @@ None.
 - [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -147,6 +147,37 @@ None.
   the order of the calls changes neither the values nor the set of problems.
 - Snapshot / integration: a toy game loaded at once, in steps and after a
   changed file.
+
+## Progress
+
+Delete this section before the push.
+
+Done: code, tests, ADR-0322, the book, the skill, follow-up 3894, 3876's
+clause, the completion notes, the move to `tickets/done/`. Nothing is
+pushed, and no PR is open.
+
+Passed on this branch: the whole tests of `shuyi-assets` and
+`shuyi-platform`, their rustdoc with `-D warnings`, check-no-std, the
+snippets' tests, `cargo test --workspace --exclude xtask --no-run`,
+`shuyi-cli`'s `docs` tests, `api-text --check`, contract, check-docs,
+check-links, check-imports, docs-rules, ticket-lint. Clippy of both crates
+passed on the code as it stands.
+
+**Failed: `gates --fast`, at the engine lint** (the gates after it didn't
+run). SH2101 reads `Key::of` in `content_parts.rs:275` and
+`content_parts/functions.rs:68` and `:82` as a keyboard key. `Key` there is
+the private-use struct that names a part's type.
+
+Next:
+1. Rename that struct (`PartType`, say) in `content_parts.rs`,
+   `functions.rs`, `reload.rs` and `tests.rs`. No `allow`.
+2. Clippy and tests of `shuyi-assets` again, `api-text --check`, then
+   `gates --fast`. Tick the last criterion when it passes.
+3. Measure `pr-size` again for the `Size:` line here and in the PR body.
+4. Push, open the PR, ask CodeRabbit once (an ADR and code), report.
+
+`main` moved on since the branch started (3276, 4056); `git merge-tree`
+finds no conflict.
 
 ## Completion notes
 
