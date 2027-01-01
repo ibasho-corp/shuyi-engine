@@ -164,7 +164,7 @@ painters in a module of their own (a `skin.rs`), each taking a view.
 
 A picture from the game's image files is a **sprite**
 (`buf.add_sprite`): art made before the game runs, as tiles, units and
-portraits are. Use sprites whenever the pixels are in a file.
+portraits are.
 
 Inside its layer (`Under` or `Over` the glyphs) a sprite, a rectangle
 or a painted picture (an atlas sprite too) is drawn by its `SortKey`:
@@ -225,26 +225,9 @@ it draws it; a one-bit picture shows as it is. Tests read the view; the
 snapshot lists the picture as one line with its revision and a hash of
 its pixels, so a test sees that it changed without reading it.
 
-A picture that is costly to make isn't made just to compare it: tag it
-with the bytes it was made from, and ask for the picture of those
-bytes. `buf.pictures_mut().tagged_or_insert_with(MINIMAP, &made_from,
-|| paint(..))` returns the table's picture when its tag is `made_from`
-and runs the closure only otherwise (an empty tag always runs it). The
-tag (`Painted::tag`) is copied with the picture, isn't in the snapshot,
-and holds the inputs themselves, not a hash of them.
-
-### A frame shown small
-
-To show a whole frame the game builds (a picture-in-picture of the
-level, a replay's thumbnail, a live preview) inside a window of the
-screen, make it a backdrop at half size:
-`buf.set_backdrop_scaled(Rc::new(scene), window, (0.0, 0.0),
-BackdropScale::Half)`. Mark the window's cells see-through
-(`Cell::see_through`); a scene twice the window's size then shows
-whole, its cells, glyphs and sprites each at half size, nearest pixel.
-`set_backdrop` takes a whole zoom (1 to 4) instead. A frame has one
-backdrop, and its scene's own backdrop isn't drawn. The one-bit target
-draws a half-size backdrop at 1:1, from the same origin.
+A picture too costly to make each frame, and a whole frame shown small
+in a window (a live preview, a replay's thumbnail):
+[references/pictures.md](references/pictures.md).
 
 ## A screen that answers the one below
 
@@ -300,16 +283,7 @@ the engine's own keys (settings, key bindings, layout, tips seen); chain
 it after the game's own check with `Checks::new().with(...)`.
 
 `ProfilesScreen` does this for a profile, each part opt-in:
-`.exporting("my-game")` (a file `my-game-<name>-<n>.ron`; `.stamped_by`
-for the game's `Made`), `.importing(open)` (pushes the game's own import
-screen, which names the new profile with `storage::export::name_in` and
-`unique_name`) and `.with_place()` (the saves' folder, and opening it).
-Map actions of your `ActionSet` to `UiAction::Export`, `Import` and
-`OpenFolder` (by hand: `action_set!` gives your own actions no `ui`), add
-the `profile.help.export`, `.import`, `.open_folder`, `profile.place` and
-`profile.message.{downloaded,written,export_failed}` texts, and in the
-system hook hand `SystemEvent::FileOffered`'s answer to
-`game.screen_mut::<ProfilesScreen<_>>()`'s `heard`.
+[references/profile-files.md](references/profile-files.md).
 
 ## The engine's own screens and widgets
 

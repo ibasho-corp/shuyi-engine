@@ -167,6 +167,10 @@ Also here, as it failed this pull request on macOS: a new game's
 `sed` refuses. `main` had it from 3445 on, whose two tests in
 `crates/cli/tests/it/private_pins.rs` are the guard: they run the script.
 
+`main`'s `shuyi-screen` skill was over its size cap once 4651 landed
+(`check-context`), which failed this pull request too: its costly pictures,
+half-size frames and profile files moved to the skill's `references/`.
+
 Coordinated: none told, as the course's conductor asked its workers to send
 no messages.
 
