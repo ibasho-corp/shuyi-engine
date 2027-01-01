@@ -1279,7 +1279,7 @@ Of these, the release waits for 4247 to 4250, split out of 2005, and
 | 4157 | A maker puts a PNG in the game's files and draws it with one import and one call, as a short tested book section shows |
 | 4158 | A menu opened over a stage always covers it, and a game never has to seal a buffer by hand |
 | 4159 | A game puts Options in its pause menu with one line, and the pause and the end of a run stand out from the screen under them |
-| 4160 | A player who closes the window, quits from the menu or runs low on battery keeps their progress, because the screen that holds it is told to save |
+| 4160 (done) | A player who closes the window, quits from the menu or runs low on battery keeps their progress, because the screen that holds it is told to save |
 | 4161 (done) | A game that adds one setting saves only that one, and never forgets a player's volume, language or other engine setting |
 | 4162 (done) | A small game adds a setting, a font or a color theme without rewriting how it starts (after 4161) |
 | 4163 (done) | A game made with `shuyi new` gets a second language by adding a folder of text, with no Rust changed |
@@ -1287,7 +1287,7 @@ Of these, the release waits for 4247 to 4250, split out of 2005, and
 | 4080 | A player of a new game can rebind its six default moves: the Key bindings screen lists them, where today it opens empty |
 | 4317 | Real-time games move evenly on a 60 Hz screen: each steady frame runs exactly one step |
 | 4318 | A grid game gets engine calls for editing and saving a tile set, walking a map's cells, turning, and stepping toward a goal over ground with costs |
-| 4319 | Three core helpers answer unusual values sensibly: a state hash that fails says so, odds above 100% always succeed, and a timer of 0 fires on the next step |
+| 4319 (done) | Three core helpers answer unusual values sensibly: a state hash that fails says so, odds above 100% always succeed, and a timer of 0 fires on the next step |
 | 4320 | Maps made from noise share no fixed dots between seeds, and more octaves no longer flatten a short period |
 | 4315 | An engine update can't quietly stop a player's save from loading: the saved text of the random generator, timers, quests, story and records is pinned by tests |
 | 4316 (done) | A game reads and writes a typed save with one call each, never writes over a save it couldn't read, and has a test that catches a changed form |
@@ -1307,7 +1307,7 @@ Of these, the release waits for 4247 to 4250, split out of 2005, and
 | 4072 (done) | `shuyi docs --read` opens the page, the section or the example's code that a search found, so nobody digs in the engine's source |
 | 4413 (done) | An agent starts from a docs index of about 2,500 tokens and fetches one topic at a time, and a topic that grows too big is split |
 | 4414 | A new game's agent searches the docs first and is never sent to one file of 100,000 tokens, and the eval counts what it read before its first edit |
-| 4073 | `check` draws every screen a game lists and names all its missing words at once, before a player opens the screen and it crashes |
+| 4073 (done) | `check` draws every screen a game lists and names all its missing words at once, before a player opens the screen and it crashes |
 | 4074 | An agent's tool call can't start a program from a downloaded folder the person never opened |
 | 4075 | A failed tool call names the wrong field, or the broken file and its line, instead of blaming another format or the folder's permissions |
 | 4076 (done) | A release web export works on a Windows PC whose `PATH` leads `wasm-opt` to the wrong library, and one that fails says why before it compiles the game, as `doctor` does |
@@ -1544,7 +1544,7 @@ already. In each table the tickets the audit valued most come first.
 | 4336 | A tick game's record ends with the step that panicked, and Snake and Trails put theirs in a crash report |
 | 4337 | A grid game's rules stop on an integer overflow in a release build as they do in a debug one |
 | 4338 | `TurnPlay` holds a turn game's play in one field: its state, commands, undo, events and a record that names the command being applied |
-| 4339 | A save still loads after an update renames or removes a row it names: a table's row lists its old ids, and a save can keep an id no row has |
+| 4339 (done) | A save still loads after an update renames or removes a row it names: a table's row lists its old ids, and a save can keep an id no row has |
 | 4340 | The planning bots do a decision's fixed work once: one checked copy a seed, no second score of a stopped copy, and only the beam's states kept |
 | 4341 | An ECS query looks no part up that sits at its own place in the walk, and a `Changed` query over a column nothing wrote ends at once |
 | 4342 | `Arena::retain` moves a game's shots and enemies and drops the finished ones in one pass |
@@ -1974,7 +1974,7 @@ And on 2026-12-30, from a play session:
 
 | Ticket | What |
 | --- | --- |
-| 4647 | On Windows, a game in full screen never shows an old frame when an overlay opens over it |
+| 4647 (done) | On Windows, a game in full screen never shows an old frame when an overlay opens over it |
 
 What the same game asked on 2026-12-30, to ship on iPhone and then on
 Android after its first release. They split 3015, which stays parked, and
