@@ -61,6 +61,8 @@ crates/game/files/sfx/coin.sfx.ron` starts one from the engine's coin (`cargo sh
 sfx nope` lists the others), and `--wav coin.wav` turns it into a sound file you can
 play, to hear it before the game does. A cue of `files/audio.ron` then names it.
 
+A `sheet.ron` beside a sheet of equal cells names each cell as a picture.
+
 ## A kind of the game's own
 
 The garden's plan is a kind of the game's own, plain data with a name for messages:

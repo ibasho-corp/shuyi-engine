@@ -784,7 +784,7 @@ fn the_standard_formats_are_the_engines_that_need_nothing_of_a_game() {
     assert_eq!(formats.ids::<Names>(), ["names"]);
     assert_eq!(formats.ids::<DialogueFile>(), ["dlg"]);
     assert_eq!(formats.ids::<TargetProfile>(), ["target-ron"]);
-    assert_eq!(formats.ids::<crate::atlas::Atlas>(), ["atlas"]);
+    assert_eq!(formats.ids::<crate::atlas::Atlas>(), ["atlas", "sheet.ron"]);
     assert_eq!(
         formats.ids::<crate::anim::AnimationSet>(),
         ["animation-set"]
