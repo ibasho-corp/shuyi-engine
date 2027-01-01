@@ -13,8 +13,9 @@ use shuyi_platform::harness::Harness;
 use shuyi_ui::frame::{
     Cell, ConsoleSpec, EngineColor, GlyphBuffer, Hit, Layer, Overlay, Rect, WidgetKey, grid_item,
 };
+use shuyi_ui::screens::BACK_WIDGET;
 use shuyi_ui::screens::options::{LeaveChoice, OptionsScreen};
-use shuyi_ui::screens::pages::{NAV_WIDGET, PageHost, PageLayout};
+use shuyi_ui::screens::pages::{HOST_BACK_WIDGET, NAV_WIDGET, PageHost, PageLayout};
 use shuyi_ui::toy::{self, Action, Toy, ToyCtx};
 use shuyi_ui::{Ctx, FrameInput, Game, GameHooks, Screen, Transition};
 
@@ -193,6 +194,39 @@ fn the_nav_and_the_page_take_clicks() {
 }
 
 #[test]
+fn the_hosts_back_mark_goes_back_then_leaves_by_clicks_alone() {
+    let (mut h, _) = two_counters();
+    // `beside` gives the mark no place.
+    let marks = |h: &Harness<Toy>| {
+        let hits = h.game().buffer().hits();
+        (hits.iter().filter(|hit| hit.widget == HOST_BACK_WIDGET)).count()
+    };
+    assert_eq!(marks(&h), 0);
+
+    let layout = |console| beside(console).with_back((0, 11));
+    let host = PageHost::new(layout, "menu.title", Counter::boxed("first")).with_page(
+        "levels.title",
+        Box::new(OptionsScreen::new(toy::option_rows)),
+    );
+    (h, _) = harness(host, 60, 20);
+    click(&mut h, NAV_WIDGET, 1);
+    assert!(h.screen::<OptionsScreen<Toy>>().is_some());
+    assert_eq!(marks(&h), 1);
+    // The page's own mark goes back to the page before, on the nav.
+    click(&mut h, BACK_WIDGET, 0);
+    assert_eq!(mark(&h).0, "first");
+    assert_eq!(h.screens(), ["home", "page_host"]);
+    // The host's goes from the page to the nav, and from there leaves.
+    click(&mut h, NAV_WIDGET, 0);
+    h.clear_audio();
+    click(&mut h, HOST_BACK_WIDGET, 0);
+    assert_eq!(h.screens(), ["home", "page_host"]);
+    click(&mut h, HOST_BACK_WIDGET, 0);
+    assert_eq!(h.screens(), ["home"]);
+    assert_eq!(h.sounds(), ["ui_cancel", "ui_cancel"]);
+}
+
+#[test]
 fn the_state_hash_is_that_of_the_page_shown() {
     let (mut h, _) = two_counters();
     let hash = |h: &Harness<Toy>| h.game().state_hash();
@@ -278,4 +312,29 @@ fn a_page_that_draws_past_its_region_leaves_the_frame_around_it() {
     assert_eq!(page, [px]);
     h.keys("f");
     assert_snapshot!(h.snapshot());
+}
+
+/// A page's picture is in the nav beside its label (ticket 4130).
+#[test]
+fn a_page_has_a_picture_in_the_nav() {
+    let ctx = shuyi_ui::toy::ctx();
+    let picture = shuyi_assets::image::Picture {
+        image: ctx.game.card(),
+        rect: shuyi_assets::image::ImageRect {
+            x: 0,
+            y: 0,
+            w: 16,
+            h: 16,
+        },
+    };
+    let host = PageHost::new(
+        |_| PageLayout::new((0, 0), Rect::new(20, 0, 10, 10)),
+        "options.title",
+        Box::new(OptionsScreen::new(toy::option_rows)),
+    )
+    .with_page_picture(picture);
+    let game = Game::new(ctx, Box::new(host), GameHooks::default());
+    let mut h = Harness::new(game);
+    h.frame(&[], 0.02);
+    assert_eq!(h.game().buffer().sprites().len(), 1);
 }

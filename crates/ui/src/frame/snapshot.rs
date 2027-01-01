@@ -63,7 +63,9 @@
 //! colour), ` outline=colour`, ` shadow=colour:dx,dy`, ` align=center` or
 //! ` align=right`, ` width=N` (its `max_width`), ` lines=N` (its
 //! `max_lines`), ` bright=N` (its first sprite's brightness, below 255:
-//! [`GlyphBuffer::fade`]), and last ` cut` (some of it isn't shown,
+//! [`GlyphBuffer::fade`]), ` missing="chars"` (the characters no font
+//! could draw, [`TextRun::missing`](crate::frame::TextRun::missing)), and
+//! last ` cut` (some of it isn't shown,
 //! [`TextRun::cut`](crate::frame::TextRun::cut)).
 //!
 //! A gizmo of the debug view (ADR-0085) is `over  gizmo channel role` and
@@ -408,6 +410,10 @@ fn run_line(run: &TextRun, brightness: u8, name: &dyn Fn(Rgb) -> String) -> Stri
     }
     if brightness != u8::MAX {
         let _ = write!(line, " bright={brightness}");
+    }
+    if !run.missing.is_empty() {
+        let missing: String = run.missing.iter().collect();
+        let _ = write!(line, " missing={missing:?}");
     }
     if run.cut {
         line.push_str(" cut");

@@ -2,7 +2,8 @@
 //! the game gives ([`bundle`]), errors that name a file, line and column
 //! ([`error`]) and a list of those the readers gave ([`refused`]), RON
 //! files read with those errors ([`ron`]), and RON text edited keeping its
-//! comments and layout ([`ron_text`]). On top of
+//! comments and layout ([`ron_text`]); a row of a RON file written once over
+//! a list ([`ron_template`]). On top of
 //! them, the kinds of file every game has: images ([`image`]) and their
 //! one-bit versions ([`bitmap`]), a font atlas
 //! ([`font`]), named colours ([`palette`]) and their one-bit
@@ -25,7 +26,7 @@
 //! since a clip started, and sets of them over a picture ([`anim`]). With the `sfx` feature, sound
 //! effects written as a few numbers (`sfx`); with the `corners` feature, a
 //! terrain's corner pictures made from its one tile or cut from a bought
-//! kit, for a tool (`corners`); with the `parts` feature, part sets, pictures made of
+//! kit, and a Tiled tileset read (`tiled_tileset`), for a tool (`corners`); with the `parts` feature, part sets, pictures made of
 //! grey-keyed parts and a look rolled from a seed (`parts`); with the
 //! `json` and `csv` features, a game's own tables in JSON (`json`) and
 //! CSV (`csv`), beside RON; with the `workbook` feature, one sheet of an
@@ -110,6 +111,7 @@ pub mod quest;
 pub mod recipient;
 pub mod refused;
 pub mod ron;
+pub mod ron_template;
 pub mod ron_text;
 pub mod sequence;
 #[cfg(feature = "sfx")]
@@ -119,6 +121,8 @@ pub mod sheet;
 pub mod table;
 pub mod target;
 pub mod text;
+#[cfg(feature = "corners")]
+pub mod tiled_tileset;
 pub mod tileset;
 pub mod tip;
 pub mod voice;

@@ -52,10 +52,10 @@ None.
   `shuyi_ui::world::Projection`: the same PR changes the open tickets to
   `shuyi_ui::grid::Projection` (`grep -rn "world::Projection"
   tickets/open`) and records the home for the ADR.
-  **Either order with 1127:** if 1127 is done, its `SideView` marker
+  **Either order with 3618:** if 3618 is done, its `SideView` marker
   already has a `SideView { tile }` projection: keep it as the variant
   of this `Projection`, with its tests. If not, add
-  `SideView { tile }` here, and 1127's marker uses it.
+  `SideView { tile }` here, and 3618's marker uses it.
 - An isometric grid skin: per-tile pictures, units y-sorted by depth,
   and a cursor drawn as a diamond.
 - Example `examples/iso-skirmish/`: a 10×10 isometric map with

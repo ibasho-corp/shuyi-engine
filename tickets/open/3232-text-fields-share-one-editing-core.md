@@ -174,11 +174,10 @@ None.
    - The volume box (`NumberBox`) and the go-to-line box hold an
      `end_only` `TextField` with a digits check and their limits (3 and
      6). Their pad stepping stays. Their views (`ValueView::NumberBox`
-     and the preview's) don't change. **Either order with 4134:** if
-     4134 is done, the volume box's pointer hits (`◄`, `►`, Done,
-     Cancel) and its click outside stay on the box this ticket gives the
-     volume row; if not, nothing to do (4134 builds them on that box
-     when it lands).
+     and the preview's) don't change. **From 4134
+     (done):** the volume box's pointer hits (`BOX_WIDGET`, a `BoxMark`
+     each: `◄`, `►`, Done, Cancel) and its click outside
+     (`Hit::OUTSIDE`) stay on the box this ticket gives the volume row.
    - **Either order with 4601:** if 4601 is done, the go-to-line box
      takes Confirm and Cancel from the frame's actions only when no key
      went down, and the cursor's steps only when no text was typed: keep

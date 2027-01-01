@@ -491,7 +491,7 @@ enum Awake {
 /// use shuyi_ui::frame::{ConsoleSpec, EngineColor};
 /// use shuyi_ui::{BasicData, Ctx};
 ///
-/// # const EN: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/en.ron");
+/// # const EN: &[u8] = include_bytes!("basic/template_en.ron");
 /// # const ATLAS_PNG: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.png");
 /// # const ATLAS_RON: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.ron");
 /// # const KEYMAP: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/keymap.ron");
@@ -1121,6 +1121,16 @@ impl<G: GameData> Ctx<G> {
         self.widths = widths;
     }
 
+    /// Takes the game's languages again after the game changed them
+    /// ([`GameData::lang`]), as a reload does: the widths of each
+    /// language's text ([`widths`](Self::widths)), and the language in use
+    /// ([`lang`](Self::lang)), which a language new among them may be: the
+    /// player's pick, else the game's at start.
+    pub fn refresh_languages(&mut self) {
+        self.lang_widths = lang_widths(self.game.lang(), &self.widths);
+        self.pick_lang();
+    }
+
     /// Asks the game to start over at the screen `first` makes, on this
     /// context: every screen is dropped, with its sounds, and `first`'s is
     /// the only one; the settings, the profile, the layout and the
@@ -1259,6 +1269,24 @@ impl<G: GameData> Ctx<G> {
         let lang = self.game.lang();
         debug_assert!(lang.has(key), "text key not in the source text: {key:?}");
         lang.text(self.effective_lang(), key)
+    }
+
+    /// The engine's text `key`, or `mark` in a game whose source text
+    /// lacks it: a control added to a screen that games already ship shows
+    /// a glyph there until the game adds the text.
+    pub(crate) fn text_or<'a>(&'a self, key: &'a str, mark: &'a str) -> &'a str {
+        if self.game.lang().has(key) {
+            self.text(key)
+        } else {
+            mark
+        }
+    }
+
+    /// Whether a click or a tap can reach a screen: the platform has a
+    /// pointer or a touch screen, and the game takes them
+    /// ([`GameData::takes_pointer`]).
+    pub(crate) fn pointer_reaches(&self) -> bool {
+        (self.platform.pointer || self.platform.touch) && self.game.takes_pointer()
     }
 
     /// [`text`](Self::text) with its placeholders filled in: each `{name}`

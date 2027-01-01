@@ -83,7 +83,7 @@ None.
   cursor. If not, `DialoguePlayer` keeps the list, and 4335 moves it.
 
 **Out (do not do):**
-- A log of the lines read, and jumping back in it (3252 does it).
+- A log of the lines read, and jumping back in it (3252 did it).
 - The words of the note when every file is broken.
 
 **Estimated size:** about 550 lines (code 180, tests 350, docs 20).

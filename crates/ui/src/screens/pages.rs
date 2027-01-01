@@ -22,7 +22,10 @@
 //! with the focus on the nav; with none before, it gives the focus back to
 //! the nav, and from there leaves the host. A page that declares no
 //! actions counts as one that doesn't read Cancel, so it can't trap the
-//! player.
+//! player. A click on the host's own Back mark, at the place the layout
+//! gives it ([`PageLayout::with_back`]), is that Back too. Without a place
+//! there is no mark, and with the focus on the nav only Cancel leaves: give
+//! one to a host that a player of the pointer alone is to leave.
 //!
 //! ```
 //! use shuyi_ui::frame::{EngineColor, GlyphBuffer, Rect};
@@ -52,6 +55,7 @@ use alloc::collections::VecDeque;
 use core::any::Any;
 use core::cell::RefCell;
 
+use shuyi_assets::image::Picture;
 use shuyi_assets::keymap::{ActionSet, UiAction};
 use shuyi_core::StateHash;
 
@@ -60,12 +64,14 @@ use crate::ctx::{Ctx, GameData};
 use crate::debug::gizmo::Gizmos;
 use crate::frame::color::EngineColor;
 use crate::frame::console::ConsoleSpec;
+use crate::frame::draw::PanelKind;
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, PxRect, Rect, cells_to_px};
 use crate::frame::hit::{Hit, WidgetKey};
 use crate::input::pointer::PointerInput;
 use crate::input::ui_actions;
 use crate::prelude::*;
 use crate::screen::{FrameInput, Screen, ScreenResult, Transition};
+use crate::screens::back::{BackMark, paint_mark};
 use crate::widgets::list::Scroll;
 use crate::widgets::menu::glyph::{self as menu_glyph, MenuFrame};
 use crate::widgets::{Menu, MenuEvent, MenuItem};
@@ -73,6 +79,9 @@ use crate::widgets::{Menu, MenuEvent, MenuItem};
 /// The widget key of the nav's hit areas: far from those the engine's
 /// screens use, which count from 0. A page never sees a hit of it.
 pub const NAV_WIDGET: WidgetKey = WidgetKey(u16::MAX);
+/// The widget key of the host's own Back mark: another than a page's
+/// ([`BACK_WIDGET`](super::BACK_WIDGET)).
+pub const HOST_BACK_WIDGET: WidgetKey = WidgetKey(u16::MAX - 2);
 
 /// How many pages back the history goes: the oldest is forgotten.
 /// *Tunable.*
@@ -92,13 +101,29 @@ pub struct PageLayout {
     /// The region the page is drawn in, over anything else there; the part
     /// outside the frame is left out.
     pub page: Rect,
+    /// The cell (column, row) the host's Back mark starts at, ` ◄ Back `:
+    /// `None`, and no mark, unless [`with_back`](Self::with_back) gives it.
+    pub back: Option<(i32, i32)>,
 }
 
 impl PageLayout {
     /// The nav's box from the cell `nav` (column, row), and the pages in
     /// `page`.
     pub const fn new(nav: (i32, i32), page: Rect) -> Self {
-        Self { nav, page }
+        Self {
+            nav,
+            page,
+            back: None,
+        }
+    }
+
+    /// With the host's Back mark from the cell `back` (column, row): clear
+    /// of the nav, and of the page, which is painted over it. It shows
+    /// where a pointer can click it.
+    #[must_use]
+    pub const fn with_back(mut self, back: (i32, i32)) -> Self {
+        self.back = Some(back);
+        self
     }
 }
 
@@ -174,6 +199,8 @@ pub struct PageHost<G: GameData> {
     history: VecDeque<usize>,
     /// Whether the page shown has the focus, not the nav.
     in_page: bool,
+    /// The host's own Back mark.
+    back_mark: BackMark,
     region: RefCell<Region>,
 }
 
@@ -208,6 +235,7 @@ impl<G: GameData> PageHost<G> {
             shown: 0,
             history: VecDeque::new(),
             in_page: false,
+            back_mark: BackMark::keyed(HOST_BACK_WIDGET),
             region: RefCell::default(),
         }
     }
@@ -227,6 +255,18 @@ impl<G: GameData> PageHost<G> {
             screen: page,
             left: false,
         });
+        self
+    }
+
+    /// The same host with `picture` on the nav's entry of the page added
+    /// last, left of its label ([`MenuItem::with_picture`]).
+    #[must_use]
+    pub fn with_page_picture(mut self, picture: Picture) -> Self {
+        let mut items = self.nav.items().to_vec();
+        if let Some(item) = items.pop() {
+            items.push(item.with_picture(picture));
+        }
+        self.nav = Self::nav_of(items);
         self
     }
 
@@ -357,10 +397,14 @@ impl<G: GameData> PageHost<G> {
         }
     }
 
-    /// The host's own part of a frame: the nav's keys and clicks, and a
-    /// Cancel the page doesn't read. What going there answers, or `None`
-    /// when nothing was chosen or left.
+    /// The host's own part of a frame: its Back mark, the nav's keys and
+    /// clicks, and a Cancel the page doesn't read. What going there
+    /// answers, or `None` when nothing was chosen or left.
     fn steer(&mut self, ctx: &mut Ctx<G>, input: &FrameInput<G::Action>) -> Option<Transition<G>> {
+        if self.back_mark.clicked(input.pointer()) {
+            ctx.audio.menu(MenuSound::Cancel);
+            return Some(Transition::Pop);
+        }
         if self.in_page {
             let cancel = |a: &G::Action| a.ui() == Some(UiAction::Cancel);
             if input.actions.iter().any(cancel) && !self.page_takes_cancel() {
@@ -501,7 +545,7 @@ impl<G: GameData> Screen<G> for PageHost<G> {
         self.settle(ctx, answer)
     }
 
-    /// The header, the nav, then the page over them. While the page has
+    /// The header, the nav, the Back mark, then the page over them. While the page has
     /// the focus, the nav's bar is a disabled entry's, with a `►` on a
     /// black and white screen.
     fn draw(&self, ctx: &Ctx<G>, buf: &mut GlyphBuffer) {
@@ -525,6 +569,17 @@ impl<G: GameData> Screen<G> for PageHost<G> {
         let mut look = ctx.widget_look();
         look.off_mark = look.off_mark.map(|_| SHOWN_MARK);
         menu_glyph::paint_in(ctx, &nav, buf, layout.nav, &look, &MenuFrame::new());
+        if let (Some(at), Some(mark)) = (layout.back, self.back_mark.view(ctx)) {
+            let on = (PanelKind::Menu, color(EngineColor::Background));
+            paint_mark(
+                ctx,
+                (&mark, HOST_BACK_WIDGET),
+                buf,
+                at,
+                on,
+                &ctx.widget_look(),
+            );
+        }
         let mut region = self.region.borrow_mut();
         region.at = layout.page.intersect(&buf.bounds()).and_then(|r| {
             let px = cells_to_px(buf.spec(), r.x.into(), r.y.into(), r.w.into(), r.h.into())?;

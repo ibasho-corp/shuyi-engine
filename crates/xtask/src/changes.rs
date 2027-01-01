@@ -40,9 +40,8 @@ use crate::unnamed::scrub;
 #[cfg(test)]
 mod tests;
 
-/// The most `index.md` may weigh, in bytes, as `llms-full.txt` has
-/// [`crate::llms::FULL_BUDGET_BYTES`]: its newest entries are kept, and the
-/// older ones are in `changes.json` alone.
+/// The most `index.md` may weigh, in bytes: its newest entries are kept,
+/// and the older ones are in `changes.json` alone.
 pub const INDEX_BUDGET_BYTES: usize = 200_000;
 
 /// The shape of `changes.json`; another fails the command.

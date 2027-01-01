@@ -5,6 +5,7 @@
 
 use super::Side;
 use crate::prelude::*;
+use crate::screens::BackView;
 use crate::text::StyledText;
 use crate::widgets::AskView;
 
@@ -27,14 +28,15 @@ pub struct KeyBindingsView<A> {
     pub not_mapped: String,
     /// A message for the player (a key can't be used, leaving is blocked).
     pub message: Option<String>,
-    /// The yes/no question open over the rows, if any (no answers, but
-    /// the line naming its keys).
+    /// The yes/no question open over the rows, if any.
     pub question: Option<AskView<bool>>,
-    /// The choices open under the focused slot, if any (the controller
-    /// side's change / clear).
+    /// The choices open under the focused slot, if any (change / clear,
+    /// for a controller or the pointer).
     pub choices: Option<ChoicesView>,
     /// The help line: what the keys do here.
     pub help: StyledText,
+    /// The Back mark, where a click can reach it.
+    pub back: Option<BackView>,
 }
 
 impl<A: Copy + PartialEq> KeyBindingsView<A> {

@@ -134,11 +134,9 @@ None.
   `with_bar()`, which draws 4135's `ScrollBar` in its right column
   beside the child; if not, nothing to do (4135 adds `with_bar()` when it
   lands).
-- **Either order with 4134:** if 4134 is done, the options screen's
-  volume row opens its box, holding the volume with its pointer hits,
-  from the `Slider`'s click as 4134 does from `OptionsScreen::point`;
-  if not, nothing to do (4134 builds that on the `Slider` when it
-  lands).
+- **From 4134 (done):** the options screen's volume row opens its box,
+  holding the volume with its pointer hits, from the `Slider`'s click as
+  `OptionsScreen::point` does today.
 - **Either order with 3235:** if 3235 is done, each new widget's painter
   takes its look from the look file through its `WidgetLook`, with a
   snapshot under a test look; if not, nothing to do (3235 covers them in
