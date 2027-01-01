@@ -1,7 +1,8 @@
 //! Shuyi Engine's core: the seeded RNG ([`rng`]), timers in steps or turns
 //! ([`timer`]), ease curves and tweens drawn from the time alone, in
 //! integers ([`ease`]: [`Ease`], [`Tween`], [`Lerp`]), fixed-point numbers,
-//! vectors and rectangles ([`fx`]) and angles in 256 steps a turn
+//! vectors and rectangles ([`fx`]), decimals read with no float ([`dec`]: [`Dec`], [`Scaled`]),
+//! angles in 256 steps a turn
 //! ([`angle`]), the simulation traits (turns, [`turn`]: [`TurnRules`], and fixed
 //! steps in time, [`tick`]: [`TickSim`], its input, its records and their
 //! [`replay`](tick::replay)), a toy one for the engine's tests (`toy`, with
@@ -91,6 +92,7 @@ pub mod away;
 #[cfg(feature = "bots")]
 pub mod bots;
 pub mod character;
+pub mod dec;
 pub mod ease;
 pub mod fx;
 pub mod grid;
@@ -125,6 +127,7 @@ pub use bots::{
     Weights, autobalance, autobalance_by, play, play_observed, ranked_order,
 };
 pub use character::CharacterId;
+pub use dec::{Dec, DecError, Scaled};
 pub use ease::{Ease, Easing, Family, Lerp, Tween};
 pub use fx::{Fixed, Fx, FxRect, FxVec2};
 pub use grid::{Dir, Dir8, Grid, GridSizeError, Pos, TerrainId, TerrainNames, TileSet};
