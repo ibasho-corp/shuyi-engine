@@ -62,6 +62,7 @@
 //! ```
 use crate::prelude::*;
 
+use alloc::collections::BTreeMap;
 use core::cmp::Ordering;
 use core::fmt;
 use core::hash::{Hash, Hasher};
@@ -75,6 +76,7 @@ use crate::error::{ContentError, excerpt};
 use crate::fnv;
 use crate::format::AssetKind;
 use crate::lines::Lines;
+use crate::ron_template::in_copy;
 
 mod names;
 mod places;
@@ -357,12 +359,17 @@ pub struct Place<'t> {
     /// The line the row starts on: `None` for a baked file, which keeps no
     /// lines, for a workbook's sheet and for a format of the game's own.
     pub line: Option<u32>,
+    /// The entry a template made the row for
+    /// ([`Ron::templated`](crate::ron::Ron::templated)).
+    pub entry: Option<&'t str>,
 }
 
 impl fmt::Display for Place<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.file)?;
-        self.line.map_or(Ok(()), |line| write!(f, ":{line}"))
+        self.line.map_or(Ok(()), |line| write!(f, ":{line}"))?;
+        let entry = self.entry.map(excerpt);
+        entry.map_or(Ok(()), |id| write!(f, " (the copy for \"{id}\")"))
     }
 }
 
@@ -371,6 +378,10 @@ impl Place<'_> {
     /// game's own reports.
     #[must_use]
     pub fn error(&self, message: impl Into<String>) -> ContentError {
+        let mut message = message.into();
+        if let Some(id) = self.entry {
+            message = in_copy(&message, id);
+        }
         let error = ContentError::new(self.file, message);
         match self.line {
             Some(line) => error.at(line, None),
@@ -386,6 +397,8 @@ struct Written {
     files: Vec<String>,
     /// Each row's file, by its place in `files`, and its line, 0 for none.
     rows: Vec<(u32, u32)>,
+    /// The entry of each row a template made, by the row's number.
+    entries: BTreeMap<u32, String>,
 }
 
 /// Every row of kind `T`, in the order they were read, found by id or by
@@ -441,6 +454,7 @@ impl<T> Table<T> {
         Some(Place {
             file,
             line: (line > 0).then_some(line),
+            entry: self.written.0.entries.get(&id.index()).map(String::as_str),
         })
     }
 }
@@ -466,8 +480,13 @@ impl<T: Row> Table<T> {
     /// Adds the rows of `more`, read from the file shown as `file`, each on
     /// its line of `lines` (none for a row past their end). The rows are
     /// found by id again after [`sort`](Self::sort).
-    fn append(&mut self, more: Self, file: String, lines: &[u32]) {
+    fn append(&mut self, more: Self, file: String, lines: &[u32], entries: &[Option<String>]) {
         let written = &mut self.written.0;
+        let first = u32::try_from(written.rows.len()).unwrap_or(u32::MAX);
+        let made = (first..).zip(entries);
+        written
+            .entries
+            .extend(made.filter_map(|(row, entry)| Some((row, entry.clone()?))));
         let at = u32::try_from(written.files.len()).unwrap_or(u32::MAX);
         written.files.push(file);
         let lines = lines.iter().copied().chain(core::iter::repeat(0));

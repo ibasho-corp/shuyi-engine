@@ -245,6 +245,34 @@ fn the_controls_are_the_keymap_and_the_first_screen() {
     assert!(tools(BROKEN).controls().is_some_and(|c| c.is_err()));
 }
 
+/// The scale said with `BasicGame::scale`, `integer` until said, is what
+/// the check compares each target's with.
+#[test]
+fn the_scale_is_what_the_game_says() {
+    use crate::contract::check::{CheckInput, targets};
+    use shuyi_ui::frame::console::ScaleMode;
+    let passes = |game: BasicGame<UiAction>, scale: &str| {
+        let ron = format!(
+            r#"(targets: {{"desktop": (frame: (384, 384), scale: {scale}, text_px: 16)}})"#
+        );
+        let config = crate::project::Config::parse(&ron).unwrap_or_else(|e| panic!("{e:?}"));
+        let input = CheckInput {
+            target: Some("desktop".to_owned()),
+            ..CheckInput::default()
+        };
+        let tools = BasicTools::new(game);
+        targets(&config, std::path::Path::new("."), &input, Some(&tools)).ok
+    };
+    let game = || {
+        let app = shuyi_platform::AppInfo::new("Demo", "com.example.demo", "0.1.0");
+        BasicGame::<UiAction>::new(app, Layer::table("files", GOOD), |_| Box::new(Hello))
+    };
+    assert!(passes(game(), "integer"));
+    assert!(!passes(game(), "fit"));
+    assert!(passes(game().scale(ScaleMode::Fit), "fit"));
+    assert!(!passes(game().scale(ScaleMode::Fit), "integer"));
+}
+
 /// ADR-0246: the tools tell the check what the game says of controllers.
 /// A game that takes none passes a target with a keyboard and is refused
 /// one without, though its keymap has buttons.
@@ -331,7 +359,7 @@ fn its_pack_holds_its_private_files_and_reads_back_as_them() {
     let english = pack.bytes("en.ron").unwrap_or_default();
     let has = |words: &[u8]| english.windows(words.len()).any(|w| w == words);
     assert!(has(b"Private"), "{english:?}");
-    assert!(!has(b"{{name}}"), "{english:?}");
+    assert!(!has(b"Demo"), "{english:?}");
     assert_eq!(pack.file("text/only.txt").as_deref(), Some("only private"));
     assert!(pack.has("palette.ron"), "the public files are there too");
     assert_eq!(
