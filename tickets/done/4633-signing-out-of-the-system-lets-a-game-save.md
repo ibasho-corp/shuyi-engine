@@ -177,6 +177,9 @@ Deviations:
 - **A single frame that blocks isn't bounded by the 3 s**, as it runs on the
   thread that answers. Windows' own limit cuts it off.
 - **A capture run hears the system too**, as it heard its window.
+- **1,457 counted lines for the 550 estimated:** about 550 of them are the
+  subclass moved out of `drops/windows.rs`, counted going and coming. That
+  move is where it would have split.
 - The log's cause is `log_sink::End::System`, as `App` doesn't hear which it
   was: `QuitCause` and the public API are unchanged.
 - While looking for what systemd sends, a page of its LGPL source was
