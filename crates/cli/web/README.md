@@ -621,11 +621,11 @@ with [`tools/web-check/check.py`](../../../tools/web-check/check.py)
 every console message, page error and failed request (a status of 400 or
 more, `/favicon.ico` aside). In order:
 
-1. `check.py fixtures`: the seven pages in `tools/web-check/fixtures/`
+1. `check.py fixtures`: the eight pages in `tools/web-check/fixtures/`
    must fail, naming a console error, a missing `.wasm`, a canvas of
    one colour, a right click that opens the browser's menu, frames that go
-   black after the first picture, a sound the browser never answers about and
-   a long gap between two frames.
+   black after the first picture, a sound the browser never answers about, a
+   frame of 200 ms and a sound output opened late.
 2. `check.py js-tests crates/cli/web` (ticket 3598): the shell's JS tests,
    [`tools/web-check/js-tests/index.html`](../../../tools/web-check/js-tests/index.html),
    served at `/js-tests/` beside this folder's files. The page loads each
@@ -691,11 +691,15 @@ more, `/favicon.ico` aside). In order:
    and comes back, with the browser's own events made by hand: the game
    must hear `Suspend` before each event returns, and `Resume` once after.
    A copy whose plugin runs no frame must fail.
-9. `check.py boot --max-gap 100` on Snake with 40 made sound files, six of
+9. `check.py boot --max-frame 50` on Snake with 40 made sound files, six of
    them 40 s long (`tools/web-check/many_sounds.py`, ticket 4634): the game
-   runs while they load, so no more than 100 ms may lie between two frames
-   after the game's first, the first with more colours than the loading
-   card's two. The step's log has that frame's own time and the longest gap.
+   runs while they load. After the game's first frame, the first with more
+   colours than the loading card's two, no frame may hold the page for over
+   50 ms, no two may start over 250 ms apart, and the sound output may not
+   open. A page that is only too slow is opened again in a new browser, three
+   times in all, and fails if it is so each time (ticket 4751): a slow machine
+   of GitHub's leaves gaps in which the game does nothing. The step's log has
+   the first frame's own time, the longest frame and the longest gap.
 
 The `web-tutorial` job (ticket 3502,
 [ADR-0224](../../../docs/adr/0224-the-tutorials-web-builds-boot-in-a-job-of-their-own.md))

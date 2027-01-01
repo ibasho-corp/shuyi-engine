@@ -15,6 +15,12 @@ name: Playtest
 # (`before..HEAD`); a push with no earlier commit to compare with (a new
 # branch, a force push) and any other event (`workflow_dispatch`) play.
 #
+# With `jobs` past 1 (ticket 4573), as many `play` jobs each play an equal
+# part of every stage's tries (`--part 2/8`) and upload its report, and
+# `playtest` judges them as one run (`--merge`), saying what the one job
+# says. It first fails, naming the part, if one gave no report: fewer tries
+# never pass for the run.
+#
 # `concurrency` belongs to the caller: a push's run must never be cancelled
 # by the next push, or its levers go unplayed. Callers set
 #
@@ -73,9 +79,24 @@ on:
         type: boolean
         default: false
       timeout-minutes:
-        description: The playtest job's timeout.
+        description: The playtest job's timeout, and each `play` job's.
         type: number
         default: 120
+      jobs:
+        description: >-
+          How many jobs play at once, 1 to 256, each building the game and
+          playing an equal part of every stage's tries. Past 1, the workflow
+          also adds `--part <i>/<jobs>` to `command`, and `playtest` judges
+          the parts as one run.
+        type: number
+        default: 1
+      merge-command:
+        description: >-
+          With `jobs` past 1, the command that judges the parts, run in the
+          game's folder; the workflow adds `--merge <files>` and `--report
+          <file>` to it. It takes no flag that says how to play.
+        type: string
+        default: cargo shuyi playtest --brief
     secrets:
       PRIVATE_ASSETS_KEY:
         description: >-
@@ -105,6 +126,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       play: ${{ steps.classify.outputs.play }}
+      parts: ${{ steps.parts.outputs.parts }}
+      key: ${{ steps.parts.outputs.key }}
     steps:
       # Enough history for the diff: on pull_request HEAD is the merge
       # commit and HEAD^1 the base tip; on push, every commit pushed.
@@ -163,17 +186,176 @@ jobs:
             done <<< "$PATTERNS"
           done < "$RUNNER_TEMP/changed.txt"
           echo "play=$play" | tee -a "$GITHUB_OUTPUT"
+      # The `play` matrix, and a key of this call's inputs for its
+      # artifacts' names: a caller may call this workflow twice in a run.
+      - name: Number the parts
+        id: parts
+        if: inputs.jobs != 1
+        env:
+          JOBS: ${{ inputs.jobs }}
+          INPUTS: ${{ toJSON(inputs) }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$JOBS" =~ ^[1-9][0-9]{0,2}$ ]] || [ "$JOBS" -gt 256 ]; then
+            echo "::error::jobs: a whole number from 1 to 256, not $JOBS"
+            exit 1
+          fi
+          {
+            echo "parts=$(jq -nc --argjson jobs "$JOBS" '[range(1; $jobs + 1)]')"
+            echo "key=$(printf '%s' "$INPUTS" | sha256sum | cut -c 1-12)"
+          } >> "$GITHUB_OUTPUT"
 
-  playtest:
-    name: playtest
+  # One part of every stage's tries, with `jobs` past 1. Its steps up to the
+  # build are `playtest`'s, which says why each is there; a test holds the
+  # two alike.
+  play:
+    name: play ${{ matrix.part }}/${{ inputs.jobs }}
     needs: detect
-    if: needs.detect.outputs.play == 'true'
+    if: inputs.jobs != 1 && needs.detect.outputs.play == 'true'
+    strategy:
+      # Every part that can play does, so only the ones that failed are
+      # named, and run again.
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.detect.outputs.parts || '[1]') }}
     runs-on: ubuntu-latest
     timeout-minutes: ${{ inputs.timeout-minutes }}
     defaults:
       run:
         working-directory: ${{ inputs.working-directory }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: A game in a subfolder with private files
+        if: >-
+          inputs.working-directory != '.'
+          && hashFiles(format('{0}/.github/actions/private-files/action.yml', inputs.working-directory)) != ''
+        working-directory: .
+        run: |
+          echo "::error::The game's folder has private files (.github/actions/private-files), but isn't the repository's root: their action checks out private/ at the root, so the bots would play the public files."
+          exit 1
+      - name: The private files
+        if: hashFiles('.github/actions/private-files/action.yml') != ''
+        uses: ./.github/actions/private-files
+        with:
+          key: ${{ secrets.PRIVATE_ASSETS_KEY }}
+      - name: Install the game's Rust
+        run: |
+          if [ -f "$GITHUB_WORKSPACE/scripts/install-rust.sh" ]; then
+            bash "$GITHUB_WORKSPACE/scripts/install-rust.sh"
+          else
+            echo "::notice::no scripts/install-rust.sh at the repository's root: installing Rust in one try (the engine's template has the script)"
+            rustup show
+          fi
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+          cache-targets: ${{ hashFiles('.github/actions/private-files/action.yml') == '' }}
+      - name: Install system packages
+        if: inputs.system-packages != ''
+        env:
+          PACKAGES: ${{ inputs.system-packages }}
+        run: |
+          # shellcheck disable=SC2086 # one word a package
+          sudo apt-get -o Acquire::Retries=20 update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+          sudo apt-get -o Acquire::Retries=20 install -y $PACKAGES
+      - name: Build
+        if: inputs.build != ''
+        env:
+          BUILD: ${{ inputs.build }}
+        run: eval "$BUILD"
+      - name: Play a part of every stage
+        env:
+          COMMAND: ${{ inputs.command }}
+          ALLOW_NO_PLAN: ${{ inputs.allow-no-plan }}
+          PART: ${{ matrix.part }}
+          JOBS: ${{ inputs.jobs }}
+        run: |
+          # Not `-e` (the step's default): the playtest's status is read, not fatal.
+          set +e -uo pipefail
+          report="$RUNNER_TEMP/playtest-part-$PART.json"
+          rm -f "$report"
+          eval "$COMMAND"' --part "$PART/$JOBS" --report "$report"'
+          status=$?
+          # No plan yet: the report says so, and `playtest` passes on it.
+          if [ "$status" -ne 0 ] && [ "$ALLOW_NO_PLAN" = true ] && [ -s "$report" ] \
+            && jq -e '.code == "SH3001"' "$report" > /dev/null; then
+            exit 0
+          fi
+          if [ "$status" -ne 0 ]; then
+            why="no report written: see the log"
+            if [ -s "$report" ]; then
+              why=$(jq -r '"\(.code // "no code"): \(.error // "no error given")"
+                | gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A")' "$report")
+            fi
+            echo "::error title=Playtest broke::part $PART of $JOBS broke (exit $status), $why"
+          fi
+          exit "$status"
+      # The one file a job with the private files may upload (ADR-0299): the
+      # report `--part` wrote, which holds what the log prints and no
+      # record of a try. A part that failed uploads none.
+      - name: Upload the part's report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playtest-${{ needs.detect.outputs.key }}-part-${{ matrix.part }}
+          path: ${{ runner.temp }}/playtest-part-${{ matrix.part }}.json
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  playtest:
+    name: playtest
+    needs: [detect, play]
+    # `play` is skipped for one job. Past one, this runs whatever became of
+    # `play`, a job out of time included: skipped, it would pass a check
+    # that branch protection requires.
+    if: >-
+      needs.detect.outputs.play == 'true'
+      && (inputs.jobs == 1 && !cancelled() || inputs.jobs != 1 && always())
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      # Before the build, so a run that lacks a part fails at once.
+      - name: Download the parts' reports
+        if: inputs.jobs != 1
+        # The next step names what didn't come.
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: playtest-${{ needs.detect.outputs.key }}-part-*
+          path: ${{ runner.temp }}/playtest-parts
+          merge-multiple: true
+      - name: Every part gave its report
+        if: inputs.jobs != 1
+        working-directory: ${{ runner.temp }}
+        env:
+          JOBS: ${{ inputs.jobs }}
+          PLAYED: ${{ needs.play.result }}
+        run: |
+          set -euo pipefail
+          missing=""
+          for part in $(seq 1 "$JOBS"); do
+            if [ ! -s "$RUNNER_TEMP/playtest-parts/playtest-part-$part.json" ]; then
+              echo "::error title=Playtest broke::part $part of $JOBS gave no report: its job, play $part/$JOBS, failed or ran out of time, or the report couldn't be downloaded"
+              missing="$missing $part"
+            fi
+          done
+          if [ -z "$missing" ] && [ "$PLAYED" = success ]; then
+            exit 0
+          fi
+          if [ -z "$missing" ]; then
+            echo "::error title=Playtest broke::the jobs that play the parts ended in $PLAYED"
+          fi
+          {
+            echo "## Playtest"
+            echo
+            echo "**The playtest broke**: no stage was judged. Parts of $JOBS with no report:${missing:- none, but their jobs ended in $PLAYED}."
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -210,8 +392,9 @@ jobs:
             rustup show
           fi
       # Nothing that embeds the private files leaves the job (game ADR-0117
-      # §4): no step uploads an artifact, and a game with private files
-      # caches no build, which a fork's pull request could restore.
+      # §4): no step uploads an artifact but a part's report, and a game with
+      # private files caches no build, which a fork's pull request could
+      # restore.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
@@ -231,7 +414,11 @@ jobs:
         run: eval "$BUILD"
       - name: Play every stage
         env:
-          COMMAND: ${{ inputs.command }}
+          # Past one job, what judges the parts: the files are this shell's to
+          # expand, as the command is.
+          COMMAND: >-
+            ${{ inputs.jobs == 1 && inputs.command
+            || format('{0} --merge "$RUNNER_TEMP"/playtest-parts/playtest-part-*.json', inputs.merge-command) }}
           ALLOW_NO_PLAN: ${{ inputs.allow-no-plan }}
         run: |
           # Not `-e` (the step's default): the playtest's status is read, not fatal.

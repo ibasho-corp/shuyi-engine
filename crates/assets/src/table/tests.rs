@@ -11,6 +11,8 @@ use crate::json::Json;
 use crate::ron::Ron;
 use crate::{Bundle, Formats, Layer};
 
+mod renamed;
+
 /// A good, made from others.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Good {
@@ -571,7 +573,7 @@ fn a_save_reads_the_same_rows_after_the_tables_change() {
         at: Some(RowId::new(1)),
     };
     assert_eq!(with_names(&after, || ::ron::from_str(&ron)), Ok(moved));
-    // A row renamed or removed since: the save fails, naming its id.
+    // A row removed since: the save fails, naming its id.
     let without = loaded(&[("goods.ron", r#"[(id: "b")]"#), TOWNS]);
     let read = with_names(&without, || serde_json::from_str::<Save>(&json));
     assert!(fails_with(read, "no good \"a\""));

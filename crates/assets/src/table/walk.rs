@@ -12,15 +12,16 @@ use serde::ser::{self, Serialize, Serializer};
 /// Rust may have.
 const TOKEN: &str = "$shuyi::table::RowRef";
 
-/// Tells `serializer`, the finder, of a reference to `id` that names no
-/// row: of the kind called `kind`, whose table was loaded or not.
+/// Tells `serializer`, the finder, of a reference that names no row: of the
+/// kind called `kind`, whose table was loaded or not. `ids` are the id it
+/// names, then the one its row has now if that was renamed.
 pub(super) fn tell<S: Serializer>(
     serializer: S,
     kind: &'static str,
     loaded: bool,
-    id: &str,
+    ids: &[&str],
 ) -> Result<S::Ok, S::Error> {
-    serializer.serialize_newtype_variant(kind, u32::from(loaded), TOKEN, id)
+    serializer.serialize_newtype_variant(kind, u32::from(loaded), TOKEN, ids)
 }
 
 /// A reference that names no row.
@@ -34,6 +35,8 @@ pub(super) struct Wrong {
     pub(super) loaded: bool,
     /// The id it names.
     pub(super) id: String,
+    /// The id now of the row that had that one before.
+    pub(super) now: Option<String>,
 }
 
 /// A serializer that writes nothing and keeps a row's wrong references.
@@ -45,9 +48,8 @@ struct Finder {
     /// Whether the next text is the name of a field: a row with a flattened
     /// field writes itself as a map.
     naming: bool,
-    /// The reference being told, its kind and whether its table was loaded,
-    /// whose id is the next text.
-    telling: Option<(&'static str, bool)>,
+    /// The ids of the reference being told ([`tell`]).
+    telling: Option<Vec<String>>,
 }
 
 /// The references of `row` that name no row, in the order its fields are
@@ -140,13 +142,8 @@ impl<'f> Serializer for &'f mut Finder {
     }
 
     fn serialize_str(self, text: &str) -> Result<(), Refused> {
-        if let Some((kind, loaded)) = self.telling.take() {
-            self.wrong.push(Wrong {
-                field: self.field.clone(),
-                kind,
-                loaded,
-                id: text.to_owned(),
-            });
+        if let Some(ids) = &mut self.telling {
+            ids.push(text.to_owned());
         } else if self.naming {
             self.field = Some(Cow::Owned(text.to_owned()));
         }
@@ -189,10 +186,20 @@ impl<'f> Serializer for &'f mut Finder {
         variant: &'static str,
         value: &V,
     ) -> Result<(), Refused> {
-        if variant == TOKEN {
-            self.telling = Some((name, index != 0));
+        if variant != TOKEN {
+            return value.serialize(self);
         }
-        value.serialize(self)
+        self.telling = Some(Vec::new());
+        value.serialize(&mut *self)?;
+        let mut ids = self.telling.take().unwrap_or_default().into_iter();
+        self.wrong.push(Wrong {
+            field: self.field.clone(),
+            kind: name,
+            loaded: index != 0,
+            id: ids.next().unwrap_or_default(),
+            now: ids.next(),
+        });
+        Ok(())
     }
 
     fn collect_str<V: fmt::Display + ?Sized>(self, _: &V) -> Result<(), Refused> {

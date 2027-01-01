@@ -36,8 +36,8 @@ look can change, or be another device's, without touching the logic.
    `lib.rs`), with a `view` function and its view type. The template's
    `crates/game/src/title.rs` is the model.
 2. **Name it**: `pub mod <name>;` in `lib.rs`, and add it to `screens`
-   there, the list of every screen the game can show. `cargo shuyi check
-   --target` checks the controls of each screen on that list.
+   there, the list of every screen the game can show. `cargo shuyi check`
+   draws each to check its text; `--target` checks their controls.
 3. **Give it its text** in `files/en.ron`, by key. Never write player
    text in the code: `cargo shuyi check-text` and `lint` (`SH2102`) find
    it there, once `shuyi.ron` has a `check_text` part.
@@ -122,6 +122,13 @@ impl Screen<Data> for About {
 - `uncovered(ctx, result)`: called when the one above pops; `result` is
   what it popped with, `None` after a plain `Pop`. The transition it
   returns is applied at once.
+- `stopping(ctx)`: save now, the game may not run again. Every screen on
+  the stack hears it, when the window closes, a web tab is hidden or
+  left, the device sleeps or runs low, or a screen quits. The screen with
+  the run writes it to `ctx.storage` and logs a failed write. The game may
+  go on, so it changes nothing else. A screen that holds others hands it
+  on. A test sends `h.system(SystemEvent::QuitRequested)`, then reads
+  `h.ctx().storage`.
 
 ## The view and the skin
 
@@ -149,7 +156,10 @@ impl About {
 `ctx.text(key)` is the text of a key in the player's language;
 `ctx.text_with(key, args)` fills its placeholders: each `{name}` that
 `args` names (`&[("turn", &turn)]`), and each action's name (`{Cancel}`)
-with the player's own key for it.
+with the player's own key for it. Never format a number by hand: style
+it in the text (`{gold, number, ::compact-short}`, `{left, duration}`),
+or call `ctx.number(gold, NumberStyle::Integer)` and
+`ctx.duration(left)` (every style: the engine's `docs/formats.md`).
 
 The skin paints the view into the `GlyphBuffer`, a console of glyph
 cells: `fill_rect`, `draw_box`, `print` (it returns how many cells it
@@ -196,13 +206,12 @@ A one-bit screen draws an added item's white pixels and a multiplied
 one's black ones only.
 
 When the skin makes the pixels while the game runs (a decoded video
-frame, an emulator's screen, a software renderer's view, a minimap of
-the fog of war, a plasma), paint a picture
+frame, a software renderer's view, a minimap of the fog of war), paint
+a picture
 (`shuyi::ui::frame::painted`): RGBA (`Painted::rgba`), indexed with a
 palette of 256 colours (`Painted::indexed`) or one-bit
-(`Painted::one_bit`). It lives in the frame's table, which keeps it
-between frames, and it is placed like a sprite, scaled without
-smoothing:
+(`Painted::one_bit`). The frame's table keeps it between frames, and it
+is placed like a sprite:
 
 ```rust
 const MINIMAP: PaintedId = PaintedId::new("minimap");
@@ -287,7 +296,7 @@ it after the game's own check with `Checks::new().with(...)`.
 
 ## The engine's own screens and widgets
 
-Before writing one, look for it in the engine:
+Before writing one, look for it here:
 
 - **Screens** (`shuyi::ui::screens`): `OptionsScreen` (the player's
   settings, one per row), `KeyBindingsScreen` (rebinding),
@@ -312,6 +321,13 @@ Before writing one, look for it in the engine:
   A `BasicGame` offers one size.
   A game's own setting with a few values is
   `OptionRow::<MyGame>::choice(key, &[(value, "text.key")], get, set)`.
+- **One question, full screen** (`shuyi::ui::screens::question`):
+  `QuestionScreen::new("q.key", [(true, "yes.key"), (false, "no.key")])`
+  pops with the answer picked, Cancel with nothing (`.without_cancel()`
+  turns it off). **Which language** (`screens::language`): at the game's
+  start, push `LanguageScreen::new(ctx)` if `language::asks(ctx)`; it
+  saves the pick and pops. A pack `made_by: Machine` is named with its
+  `language.machine_note` text, a key of `files/en.ron`.
 - **Over a run** (`shuyi::ui::screens::run`, in `shuyi::prelude`, and
   `Label` in `shuyi::prelude::text`): `PauseMenu` (Resume, back
   to the title; Cancel resumes) and `RunOver` (a title and the game's
@@ -432,9 +448,8 @@ Branch on the `code`, never the message (`cargo shuyi explain <code>`):
   and `name_hint`.
 - `SH3005`: the game's tool program didn't build: fix the compiler's
   error the answer ends with.
-- A screen not on the `screens` list isn't checked by `check --target`:
-  its controls may not fit a target. A key the English text lacks panics
-  in a debug build, naming the key.
+- A screen not on the `screens` list isn't checked: its controls may not
+  fit a target, and a key the English text lacks panics in a debug build.
 
 ## Worked example
 

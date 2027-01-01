@@ -694,6 +694,12 @@ impl GameTools for Fake {
         self.font_atlas.clone()
     }
 
+    /// One screen with nothing wrong in it.
+    fn draw_screens(&self, each: &mut dyn FnMut(DrawnScreen<'_>)) -> Option<Result<(), String>> {
+        each(DrawnScreen::new("fake"));
+        Some(Ok(()))
+    }
+
     /// Its sounds, read from a copy of them kept for the rest of the test
     /// run, since `GameAudio` reads with `'static` functions.
     fn audio(&self, _target: &str) -> Result<GameAudio, String> {

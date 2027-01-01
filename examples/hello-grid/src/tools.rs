@@ -42,9 +42,10 @@ use shuyi::ui::platform_facts::ScreenColor;
 use shuyi::ui::settings::GameSettings;
 use shuyi_cli::frame_png;
 use shuyi_cli::prelude::{
-    AutobalanceInput, AutobalancePlan, GameArg, GameAudio, GameBake, GameLang, GameOption,
-    GameTools, Headless, Importers, OneBitSkin, Painter, PlaytestInput, PlaytestPlan, Record,
-    ReplayRun, Scene, Script, Session, Shot, Summary, Tunable, engine_profiles, turns,
+    AutobalanceInput, AutobalancePlan, DrawnScreen, GameArg, GameAudio, GameBake, GameLang,
+    GameOption, GameTools, Headless, Importers, OneBitSkin, Painter, PlaytestInput, PlaytestPlan,
+    Record, ReplayRun, Scene, Script, Session, Shot, Summary, Tunable, draw_each_screen,
+    engine_profiles, turns,
 };
 
 use crate::map::Terrain;
@@ -370,6 +371,16 @@ impl GameTools for HelloTools {
         Some(loaded().map(|game| game.font))
     }
 
+    /// Every screen ([`crate::screens::all`]), each drawn in the game.
+    fn draw_screens(&self, each: &mut dyn FnMut(DrawnScreen<'_>)) -> Option<Result<(), String>> {
+        Some(draw_each_screen(
+            &mut || loaded().map(|_| crate::ctx(0)),
+            &crate::screens::all,
+            &|ctx, screen| Ok(crate::game_at(ctx, screen)),
+            each,
+        ))
+    }
+
     /// Its palette and pattern map, the same on every one-bit target.
     fn one_bit(&self, _target: &str) -> Option<Result<OneBitSkin, String>> {
         Some(one_bit_skin())
@@ -438,6 +449,18 @@ pub struct StageData<'a> {
     pub stage: &'a Stage,
     /// How many commands the stage has taken.
     pub commands: usize,
+    /// The words floating over the map, if any.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub floating: Vec<FloatingData>,
+}
+
+/// A word floating over the stage's map, as its scene dumps it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct FloatingData {
+    /// What it says, in the player's language.
+    pub text: String,
+    /// The frame of the stage screen it started on.
+    pub step: u32,
 }
 
 /// The stage's scene in `h`: its map as the skin of the player's
@@ -450,6 +473,15 @@ pub fn scene(h: &Harness<Hello>) -> Result<Scene, String> {
     let data = StageData {
         stage: &screen.stage,
         commands: screen.commands.len(),
+        floating: screen
+            .floating
+            .view(h.ctx(), screen.frame)
+            .into_iter()
+            .map(|view| FloatingData {
+                text: view.text,
+                step: view.started,
+            })
+            .collect(),
     };
     Scene::new("stage", "grid map", map.to_text(&Terrain)).with_data(&data)
 }

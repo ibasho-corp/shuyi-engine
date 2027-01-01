@@ -31,12 +31,14 @@ use shuyi_core::bots::playtest::{
 use shuyi_core::tick::TickSim;
 use shuyi_core::{BalanceSettings, Balanced, Knob, Made, autobalance_beating};
 use shuyi_platform::session::{SessionRecord, Stamps};
+use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
+use shuyi_ui::{Ctx, Game, GameData, Screen, TextFault};
 
 use crate::contract::autobalance::AutobalanceInput;
 use crate::contract::codes::{self, Code};
 use crate::contract::import::Importers;
 use crate::contract::playtest::{DEFAULT_TRIES, PlaytestInput, Summary};
-use crate::contract::replay::{Record, ReplayRun};
+use crate::contract::replay::{PanicAt, Record, ReplayRun, caught};
 use crate::contract::session::Session;
 use crate::contract::voice::GameVoices;
 use crate::frame_png::{Capture, Script, Shot, then_frames};
@@ -126,6 +128,97 @@ pub fn check_start(options: &[GameOption], start: &[GameArg]) -> Result<(), Stri
             (Some(_), None) => return Err(format!("{} needs a value", arg.flag)),
             (None, Some(_)) => return Err(format!("{} takes no value", arg.flag)),
             _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// One screen a game lists, as [`GameTools::draw_screens`] drew it. Build
+/// it with [`DrawnScreen::new`] (ADR-0039).
+#[non_exhaustive]
+pub struct DrawnScreen<'a> {
+    /// The screen's name.
+    pub name: &'a str,
+    /// The frame it drew; `None` if it panicked first, or drew none.
+    pub buffer: Option<&'a GlyphBuffer>,
+    /// The faults of the text it asked for.
+    pub faults: Vec<TextFault>,
+    /// The panic drawing it ended in.
+    pub panic: Option<PanicAt>,
+}
+
+impl<'a> DrawnScreen<'a> {
+    /// The screen `name`, with nothing drawn, no fault and no panic.
+    pub fn new(name: &'a str) -> Self {
+        Self {
+            name,
+            buffer: None,
+            faults: Vec::new(),
+            panic: None,
+        }
+    }
+}
+
+/// The name the faults and the panic of making the screens go by
+/// ([`draw_each_screen`]).
+const AS_MADE: &str = "as the screens are made";
+
+/// Makes every screen a game lists on a context.
+type Listed<'a, G> = dyn Fn(&mut Ctx<G>) -> Vec<Box<dyn Screen<G>>> + 'a;
+
+/// Makes the game showing a screen.
+type ShownAt<'a, G> = dyn Fn(Ctx<G>, Box<dyn Screen<G>>) -> Result<Game<G>, String> + 'a;
+
+/// Draws each screen `screens` makes, once, and hands it to `each`: what a
+/// game's [`GameTools::draw_screens`] is made of. Each screen is made on a
+/// context of its own from `ctx`, which `game` turns into the game showing
+/// it; its text's faults are collected and a panic is caught. What the
+/// screens asked for as they were made is handed first, under
+/// "as the screens are made". An error (of `ctx` or of `game`) stops it.
+pub fn draw_each_screen<G: GameData>(
+    ctx: &mut dyn FnMut() -> Result<Ctx<G>, String>,
+    screens: &Listed<'_, G>,
+    game: &ShownAt<'_, G>,
+    each: &mut dyn FnMut(DrawnScreen<'_>),
+) -> Result<(), String> {
+    for at in 0.. {
+        let mut own = ctx()?;
+        own.collect_text_faults();
+        let all = match caught(|| screens(&mut own)) {
+            Ok(all) => all,
+            Err(panic) => {
+                let mut drawn = DrawnScreen::new(AS_MADE);
+                drawn.faults = own.take_text_faults();
+                drawn.panic = Some(panic);
+                each(drawn);
+                break;
+            }
+        };
+        let made = own.take_text_faults();
+        if at == 0 && !made.is_empty() {
+            let mut drawn = DrawnScreen::new(AS_MADE);
+            drawn.faults = made;
+            each(drawn);
+        }
+        let Some(screen) = all.into_iter().nth(at) else {
+            break;
+        };
+        let mut drawn = DrawnScreen::new(screen.name());
+        match caught(|| game(own, screen)) {
+            Ok(shown) => {
+                let mut shown = shown?;
+                drawn.panic = caught(|| {
+                    shown.frame(&[], 0.0);
+                })
+                .err();
+                drawn.faults = shown.ctx_mut().take_text_faults();
+                drawn.buffer = drawn.panic.is_none().then(|| shown.buffer());
+                each(drawn);
+            }
+            Err(panic) => {
+                drawn.panic = Some(panic);
+                each(drawn);
+            }
         }
     }
     Ok(())
@@ -785,6 +878,17 @@ pub trait GameTools {
     /// isn't checked against it. An error (the atlas doesn't load) fails
     /// the check.
     fn font_atlas(&self) -> Option<Result<FontAtlasDef, String>> {
+        None
+    }
+
+    /// `check`: draws each screen the game lists once, headless, with its
+    /// text's faults collected
+    /// ([`Ctx::collect_text_faults`](shuyi_ui::Ctx::collect_text_faults)),
+    /// and hands each to `each`. `None`, the default, doesn't offer it:
+    /// `check` then says no screen was drawn. An error (the game's files
+    /// don't load) fails the check.
+    fn draw_screens(&self, each: &mut dyn FnMut(DrawnScreen<'_>)) -> Option<Result<(), String>> {
+        let _ = each;
         None
     }
 

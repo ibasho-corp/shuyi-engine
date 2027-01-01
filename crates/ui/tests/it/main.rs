@@ -27,6 +27,7 @@ mod popup;
 mod press;
 mod rest;
 mod resume;
+mod row_readers;
 mod run_screens;
 mod scene_camera;
 mod screens;

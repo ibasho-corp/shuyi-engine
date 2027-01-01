@@ -650,6 +650,10 @@ pub fn run_app<G: GameData>(config: AppConfig, start: Start<G>) {
     let (conf, opened) = window_conf(&config.window, &storage_at);
     // What `#[macroquad::main]` expands to (macroquad_macro 0.1.8).
     let main = run(config, start, storage_at, opened);
+    #[cfg(windows)]
+    if conf.fullscreen {
+        window::win32::open_composed();
+    }
     macroquad::Window::from_config(window::macroquad_conf(conf), main);
 }
 

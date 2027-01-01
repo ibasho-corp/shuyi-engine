@@ -13,6 +13,7 @@
 //!
 //! ```
 //! use shuyi_core::tick::{ActionId, SeatInput, TickInput, TickSim};
+//! use shuyi_core::{HashError, StateHash, state_hash};
 //!
 //! /// A counter of the steps its one action was held.
 //! #[derive(Default)]
@@ -26,8 +27,8 @@
 //!         Vec::new()
 //!     }
 //!
-//!     fn hash(&self) -> u64 {
-//!         u64::from(self.0)
+//!     fn hash(&self) -> Result<StateHash, HashError> {
+//!         state_hash(&self.0)
 //!     }
 //! }
 //!
@@ -35,13 +36,16 @@
 //! let held = TickInput::one(SeatInput::new(vec![], vec![ActionId(0)], vec![]));
 //! sim.step(&held);
 //! sim.step(&TickInput::default());
-//! assert_eq!(sim.hash(), 1);
+//! assert_eq!(sim.0, 1);
+//! assert_eq!(sim.hash(), state_hash(&1_u32));
 //! ```
 
 use alloc::vec::Vec;
+use core::fmt;
 
 use serde::{Deserialize, Serialize};
 
+use crate::hash::{HashError, StateHash};
 use crate::made::{Made, Mismatch};
 
 /// The most seats a [`TickInput`] holds: eight riders in a room, a couch
@@ -217,8 +221,9 @@ impl TickInput {
 ///   step run again after a rewind plays nothing twice
 ///   (`shuyi_ui::tick::TickDriver` hands each step's events on once).
 /// - [`hash`](Self::hash) changes when the state does and is the same on
-///   every platform: most simply `state_hash(self)`'s
-///   ([`state_hash`](crate::state_hash)).
+///   every platform: most simply `state_hash(self)`
+///   ([`state_hash`](crate::state_hash)). A state that can't be hashed is
+///   an error, never a hash two runs could agree on.
 ///
 /// # Example
 ///
@@ -228,7 +233,7 @@ impl TickInput {
 ///
 /// ```
 /// use shuyi_core::tick::{ActionId, SeatInput, TickInput, TickRecord, TickSim, replay};
-/// use shuyi_core::{ContentHash, Made};
+/// use shuyi_core::{ContentHash, HashError, Made, StateHash, state_hash};
 ///
 /// /// The rules' state: the presses counted.
 /// struct Counter(u32);
@@ -249,8 +254,8 @@ impl TickInput {
 ///         }
 ///     }
 ///
-///     fn hash(&self) -> u64 {
-///         u64::from(self.0)
+///     fn hash(&self) -> Result<StateHash, HashError> {
+///         state_hash(&self.0)
 ///     }
 /// }
 ///
@@ -261,7 +266,7 @@ impl TickInput {
 /// let mut hashes = Vec::new();
 /// for input in [press.clone(), TickInput::default(), press] {
 ///     sim.step(&input);
-///     hashes.push(sim.hash());
+///     hashes.push(sim.hash()?);
 ///     record.push(input);
 /// }
 /// assert_eq!(sim.0, 2);
@@ -269,6 +274,7 @@ impl TickInput {
 /// // The same seed and inputs step the same: a replay finds no change.
 /// let mut again = Counter(0);
 /// assert_eq!(replay(&mut again, &record, &made), Ok(hashes));
+/// # Ok::<(), HashError>(())
 /// ```
 #[doc(alias = "physics_process")]
 #[doc(alias = "FixedUpdate")]
@@ -279,8 +285,9 @@ pub trait TickSim {
     /// Runs one step with `input`, and says what happened.
     fn step(&mut self, input: &TickInput) -> Vec<Self::Event>;
 
-    /// The hash of the state, which a replay compares step by step.
-    fn hash(&self) -> u64;
+    /// The hash of the state, which a replay compares step by step, or why
+    /// it has none.
+    fn hash(&self) -> Result<StateHash, HashError>;
 }
 
 /// A move a bot or a search tries: one seat's input given for `steps`
@@ -427,25 +434,58 @@ impl TickRecord {
     }
 }
 
+/// Why [`replay`] gave no hashes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ReplayError {
+    /// Another build made the record, and nothing stepped.
+    Made(Mismatch),
+    /// The state could not be hashed after a step, where the replay stopped.
+    Hash {
+        /// The step, the first 1.
+        step: u64,
+        /// Why.
+        error: HashError,
+    },
+}
+
+impl fmt::Display for ReplayError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Made(mismatch) => mismatch.fmt(f),
+            Self::Hash { step, error } => write!(f, "step {step}: {error}"),
+        }
+    }
+}
+
+impl core::error::Error for ReplayError {}
+
+impl From<Mismatch> for ReplayError {
+    fn from(mismatch: Mismatch) -> Self {
+        Self::Made(mismatch)
+    }
+}
+
 /// Plays `record` on `sim`, the state the caller built from the record's
 /// [`seed`](TickRecord::seed), and gives the state's hash after each step,
 /// one per step of the record, oldest first. `sim` is left at the record's
 /// end. A record whose stamp isn't `made`, this build's, is refused before
 /// anything steps, naming each part that differs ([`Made::check`]): another
-/// build may step the same inputs differently without a bug in either.
+/// build may step the same inputs differently without a bug in either. A
+/// state that can't be hashed stops it at that step ([`ReplayError::Hash`]).
 pub fn replay<S: TickSim>(
     sim: &mut S,
     record: &TickRecord,
     made: &Made,
-) -> Result<Vec<u64>, Mismatch> {
+) -> Result<Vec<StateHash>, ReplayError> {
     record.made.check(made)?;
-    Ok(record
-        .inputs()
-        .map(|input| {
+    (1..)
+        .zip(record.inputs())
+        .map(|(step, input)| {
             sim.step(input);
-            sim.hash()
+            (sim.hash()).map_err(|error| ReplayError::Hash { step, error })
         })
-        .collect())
+        .collect()
 }
 
 mod bytes;

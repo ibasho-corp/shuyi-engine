@@ -15,13 +15,6 @@ fn frame(w: u16, h: u16, glyph: char) -> GlyphBuffer {
     GlyphBuffer::new(w, h, Cell::new(glyph, INK, PAPER))
 }
 
-/// Row `y`'s glyphs.
-fn row(buf: &GlyphBuffer, y: i32) -> String {
-    (0..i32::from(buf.width()))
-        .map(|x| buf.get(x, y).map_or('?', |c| c.glyph))
-        .collect()
-}
-
 /// A sprite of a made-up 16 × 16 image drawn at `dest`.
 fn sprite(dest: PxRect) -> Sprite {
     let table = ImageTable::new([("a.png", ImageInfo::new(16, 16))].into());
@@ -38,7 +31,7 @@ fn a_rectangle_of_cells_comes_with_its_items_and_cuts_the_buffers_own() {
     let mut to = frame(4, 2, 'b');
     to.add_overlay(Overlay::new(Rect::new(0, 0, 32, 32), PAPER, Layer::Under));
     to.copy_from(&from, Rect::new(1, 0, 2, 2));
-    assert_eq!([row(&to, 0), row(&to, 1)], ["baab", "baab"]);
+    assert_eq!([to.row_text(0), to.row_text(1)], ["baab", "baab"]);
     assert_eq!(to.glyph_style(1, 0), bold);
     let rects: Vec<PxRect> = to.overlays().iter().map(|o| o.rect).collect();
     assert_eq!(
@@ -54,7 +47,7 @@ fn a_rectangle_of_cells_comes_with_its_items_and_cuts_the_buffers_own() {
     // Clipped to the buffers.
     let mut corner = frame(4, 2, 'b');
     corner.copy_from(&from, Rect::new(3, 1, 10, 10));
-    assert_eq!([row(&corner, 0), row(&corner, 1)], ["bbbb", "bbba"]);
+    assert_eq!([corner.row_text(0), corner.row_text(1)], ["bbbb", "bbba"]);
     // Cells of another size: nothing.
     let other = GlyphBuffer::with_spec(
         ConsoleSpec {
@@ -148,7 +141,7 @@ fn a_wide_character_comes_whole_or_as_a_space() {
     let mut to = frame(4, 1, 'b').with_widths(widths);
     // Cell 1 is the second half of `あ`, cell 2 the first of `い`.
     to.copy_from(&from, Rect::new(1, 0, 2, 1));
-    assert_eq!(row(&to, 0), "b  b");
+    assert_eq!(to.row_text(0), "b  b");
     to.copy_from(&from, Rect::new(2, 0, 2, 1));
     assert_eq!(to.get(2, 0).map(|c| c.glyph), Some('い'));
     assert!(to.get(3, 0).is_some_and(Cell::is_continuation)); // A narrow cell after a wide character's second half comes as it is.
@@ -204,7 +197,7 @@ fn many_rectangles_cut_the_item_list_once_and_copy_as_one_by_one() {
     assert_eq!(rebuilds::so_far() - before, 1);
     // The same cells, and the same items over each pixel in the same order,
     // cut into other rectangles.
-    let rows = |b: &GlyphBuffer| (0..3).map(|y| row(b, y)).collect::<Vec<_>>();
+    let rows = |b: &GlyphBuffer| (0..3).map(|y| b.row_text(y)).collect::<Vec<_>>();
     assert_eq!(rows(&to), rows(&each));
     assert_eq!(coverage(&to), coverage(&each));
 }

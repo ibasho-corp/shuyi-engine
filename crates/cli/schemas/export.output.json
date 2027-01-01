@@ -111,6 +111,17 @@
           "description": "The folder the package was made from, from the export's folder:\nwhat `--run` runs.",
           "type": "string"
         },
+        "gpu": {
+          "description": "The graphics chip the package asks a laptop with two for\n(`export.gpu`), if it asks: the Windows and Linux packages only.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GpuChoice"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "out": {
           "description": "The export's folder, as the game shows it.",
           "type": "string"
@@ -335,6 +346,21 @@
         "version",
         "build",
         "overlay"
+      ]
+    },
+    "GpuChoice": {
+      "description": "Which graphics chip a game asks a laptop with two to run it on.",
+      "oneOf": [
+        {
+          "description": "Whichever the system picks: nothing is asked.",
+          "type": "string",
+          "const": "any"
+        },
+        {
+          "description": "The fast one, at the cost of battery.",
+          "type": "string",
+          "const": "fast"
+        }
       ]
     },
     "Host": {

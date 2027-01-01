@@ -33,7 +33,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use shuyi_assets::keymap::ActionSet;
 use shuyi_core::tick::{ActionId, SeatInput, TickInput, TickRecord, TickSim};
-use shuyi_core::{Made, StateHash, TurnRules, state_hash};
+use shuyi_core::{Made, TurnRules, state_hash};
 use shuyi_ui::tick::ActionIds;
 
 use super::codes::{self, Code};
@@ -397,33 +397,38 @@ pub fn input_in_words<A: ActionSet>(input: &TickInput) -> Option<String> {
 /// names them ([`input_in_words`]), none for a step with no input; its
 /// `hash` is [`TickSim::hash`] in sixteen hex digits; a step is never
 /// refused. `outcome` says how the game ended, in its words, if it has;
-/// the run carries the record's stamp, which `replay` checks.
+/// the run carries the record's stamp, which `replay` checks. A state that
+/// can't be hashed is an error that names the step.
 pub fn ticks<A, S>(
     file: &str,
     initial: S,
     record: &TickRecord,
     outcome: impl Fn(&S) -> Option<String>,
-) -> ReplayRun
+) -> Result<ReplayRun, String>
 where
     A: ActionSet,
     S: TickSim,
     S::Event: Debug,
 {
     let mut sim = initial;
-    let hash = |sim: &S| StateHash(sim.hash()).to_string();
-    let mut steps = vec![ReplayStep::new(0, None, hash(&sim))];
+    let hash = |step: u32, sim: &S| {
+        sim.hash()
+            .map(|h| h.to_string())
+            .map_err(|e| format!("step {step}: {e}"))
+    };
+    let mut steps = vec![ReplayStep::new(0, None, hash(0, &sim)?)];
     for (step, input) in (1..).zip(record.inputs()) {
         let events = sim.step(input);
-        let mut done = ReplayStep::new(step, input_in_words::<A>(input), hash(&sim));
+        let mut done = ReplayStep::new(step, input_in_words::<A>(input), hash(step, &sim)?);
         done.events = events.iter().map(|e| format!("{e:?}")).collect();
         steps.push(done);
     }
-    ReplayRun {
+    Ok(ReplayRun {
         record: file.to_owned(),
         steps,
         outcome: outcome(&sim),
         made: Some(record.made().clone()),
-    }
+    })
 }
 
 /// The first step where `a` and `b` differ, if they do.
@@ -708,7 +713,7 @@ mod tests {
 
     use super::*;
     use crate::contract::fake::{BRITTLE_LINE, Brittle, Fake, stamp};
-    use shuyi_core::ContentHash;
+    use shuyi_core::{ContentHash, HashError, StateHash};
 
     /// A counter that ends at 3; an `Add` of more than 1 is refused.
     #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -789,8 +794,8 @@ mod tests {
             if held { vec!["held"] } else { Vec::new() }
         }
 
-        fn hash(&self) -> u64 {
-            self.0
+        fn hash(&self) -> Result<StateHash, HashError> {
+            Ok(StateHash(self.0))
         }
     }
 
@@ -813,7 +818,8 @@ mod tests {
         record.push(TickInput::default());
         let run = ticks::<UiAction, _>("r.ron", Held(0), &record, |held| {
             (held.0 >= 2).then(|| format!("held {} steps", held.0))
-        });
+        })
+        .unwrap();
         assert_eq!(run.record, "r.ron");
         let shown: Vec<(u32, Option<&str>, &str)> = (run.steps.iter())
             .map(|s| (s.step, s.command.as_deref(), s.hash.as_str()))
@@ -880,6 +886,39 @@ mod tests {
             })
         );
         assert_eq!(first_difference(&short, &a).unwrap().hashes[0], None);
+    }
+
+    #[test]
+    fn ticks_stops_at_a_state_that_cant_be_hashed_naming_its_step() {
+        use shuyi_assets::keymap::UiAction;
+
+        /// Steps with no hash from step `.1` on.
+        struct Sealed(u32, u32);
+        impl TickSim for Sealed {
+            type Event = ();
+            fn step(&mut self, _: &TickInput) -> Vec<()> {
+                self.0 += 1;
+                Vec::new()
+            }
+            fn hash(&self) -> Result<StateHash, HashError> {
+                if self.0 < self.1 {
+                    return Ok(StateHash(0));
+                }
+                Err(HashError("no form".to_owned()))
+            }
+        }
+        let mut record = TickRecord::new(stamp("0.1.0", "sealed", ContentHash(7)), 1);
+        for _ in 0..3 {
+            record.push(TickInput::default());
+        }
+        let run = |from| ticks::<UiAction, _>("r.ron", Sealed(0, from), &record, |_| None);
+        for (from, error) in [
+            (0, "step 0: the state could not be hashed: no form"),
+            (2, "step 2: the state could not be hashed: no form"),
+        ] {
+            assert_eq!(run(from).unwrap_err(), error);
+        }
+        assert_eq!(run(4).unwrap().steps.len(), 4);
     }
 
     #[test]

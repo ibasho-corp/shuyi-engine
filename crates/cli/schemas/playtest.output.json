@@ -704,6 +704,13 @@
           "description": "When it ran: `2026-10-22 14:05 UTC`.",
           "type": "string"
         },
+        "part": {
+          "description": "The part of a run it is, if it is one: `seed` and `tries` are the\npart's own.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "seed": {
           "description": "The first try's seed.",
           "type": "integer",
