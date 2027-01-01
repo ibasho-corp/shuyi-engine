@@ -4,7 +4,7 @@
     many_sounds.py <files>    the game's folder of files, whose `audio.ron`
                               gains a cue for each WAV written in its `sfx/`
 
-CI's `web-render` job runs it on Snake, then `check.py boot --max-gap`: about
+CI's `web-render` job runs it on Snake, then `check.py boot --max-frame`: about
 23 MB of sound to load while the game runs.
 """
 
