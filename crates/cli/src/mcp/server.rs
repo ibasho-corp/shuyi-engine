@@ -88,13 +88,14 @@ const INSTRUCTIONS: &str = "Shuyi Engine's tool contract on a game. Each operati
     answer is an error result with a `code` (`SH0001`): branch on it, and `explain` says what \
     it means; a failed `step` with a `result` stopped part way and answers what played: take \
     it as the last answer (its news, its `expect`), or read `scene` with `answer: \"all\"`. Before guessing a type's, a function's or a file's name, call `docs` (`query`: \
-    `play a sound`, `Sprite`): it searches the engine's Learn pages, skills, examples and \
-    problem codes at the game's engine revision. Each tool's `annotations` say whether it \
+    `play a sound`, `Sprite`): it searches the engine's Learn pages, guides, modules, skills, \
+    examples and problem codes at the game's engine revision. Each tool's `annotations` say whether it \
     only reads; its output schema keeps no field's description, which `shuyi schema \
     <tool>.output` prints (`session.<tool>.output` for the session's) and the resource \
     `shuyi://schema/<tool>.output` holds. Read a doc whole as a resource, at the engine \
     revision the game pins: each Learn page is `shuyi://learn/<path>` \
-    (`shuyi://learn/book/actions.md`), each file of a skill `skill://<name>/<path>` \
+    (`shuyi://learn/book/actions.md`), each direction guide \
+    `shuyi://guides/<file>` (`shuyi://guides/isometric.md`), each file of a skill `skill://<name>/<path>` \
     (`skill://shuyi-input/SKILL.md`).";
 
 /// The id of the server's `roots/list` request, and on 2026-07-28 the key

@@ -15,6 +15,8 @@ touches: ["crates/cli/src/contract", "docs/contract.md"]
 
 # 4065 — shuyi monkey also reports dead actions and silent cues
 
+> **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.4): at the back of the release, from an outside review Nick asked for. It names the gap: no playtester that ships with the engine. This is one of the pieces (with 3479, 3481, 3482, 3485 and 4065).
+
 ## Context
 
 The research of 2026-12-21 (ticket 2934,

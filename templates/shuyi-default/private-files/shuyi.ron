@@ -4,14 +4,17 @@
     // `cargo shuyi private-assets`: the files {{name}} may not hand out (its
     // writing, art and sounds), kept in a second repository so they can't be
     // copied from the public code. It checks them out into `private/`
-    // (git-ignored) at the commit `private.rev` names; `--pin` writes that
-    // commit once a change there is pushed to its `main`. The build lays
+    // (git-ignored) at the commit `private.rev` names, merged with each
+    // file of `private.d/`: a change in flight pins its own private branch
+    // there (`--add`), so two changes never edit one line, and `--fold`
+    // moves `private.rev` past those merged there. The build lays
     // `private/files/` over `crates/game/files/` whenever the checkout is
     // there; without it the game builds and runs on its public files.
     private_assets: (
         url: "{{private_url}}",
         checkout: "private",
         pin_file: "private.rev",
+        pin_dir: "private.d",
         // `files/`, laid over the game's files, and `docs/`, the story and
         // design documents, which no build reads.
         folders: ["files", "docs"],

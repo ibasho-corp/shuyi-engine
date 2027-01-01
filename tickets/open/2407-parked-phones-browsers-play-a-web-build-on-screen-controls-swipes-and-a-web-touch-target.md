@@ -1,11 +1,11 @@
 ---
 id: "2407"
-title: "Parked: Phones' browsers play a web build: on-screen controls as data, swipes as buttons, and a web-touch target"
+title: "Phones' browsers play a web build: on-screen controls as data, swipes as buttons, and a web-touch target"
 type: feature
 milestone: "Parked: export targets"
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2405", "3527"]
 nick_input: decision
 completed:
@@ -13,7 +13,7 @@ completed:
 
 # 2407 — Phones' browsers play a web build
 
-> **Parked** (Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets for networking, styles for later"; on 2026-10-20 he kept parked the gaps the game doesn't need): the game doesn't ask for it, so this waits until after the MVP (`docs/ROADMAP.md`). It also waits for Nick's answer below: on 2026-10-20 he left phones' browsers as a target for later (`docs/decisions.md`). Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title. Decision ticket 3527 asks Nick this question (question 3).
+> **Unparked, for 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.8): this release's demo plays with touch controls on a phone (3627). It still waits for Nick's answer below, whether a phone's browser is a way to play: decision ticket 3527 asks it (question 3). The PR that closes this ticket puts the ids of the on-screen controls and of the `web-touch` target it writes in 3627's `blocked_by`.
 
 ## Context
 
@@ -247,6 +247,8 @@ grows past that, its painter goes in a ticket of its own.
   yes, the third ticket written here adds it to the web-touch build; if
   not, step 3 writes a parked follow-up blocked by 2408 and that ticket;
 - the Steam Deck's touch screen, which stays "nothing may need it".
+
+**Estimated size:** about 500 lines (three tickets and the documents; no code). A guess from the scope, written when it was unparked (2026-12-31).
 
 ## Implementation steps
 

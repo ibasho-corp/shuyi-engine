@@ -6,7 +6,7 @@ milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["3290"]
+blocked_by: []
 nick_input: none
 completed:
 ---
@@ -54,6 +54,10 @@ Read in the code, and in the way:
   gives it half size.
 
 Amended 2026-12-22 (audit): a view is drawn by the backdrop's own path, not painted by the raster and uploaded as a picture; its scales are the backdrop's; blocked by 3290.
+
+Amended 2026-12-31: it no longer waits on 3290, which moved to after 0.3.0
+with the Playdate (D-2026-12-31.2). The clause with 3290 says what it does
+without it.
 
 ## Nick input
 
@@ -107,6 +111,11 @@ None.
 - 3D views drawn into images: 3120 (parked);
 - filtered (smooth) scaling: 3236's smooth tier.
 
+**Either order with 3290:** if 3290 is done, a view at half size is half
+size in the one-bit renderers too; if not, they draw it as they draw a
+half-size backdrop today, at 1:1 from the same origin and cut to its
+rectangle, and the docs say so (3290 changes the one function both use).
+
 **Estimated size:** about 1,000 lines (code 400, tests 450, docs 150).
 
 **Split:** past 900 lines, split off hits through a view into a new
@@ -131,7 +140,8 @@ ticket.
 - [ ] A view and a backdrop of the same scene, window, origin and scale
   give equal pixels in every renderer, at each `BackdropScale`.
 - [ ] A view of a 64 by 64 frame at half size fills 32 by 32 pixels of
-  the outer frame, equal to the golden picture.
+  the outer frame, equal to the golden picture. In the one-bit renderers
+  the picture is the 1:1 one until 3290 is done.
 - [ ] A sprite inside the frame's mask, drawn after a view whose scene
   marks the same mask number, looks as it does with no view (the render
   card, in the window too).
