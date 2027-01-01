@@ -122,10 +122,14 @@ jobs:
       - run: bash scripts/install-rust.sh
       - name: The step
         run: cargo bench -p shuyi-alloc-count --bench threads --locked -- --check
-      - name: One thread, in 30 processes
+      - name: The slow counter fails it
         if: ${{ !cancelled() }}
         shell: bash
-        run: for n in $(seq 30); do cargo bench -q -p shuyi-alloc-count --bench threads --locked -- --alone; done
+        run: |
+          if cargo bench -p shuyi-alloc-count --bench threads --locked -- --check --slow; then
+            echo "::error::the slow counter passed"
+            exit 1
+          fi
 
   summary:
     name: summary

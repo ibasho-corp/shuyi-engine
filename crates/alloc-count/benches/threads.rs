@@ -7,13 +7,17 @@
 //! cargo bench -p shuyi-alloc-count --bench threads            # the table
 //! cargo bench -p shuyi-alloc-count --bench threads -- --parts # and the parts
 //! cargo bench -p shuyi-alloc-count --bench threads -- --check # and the budget
+//! cargo bench -p shuyi-alloc-count --bench threads -- --check --slow # fails
 //! ```
 //!
 //! Every allocator is measured in the same run, in turn, so the machine's
-//! speed and what else runs on it touch them alike. The yardstick is
-//! [`Shared`], the design this one replaced: each count one atomic word
-//! the whole process shares. `--check` fails when the counter is over its
-//! budget ([`over_budget`]): CI's `test` job runs it on Windows and Linux.
+//! speed and what else runs on it touch them alike. `--check` fails when
+//! the counter adds more to a call than its budget, a share of what the
+//! system's allocator takes ([`budget`], ADR-0325): CI's `test` job runs it
+//! on Windows and Linux. It also fails when that budget would pass
+//! [`Shared`], the design this one replaced: each count one atomic word the
+//! whole process shares. `--slow` judges [`OneWord`] in the counter's
+//! place, the counter with one such word, to see the check fail.
 
 // The allocators are called directly, as a program calls its global one,
 // and the process's CPU time has no safe reading.
@@ -33,14 +37,16 @@ use std::time::{Duration, Instant};
 
 use shuyi_alloc_count::{CountingAlloc, Tagged, tags};
 
+// Beside this file, so `tests/budget.rs` can test it: a benchmark with a
+// `main` of its own runs no `#[test]`.
+#[path = "threads/budget.rs"]
+mod budget;
+use budget::{LINUX, Row, WINDOWS};
+
 /// The counter measured: the one of every debug build.
 static COUNTING: CountingAlloc<System, Tagged> = CountingAlloc::with_tags(System);
 /// Every count in words the process shares.
 static SHARED: Shared<true, true, true> = Shared::new();
-/// [`SHARED`] with plain loads and stores for its atomic changes: the same
-/// counts at a price that doesn't follow an atomic change's. Right on one
-/// thread only.
-static PLAIN: Shared<true, true, true, true> = Shared::new();
 /// [`SHARED`] without the peaks.
 static NO_PEAK: Shared<true, false, true> = Shared::new();
 /// [`SHARED`] without the counts by tag.
@@ -56,9 +62,6 @@ static ONE_WORD: OneWord = OneWord {
     counter: CountingAlloc::with_tags(System),
     calls: Alone(AtomicUsize::new(0)),
 };
-/// The counter around the counter: each call counted twice.
-static TWICE: CountingAlloc<CountingAlloc<System, Tagged>, Tagged> =
-    CountingAlloc::with_tags(CountingAlloc::with_tags(System));
 
 std::thread_local! {
     /// What a thread kept before ADR-0263: its tag, and its own calls.
@@ -74,7 +77,7 @@ fn count(calls: &'static LocalKey<Cell<u32>>) {
 /// The counter as it was before ADR-0263: each count one atomic word the
 /// whole process shares, and a header in front of each block. `COUNT`
 /// counts at all, `PEAK` the peaks too, and `TAGS` by tag too.
-struct Shared<const COUNT: bool, const PEAK: bool, const TAGS: bool, const PLAIN: bool = false> {
+struct Shared<const COUNT: bool, const PEAK: bool, const TAGS: bool> {
     calls: AtomicUsize,
     live: AtomicUsize,
     peak: AtomicUsize,
@@ -82,9 +85,7 @@ struct Shared<const COUNT: bool, const PEAK: bool, const TAGS: bool, const PLAIN
     tags: [[AtomicUsize; 4]; 256],
 }
 
-impl<const COUNT: bool, const PEAK: bool, const TAGS: bool, const PLAIN: bool>
-    Shared<COUNT, PEAK, TAGS, PLAIN>
-{
+impl<const COUNT: bool, const PEAK: bool, const TAGS: bool> Shared<COUNT, PEAK, TAGS> {
     const fn new() -> Self {
         Self {
             calls: AtomicUsize::new(0),
@@ -103,51 +104,30 @@ impl<const COUNT: bool, const PEAK: bool, const TAGS: bool, const PLAIN: bool>
         }
     }
 
-    /// `word` with `more` added (wrapping, so a subtraction too), as it was.
-    fn add(word: &AtomicUsize, more: usize) -> usize {
-        if PLAIN {
-            let was = word.load(Relaxed);
-            word.store(was.wrapping_add(more), Relaxed);
-            was
-        } else {
-            word.fetch_add(more, Relaxed)
-        }
-    }
-
-    fn raise(peak: &AtomicUsize, live: usize) {
-        if PLAIN {
-            if live > peak.load(Relaxed) {
-                peak.store(live, Relaxed);
-            }
-        } else {
-            peak.fetch_max(live, Relaxed);
-        }
-    }
-
     fn grew(&self, more: usize) {
-        let live = Self::add(&self.live, more).wrapping_add(more);
+        let live = self.live.fetch_add(more, Relaxed).wrapping_add(more);
         if PEAK {
-            Self::raise(&self.peak, live);
+            self.peak.fetch_max(live, Relaxed);
         }
     }
 
     fn tag_added(&self, tag: u16, size: usize) {
         if TAGS {
             let [live, blocks, allocated, peak] = &self.tags[usize::from(tag.min(255))];
-            let now = Self::add(live, size).wrapping_add(size);
+            let now = live.fetch_add(size, Relaxed).wrapping_add(size);
             if PEAK {
-                Self::raise(peak, now);
+                peak.fetch_max(now, Relaxed);
             }
-            Self::add(blocks, 1);
-            Self::add(allocated, size);
+            blocks.fetch_add(1, Relaxed);
+            allocated.fetch_add(size, Relaxed);
         }
     }
 
     fn tag_removed(&self, tag: u16, size: usize) {
         if TAGS {
             let [live, blocks, ..] = &self.tags[usize::from(tag.min(255))];
-            Self::add(live, size.wrapping_neg());
-            Self::add(blocks, 1usize.wrapping_neg());
+            live.fetch_sub(size, Relaxed);
+            blocks.fetch_sub(1, Relaxed);
         }
     }
 }
@@ -191,8 +171,8 @@ fn with_header(layout: Layout) -> Layout {
 
 // SAFETY: every block is `System`'s, 8 bytes after its start, for a layout
 // 8 bytes bigger (`with_header`), and goes back the same way.
-unsafe impl<const COUNT: bool, const PEAK: bool, const TAGS: bool, const PLAIN: bool> GlobalAlloc
-    for Shared<COUNT, PEAK, TAGS, PLAIN>
+unsafe impl<const COUNT: bool, const PEAK: bool, const TAGS: bool> GlobalAlloc
+    for Shared<COUNT, PEAK, TAGS>
 {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         // SAFETY: a size above zero.
@@ -208,7 +188,7 @@ unsafe impl<const COUNT: bool, const PEAK: bool, const TAGS: bool, const PLAIN: 
         };
         if COUNT {
             count(&ALLOCS);
-            Self::add(&self.calls, 1);
+            self.calls.fetch_add(1, Relaxed);
             self.grew(layout.size());
             self.tag_added(tag, layout.size());
         }
@@ -228,7 +208,7 @@ unsafe impl<const COUNT: bool, const PEAK: bool, const TAGS: bool, const PLAIN: 
         };
         if COUNT {
             count(&FREES);
-            Self::add(&self.live, layout.size().wrapping_neg());
+            self.live.fetch_sub(layout.size(), Relaxed);
             self.tag_removed(tag, layout.size());
         }
     }
@@ -254,7 +234,7 @@ unsafe impl<const COUNT: bool, const PEAK: bool, const TAGS: bool, const PLAIN: 
         };
         if COUNT {
             count(&ALLOCS);
-            Self::add(&self.calls, 1);
+            self.calls.fetch_add(1, Relaxed);
             self.grew(new_size - layout.size());
             self.tag_removed(old_tag, layout.size());
             self.tag_added(tag, new_size);
@@ -463,14 +443,13 @@ fn cpu_time() -> Duration {
 type Entry = (&'static str, &'static (dyn GlobalAlloc + Sync));
 
 /// The allocators always measured, the system's alone first.
-const MAIN: [Entry; 6] = [
-    ("system alone", &System),
-    ("shared words", &SHARED),
-    ("plain words", &PLAIN),
-    ("counting", &COUNTING),
-    ("one word shared", &ONE_WORD),
-    ("counting twice", &TWICE),
-];
+const MAIN: [Entry; 3] = [(budget::SYSTEM, &System), (BEFORE, &SHARED), COUNTER];
+/// The counter.
+const COUNTER: Entry = ("counting", &COUNTING);
+/// [`SHARED`]'s name.
+const BEFORE: &str = "shared words";
+/// The counter broken on purpose, with `--slow`.
+const SLOW: Entry = ("one word shared", &ONE_WORD);
 /// [`SHARED`]'s parts, with `--parts`.
 const PARTS: [Entry; 4] = [
     ("shared, no peak", &NO_PEAK),
@@ -480,10 +459,10 @@ const PARTS: [Entry; 4] = [
 ];
 
 /// One allocator's runs on one number of threads.
-struct Row {
+struct Runs {
     name: &'static str,
     threads: usize,
-    runs: Vec<Cost>,
+    costs: Vec<Cost>,
     /// What each run's CPU was over the system's in the same turn.
     over: Vec<f64>,
 }
@@ -500,22 +479,28 @@ fn middle(all: impl Iterator<Item = f64>) -> f64 {
     all[all.len() / 2]
 }
 
-impl Row {
-    fn over(&self) -> f64 {
-        middle(self.over.iter().copied())
+impl Runs {
+    /// What the budget is checked on.
+    fn row(&self) -> Row {
+        Row {
+            name: self.name,
+            threads: self.threads,
+            cpu: middle(self.costs.iter().map(|cost| cost.cpu)),
+            over: middle(self.over.iter().copied()),
+        }
     }
 }
 
 /// Runs each of `entries` on `threads` threads `repeats` times, in turn,
 /// after a turn that isn't kept.
-fn measure(entries: &[Entry], threads: usize, rounds: usize, repeats: usize) -> Vec<Row> {
-    let row = |&(name, _): &Entry| Row {
+fn measure(entries: &[Entry], threads: usize, rounds: usize, repeats: usize) -> Vec<Runs> {
+    let row = |&(name, _): &Entry| Runs {
         name,
         threads,
-        runs: Vec::new(),
+        costs: Vec::new(),
         over: Vec::new(),
     };
-    let mut rows: Vec<Row> = entries.iter().map(row).collect();
+    let mut rows: Vec<Runs> = entries.iter().map(row).collect();
     for turn in 0..=repeats {
         let costs: Vec<Cost> = entries
             .iter()
@@ -523,7 +508,7 @@ fn measure(entries: &[Entry], threads: usize, rounds: usize, repeats: usize) -> 
             .collect();
         if turn > 0 {
             for (row, &cost) in rows.iter_mut().zip(&costs) {
-                row.runs.push(cost);
+                row.costs.push(cost);
                 row.over.push(cost.cpu - costs[0].cpu);
             }
         }
@@ -531,40 +516,24 @@ fn measure(entries: &[Entry], threads: usize, rounds: usize, repeats: usize) -> 
     rows
 }
 
-/// What the counter may add to a call on one thread, as a share of what
-/// [`SHARED`] adds there in the same run: no more, but for a quarter of
-/// noise.
-const ALONE: f64 = 1.25;
-/// What it may add on several threads, as a share of what it adds on one:
-/// two threads of one core, which a runner has, each take twice the CPU for
-/// the same work. One word that threads share again is past it.
-const TOGETHER: f64 = 3.0;
-
-/// The rows of [`COUNTING`] that are over its budget, in words.
-fn over_budget(rows: &[Row]) -> Vec<String> {
-    let alone = |name: &str| {
-        let mut row = rows.iter().filter(|r| r.threads == 1 && r.name == name);
-        row.next().map_or(0.0, Row::over)
-    };
-    let (before, own) = (alone("shared words"), alone("counting"));
-    rows.iter()
-        .filter(|row| row.name == "counting")
-        .filter_map(|row| {
-            let budget = if row.threads == 1 {
-                before * ALONE
-            } else {
-                own * TOGETHER
-            };
-            (row.over() > budget).then(|| {
-                format!(
-                    "threads: {}. The heap counter adds {:.1} ns of CPU to a call, over its \
-                     budget of {budget:.1} ns: do threads write the same words again?",
-                    row.threads,
-                    row.over(),
-                )
-            })
-        })
-        .collect()
+/// What `--check` finds wrong: `judged` over its budget, or a budget too
+/// wide to tell. The design before ADR-0263 is measured in the same run,
+/// and its threads wait for each other on every processor.
+fn check(rows: &[Row], judged: &str) -> Vec<String> {
+    let budget = if cfg!(windows) { WINDOWS } else { LINUX };
+    let over = budget.over(rows, judged).into_iter();
+    let mut wrong: Vec<String> = over.map(|over| over.words).collect();
+    if !budget
+        .over(rows, BEFORE)
+        .iter()
+        .any(|over| over.threads > 1)
+    {
+        wrong.push(format!(
+            "The budget passes the allocator whose threads all write the same words \
+             ({BEFORE}): it can't tell a slow counter"
+        ));
+    }
+    wrong
 }
 
 /// The processor's own name for itself.
@@ -604,11 +573,10 @@ fn main() -> ExitCode {
     if asked("--parts") {
         entries.extend(PARTS);
     }
-    let mut counts = if asked("--alone") {
-        vec![1]
-    } else {
-        vec![1, 4, cores]
-    };
+    if asked("--slow") {
+        entries.push(SLOW);
+    }
+    let mut counts = vec![1, 4, cores];
     counts.sort_unstable();
     counts.dedup();
     println!("{cores} cores; nanoseconds for each call, {repeats} runs of each, in turn");
@@ -620,30 +588,32 @@ fn main() -> ExitCode {
     );
     let mut rows = Vec::new();
     for threads in counts {
-        for row in measure(&entries, threads, rounds, repeats) {
-            let cpu = sorted(row.runs.iter().map(|cost| cost.cpu));
+        for runs in measure(&entries, threads, rounds, repeats) {
+            let row = runs.row();
+            let cpu = sorted(runs.costs.iter().map(|cost| cost.cpu));
             println!(
                 "| {} | {} | {:.1} | {:.1} | {:.1} | {:.1} | {:.1} |",
                 row.threads,
                 row.name,
                 cpu[0],
-                cpu[cpu.len() / 2],
+                row.cpu,
                 cpu[cpu.len() - 1],
-                row.over(),
-                middle(row.runs.iter().map(|cost| cost.wall)),
+                row.over,
+                middle(runs.costs.iter().map(|cost| cost.wall)),
             );
             rows.push(row);
         }
     }
-    let over = if asked("--check") {
-        over_budget(&rows)
+    let judged = if asked("--slow") { SLOW.0 } else { COUNTER.0 };
+    let wrong = if asked("--check") {
+        check(&rows, judged)
     } else {
         Vec::new()
     };
-    for line in &over {
+    for line in &wrong {
         println!("{line}");
     }
-    if over.is_empty() {
+    if wrong.is_empty() {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE

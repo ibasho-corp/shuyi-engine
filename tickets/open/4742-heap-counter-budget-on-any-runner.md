@@ -167,7 +167,8 @@ naming the tickets it leaves or saying `Follow-ups: none`.)*
 
 ## Progress
 
-- Steps 1 to 3 begun: the benchmark has trial allocators (`plain words`,
-  `one word shared`, `counting twice`), and `calibrate.yml` a job
-  `heap-counter` that is taken out before the pull request. Next: the
-  numbers from 20 runs on each system, then the rules.
+- Steps 1 to 4's code is done: the budget is a share of the system's
+  allocator's cost (`benches/threads/budget.rs`), tested in
+  `tests/budget.rs`. Left: 20 runs of the final check with `calibrate.yml`,
+  ADR-0325, the step's comment, taking `heap-counter` out of
+  `calibrate.yml`, the notes.
