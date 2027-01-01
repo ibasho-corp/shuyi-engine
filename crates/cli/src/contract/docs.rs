@@ -97,6 +97,7 @@ impl HitKind {
 #[non_exhaustive]
 pub struct DocsInput {
     /// What to find, in words or names.
+    #[serde(default)]
     pub query: String,
     /// The most hits: 8 if none, from 1 to 50.
     #[serde(default)]
@@ -104,6 +105,9 @@ pub struct DocsInput {
     /// Only hits of these kinds; every kind if none.
     #[serde(default)]
     pub kinds: Option<Vec<HitKind>>,
+    /// Instead of `query`: a hit's `path[#anchor]`, to read.
+    #[serde(default)]
+    pub read: Option<String>,
 }
 
 impl DocsInput {
@@ -179,6 +183,8 @@ pub struct DocsOutput {
     /// problem codes' pages come after the rest, unless the query names or
     /// quotes the error.
     pub hits: Vec<Hit>,
+    /// What `read` named.
+    pub text: Option<String>,
 }
 
 /// The "how do I" table, `site/data/how-do-i.toml`.
@@ -367,6 +373,9 @@ pub fn docs(input: &DocsInput) -> Answer<DocsOutput> {
 
 /// `docs` on `index`, with the "how do I" table's `rows`.
 pub fn search(input: &DocsInput, index: &Index, rows: &[Row]) -> Answer<DocsOutput> {
+    if let Some(place) = &input.read {
+        return open(input, place);
+    }
     let terms = tokens(&input.query);
     if terms.is_empty() {
         let error = if input.query.trim().is_empty() {
@@ -417,11 +426,35 @@ pub fn search(input: &DocsInput, index: &Index, rows: &[Row]) -> Answer<DocsOutp
             ),
         }
     }
-    Answer::new(Op::Docs, true, DocsOutput { how, hits }, limits)
+    let output = DocsOutput {
+        how,
+        hits,
+        text: None,
+    };
+    Answer::new(Op::Docs, true, output, limits)
+}
+
+/// `docs` with `read`: the text at `place`.
+fn open(input: &DocsInput, place: &str) -> Answer<DocsOutput> {
+    let help = "`shuyi docs <words or a name>` finds the paths";
+    if !input.query.is_empty() || input.limit.is_some() || input.kinds.is_some() {
+        let error = "`read` takes no query, limit or kinds";
+        return Answer::failed(Op::Docs, codes::WRONG_ARGUMENTS, error).with_help(help);
+    }
+    match corpus::read(place) {
+        Ok(text) => {
+            let output = DocsOutput {
+                text: Some(text),
+                ..DocsOutput::default()
+            };
+            Answer::new(Op::Docs, true, output, Vec::new())
+        }
+        Err(error) => Answer::failed(Op::Docs, codes::WRONG_ARGUMENTS, error).with_help(help),
+    }
 }
 
 /// Reads `docs`'s arguments (not `--json`): the query's words, then
-/// `--limit N` and `--kind K` (again, or `K,K`) anywhere.
+/// `--limit N` and `--kind K` (again, or `K,K`) anywhere; or `--read P`.
 pub fn parse_args(args: &[String]) -> Result<DocsInput, String> {
     let mut input = DocsInput::default();
     let mut words = Vec::new();
@@ -446,6 +479,10 @@ pub fn parse_args(args: &[String]) -> Result<DocsInput, String> {
                     input.kinds.get_or_insert_with(Vec::new).push(kind);
                 }
             }
+            "--read" => {
+                let place = rest.next().ok_or("--read takes a hit's path")?;
+                input.read = Some(place.clone());
+            }
             flag if flag.starts_with("--") => return Err(format!("no flag {flag}")),
             word => words.push(word),
         }
@@ -460,17 +497,23 @@ pub fn parse_args(args: &[String]) -> Result<DocsInput, String> {
 /// `docs`'s usage, with `command` as the tool's name.
 pub fn usage(command: &str) -> String {
     format!(
-        "usage: {command} docs <words…> [--limit N] [--kind K] [--json]\n\n\
+        "usage: {command} docs <words…> [--limit N] [--kind K] [--json]\n       \
+         {command} docs --read <path>[#anchor] [--json]\n\n\
          Searches the engine's docs as this {command} embeds them: the Learn pages, the\n\
          direction guides, the modules, the skills, the examples and the problem codes' pages.\n\
-         Best first; at most N (8, up to 50). K is one of {}.",
+         Best first; at most N (8, up to 50). K is one of {}.\n\
+         `--read` prints a hit's file, or with `#anchor` its section.",
         HitKind::names(", ")
     )
 }
 
 /// What `docs` found, for people: each "how do I" row, then each hit with
-/// its excerpt.
+/// its excerpt and the command that opens it; what `read` named, as it is.
 pub fn text(output: &DocsOutput) -> String {
+    if let Some(read) = &output.text {
+        let newline = if read.ends_with('\n') { "" } else { "\n" };
+        return format!("{read}{newline}");
+    }
     let mut out = String::new();
     for row in &output.how {
         let _ = writeln!(out, "how do I {}: {}", row.ask, row.go);
@@ -495,6 +538,7 @@ pub fn text(output: &DocsOutput) -> String {
         for line in hit.excerpt.lines().filter(|l| !l.trim().is_empty()).take(4) {
             let _ = writeln!(out, "    {line}");
         }
+        let _ = writeln!(out, "  shuyi docs --read {place}");
         out.push('\n');
     }
     out
