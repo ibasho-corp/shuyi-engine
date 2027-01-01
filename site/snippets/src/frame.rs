@@ -570,6 +570,24 @@ mod tests {
         assert_eq!(shed(h.ctx())[3], "║ ███░░░░░░░░░ ║");
     }
 
+    #[test]
+    fn the_sheds_bar_is_on_the_seeds_in_focus_and_dull_on_none_left() {
+        let h = game().harness();
+        let ctx = h.ctx();
+        // What is behind each of the two rows, the one at `at` in focus.
+        let behind = |at| {
+            let mut buf = GlyphBuffer::new(16, 5, ctx.game.blank_cell(&ctx.palette));
+            let seeds = [("Moonflowers".to_owned(), 12), ("Ferns".to_owned(), 0)];
+            paint_shed(ctx, &mut buf, ("Shed", &seeds), at, 5);
+            [1, 2].map(|y| buf.get(1, y).map(|c| c.bg))
+        };
+        let color = |e| Some(ctx.palette.engine(e));
+        let (panel, bar) = (color(EngineColor::Panel), color(EngineColor::Focus));
+        assert_ne!(bar, color(EngineColor::Border));
+        assert_eq!(behind(0), [bar, panel]);
+        assert_eq!(behind(1), [panel, color(EngineColor::Border)]);
+    }
+
     /// A ring of three bags, the first in front.
     fn ring() -> SeedRing {
         let bags = ["seed.turnip", "seed.melon", "seed.pumpkin"];
