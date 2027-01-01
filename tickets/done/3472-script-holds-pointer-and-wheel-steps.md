@@ -212,9 +212,6 @@ Decisions beyond the scope:
   (`fold_steps`, `crates/cli/src/mcp.rs`), so the new steps fit the list's
   budget; `shuyi schema` keeps each variant.
 - `GlyphBuffer::hit_center` is new, and the tests' own hit finders use it.
-- Whoever of the open pull requests that change
-  `crates/cli/schemas/versions.json` lands second makes the fingerprint
-  line again.
 
 The pointer playthrough starts on the title and ends at `end`, won or
 lost, as the game's foe decides.

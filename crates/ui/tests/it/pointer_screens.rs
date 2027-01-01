@@ -4,9 +4,14 @@
 //! profiles screen, each clicked against the keys that do the same.
 
 use shuyi_platform::harness::Harness;
-use shuyi_ui::frame::{WidgetKey, grid_item};
-use shuyi_ui::screens::key_bindings::{KeyBindingsScreen, Side};
-use shuyi_ui::screens::options::{OptionsScreen, VOLUME_STEP};
+use shuyi_ui::frame::{ConsoleSpec, Hit, WidgetKey, grid_item};
+use shuyi_ui::screens::BACK_WIDGET;
+use shuyi_ui::screens::key_bindings::{
+    CHOICES_WIDGET, KeyBindingsScreen, RESTORE_WIDGET, Side, SlotView,
+};
+use shuyi_ui::screens::options::{
+    BOX_WIDGET, BoxMark, LEAVE_WIDGET, OptionsScreen, QUESTION_WIDGET, VOLUME_STEP,
+};
 use shuyi_ui::screens::profiles::ProfilesScreen;
 use shuyi_ui::settings::SETTINGS_KEY;
 use shuyi_ui::storage::Storage;
