@@ -1,6 +1,6 @@
 # ADR-0303: The sound bank loads while the game runs: a thread decodes, or a share of each frame does
 
-- **Status:** Accepted
+- **Status:** Accepted; §11's check is now `boot --max-frame 50`, which times the game's frames and not the gaps between them (ticket 4751)
 - **Date:** 2026-12-31
 - **Related tickets:** 4634 (this); 4173, 4174, 4618, 4635, 2424
 - **Extends:** ADR-0063 (a provided `Backend` method, and a player that starts with nothing loaded)
