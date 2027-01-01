@@ -202,13 +202,10 @@ between, a space before `%`). No table was copied, CLDR's among them.
 
 **What meets this one, for whoever lands second:**
 
-- #1225 (4163, languages on the short path) adds `lang::from_bundle`, which
-  names every file of the source's folder an error and builds its `Lang`
-  with no numbers. It must read `<source>/numbers.ron` and hand it to
-  `Lang::with_numbers`, check the source's texts as `from_files_in` does
-  (`numbers::check_all`), and use `is_language_file`, which replaces the
-  lists of names in `from_files_in` and `LangPackRon`. Both change
-  `docs/formats.md`'s entry of the language pack.
+- #1225 (4163, languages on the short path) landed first, so this ticket
+  met it: `lang::from_bundle` reads `<dir>/<source>/numbers.ron`, wherever
+  the source's text is (`en.ron` or its folder), checks the source's texts
+  against it at their line, and each language's folder brings its own.
 - #1253 (4073, `check` names missing texts) reads `Message::args`: a
   styled argument is an `ArgKind::Styled` and needs a value, as a simple
   one. Its `Text` arm needs nothing more: `Scaled` counts as a number, but
@@ -220,10 +217,10 @@ between, a space before `%`). No table was copied, CLDR's among them.
 - Any other PR that raises `pack::VERSION`: it takes 36, never 34, and
   blesses the pack's snapshots.
 
-2798 (parked) now says that `BigNum` becomes an `Arg` of this path, and the
+2798 now says that `BigNum` becomes an `Arg` of this path, and the
 idle guide says how to show a number.
 
-Size: 2,400 counted lines, not split: the code past the split point (the duration) was finished and tested with the rest, over the same formatter and file (1,036 lines are tests)
+Size: 2,520 counted lines, not split: the code past the split point (the duration) was finished and tested with the rest, over the same formatter and file (1,134 lines are tests)
 
 Breaking: shuyi-assets: pack format `VERSION` 35 (a language pack's binary form holds how it writes numbers): a game bakes its packs again; a version 33 pack is refused.
 

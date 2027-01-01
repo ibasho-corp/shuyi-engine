@@ -622,8 +622,8 @@ What each one reads:
   (`assets@playdate/lang/ja/files/title/end.png`); without one, the
   language's copy wins over the target's plain file. Any other file in
   its folder is an error, except import settings files (below), which
-  are skipped; the source's folder holds its `ui.ron` and `numbers.ron`
-  (below) only, and no copies. A key a pack lacks, or has stale, shows from the pack of the
+  are skipped; the source's folder holds its `ui.ron` (unless its text is
+  one file) and `numbers.ron` (below) only, and no copies. A key a pack lacks, or has stale, shows from the pack of the
   next shorter tag the game has (`pt-BR`, then `pt`), then from the
   source (`Lang::chain`). Its `lang.ron` holds its `name`, `made_by`, and
   two fields for wide text, both optional: `wide_font`, the font atlas's

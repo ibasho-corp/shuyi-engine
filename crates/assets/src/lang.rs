@@ -1009,10 +1009,7 @@ fn pack_dirs<'f>(
             is_language_file(name, of_source)
         });
         if !known {
-            errors.push(ContentError::new(
-                display(file.path),
-                "not a file a language has",
-            ));
+            errors.push(ContentError::new(display(file.path), NOT_A_LANGUAGE_FILE));
         }
     }
     dirs
