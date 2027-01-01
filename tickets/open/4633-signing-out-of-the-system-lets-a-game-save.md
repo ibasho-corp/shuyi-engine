@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -139,6 +139,10 @@ log's last line: a variant of `shuyi_platform::QuitCause` (or of the app's
 - Unit: the time limit on a fake clock, one event for several messages, the
   flag.
 - Integration: the two guards, on their own systems in CI.
+
+## Progress
+
+- Step 1: seen on Windows in release: `WM_ENDSESSION` answered in 16 ms, nothing saved. Next: the subclass moved, the module, Linux.
 
 ## Completion notes
 

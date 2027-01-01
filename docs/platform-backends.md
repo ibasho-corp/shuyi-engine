@@ -369,7 +369,7 @@ Add what the system said since the last call:
 | `Suspend` | the device sleeps or locks, the home menu opens, the app goes to the background; on the web, the tab is hidden or the page is left, in a frame run inside the browser's event | `audio().suspend()` holds the audio; every screen saves (`Screen::stopping`, ADR-0295), then the game's hook; no update and nothing presented until `Resume` |
 | `Resume` | the game runs again; on the web, the tab is shown or the page is come back to | `audio().resume()` brings the audio back; the time away is forgotten: the next frame counts none, so no catch-up steps; that frame lets go of every key and button held before the suspend, since one may have come up unheard |
 | `FocusLost`, `FocusGained` | the window loses the keyboard's focus to an overlay or another window, and gets it back | on `FocusLost` every key and button held is let go at once, since a window without focus hears no release; until `FocusGained`, `App` applies the game's `GameSettings::BACKGROUND` (ADR-0077), or the policy its `Start::background` puts in its place: paused, no update and the last frame presented again, and the time away forgotten on `FocusGained`; muted, the audio at volume 0; on `FocusLost` over the screen its `Start::pause_on_focus_lost` names, `App` opens the engine's pause menu over it (`shuyi_ui::screens::run::PauseMenu`); the game's hook hears both after `App`'s part |
-| `QuitRequested` | the player closes the game (a window's close button) | every screen saves, then the game's hook, then `FrameOutcome::Quit`; a quit a screen asks for has the screens save too, and no hook |
+| `QuitRequested` | the player closes the game (a window's close button), or the system ends it: a sign-out, a shutdown, `SIGTERM`, `SIGHUP` (ADR-0324) | every screen saves, then the game's hook, then `FrameOutcome::Quit`; a quit a screen asks for has the screens save too, and no hook |
 | `LowBattery` | the battery is nearly empty | every screen saves, then the game's hook |
 | `ToggleFullscreen` | the window's own fullscreen shortcut (F11, Alt+Enter) | the Fullscreen setting flips |
 | `CrankDocked`, `CrankUndocked` | the device's crank is folded away, or out; said once the game has loaded, then on each change | `Ctx::crank_docked`: a screen whose required action is only on the crank gets a hint to unfold it (the text key `crank.unfold`) |
@@ -398,6 +398,12 @@ or no bytes for. On Windows it answers `WM_DROPFILES` itself, through a
 subclass of miniquad's window, and leaves out a folder or a file it
 can't read: miniquad 0.4.11 panics on one there, and never hands a drop
 on to macroquad ([ADR-0104](adr/0104-drops-on-windows-read-by-the-backend-itself-through-a-subclass-of-miniquads-window.md)).
+The same subclass (`crates/app/src/subclass.rs`) hears `WM_ENDSESSION`:
+Windows may end the process once it is answered, so the game's last frames
+run before the answer, for 3 s at most. On Linux and macOS the first
+`SIGTERM` or `SIGHUP` is the event, and a second of the same kind ends the
+program at once (`crates/app/src/session_end.rs`,
+[ADR-0324](adr/0324-the-systems-end-of-a-session-is-a-quit.md)).
 
 A device that freezes the process without a word (the Steam Deck asleep)
 sends `Resume` itself when it sees a long gap between frames (ticket
@@ -1080,7 +1086,8 @@ filter and the caps (a capture run writes none):
 ```
 
 Its seconds and frame are how long the run was. The reason is `the game
-quit` (`App::quit_cause`), `the window was asked to close` or `a panic`.
+quit` (`App::quit_cause`), `the window was asked to close`, `the system ended
+it (a sign-out, a shutdown or a signal)` or `a panic`.
 Its first line ends with `, says how it ends`, and the next start, finding
 such a file without the last line, logs one warning: that run was killed,
 lost its power or stopped in a way the engine can't see, or is still open in
