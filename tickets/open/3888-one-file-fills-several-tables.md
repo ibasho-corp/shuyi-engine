@@ -54,8 +54,11 @@ None.
 
 **Out (do not do):**
 - CSV: a file of cells is one table.
-- Templates (3853) in such a file: they expand before the lists are read,
-  if `Ron::templated` is there; nothing here waits on it.
+- Templates in such a file. **From 3853 (done):** `Ron::templated` is
+  there (`ron_template::expand`, then `Rows::in_expanded` in `lines.rs`,
+  and `Texts::places` looks through the expanded text); a file of several
+  lists would expand before the lists are read, and its rows' places go
+  through `Expanded`.
 - Moving Wurmvor Idle: its own ticket, at its pin bump.
 
 ## Implementation steps

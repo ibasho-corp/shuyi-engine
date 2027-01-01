@@ -144,10 +144,9 @@ None.
 - **A name the index doesn't hold.** A query that is one name (a type, a
   function) and matches no item says so first, then the nearest hits.
   Today `docs hit_cells` answers two unrelated pages and never says it.
-- **Either order with 4413** (an `llms.txt` of 10,000 bytes): if 4413 is
-  done, the API's list is `/llms/api.md`: write the words and the sizes above
-  there, and leave `llms.txt`'s one line; if not, write them in `llms.txt`,
-  and 4413 moves them.
+- **From 4413 (done):** the API's list is `/llms/api.md` (`api_md`,
+  `crates/xtask/src/llms.rs`): write the words and the sizes above there, and
+  leave `llms.txt`'s one line.
 - **Either order with 4072** (`docs --read`): if 4072 is done, add
   `shuyi docs --api <path>` here (about 150 lines more): every item of the
   tracked copy under a module's path (`shuyi::prelude`), each with its
@@ -211,7 +210,7 @@ release.
       --check --release`.
 - [ ] A test fails when `crates/cli/api/` passes its size budget.
 - [ ] The site's `/api/<crate>.txt` has no derived trait impl, `--plain`'s
-      output is unchanged, and `llms.txt` gives each file's size and
+      output is unchanged, and `/llms/api.md` gives each file's size and
       doesn't say to read one whole.
 - [ ] When `crates/cli/api/` is out of date, `cargo xtask api-text
       --check` passes with a notice naming the crate, and with
@@ -225,7 +224,7 @@ release.
 ## Tests required
 
 - Unit: the items-only writer on a type with derived and hand-written
-  impls; `llms.txt`'s line for a crate; which queries read the API's
+  impls; `/llms/api.md`'s line for a crate; which queries read the API's
   index (`add_sprite`, `HitKind`, `Bundle`, `SH2203`, `play a sound`,
   `How do I move`), and the order of a mixed answer.
 - Unit: `api_chunks` on a small fixture copy (an item, its aliases);

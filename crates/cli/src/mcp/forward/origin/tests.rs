@@ -5,11 +5,6 @@ use std::path::{Component, PathBuf};
 
 use super::*;
 
-/// Where `embedded.rs` finds it, beside itself, as in `build.rs`.
-mod example_text {
-    pub use crate::contract::docs::corpus::example_text;
-}
-
 /// What `build.rs` embeds.
 #[path = "../../../../build/embedded.rs"]
 mod embedded;
@@ -133,10 +128,11 @@ type Table = &'static [(&'static str, &'static [u8])];
 #[test]
 fn a_package_embeds_what_the_checkout_does() {
     let top = repository();
-    let tables: [(&str, Table); 6] = [
+    let tables: [(&str, Table); 7] = [
         ("templates", shuyi_embed::files!("templates")),
         ("skills", shuyi_embed::files!("skills")),
         ("learn", shuyi_embed::files!("learn")),
+        ("guides", shuyi_embed::files!("guides")),
         ("snippets", shuyi_embed::files!("snippets")),
         ("tutorial", shuyi_embed::files!("tutorial")),
         ("examples", shuyi_embed::files!("examples")),

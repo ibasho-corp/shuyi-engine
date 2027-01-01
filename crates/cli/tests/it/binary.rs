@@ -985,8 +985,7 @@ fn docs_answers_the_acceptance_queries() {
     let rows = sound["result"]["how"].as_array().unwrap();
     assert!(
         rows.iter().any(
-            |row| row["path"] == "site/content/learn/book/games-and-screens.md"
-                && row["anchor"] == "the-context"
+            |row| row["path"] == "skills/shuyi-new-game/SKILL.md" && row["anchor"] == "sounds"
         ),
         "{sound:#}"
     );
