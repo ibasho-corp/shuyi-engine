@@ -205,7 +205,7 @@ newer ADR's forward line.
 | [0173](0173-the-default-engines-kits-behind-default-on-features.md) | The default engine's kits: parts of a default crate that some games don't use sit behind a default-on feature, forwarded by `shuyi` | Accepted |
 | [0174](0174-coderabbit-reviews-every-pr-as-advice.md) | CodeRabbit reviews every PR, quietly, and its comments are advice | Accepted; amended by ADR-0233 §1 (automatic reviews are off; a review runs only when an agent asks for one); §4 (the trial is judged: CodeRabbit stays, on its free plan, on request) |
 | [0175](0175-the-level-solver-compares-a-key-and-a-stopped-search-is-a-warning.md) | The level solver compares a key a game gives, and a search stopped at its limit is a warning in `check` | Accepted |
-| [0176](0176-engine-boxes-ask-the-game-for-their-look-and-a-half-step-frame-is-laid-out-in-screen-pixels.md) | Engine boxes ask the game for their look by kind, and a half-step frame is laid out in screen pixels | Accepted; extended by ADR-0231 (the default look reads the game's named frames); extended by ADR-0289 (the look a box asks the game about starts from a `WidgetLook`) |
+| [0176](0176-engine-boxes-ask-the-game-for-their-look-and-a-half-step-frame-is-laid-out-in-screen-pixels.md) | Engine boxes ask the game for their look by kind, and a half-step frame is laid out in screen pixels | Accepted; extended by ADR-0231 (the default look reads the game's named frames); extended by ADR-0289 (the look a box asks the game about starts from a `WidgetLook`); extended by ADR-0319 (a kind of box for the game's own) |
 | [0177](0177-code-reload-a-rebuild-that-replays-the-session-to-the-same-moment.md) | Code reload is a rebuild that replays the session to the same moment, playing on past the first difference; scripts reload as files; no hot patching | Accepted |
 | [0178](0178-text-off-the-cell-grid-proportional-fonts-and-text-runs.md) | Text off the cell grid: proportional fonts as a kind of their own, BMFont read directly, TTF and OTF baked by the tools, and text runs of shaped glyphs | Accepted |
 | [0179](0179-macos-sound-evidence-a-loopback-device-of-our-own-on-the-runner.md) | macOS's sound evidence: a loopback device of our own on the runner, recorded through its input | Accepted |
@@ -315,13 +315,14 @@ newer ADR's forward line.
 | [0286](0286-a-resting-game-shows-fewer-frames.md) | A resting game shows fewer frames until input or steady motion | Accepted |
 | [0287](0287-saves-read-their-older-versions-through-typed-steps.md) | A save format may read its older versions, through steps in Rust types, and a kept file of each version holds it | Accepted |
 | [0288](0288-a-game-may-take-no-pointer.md) | A game may take no pointer: a statement on its data, every pointer event left out, and a bare touch screen refused | Accepted |
-| [0289](0289-one-painter-a-look-of-roles-picked-by-the-screens-colours.md) | One painter per widget, in a look of roles that the screen's colours pick | Accepted |
+| [0289](0289-one-painter-a-look-of-roles-picked-by-the-screens-colours.md) | One painter per widget, in a look of roles that the screen's colours pick | Accepted; extended by ADR-0319 §2 (one painter takes either look: a game's panels as well), §4 (the mark of what can't be chosen, in them) |
 | [0291](0291-a-text-budget-fails-only-the-branch-that-grew-the-text.md) | A text budget fails only the branch that grew the text, and a raise gives a new reason | Accepted; amended by ADR-0292 §3 (its rule holds each topic and `llms.txt`, in place of `llms-full.txt`) |
 | [0292](0292-the-docs-by-topic.md) | The docs by topic: a small llms.txt, a capped file per topic cut at headings, and no cap on llms-full.txt | Accepted |
 | [0293](0293-the-docs-search-answers-a-plain-question.md) | The docs search answers a plain question, held by a list of questions | Accepted |
 | [0294](0294-the-pointer-leaves-every-engine-screen.md) | The pointer leaves every engine screen and answers its questions: a Back mark where a click can reach it, and one outside hit for every open box | Accepted |
 | [0308](0308-the-time-a-running-game-missed.md) | The time a running game missed: added up by `App` beside the capped steps, told once to the screen on top, and later to a covered one | Accepted |
 | [0309](0309-a-ron-row-written-once-over-a-list.md) | A RON row written once over a list: `Over(<list>, <row>)`, written out on the text's tree before the typed read | Accepted |
+| [0319](0319-a-games-panels-take-the-look-too.md) | A game's own panels take the look too, painted with a pen that is told roles | Accepted |
 
 <!-- /adr-index -->
 
