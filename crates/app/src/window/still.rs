@@ -136,7 +136,7 @@ mod signs {
     use winapi::shared::windef::HWND;
     use winapi::um::handleapi::{CloseHandle, INVALID_HANDLE_VALUE};
     use winapi::um::processthreadsapi::{GetProcessTimes, OpenProcess};
-    use winapi::um::sysinfoapi::GetSystemTimeAsFileTime;
+    use winapi::um::sysinfoapi::GetSystemTimePreciseAsFileTime;
     use winapi::um::tlhelp32::{
         CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
         TH32CS_SNAPPROCESS,
@@ -248,11 +248,13 @@ mod signs {
         dwHighDateTime: 0,
     };
 
-    /// The system's time, in 100 ns.
+    /// The system's time, in 100 ns, by the clock Windows stamps a process's
+    /// start with: the coarse one runs up to a tick (16 ms) behind it, so a
+    /// process could seem to have started after a later reading.
     pub(super) fn system_time() -> u64 {
         let mut time = NO_TIME;
         // SAFETY: a `FILETIME` it may write.
-        unsafe { GetSystemTimeAsFileTime(&raw mut time) };
+        unsafe { GetSystemTimePreciseAsFileTime(&raw mut time) };
         ticks(time)
     }
 
@@ -284,7 +286,7 @@ mod signs {
 
     /// When the process `id` started, `None` for one that has ended or may
     /// not be asked.
-    fn start_of(id: u32) -> Option<u64> {
+    pub(super) fn start_of(id: u32) -> Option<u64> {
         let (mut start, mut end, mut kernel, mut user) = (NO_TIME, NO_TIME, NO_TIME, NO_TIME);
         // SAFETY: a process's number, and times the call may write; the
         // handle is closed once.

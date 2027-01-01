@@ -298,6 +298,11 @@ still was taken over. Measured then, with every core busy, three openings:
   here, about 5 s for the slowest seen, 13 s at most if the tool hangs, 1 s for
   keys that open nothing. Its clock leaves that out. In a networked tick game 5 s
   of silence give the seat to the bot, so a slow tool can cost it.
+- **Two clocks, found by CI:** Windows stamps a process's start with its precise
+  clock, and the code read the coarse one, up to a tick behind: 46 of 200 starts
+  seemed later than a reading taken after them. The hold was not misled, as it
+  allows a second before the keys. Both are the precise clock now. The third
+  sign-off's build is from before this change.
 
 **Not tried by anybody:** a second screen (this machine has one), scales of
 100, 125 and 150 % on a real screen (a test covers the arithmetic), an AMD
@@ -320,7 +325,8 @@ rectangle, at its creation, at each move and after a switch);
 `only_this_module_asks_macroquad_for_the_windows_size_and_camera` (every
 reader of the size); the second also holds the window layered, in each mode;
 `the_snipping_tools_still_is_never_older_than_the_screen` (every rate, and a
-tool that takes up to 11 s)
+tool that takes up to 11 s);
+`a_process_starts_between_the_times_read_around_it` (one clock for both)
 Behaviour: shuyi-app: on Windows, a game in full screen stays in the desktop's composition: no flicker and no old frame of the game as an overlay opens, and perhaps a little more latency
 Behaviour: shuyi-app: on Windows, while the snipping tool opens (Win+Shift+S, Print Screen), the game stands on its last picture until the tool has shown its still, and its clock leaves that time out
 Behaviour: shuyi-app: on Windows, the game's window is a layered one, fully opaque, so Windows always composes it

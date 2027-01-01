@@ -199,6 +199,7 @@ fn the_shortcuts_are_win_shift_s_and_print_screen() {
 #[cfg(windows)]
 #[allow(unsafe_code)] // Makes real windows to read (game ADR-0034).
 mod real {
+    use std::process::{Command, Stdio};
     use std::ptr::null_mut;
 
     use winapi::um::winuser::{
@@ -206,16 +207,17 @@ mod real {
         ShowWindow, WNDCLASSW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
     };
 
-    use super::super::signs::{Signs, started_since, system_time};
+    use super::super::signs::{Signs, start_of, started_since, system_time};
     use super::*;
 
     const NO_PROGRAM: &str = "no-such-program.exe";
 
     /// A played overlay, one pixel large: made hidden, shown, hidden as it
-    /// closes, and the next one.
+    /// closes, and the next one. Its class has the process in its name: the
+    /// search sees every program, another run of this test too.
     #[test]
     fn an_overlay_is_opening_until_it_shows_and_closing_after() {
-        let name = "ShuyiPlayedOverlay";
+        let name = &format!("ShuyiPlayedOverlay{}", std::process::id());
         let class: Vec<u16> = name.encode_utf16().chain([0]).collect();
         // SAFETY: a class of plain numbers and null pointers but for its
         // name and its procedure, which outlive it.
@@ -263,14 +265,16 @@ mod real {
         assert_eq!(tool(), Tool::Away);
     }
 
-    /// This test's own process stands in for the tool's.
+    /// This test's own process stands in for the tool's. Others of its name
+    /// may start at any moment (a runner may give each test a process), so
+    /// nothing here says that none has.
     #[test]
     fn a_process_started_since_the_keys_is_the_tool_starting() {
         let path = std::env::current_exe().unwrap();
         let program = path.file_name().unwrap().to_str().unwrap();
-        let now = system_time();
-        assert!(started_since(program, 0));
-        assert!(!started_since(program, now + 1));
+        let start = start_of(std::process::id()).unwrap();
+        assert!(started_since(program, start));
+        assert!(!started_since(program, u64::MAX));
         assert!(!started_since(NO_PROGRAM, 0));
 
         let mut signs = Signs::default();
@@ -279,5 +283,30 @@ mod real {
         assert_eq!(signs.tool(0.0, Still::Live, class, program), Tool::Away);
         let told = signs.tool(0.0, Still::Asked(0.0), class, NO_PROGRAM);
         assert_eq!(told, Tool::Away);
+    }
+
+    /// The keys' time and a process's start are of one clock: read around a
+    /// start, it is never on the wrong side. With the coarse clock about one
+    /// start in four was.
+    #[test]
+    fn a_process_starts_between_the_times_read_around_it() {
+        for _ in 0..40 {
+            let before = system_time();
+            // It waits for its input, so it is running when asked about.
+            let mut child = Command::new("cmd")
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .spawn()
+                .unwrap();
+            let after = system_time();
+            let start = start_of(child.id());
+            child.kill().unwrap();
+            child.wait().unwrap();
+            let start = start.unwrap();
+            assert!(
+                (before..=after).contains(&start),
+                "{before} {start} {after}"
+            );
+        }
     }
 }
