@@ -263,12 +263,10 @@ log says why. `ctx.audio.remove_sound(cue)` frees it, and a play of it after tha
 nothing. In a test, `h.added_plays()` gives each play's samples.
 
 A line of dialogue may have a voice: `ctx.play_voice(line)` says it, if the game has a clip
-for it. A screen that moves on by itself once the line is said, as a visual novel's auto
-mode does, asks `ctx.voice_playing()`, which names the line whose clip is sounding, or
-`None`. The platform reports it before each frame, so a screen sees its own `play_voice`
-from the next frame on: `None` is "over" only once the line has been heard. A clip whose
-file is missing, or that loads too late, never sounds, so the wait also ends when the line
-hasn't started half a second after it was asked for:
+for it. `ctx.voice_playing()` names the line whose clip is sounding, or `None`. The
+platform reports it before each frame, so a screen sees its own `play_voice` from the next
+frame on, and a clip whose file is missing, or that loads too late, never sounds. A
+`VoiceClip` counts both, for a screen that waits until a line is said:
 
 {{ snippet(file="src/screens.rs", anchor="voice") }}
 
@@ -400,10 +398,24 @@ takes two. Japanese has no spaces, so it breaks between any two characters, but 
 before `。` or `、` and never after `「`. A key's name, such as `Left Shift`, is never
 split across two lines.
 
+## A log and an auto mode
+
+Three pieces of `shuyi::ui::dialogue` go beside a scene's player. `Backlog` keeps each line
+seen, for a log to list, and `jump(i)` gives back the scene at line `i`. `AutoAdvance` says
+when a page goes on without a press: after its voice, or its reading time (`AutoTimes`).
+`player.coming_lines(3)` names the next three lines to preload, or at a choice the first
+after each reply:
+
+{{ snippet(file="src/talk.rs", anchor="talk") }}
+
+Going back before a reply forgets it, and the choice is asked again. When the player picks
+one, call `log.replied(&player, option, music)` before `player.choose(option)`. While a
+choice is open, set the input's `waiting`.
+
 ## A preview for your writer
 
 A writer who doesn't program can't run your source. Hand them a *dialogue preview*
-instead: a small program, built from your game's code, that lists the scenes of the
+instead: a program built from your game's code that lists the scenes of the
 `.dlg` files in a folder and plays the one they pick in your own dialogue screen. They
 save a file in their editor, and a second later it plays again from the same text box.
 A switch sends away each character the scene's `@if` blocks test, so they read the
@@ -423,11 +435,11 @@ reset to its default, a variable no longer declared gone, and what changed retur
 your log. In the preview, each true-or-false variable a scene's tests read has
 a switch, at its default first. The `shuyi-dialogue` skill has the whole format.
 
-The format's own checks are yours to add to. `parsed.walk(|at| …)` visits every step of
+Add checks of your own: `parsed.walk(|at| …)` visits every step of
 a scene once, with its line, inside replies and `@if` blocks too, so a directive of your
 own can be checked at the line it is on. And if your font has only ASCII, say so in your
 limits, `.with_text_chars(TextChars::Ascii)`: a writer's curly quote is then an error at
-its column, with the straight one suggested.
+its column.
 
 The engine has the program's screen, `DialoguePreview`. You hand it what only your game
 knows, with the trait `PreviewGame`: the rules your scenes are checked against, and the
@@ -442,12 +454,11 @@ and what it hands the preview:
 `play.player(Plain)` starts the scene where the preview asks: from its text box, for
 those there. `Showing::of` tells the preview which line is on screen, so a saved file
 plays again from it. Your game's own lines (a `Directive` type), checks over every scene
-(`problems`) and named switches (`switches`, a hero the player names or not, say) go
+(`problems`) and named switches (`switches`) go
 in the same trait.
 
-Every control is one of the six moves of `UiAction`, so your keys work as they are:
-the cursor moves and changes the tab, Confirm picks, and Cancel brings the tabs back
-over the scene. The preview's words are text keys in your language files:
+Its controls are the six moves of `UiAction`, so your keys work, and Cancel
+brings the tabs back. The preview's words are text keys in your language files:
 
 {{ snippet(file="files/en.ron", anchor="preview", language="ron") }}
 
@@ -461,19 +472,18 @@ settings, with the preview as its first screen, your game's modules, and no debu
 screens. It reads the folder with `shuyi::app::read_watched_folder`, which watches it in
 an optimized build too ([chapter 3](@/learn/book/assets-and-formats.md#reloading-while-the-game-runs)),
 and a `DialogueFolder` module reads its `.dlg` files again when one changes. A folder
-that can't be read shows why in the window, as a broken file of your game does.
+that can't be read shows why in the window.
 
 A `.dlg` file dropped on the window joins the folder, as if it were saved there. On the
-[web](@/learn/book/targets-and-export.md#the-web-build), which has no folders, that is how a writer
-uses it: the preview starts with no scenes, its Scenes tab says to drop a file, and the
-writer drops their `.dlg` files on the page. Changed, a file dropped again plays again
-from the same text box. The tab's note there is the key `preview.note.no_scenes_drop`;
+[web](@/learn/book/targets-and-export.md#the-web-build), which has no folders,
+the preview starts with no scenes, and the writer drops their `.dlg` files on the page,
+again after each change. The Scenes tab's note there is the key `preview.note.no_scenes_drop`;
 a language file without it shows `preview.note.no_scenes` instead.
 
 Build the program you hand out as an
 [edition](@/learn/book/targets-and-export.md#a-public-demo) that leaves your game's own
 scripts out: its `bin` is the preview, and its `content` a folder of your files without
-the scenes, so the program holds only the scenes in the writer's folder.
+the scenes.
 
 A test of it plays the preview through the Harness, which `preview_harness` starts on
 your `BasicGame` over a folder you make in the test. `h.drop_file(name, bytes)`, or an

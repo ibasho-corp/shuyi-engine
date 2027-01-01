@@ -225,8 +225,8 @@
         ),
         (
             path: "shuyi::ui::dialogue",
-            in: ["examples/hello-grid", "site/snippets/src/preview.rs", "site/content/learn/book/tools-for-agents.md", "skills/shuyi-dialogue"],
-            why: "the dialogue player, its text box and its preview, named by their module where a game talks",
+            in: ["examples/hello-grid", "site/snippets/src/preview.rs", "site/snippets/src/screens.rs", "site/snippets/src/talk.rs", "site/content/learn/book/games-and-screens.md", "site/content/learn/book/tools-for-agents.md", "skills/shuyi-dialogue"],
+            why: "the dialogue player, its text box, its log, its auto mode and its preview, named by their module where a game talks",
         ),
         (
             path: "shuyi::assets::sequence",
