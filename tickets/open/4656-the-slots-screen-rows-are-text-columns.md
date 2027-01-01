@@ -10,7 +10,6 @@ status: todo
 blocked_by: ["3276", "4652"]
 nick_input: none
 completed:
-touches: ["crates/ui/src/screens/save_slots/"]
 ---
 
 # 4656 — The slots screen paints its rows with TextColumns
