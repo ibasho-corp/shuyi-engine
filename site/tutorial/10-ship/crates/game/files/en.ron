@@ -24,6 +24,7 @@
     "levels.level": "Level {n}",
     "levels.options": "Options",
     "levels.help": "{Cursor} move · {Confirm} choose · {Cancel} back",
+    "screen.back": "Back",
 
     // The engine's options and Key bindings screens.
     "options.title": "Options",
@@ -59,6 +60,10 @@
     "options.leave.discard": "Discard",
     "options.leave.back": "Back",
     "options.help.leave": "{Cursor} choose · {Confirm} pick · {Cancel} back",
+    "ask.yes": "Yes",
+    "ask.no": "No",
+    "count.done": "Done",
+    "count.cancel": "Cancel",
     "key_bindings.title": "Key bindings",
     "key_bindings.keyboard": "Keyboard",
     "key_bindings.controller": "Controller",

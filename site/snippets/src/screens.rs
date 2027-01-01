@@ -13,6 +13,7 @@ use shuyi::prelude::text::Lang;
 use shuyi::prelude::*;
 use shuyi::ui::ScreenHook;
 use shuyi::ui::debug::{DebugMenuScreen, Gizmos};
+use shuyi::ui::dialogue::auto::{AutoTimes, VoiceClip};
 use shuyi::ui::screens::pages::{PageHost, PageLayout};
 
 use crate::Data;
@@ -252,37 +253,19 @@ pub fn ring_a_made_chime(ctx: &mut Ctx<Data>) {
 // ANCHOR_END: chime
 
 // ANCHOR: voice
-/// How long a line's voice may take to start before a screen stops
-/// waiting for it: a clip that hasn't loaded by then is never played.
-pub const VOICE_WAIT_SECS: f32 = 0.5;
-
-/// Waits for a line's voice to end, so the screen can move on by itself.
-/// The platform reports the clip from the frame after `play_voice`, so
-/// `None` means "over" only once the line has been heard, or once it has
-/// had time to start and didn't.
-#[derive(Debug, Default)]
-pub struct VoiceWait {
-    heard: bool,
-    waited: f32,
-}
-
-impl VoiceWait {
-    /// Whether `line`'s voice is over, given the frame's `dt`.
-    pub fn over(&mut self, ctx: &Ctx<Data>, line: &LineId, dt: f32) -> bool {
-        if ctx.voice_playing() == Some(line) {
-            self.heard = true;
-            return false;
-        }
-        self.waited += dt;
-        self.heard || self.waited > VOICE_WAIT_SECS
-    }
+/// Whether `line`'s voice is over, `dt` seconds on: it was heard and has
+/// ended, or it had half a second to start and didn't. `clip` is made
+/// with `VoiceClip::asked()` beside the `play_voice`.
+pub fn voice_over(ctx: &Ctx<Data>, line: &LineId, clip: &mut VoiceClip, dt: f32) -> bool {
+    let sounding = ctx.voice_playing() == Some(line);
+    clip.ended_s(sounding, dt, &AutoTimes::new()).is_some()
 }
 // ANCHOR_END: voice
 
 // ANCHOR: game_data
 /// A game's data written by hand, for a game whose data outgrows
-/// `BasicData`: its own sounds, voices, themes or settings. Each method
-/// hands the engine a part it reads; the rest have defaults.
+/// `BasicData`: voices, say. Each method hands the engine a part it
+/// reads; the rest have defaults.
 #[derive(Debug)]
 pub struct OwnData {
     /// The text by key, in every language the game has.
@@ -493,31 +476,33 @@ mod tests {
         let mut h = game().harness();
         let line = LineId::new("garden_0");
         h.ctx_mut().play_voice(&line);
-        let mut wait = super::VoiceWait::default();
+        let mut clip = VoiceClip::asked();
         let frames = (0..40).take_while(|_| {
             h.wait(0.016);
-            !wait.over(h.ctx(), &line, 0.016)
+            !voice_over(h.ctx(), &line, &mut clip, 0.016)
         });
         assert_eq!(frames.count(), 31, "a game with no voices waits 0.5 s");
-        let mut wait = super::VoiceWait::default();
-        assert!(!wait.over(h.ctx(), &line, 0.25));
-        assert!(!wait.over(h.ctx(), &line, 0.25), "half a second: waiting");
-        assert!(wait.over(h.ctx(), &line, 0.25), "past it: over");
+        let mut clip = VoiceClip::asked();
+        assert!(!voice_over(h.ctx(), &line, &mut clip, 0.25));
+        assert!(voice_over(h.ctx(), &line, &mut clip, 0.25), "half a second");
     }
 
     #[test]
     fn a_voice_heard_is_over_once_it_stops_sounding() {
         let mut h = game().harness();
         let line = LineId::new("garden_0");
-        let mut wait = super::VoiceWait::default();
+        let mut clip = VoiceClip::asked();
         let report = |h: &mut shuyi::prelude::test::Harness<Data>, line| {
             let game = h.app_mut().game_mut().unwrap();
             game.set_voice_playing(line);
         };
         report(&mut h, Some(&line));
-        assert!(!wait.over(h.ctx(), &line, 0.016), "sounding");
+        assert!(!voice_over(h.ctx(), &line, &mut clip, 0.016), "sounding");
         report(&mut h, None);
-        assert!(wait.over(h.ctx(), &line, 0.016), "heard, then over");
+        assert!(
+            voice_over(h.ctx(), &line, &mut clip, 0.016),
+            "heard, then over"
+        );
     }
 
     // ANCHOR: as_target

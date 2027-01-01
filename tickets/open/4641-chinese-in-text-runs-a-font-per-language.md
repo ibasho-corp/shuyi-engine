@@ -35,8 +35,9 @@ completed:
 - **Line breaks** between characters, with no comma at a line's start and
   no opening bracket at its end, exist in cells alone. 4192 (open) gives
   text runs the same rule, and this ticket doesn't.
-- **Fallback fonts** inside a run: 4195, which this waits for. It leaves
-  out an order for each language, which is this ticket. One order for all
+- **Fallback fonts** inside a run: 4195 (done), with
+  `FontTable::set_fallbacks` and `Face::fallbacks`. It left out an order
+  for each language, which is this ticket. One order for all
   draws a character that Japanese and Chinese share in one shape for both.
 - **`text-font`** (`crates/cli/src/text_font.rs`) keeps fixed ranges and
   `--glyphs`. It never reads the game's text, so a Chinese font needs its

@@ -1,0 +1,24 @@
+---
+source: crates/ui/src/widgets/pen/tests.rs
+expression: buf.to_snapshot(&c.palette)
+---
+╔═ North field ════╗
+║ Turnips      2 d ║
+║ Giant pump… 11 d ║
+║×Melons      30 d ║
+║──────────────────║
+║ Water ███████░░░ ║
+╚══════════════════╝
+--- colours ---
+aabbbbbbbbbbbbbaaaaa
+abbbbbbbbbbbbbbbbbba
+acccccccccccccccccca
+adddddddbbbbbbbbbbba
+aaaaaaaaaaaaaaaaaaaa
+abbbbbbbbbbbbbbbbbba
+aaaaaaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:border bg:panel
+b = fg:text bg:panel
+c = fg:panel bg:focus
+d = fg:text_dim bg:panel

@@ -51,7 +51,9 @@ same report on every machine and every thread count.
    `Determinize`: a copy of the state as one side knows it, the luck to
    come redrawn from a seed (`SimRng::new(seed)` in place of the
    state's), anything the other sides hide dealt again. Never clone the
-   state for a bot: it would see the rolls to come. Then:
+   state for a bot: it would see the rolls to come. A copy that lists
+   other legal commands panics, at every decision in a debug build and
+   at a bot's first in a release one, so test in debug. Then:
    - `Rollout` tries each of its first commands (`Order`, or
      `Unordered`) on copies, plays each on with a `Playout` (any `Bot`),
      and keeps the one whose copies ended best (`Evaluate`, a score in
@@ -217,7 +219,12 @@ same report on every machine and every thread count.
    seconds with the best setting seen (what it finds then depends on the
    machine, and a limit says so), and `--apply` has the game write the
    changed stage to its files. The search plays the same seeds for
-   every setting, so settings compare on the same luck. A game gives it
+   every setting, so settings compare on the same luck, and drops one,
+   its costlier entrants unplayed, once it can't win. Bots play several
+   times faster optimized: `profile: "release"` in `shuyi.ron`'s `game`
+   builds the tool program so for `shuyi` and its MCP server, and
+   `--release` in the `shuyi` alias of `.cargo/config.toml` for
+   `cargo shuyi`. A game gives it
    an `AutobalancePlan` (its `GameTools::autobalance_plan`): the
    entrants and checks as its playtest has them, and a
    `Tunable::new(stage, knobs, play, write)` over the game's own stage

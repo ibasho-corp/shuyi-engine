@@ -8,7 +8,7 @@ expression: "snapshot(&s, &c)"
                                                                                                     
                                                                                                     
                               ┌─ Profile ────────────────────────────┐                              
-                              │                                      │                              
+                              │ ◄ Back                               │                              
                               │   Player 1            in use         │                              
                               │   Mei                                │                              
                               │                                      │                              

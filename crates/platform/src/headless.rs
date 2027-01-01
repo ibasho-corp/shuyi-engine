@@ -16,8 +16,10 @@ use crate::alloc_prelude::*;
 use alloc::collections::{BTreeMap, VecDeque};
 use alloc::{format, vec};
 
+use core::time::Duration;
 #[cfg(feature = "std")]
 use shuyi_assets::bundle::Layer;
+
 use shuyi_core::WallTime;
 use shuyi_ui::audio::{Gain, MusicCommand, SharedSamples, SoundId};
 use shuyi_ui::frame::Rgb;
@@ -30,6 +32,7 @@ use shuyi_ui::perf::{
 };
 use shuyi_ui::player_files::Folder;
 use shuyi_ui::storage::{MemoryStorage, Storage};
+use shuyi_ui::work::WorkSlice;
 use shuyi_ui::{PlatformFacts, RawInputEvent, StoragePlace};
 
 use crate::app::Card;
@@ -577,8 +580,12 @@ pub struct HeadlessPlatform {
     clock: Option<PerfClock>,
     /// The system's time, until `App` has read it.
     wall_time: Option<WallTime>,
+    /// How long the computer slept, until `App` has read it.
+    slept: Duration,
     /// The slice a frame runs a load in steps for, if a test set one.
     load_slice: Option<LoadSlice>,
+    /// The time a frame has for work cut in slices, if a test set one.
+    work_slice: Option<WorkSlice>,
     /// Where its memory readings come from.
     memory: Memory,
     /// How many times `App` asked for the memory.
@@ -674,7 +681,9 @@ impl HeadlessPlatform {
                 .with_storage_place(StoragePlace::Folder(MEMORY_FOLDER.to_owned())),
             clock: None,
             wall_time: None,
+            slept: Duration::ZERO,
             load_slice: None,
+            work_slice: None,
             memory: Memory::None,
             memory_calls: 0,
             scopes: None,
@@ -712,13 +721,15 @@ impl HeadlessPlatform {
     }
 
     /// Queues one frame of a session record: its system events, its input,
-    /// the system's time if the game's count of it starts there,
+    /// the system's time if the game's count of it starts there, how long
+    /// the computer slept before it,
     /// and what the sound device and the system keyboard answer in it.
     pub fn push_frame(&mut self, frame: &FrameRecord) {
         self.files.playing = true;
         self.system.extend_from_slice(&frame.system);
         self.push_input(&frame.input);
         self.wall_time = frame.wall;
+        self.slept = Duration::from_millis(frame.slept.unwrap_or(0));
         self.speaker.play_recorded(frame);
         self.recorded_keyboard
             .get_or_insert_default()
@@ -810,10 +821,25 @@ impl HeadlessPlatform {
         self
     }
 
+    /// The same backend giving each frame `slice` for work cut in slices
+    /// ([`Platform::work_slice`]), in a run neither recorded nor hashed.
+    /// Without it, a frame does one slice.
+    #[must_use]
+    pub fn with_work_slice(mut self, slice: WorkSlice) -> Self {
+        self.work_slice = Some(slice);
+        self
+    }
+
     /// The system's time is `now` at the next frame, and goes on with the
     /// frames ([`Platform::wall_time`]). Until it is set, there is none.
     pub fn set_wall_time(&mut self, now: WallTime) {
         self.wall_time = Some(now);
+    }
+
+    /// The computer slept for `time` before the next frame
+    /// ([`Platform::time_slept`]), beside what it slept already.
+    pub fn sleep(&mut self, time: Duration) {
+        self.slept = self.slept.saturating_add(time);
     }
 
     /// Gives `clock` to measure frames with from now on, or none. `App`
@@ -1035,8 +1061,16 @@ impl Platform for HeadlessPlatform {
         self.wall_time.take()
     }
 
+    fn time_slept(&mut self) -> Duration {
+        core::mem::take(&mut self.slept)
+    }
+
     fn load_slice(&self) -> Option<LoadSlice> {
         self.load_slice
+    }
+
+    fn work_slice(&self) -> Option<WorkSlice> {
+        self.work_slice
     }
 
     fn memory_scopes(&self) -> Option<MemoryScopes> {

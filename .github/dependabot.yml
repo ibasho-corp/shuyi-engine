@@ -101,6 +101,7 @@ updates:
     directories:
       - "/"
       - "/templates/shuyi-default/base/.github/workflows"
+      - "/templates/shuyi-default/private-files/.github/workflows"
     schedule:
       interval: weekly
     cooldown:

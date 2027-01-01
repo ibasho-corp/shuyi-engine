@@ -12,8 +12,6 @@ use std::path::{Path, PathBuf};
 
 #[path = "build/embedded.rs"]
 mod embedded;
-#[path = "src/contract/docs/example_text.rs"]
-mod example_text;
 #[path = "build/released.rs"]
 mod released;
 
@@ -23,7 +21,6 @@ fn main() {
     println!("cargo::rerun-if-changed=build.rs");
     println!("cargo::rerun-if-changed=build/embedded.rs");
     println!("cargo::rerun-if-changed=build/released.rs");
-    println!("cargo::rerun-if-changed=src/contract/docs/example_text.rs");
     let root = Path::new("../..");
     // The repository around this crate, not whatever folder a package was
     // unpacked in.
@@ -107,8 +104,8 @@ fn fetched_commit(root: &Path) -> Option<String> {
     Some(commit.trim().to_owned())
 }
 
-/// Writes the table of a folder embedded as text: what each file says
-/// ([`Folder::content`]), under `$OUT_DIR/<table>-text` at its path, then
+/// Writes the table of a folder embedded as text: the files
+/// [`Folder::content`] keeps, under `$OUT_DIR/<table>-text` at its path, then
 /// that folder embedded. It watches the sources, and not what it writes: a
 /// path written during the run is newer than the run, and would rerun this
 /// script on every build.

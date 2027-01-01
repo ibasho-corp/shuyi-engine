@@ -19,6 +19,7 @@ use shuyi_ui::input::CursorShape;
 use shuyi_ui::perf::{HeapSnapshot, MemoryReading, MemoryScopes, PerfClock};
 use shuyi_ui::player_files::Folder;
 use shuyi_ui::storage::Storage;
+use shuyi_ui::work::WorkSlice;
 use shuyi_ui::{PlatformFacts, RawInputEvent};
 
 use crate::app::Card;
@@ -473,6 +474,15 @@ pub trait Platform {
         None
     }
 
+    /// How long the computer slept since the last call, where the clock
+    /// [`App::frame`](crate::App::frame) is given stops during a sleep; zero
+    /// (the default) where that clock goes on, or where nothing tells. `App`
+    /// asks once a frame, and tells the running game that time as missed
+    /// ([`Away`](crate::Away)), in whole milliseconds. It never makes a step.
+    fn time_slept(&mut self) -> Duration {
+        Duration::ZERO
+    }
+
     /// How long one frame may run a game's load in steps for
     /// ([`Start::in_steps`](crate::Start::in_steps)), on a device whose
     /// system ends a game whose frame runs too long (the Playdate's, after
@@ -481,6 +491,17 @@ pub trait Platform {
     /// (the default): all the steps run in one frame, as on a PC or the
     /// web, where a long frame only shows the card longer.
     fn load_slice(&self) -> Option<LoadSlice> {
+        None
+    }
+
+    /// How long one frame of the running game may spend on work cut in
+    /// slices ([`Ctx::work_time`](shuyi_ui::Ctx::work_time)), such as the
+    /// hours a player was away: long enough to be done soon, short enough
+    /// that the frame still comes in time. Asked in every such frame, in
+    /// every build. A run being recorded or hashed takes none, since a
+    /// playback's clock differs. `None` (the default): one slice of the work
+    /// a frame.
+    fn work_slice(&self) -> Option<WorkSlice> {
         None
     }
 

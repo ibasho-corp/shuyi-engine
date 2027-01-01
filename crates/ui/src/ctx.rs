@@ -57,6 +57,7 @@ use crate::system_keyboard::SystemKeyboard;
 use crate::text::{Args, StyledText, ToArg};
 use crate::widgets::WidgetKinds;
 use crate::widgets::WidgetLook;
+use crate::work::{WorkSlice, WorkTime};
 
 /// [`Storage`] key under which the player's key and controller-button
 /// bindings are saved ([`PlayerKeys::to_ron`]).
@@ -154,6 +155,23 @@ pub trait GameData: Debug + Sized + 'static {
     /// By default the game has one palette: always `None`.
     fn theme_def(&self, theme: <Self::Settings as GameSettings>::Theme) -> Option<&PaletteDef> {
         let _ = theme;
+        None
+    }
+
+    /// The names of the themes the player picks by name
+    /// ([`Settings::named_theme`]), beside the palette the game starts
+    /// with, in the order a row lists them
+    /// ([`OptionRow::theme`](crate::screens::options::OptionRow::theme)).
+    /// By default none. On the short path, the game's `themes/` files.
+    fn named_themes(&self) -> Vec<&str> {
+        Vec::new()
+    }
+
+    /// The palette of the theme [`named_themes`](Self::named_themes) calls
+    /// `name`; `None` for a name it lacks, and the game then draws with the
+    /// palette it has with no theme picked by name.
+    fn named_theme(&self, name: &str) -> Option<&PaletteDef> {
+        let _ = name;
         None
     }
 
@@ -491,7 +509,7 @@ enum Awake {
 /// use shuyi_ui::frame::{ConsoleSpec, EngineColor};
 /// use shuyi_ui::{BasicData, Ctx};
 ///
-/// # const EN: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/en.ron");
+/// # const EN: &[u8] = include_bytes!("basic/template_en.ron");
 /// # const ATLAS_PNG: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.png");
 /// # const ATLAS_RON: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.ron");
 /// # const KEYMAP: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/keymap.ron");
@@ -663,6 +681,9 @@ pub struct Ctx<G: GameData> {
     /// The system's time, if the platform gives it
     /// ([`wall_time`](Self::wall_time)).
     wall_time: Option<WallTime>,
+    /// How long a frame may run work cut in slices, if the platform says
+    /// ([`work_time`](Self::work_time)).
+    work_slice: Option<WorkSlice>,
     /// Whether a screen waits for a key press before going on (and before
     /// playing music). Off here; the platform sets
     /// [`KeyPrompt::Waiting`], and `Game` moves it on to
@@ -794,6 +815,7 @@ impl<G: GameData> Ctx<G> {
             music_picks: 0,
             clock_s: 0.0,
             wall_time: None,
+            work_slice: None,
             key_prompt: KeyPrompt::Off,
             crank_docked: false,
             platform: PlatformFacts::default(),
@@ -895,6 +917,22 @@ impl<G: GameData> Ctx<G> {
     /// Gives the context the system's time: the platform's part, each frame.
     pub fn set_wall_time(&mut self, now: Option<WallTime>) {
         self.wall_time = now;
+    }
+
+    /// The time this frame has for work cut in slices, from now
+    /// ([`TimedTurns::update`](crate::TimedTurns::update) takes it): none
+    /// past the first slice where the platform gives none, as in the test
+    /// Harness, the tools and a run being recorded or played back, so they
+    /// do the same work in the same frames every time.
+    #[must_use]
+    pub fn work_time(&self) -> WorkTime {
+        self.work_slice.map_or(WorkTime::none(), WorkSlice::start)
+    }
+
+    /// Says how long a frame may run work cut in slices: the platform's
+    /// part, each frame.
+    pub fn set_work_slice(&mut self, slice: Option<WorkSlice>) {
+        self.work_slice = slice;
     }
 
     /// How long the player was away, for a game that has just loaded a save
@@ -1121,6 +1159,16 @@ impl<G: GameData> Ctx<G> {
         self.widths = widths;
     }
 
+    /// Takes the game's languages again after the game changed them
+    /// ([`GameData::lang`]), as a reload does: the widths of each
+    /// language's text ([`widths`](Self::widths)), and the language in use
+    /// ([`lang`](Self::lang)), which a language new among them may be: the
+    /// player's pick, else the game's at start.
+    pub fn refresh_languages(&mut self) {
+        self.lang_widths = lang_widths(self.game.lang(), &self.widths);
+        self.pick_lang();
+    }
+
     /// Asks the game to start over at the screen `first` makes, on this
     /// context: every screen is dropped, with its sounds, and `first`'s is
     /// the only one; the settings, the profile, the layout and the
@@ -1259,6 +1307,24 @@ impl<G: GameData> Ctx<G> {
         let lang = self.game.lang();
         debug_assert!(lang.has(key), "text key not in the source text: {key:?}");
         lang.text(self.effective_lang(), key)
+    }
+
+    /// The engine's text `key`, or `mark` in a game whose source text
+    /// lacks it: a control added to a screen that games already ship shows
+    /// a glyph there until the game adds the text.
+    pub(crate) fn text_or<'a>(&'a self, key: &'a str, mark: &'a str) -> &'a str {
+        if self.game.lang().has(key) {
+            self.text(key)
+        } else {
+            mark
+        }
+    }
+
+    /// Whether a click or a tap can reach a screen: the platform has a
+    /// pointer or a touch screen, and the game takes them
+    /// ([`GameData::takes_pointer`]).
+    pub(crate) fn pointer_reaches(&self) -> bool {
+        (self.platform.pointer || self.platform.touch) && self.game.takes_pointer()
     }
 
     /// [`text`](Self::text) with its placeholders filled in: each `{name}`
@@ -2042,7 +2108,7 @@ impl<G: GameData> Ctx<G> {
             self.pick_lang();
         }
         self.game.apply_settings(&self.settings, Some(&before));
-        if self.settings.theme != before.theme {
+        if self.settings.theme != before.theme || self.settings.named_theme != before.named_theme {
             self.apply_theme();
         }
         true
@@ -2245,12 +2311,31 @@ impl<G: GameData> Ctx<G> {
         core::mem::take(&mut self.file_requests)
     }
 
+    /// The palette of the color theme in the settings: the one picked by
+    /// name, else the game's theme's, if it has one.
+    fn theme_in_use(&self) -> Option<&PaletteDef> {
+        let named = self.settings.named_theme.as_deref();
+        named
+            .and_then(|name| self.game.named_theme(name))
+            .or_else(|| self.game.theme_def(self.settings.theme))
+    }
+
     /// Builds [`palette`](Self::palette) from the color theme in the
     /// settings. Keeps the palette if the theme has none, or one that
-    /// lacks colors.
+    /// lacks colors; a game with themes by name goes back to its first
+    /// palette instead.
     fn apply_theme(&mut self) {
-        let def = self.game.theme_def(self.settings.theme);
-        if let Some(palette) = def.and_then(|d| Palette::new::<G::Colors>(d).ok()) {
+        if self.theme_in_use().is_some() || !self.game.named_themes().is_empty() {
+            self.refresh_palette();
+        }
+    }
+
+    /// Builds [`palette`](Self::palette) again from the game's data, which
+    /// reloaded: the color theme's in the settings, else the game's first.
+    /// Keeps the palette if that lacks colors.
+    pub(crate) fn refresh_palette(&mut self) {
+        let def = self.theme_in_use().unwrap_or(self.game.palette_def());
+        if let Ok(palette) = Palette::new::<G::Colors>(def) {
             self.palette = palette;
         }
     }

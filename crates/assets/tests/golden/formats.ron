@@ -1,6 +1,7 @@
 {
     "animation set: animation-set": "36a0540bd93402c9",
     "atlas: atlas": "06b92642f53bb0ce",
+    "atlas: sheet.ron": "882988a1653c427f",
     "audio manifest: audio-manifest": "e44dbd3515a2b66b",
     "cinematic: cinematic": "167ed17e95bbec57",
     "credits: credits": "42d3660ba2c63852",
@@ -47,5 +48,6 @@
     "table: ron": "98796f7f12ecbdba",
     "table: xlsx": "98796f7f12ecbdba",
     "target profile: target-ron": "4894061ee2da0ba0",
+    "templated table: ron-templated": "bd284dae24f8b73d",
     "terrain tiles: terrain-tiles": "8d5d1019029072b2",
 }

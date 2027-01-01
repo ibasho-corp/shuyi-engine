@@ -2,8 +2,10 @@
 // short path: `include!`d by ui's, platform's and cli's `basic` tests and
 // by platform's `basic_reload`. Not a module of its own.
 
-const EN: &[u8] =
-    include_bytes!("../../../../templates/shuyi-default/base/crates/game/files/en.ron");
+// The template's English with its `{{name}}` filled, as `shuyi new` fills
+// it: `the_templates_english_is_filled_as_a_new_games_is` holds the two
+// together.
+const EN: &[u8] = include_bytes!("template_en.ron");
 const KEYMAP: &[u8] =
     include_bytes!("../../../../templates/shuyi-default/base/crates/game/files/keymap.ron");
 const PALETTE: &[u8] =

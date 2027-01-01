@@ -1,0 +1,84 @@
+name: Fold the private pins
+
+# After a merge to main that brought a change's own pin file
+# (private.d/<branch>.rev): moves private.rev past the pin files whose
+# commits are on the private repository's main, and deletes them, in one
+# commit pushed to main (`shuyi private-assets --fold`, the
+# shuyi-private-files skill). A pin file not there yet stays, and every
+# build merges it meanwhile: the next run takes it, or one started by hand
+# (Actions, this workflow, Run workflow).
+#
+# The push is made with the workflow's own token, so it starts no CI: it
+# changes no file the game is built from. Where main's ruleset refuses it,
+# run `cargo shuyi private-assets --fold` in a branch and merge that.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - private.d/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: private-fold
+  cancel-in-progress: false
+
+env:
+  # Downloads outlast a runner's network blip of a few minutes: cargo's
+  # 40 retries wait at least 380 seconds, rustup retries a component's
+  # download.
+  CARGO_NET_RETRY: 40
+  RUSTUP_MAX_RETRIES: 10
+  CARGO_TERM_COLOR: always
+
+jobs:
+  fold:
+    name: fold
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      # It checks out the private repository with every branch's history,
+      # which the fold reads, and builds the engine's `shuyi`, when there is
+      # a pin file.
+      - name: The private files
+        id: private
+        uses: ./.github/actions/private-files
+        with:
+          key: ${{ secrets.PRIVATE_ASSETS_KEY }}
+      - name: Fold the landed pin files
+        if: steps.private.outputs.tools != ''
+        env:
+          TOKEN: ${{ github.token }}
+          TOOLS: ${{ steps.private.outputs.tools }}
+        run: |
+          set -euo pipefail
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          remote() { git -c "http.$GITHUB_SERVER_URL/.extraheader=AUTHORIZATION: basic $auth" "$@"; }
+          for try in 1 2 3; do
+            "$TOOLS/shuyi" private-assets --fold | tee "$RUNNER_TEMP/fold.txt"
+            git add --update
+            if git diff --cached --quiet; then
+              echo "Nothing to commit."
+              exit 0
+            fi
+            git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit --quiet -m "Fold the landed private pins" -m "$(cat "$RUNNER_TEMP/fold.txt")"
+            if remote push --quiet origin HEAD:refs/heads/main; then
+              exit 0
+            fi
+            echo "main moved, or refused the push (above): folding again on top of it (try $try)."
+            remote fetch --quiet origin main
+            git reset --quiet --hard FETCH_HEAD
+          done
+          echo "::error::Couldn't push the fold to main. If its ruleset refuses this workflow, run \`cargo shuyi private-assets --fold\` in a branch and merge that."
+          exit 1
