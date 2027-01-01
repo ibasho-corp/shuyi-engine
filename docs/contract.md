@@ -705,7 +705,7 @@ Refuses:
 ### `playtest`
 
 ```text
-shuyi playtest [--stage <id> | --every-stage] [--entrant <name>]... [--tries N] [--seed N] [--turns N] [--threads N] [--time <seconds>] [--report <file>] [--history <dir> | --no-history] [--brief] [options]
+shuyi playtest [--stage <id> | --every-stage] [--entrant <name>]... [--tries N] [--seed N] [--turns N] [--threads N] [--time <seconds>] [--part <i>/<n>] [--report <file>] [--history <dir> | --no-history] [--brief] [options]
 shuyi playtest --merge <report>... [--report <file>] [--history <dir> | --no-history] [--brief]
 ```
 
@@ -749,14 +749,21 @@ to turn 200, unless it says):
 - `--history <dir>`: the history's folder.
 - `--no-history`: keeps none.
 - `--brief`: leaves out the line per try.
+- `--part <i>/<n>` (`part`: `"2/3"`): plays the `i`-th of
+  `n` equal parts of each stage's tries, for `--merge` to judge
+  ([ADR-0299](adr/0299-a-playtests-part-leaves-its-job-as-a-report.md)).
+  It passes when it played them, a floor missed or not, keeps no history,
+  and its report has no try's `record`; `asked` has its own seed and
+  tries, and `part`.
 - `--merge <report>...`: plays nothing. It reads the `--report` files of
-  one stage's run split into seed ranges (`--seed 0 --tries 50`, then
-  `--seed 50 --tries 50`) and judges their tries once, in seed order, by
+  one run's parts (`--part 1/3`, `2/3` and `3/3`, or seed ranges:
+  `--seed 0 --tries 50`, then `--seed 50 --tries 50`), of one stage or
+  `--every-stage`, and judges each stage's tries once, in seed order, by
   the first file's checks, so the checks, counts and `blocked` are those
   of one run. The summary items come from the game's plan, a try's time
   is weighted by each part's tries, `seconds` is summed, and `asked`
   has the first seed, all the tries and the first file's date and
-  commit. It is one history record, its `--report` merges again, and
+  commit. It is one history record a stage, its `--report` merges again, and
   only the last part may be one `--time` cut: a limit says what it lacks.
   Give it no flag that says how to play.
 
@@ -789,10 +796,14 @@ Refuses:
 
 - `SH0001`, for `--merge`, naming the part (its number and file): a file
   that isn't a playtest report, has no result, no `asked` (an older
-  `shuyi`: run it again), several stages (`--every-stage`) or tries other
-  than it says it ran; parts that differ in the contract's version, the
+  `shuyi`: run it again), no stage or one twice, or tries other than it
+  says it ran; parts that differ in the contract's version, the
   stage, the entrants, the turn cap, the start options, the checks or the
-  commit; a seed in two parts; seeds no part has.
+  commit; a stage one part has and another lacks; a seed in two parts;
+  seeds no part has; a `--part` missing, which it names. Reports that all
+  failed with one code fail the merge with it.
+- `SH0001`, for `--part`: no such part, more parts than tries, or `--time`
+  beside it.
 - `SH3004`: a history folder that can't be written, or a report `--merge`
   can't read.
 
@@ -2775,7 +2786,9 @@ jobs:
 | `build` | none | A command run before the playtest, to build what it runs (a release build of the tool program) |
 | `command` | `cargo shuyi playtest --every-stage --brief` | The playtest; the workflow adds `--report <file>` and reads the file to say why it failed |
 | `allow-no-plan` | `false` | Pass, with a notice, while the game gives no playtest plan (`SH3001`): for a game whose tools don't give one yet. Drop it once they do, so a plan that stops working fails. The grid template's game has a plan, its bot run, so it doesn't set it |
-| `timeout-minutes` | 120 | The playtest job's timeout |
+| `timeout-minutes` | 120 | The playtest job's timeout, and each `play` job's |
+| `jobs` | 1 | How many jobs play at once, up to 256 ([below](#a-playtest-over-several-jobs)) |
+| `merge-command` | `cargo shuyi playtest --brief` | With `jobs` past 1, what judges the parts: the program `command` runs, without the flags that say how to play. The workflow adds `--merge <files>` and `--report <file>` |
 
 A game with private files (ADR-0111) passes their key by name, as the
 grid template's game does, never with `secrets: inherit`:
@@ -2787,7 +2800,7 @@ grid template's game does, never with `secrets: inherit`:
 
 | Secret | Means |
 | ------ | ----- |
-| `PRIVATE_ASSETS_KEY` | Optional. The private repository's read-only deploy key. When the game has its action `.github/actions/private-files` (the template's part `private-files`), the `playtest` job runs it after its checkout and before it builds, so the bots play the real game: as in the game's `ci.yml`, a run on the game's own repository without the key fails, and a fork's pull request warns and plays the public files. The action works at the repository's root, so a `working-directory` other than `.` with its own action is refused. Such a game's job caches no build (`target/`), which a fork's pull request could restore, and no job uploads an artifact |
+| `PRIVATE_ASSETS_KEY` | Optional. The private repository's read-only deploy key. When the game has its action `.github/actions/private-files` (the template's part `private-files`), the `playtest` job runs it after its checkout and before it builds, so the bots play the real game: as in the game's `ci.yml`, a run on the game's own repository without the key fails, and a fork's pull request warns and plays the public files. The action works at the repository's root, so a `working-directory` other than `.` with its own action is refused. Such a game's job caches no build (`target/`), which a fork's pull request could restore, and no job uploads an artifact but a part's report |
 
 The changed files are a pull request's (its merge commit against the
 base) or a push's (`before..HEAD`, every commit pushed). A push with no
@@ -2801,6 +2814,25 @@ above cancels a pull request's earlier runs, and never a push's, whose
 levers would otherwise go unplayed when the next push lands. The
 history `playtest` keeps is per checkout: CI starts each run without
 one.
+
+### A playtest over several jobs
+
+A run too long for one job is split with `jobs: 8`: eight `play` jobs each
+build the game and play an eighth of every stage's tries (the workflow
+adds `--part <i>/8` to `command`), and `playtest` joins their reports with
+`merge-command` and says what the one job would: the same checks, summary
+and errors. It costs a build a job, so it pays when playing takes longer
+than building. `command` can't have `--time`, and the tries must be at
+least `jobs`.
+
+- A `play` job fails only when the playtest breaks, never on a floor.
+- `playtest` fails before it builds when a part gave no report, naming its
+  number: its job failed or ran out of time. *Re-run failed jobs* plays
+  only those again.
+- Each part's report is an artifact kept for a day
+  (`playtest-<key>-part-<i>`), from a job with the private files too
+  ([ADR-0299](adr/0299-a-playtests-part-leaves-its-job-as-a-report.md)):
+  it holds what the job's log prints, and no try's record.
 
 ## Mutation testing in CI
 

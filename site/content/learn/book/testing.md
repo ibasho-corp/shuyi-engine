@@ -204,8 +204,8 @@ only when the whole interval misses the band, and `~ maybe` when the share misse
 interval still reaches it. Every report also gives a measure's p10, p50 and p90 over the
 tries (nearest rank), and a `Quantile` check holds one inside a band ("the slow tenth
 reach the mark by turn 80"), which a game tuned by pacing keeps in CI. A `grid` game
-starts with one bot and no checks. `playtest --merge` joins the `--report` files of runs
-split by seed.
+starts with one bot and no checks. `playtest --merge` joins the reports of a run split
+by `--part`.
 
 A game that steps in time has no commands to pick, so its bots are **pilots**, each giving
 its seat's input every step. `RandomPilot` taps random actions; `LookaheadPilot` tries a few

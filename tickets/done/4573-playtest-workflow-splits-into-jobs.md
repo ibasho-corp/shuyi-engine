@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: ["3447"]
 nick_input: none
-completed:
+completed: 2026-12-31
 touches: [".github/workflows/playtest.yml", "crates/cli/src/contract/playtest.rs", "crates/cli/src/contract/new/tests.rs"]
 ---
 
@@ -116,22 +116,22 @@ None.
 
 ## Acceptance criteria
 
-- [ ] For any tries, seed and `n`, the parts' seeds are the run's, each once,
+- [x] For any tries, seed and `n`, the parts' seeds are the run's, each once,
       and their sizes differ by at most one.
-- [ ] Three parts of a two-stage fixture, merged, give the checks, `blocked`,
+- [x] Three parts of a two-stage fixture, merged, give the checks, `blocked`,
       outcomes and exit code of one `--every-stage` run of the same seeds.
-- [ ] A part under a floor by itself exits 0; the merge exits non-zero when
+- [x] A part under a floor by itself exits 0; the merge exits non-zero when
       the whole run is under it.
-- [ ] A merge with a part missing names it and fails.
-- [ ] With `jobs: 1` the workflow's steps are those of today, by a test over
+- [x] A merge with a part missing names it and fails.
+- [x] With `jobs: 1` the workflow's steps are those of today, by a test over
       its text.
-- [ ] The private-files test passes with the report's upload, and fails on an
+- [x] The private-files test passes with the report's upload, and fails on an
       upload of a folder, a glob or the program.
-- [ ] The notes link a run with `jobs: 3` and give its wall time beside one
-      job's.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [ ] ~~The notes link a run with `jobs: 3` and give its wall time beside one
+      job's.~~ (not done: moved to 4748)
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -142,4 +142,42 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+- **`shuyi playtest --part 2/3`** (`part` in the contract): a share of every
+  stage's tries (`playtest/part.rs`), asked of the whole run's plan, so the
+  parts' checks are the run's. It passes under a floor, keeps no history
+  and no try's `record`, and says `asked.part`.
+- **`--merge`** joins every stage. It names a `--part` missing, the last one
+  included, which the seeds alone don't show, and a stage that one part
+  lacks. Reports that all failed with one code fail the merge with it, so
+  `allow-no-plan` still passes over several jobs.
+- **`playtest.yml`** has `jobs` and `merge-command`. `playtest` runs whatever
+  became of `play`, and fails before it builds when a report is missing or
+  a `play` job didn't succeed. With one job its steps are those of before
+  this change: compared once with `main`'s file, and held by a test.
+- The scripts are run by tests over reports of the fake game: one run and
+  three parts give the same output, summary, errors and exit code. They
+  need `bash` and `jq`, are skipped where those lack, and must run on CI's
+  Linux.
+- **Not run on GitHub** (step 6): the session worked overnight and was told
+  to start no run. 4748 does it. Only a real run shows the artifacts' upload
+  and download, `playtest` after a part out of time, a caller's job that
+  needs this workflow's when `play` is skipped, and the times.
+- **Deviations:** `merge-command` is an input the ticket didn't name: a merge
+  takes no flag that says how to play, so it can't be the `command`.
+  `--part` refuses `--time`, as a part cut short can't be merged. A part that
+  broke uploads nothing: its job's own error says why. ADR-0299 amends
+  ADR-0130 §1, as an accepted ADR isn't edited.
+- **With 4590 (#1255), whoever lands second:** a plan's `notes` and `lines`
+  are made again in `joined_run`, once a stage. Its `lines::check` there sees
+  one stage, so it moves to `merge`, over all the `outputs`. A part prints
+  both with `--brief`, so its report may hold them (ADR-0299).
+  Both add fields to the MCP tool list, which is close to its budget
+  (`the_tool_list_stays_under_its_budget`): this ticket shortened
+  `playtest`'s descriptions to make room for `part`.
+- The game's code was searched for `playtest --merge` and the workflow's
+  path: it uses neither yet.
+
+Behaviour: shuyi-cli: `playtest --merge` takes reports of several stages, which it refused, and answers the parts' own code when they all failed with the same one, where it answered `SH0001`
+Size: 1,593 counted lines, a third of them tests: the flag, the merge and the workflow that runs both are checked against each other, and none is of use alone
+Follow-ups: 4748
+Game: game#1747

@@ -5,7 +5,7 @@
   "type": "object",
   "properties": {
     "entrants": {
-      "description": "Entrants or groups; the game's default ones if empty.",
+      "description": "Entrants or groups; the game's choice if empty.",
       "type": "array",
       "default": [],
       "items": {
@@ -13,7 +13,7 @@
       }
     },
     "every_stage": {
-      "description": "Every stage, in order, a report each.",
+      "description": "Every stage, a report each.",
       "type": "boolean",
       "default": false
     },
@@ -26,7 +26,7 @@
       "default": null
     },
     "merge": {
-      "description": "`--report` files of one run split by seed, judged as one instead of\nplaying.",
+      "description": "Play nothing: judge these `--report` files of one run's parts.",
       "type": "array",
       "default": [],
       "items": {
@@ -37,6 +37,14 @@
       "description": "Keep and compare no history.",
       "type": "boolean",
       "default": false
+    },
+    "part": {
+      "description": "Only this part of each stage's tries, for `merge`: `2/3`.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
     },
     "seed": {
       "description": "The first try's seed; the next take the next.",
@@ -49,7 +57,7 @@
       "minimum": 0
     },
     "stage": {
-      "description": "The stage; needed if there are several, unless `every_stage`.",
+      "description": "The stage, if there are several and not `every_stage`.",
       "type": [
         "string",
         "null"
@@ -65,7 +73,7 @@
       }
     },
     "threads": {
-      "description": "Threads, one a core if unset; reports don't change.",
+      "description": "Threads, one a core if unset.",
       "type": [
         "integer",
         "null"
@@ -75,7 +83,7 @@
       "minimum": 0
     },
     "time": {
-      "description": "Stop after these seconds, keeping seeds all finished.",
+      "description": "Stop after these seconds, at whole seeds.",
       "type": [
         "integer",
         "null"
