@@ -4,6 +4,7 @@
 use crate::prelude::*;
 
 use alloc::collections::BTreeMap;
+use alloc::sync::Arc;
 
 use super::{FontAtlasDef, ProportionalFont};
 use crate::bundle::Bundle;
@@ -26,7 +27,8 @@ impl FontId {
 
 /// A font ready to draw: the font, and the picture of each of its pages
 /// and of each page's outline page, in the order of
-/// [`ProportionalFont::pages`].
+/// [`ProportionalFont::pages`]. A character the font lacks is drawn from
+/// the first of its [`fallbacks`](Self::fallbacks) that has it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Face {
@@ -38,7 +40,49 @@ pub struct Face {
     /// `outlines[n]`, one a page: `None` for a page without one, whose
     /// glyphs are outlined by drawing them eight times.
     pub outlines: Vec<Option<ImageId>>,
+    /// The fonts it falls back to, in order.
+    fallbacks: Vec<Fallback>,
 }
+
+impl Face {
+    /// The faces a character the font lacks is looked for in, in order
+    /// ([`FontTable::set_fallbacks`]). Theirs aren't looked in.
+    pub fn fallbacks(&self) -> impl ExactSizeIterator<Item = &Face> + '_ {
+        self.fallbacks.iter().map(|f| &*f.face)
+    }
+
+    /// A face with no fallbacks.
+    const fn new(
+        font: ProportionalFont,
+        pages: Vec<ImageId>,
+        outlines: Vec<Option<ImageId>>,
+    ) -> Self {
+        Self {
+            font,
+            pages,
+            outlines,
+            fallbacks: Vec::new(),
+        }
+    }
+}
+
+/// A font another falls back to: its id, and its face, shared with the
+/// table.
+#[derive(Debug, Clone)]
+struct Fallback {
+    id: FontId,
+    face: Arc<Face>,
+}
+
+impl PartialEq for Fallback {
+    /// Its own fallbacks are left out, as no glyph is drawn from them.
+    fn eq(&self, other: &Self) -> bool {
+        let (a, b) = (&self.face, &other.face);
+        self.id == other.id && a.font == b.font && a.pages == b.pages && a.outlines == b.outlines
+    }
+}
+
+impl Eq for Fallback {}
 
 /// Every proportional font a game draws, by id. Build it once, from the
 /// image table the game hands the platform, with [`FontTable::load`] or
@@ -62,7 +106,7 @@ pub struct Face {
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct FontTable {
-    faces: BTreeMap<&'static str, Face>,
+    faces: BTreeMap<&'static str, Arc<Face>>,
 }
 
 impl FontTable {
@@ -76,7 +120,9 @@ impl FontTable {
     /// Adds `font` as `id` (its bundle id, `fonts/ui`), each of its pages
     /// and outline pages found in `images` beside the font's file
     /// ([`AssetPath::sibling`]): `fonts/ui_0.png`. A font already there
-    /// under `id` is replaced.
+    /// under `id` is replaced: the new one keeps its fallbacks
+    /// ([`set_fallbacks`](Self::set_fallbacks)), and a font that falls back
+    /// to `id` falls back to the new one.
     ///
     /// # Errors
     ///
@@ -113,15 +159,7 @@ impl FontTable {
                 ),
             ));
         }
-        self.faces.insert(
-            id,
-            Face {
-                font,
-                pages,
-                outlines,
-            },
-        );
-        Ok(FontId(id))
+        Ok(self.put(id, Face::new(font, pages, outlines)))
     }
 
     /// Reads the font of each id in `ids` through `formats`
@@ -163,15 +201,94 @@ impl FontTable {
         page: ImageId,
     ) -> FontId {
         let font = ProportionalFont::from_cells(atlas, page.path());
-        self.faces.insert(
-            id,
-            Face {
-                font,
-                pages: vec![page],
-                outlines: vec![None],
-            },
-        );
+        self.put(id, Face::new(font, vec![page], vec![None]))
+    }
+
+    /// Makes `fallbacks` the fonts a text run in font `id` draws a
+    /// character from when `id` lacks it, the first that has it, in place
+    /// of those it had: a title font of plain letters falls back to one
+    /// with accents, and both to one with Japanese. A fallback's own
+    /// fallbacks aren't looked in, so list every font. The table shares its
+    /// fonts, so a fallback costs no second copy, but for one of two fonts
+    /// that fall back to each other.
+    ///
+    /// ```
+    /// use shuyi_assets::font::{FontAtlasDef, FontTable};
+    /// use shuyi_assets::image::{ImageInfo, ImageTable};
+    ///
+    /// let images = ImageTable::new([("fonts/cells.png", ImageInfo::new(8, 16))].into());
+    /// let page = images.id("fonts/cells.png").unwrap();
+    /// let mut fonts = FontTable::new();
+    /// let plain = FontAtlasDef::new(8, 16, [('e', 0)].into(), 1);
+    /// let title = fonts.insert_cells("fonts/title", &plain, page);
+    /// let accented = FontAtlasDef::new(8, 16, [('é', 0)].into(), 1);
+    /// let accents = fonts.insert_cells("fonts/accents", &accented, page);
+    ///
+    /// fonts.set_fallbacks(title, &[accents]).unwrap();
+    /// let face = fonts.get(title).unwrap();
+    /// assert!(face.font.glyph('é').is_none());
+    /// assert!(face.fallbacks().next().unwrap().font.glyph('é').is_some());
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// When the table lacks font `id`; or one error naming every fallback
+    /// that is `id` itself or that the table lacks. The table is left as it
+    /// was.
+    pub fn set_fallbacks(&mut self, id: FontId, fallbacks: &[FontId]) -> Result<(), ContentError> {
+        if !self.faces.contains_key(id.0) {
+            return Err(ContentError::new(id.0, "the font table has no such font"));
+        }
+        let mut found = Vec::with_capacity(fallbacks.len());
+        let mut wrong = Vec::new();
+        for &fallback in fallbacks {
+            match self.faces.get(fallback.0) {
+                Some(_) if fallback == id => wrong.push(format!("{} is the font itself", id.0)),
+                Some(face) => found.push(Fallback {
+                    id: fallback,
+                    face: Arc::clone(face),
+                }),
+                None => wrong.push(format!("the font table has no {}", fallback.0)),
+            }
+        }
+        if !wrong.is_empty() {
+            return Err(ContentError::new(
+                id.0,
+                format!("it can't fall back so: {}", wrong.join(", ")),
+            ));
+        }
+        if let Some(face) = self.faces.get_mut(id.0) {
+            Arc::make_mut(face).fallbacks = found;
+        }
+        self.relink(id);
+        Ok(())
+    }
+
+    /// Puts `face` in the table as `id`, with the fallbacks of the font it
+    /// replaces.
+    fn put(&mut self, id: &'static str, mut face: Face) -> FontId {
+        if let Some(old) = self.faces.get(id) {
+            face.fallbacks.clone_from(&old.fallbacks);
+        }
+        self.faces.insert(id, Arc::new(face));
+        self.relink(FontId(id));
         FontId(id)
+    }
+
+    /// Gives every font that falls back to `id` the face `id` has now.
+    fn relink(&mut self, id: FontId) {
+        let Some(now) = self.faces.get(id.0).cloned() else {
+            return;
+        };
+        for face in self.faces.values_mut() {
+            if face.fallbacks.iter().any(|f| f.id == id) {
+                for fallback in &mut Arc::make_mut(face).fallbacks {
+                    if fallback.id == id {
+                        fallback.face = Arc::clone(&now);
+                    }
+                }
+            }
+        }
     }
 
     /// The id of the font `id`, or `None` if the table lacks it.
@@ -181,7 +298,7 @@ impl FontTable {
 
     /// The face of font `id`, or `None` if it is another table's.
     pub fn get(&self, id: FontId) -> Option<&Face> {
-        self.faces.get(id.0)
+        self.faces.get(id.0).map(|face| &**face)
     }
 }
 

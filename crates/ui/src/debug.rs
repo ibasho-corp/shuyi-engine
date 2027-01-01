@@ -2,8 +2,10 @@
 //! ([`DebugMenuScreen`], with the game's and its modules'
 //! [`DebugEntry`]s), the glyph
 //! sampler that shows every glyph of the font and every color of the
-//! palette ([`GlyphSamplerScreen`]), and the hint that names the Debug
-//! key ([`hint`]). Debug tools are in English only.
+//! palette ([`GlyphSamplerScreen`]), the sprite test
+//! ([`SpriteTestScreen`]), which draws a picture in each way a sprite can
+//! be, and the hint that names the Debug key ([`hint`]). Debug tools are
+//! in English only.
 //!
 #![cfg_attr(
     feature = "cinematic",
@@ -32,11 +34,13 @@ game's ([`SceneCameraScreen`]): it pans as a cinematic's shot does. Its
 pub mod camera;
 pub mod gizmo;
 pub mod glyph;
+pub mod sprite_test;
 pub mod view;
 
 #[cfg(feature = "cinematic")]
 pub use camera::{CameraLayout, SceneCameraScreen};
 pub use gizmo::{Channel, DebugView, Gizmo, GizmoRole, Gizmos};
+pub use sprite_test::{SpriteTestScreen, SpriteTestView};
 pub use view::{DebugViewScreen, ViewRow};
 
 use crate::prelude::*;
