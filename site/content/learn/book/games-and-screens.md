@@ -212,7 +212,7 @@ by side in a test. Here they all come in one value, handed to you.
 {% end %}
 
 Every `update` gets the context `&mut`, so it may change it, and every `draw` gets it
-`&`, so it may only look. It is a plain struct, with no globals behind it:
+`&`, so it may only look. It is a plain struct:
 
 - `ctx.game` is the game's data, the type the game names (`Data`); on the short path a
   `BasicData`, whose `own` is the game's own part;
@@ -247,8 +247,8 @@ with it, so a scene kept in time with the music stays in time, and so does
 `ctx.voice_playing()`. The game's frames go on being drawn meanwhile. With no sound device
 the clock runs as if the track were heard, and the log says once that the game runs silent.
 
-A game can also make a sound while it runs, from samples rather than a file: a synth, a
-mod's sounds, sounds read from a file the player gives it. `ctx.audio.add_sound(cue,
+A game can also make a sound while it runs, from samples rather than a file, as a
+synth does. `ctx.audio.add_sound(cue,
 samples)` makes the samples a cue, and from then on it plays as a cue of the manifest
 does. `Samples::new` takes 16-bit samples, and `Samples::from_u8` 8-bit ones, which old
 formats keep:
@@ -257,14 +257,12 @@ formats keep:
 
 A sound made this way plays a minute at most, and those made hold 32 MiB at most,
 together; past that, or under the name of a cue the manifest has, it is refused and the
-log says why. `ctx.audio.remove_sound(cue)` frees it, and a play of it after that plays
-nothing. In a test, `h.added_plays()` gives each play's samples.
+log says why. `ctx.audio.remove_sound(cue)` frees it. In a test, `h.added_plays()` gives each play's samples.
 
 A line of dialogue may have a voice: `ctx.play_voice(line)` says it, if the game has a clip
 for it. A screen that moves on by itself once the line is said, as a visual novel's auto
 mode does, asks `ctx.voice_playing()`, which names the line whose clip is sounding, or
-`None`. The platform reports it before each frame, so a screen sees its own `play_voice`
-from the next frame on: `None` is "over" only once the line has been heard. A clip whose
+`None`. A screen sees its own `play_voice` from the next frame on. A clip whose
 file is missing, or that loads too late, never sounds, so the wait also ends when the line
 hasn't started half a second after it was asked for:
 
