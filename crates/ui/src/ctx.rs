@@ -491,7 +491,7 @@ enum Awake {
 /// use shuyi_ui::frame::{ConsoleSpec, EngineColor};
 /// use shuyi_ui::{BasicData, Ctx};
 ///
-/// # const EN: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/en.ron");
+/// # const EN: &[u8] = include_bytes!("basic/template_en.ron");
 /// # const ATLAS_PNG: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.png");
 /// # const ATLAS_RON: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.ron");
 /// # const KEYMAP: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/keymap.ron");
@@ -1119,6 +1119,16 @@ impl<G: GameData> Ctx<G> {
     pub(crate) fn set_widths(&mut self, widths: CellWidths) {
         self.lang_widths = lang_widths(self.game.lang(), &widths);
         self.widths = widths;
+    }
+
+    /// Takes the game's languages again after the game changed them
+    /// ([`GameData::lang`]), as a reload does: the widths of each
+    /// language's text ([`widths`](Self::widths)), and the language in use
+    /// ([`lang`](Self::lang)), which a language new among them may be: the
+    /// player's pick, else the game's at start.
+    pub fn refresh_languages(&mut self) {
+        self.lang_widths = lang_widths(self.game.lang(), &self.widths);
+        self.pick_lang();
     }
 
     /// Asks the game to start over at the screen `first` makes, on this

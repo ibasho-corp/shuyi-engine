@@ -313,3 +313,28 @@ fn a_page_that_draws_past_its_region_leaves_the_frame_around_it() {
     h.keys("f");
     assert_snapshot!(h.snapshot());
 }
+
+/// A page's picture is in the nav beside its label (ticket 4130).
+#[test]
+fn a_page_has_a_picture_in_the_nav() {
+    let ctx = shuyi_ui::toy::ctx();
+    let picture = shuyi_assets::image::Picture {
+        image: ctx.game.card(),
+        rect: shuyi_assets::image::ImageRect {
+            x: 0,
+            y: 0,
+            w: 16,
+            h: 16,
+        },
+    };
+    let host = PageHost::new(
+        |_| PageLayout::new((0, 0), Rect::new(20, 0, 10, 10)),
+        "options.title",
+        Box::new(OptionsScreen::new(toy::option_rows)),
+    )
+    .with_page_picture(picture);
+    let game = Game::new(ctx, Box::new(host), GameHooks::default());
+    let mut h = Harness::new(game);
+    h.frame(&[], 0.02);
+    assert_eq!(h.game().buffer().sprites().len(), 1);
+}

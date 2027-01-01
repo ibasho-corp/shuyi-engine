@@ -133,7 +133,11 @@ where
         cx: &DecodeCx<'_>,
     ) -> Result<T, Vec<ContentError>> {
         let (rows, lines) = read_rows(file.shown(), text, self.delimiter)?;
-        cx.note_rows(|| Rows { lines, cells: true });
+        cx.note_rows(|| Rows {
+            lines,
+            cells: true,
+            copies: None,
+        });
         Ok(T::from(rows))
     }
 }
