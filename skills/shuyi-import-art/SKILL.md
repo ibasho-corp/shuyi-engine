@@ -84,6 +84,9 @@ sheet (8 × 2 pictures, mix `m` at column `m % 8`, row `m / 8`); the
 "tiles/water-corners.png"`, its cells counted in the sheet, rather than
 pasting it into the tileset's PNG. A test keeps it equal to its recipe with `shuyi_cli::corners::check`. The
 `corners` module's docs (`shuyi::assets::corners::recipe`) have a recipe.
+A tool reads a `.tsx` (corners, each tile's animation) with
+`shuyi::assets::tiled_tileset::parse`, asks which tile each mix takes with
+`Recipe::tiles`, and builds a recipe in code with `Recipe::from_make`.
 
 Named pictures for one id (a person's faces, a card's front and back)
 are a picture set: a `picture-set` RON file per id, named as its `id`,
