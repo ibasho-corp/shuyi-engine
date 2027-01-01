@@ -189,7 +189,10 @@ pub mod prelude {
             AudioManifest, Bytes, CreditRef, CueRules, Files, SoundCue, format_problem, playable,
         };
         pub use shuyi_assets::voice::ClipVariant;
-        pub use shuyi_ui::audio::{AudioConfig, AudioRequest, MenuSound, Samples, groups};
+        pub use shuyi_ui::audio::{
+            AudioConfig, AudioRequest, CueQueue, MenuSound, Rotation, RotationAsk, RotationTimes,
+            Samples, SoundBed, groups,
+        };
     }
 
     /// A game's tests, by one path (ADR-0161): `use

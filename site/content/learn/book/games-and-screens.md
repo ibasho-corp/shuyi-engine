@@ -231,8 +231,8 @@ fade names its own, for that switch or stop only:
 
 {{ snippet(file="src/screens.rs", anchor="music") }}
 
-A quiet moment before the next track is the screen's to time: it asks for the next
-track when the moment is over.
+For sound over time, `shuyi::prelude::audio` has `SoundBed` (a loop shared by
+screens), `Rotation` (a music pool's tracks in turn) and `CueQueue` (delayed sounds).
 
 A track can play an intro once and then go round part of itself: its cue in the audio
 manifest says where, as `loop_start_ms` and `loop_end_ms`, or its Ogg file does with
