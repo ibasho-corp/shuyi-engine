@@ -196,13 +196,12 @@ A one-bit screen draws an added item's white pixels and a multiplied
 one's black ones only.
 
 When the skin makes the pixels while the game runs (a decoded video
-frame, an emulator's screen, a software renderer's view, a minimap of
-the fog of war, a plasma), paint a picture
+frame, a software renderer's view, a minimap of the fog of war), paint
+a picture
 (`shuyi::ui::frame::painted`): RGBA (`Painted::rgba`), indexed with a
 palette of 256 colours (`Painted::indexed`) or one-bit
-(`Painted::one_bit`). It lives in the frame's table, which keeps it
-between frames, and it is placed like a sprite, scaled without
-smoothing:
+(`Painted::one_bit`). The frame's table keeps it between frames, and it
+is placed like a sprite:
 
 ```rust
 const MINIMAP: PaintedId = PaintedId::new("minimap");
@@ -287,7 +286,7 @@ it after the game's own check with `Checks::new().with(...)`.
 
 ## The engine's own screens and widgets
 
-Before writing one, look for it in the engine:
+Before writing one, look for it here:
 
 - **Screens** (`shuyi::ui::screens`): `OptionsScreen` (the player's
   settings, one per row), `KeyBindingsScreen` (rebinding),
@@ -312,6 +311,13 @@ Before writing one, look for it in the engine:
   A `BasicGame` offers one size.
   A game's own setting with a few values is
   `OptionRow::<MyGame>::choice(key, &[(value, "text.key")], get, set)`.
+- **One question, full screen** (`shuyi::ui::screens::question`):
+  `QuestionScreen::new("q.key", [(true, "yes.key"), (false, "no.key")])`
+  pops with the answer picked, Cancel with nothing (`.without_cancel()`
+  turns it off). **Which language** (`screens::language`): at the game's
+  start, push `LanguageScreen::new(ctx)` if `language::asks(ctx)`; it
+  saves the pick and pops. A pack `made_by: Machine` is named with its
+  `language.machine_note` text, a key of `files/en.ron`.
 - **Over a run** (`shuyi::ui::screens::run`, in `shuyi::prelude`, and
   `Label` in `shuyi::prelude::text`): `PauseMenu` (Resume, back
   to the title; Cancel resumes) and `RunOver` (a title and the game's
