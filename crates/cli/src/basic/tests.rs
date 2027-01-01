@@ -14,6 +14,7 @@ use crate::frame_png::Step;
 mod formats;
 mod importers;
 mod refused;
+mod screens;
 mod tables;
 
 include!("../../../ui/src/basic/template_files.rs");

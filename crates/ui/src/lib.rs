@@ -126,7 +126,7 @@ pub mod widgets;
 pub mod work;
 
 pub use basic::BasicData;
-pub use ctx::{Ctx, GameData, IdleMotion, KeyPrompt, Keyboard};
+pub use ctx::{Ctx, GameData, IdleMotion, KeyPrompt, Keyboard, TextFault, TextSource};
 pub use game::{FrameOutput, Game, GameHooks, RawInputEvent, STEP_DT, ScreenHook};
 pub use hurry::HurryClock;
 pub use platform_facts::{

@@ -52,6 +52,9 @@ fn check_finds_no_error_in_the_games_files() {
     assert_eq!(answer.op, contract::Op::Check);
     // Its text is checked against its font atlas too.
     assert!(answer.limits.is_empty(), "{:?}", answer.limits);
+    // Every screen it lists was drawn, and none panicked.
+    let warnings = &answer.result.as_ref().unwrap().warnings;
+    assert!(warnings.is_empty(), "{warnings:?}");
     let got = answer.result.unwrap().errors;
     assert!(got.is_empty(), "{got:?}");
     let lang = HelloTools.lang().unwrap().lang;

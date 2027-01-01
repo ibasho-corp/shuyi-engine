@@ -597,18 +597,7 @@ only has `&self`:
 error[E0596]: cannot borrow `self.garden` as mutable, as it is behind a `&` reference
 ```
 
-**A text key isn't in the file.** This one compiles, and `cargo shuyi check` passes.
-Running the game stops it in a debug build, with a **panic** that names the key:
-
-```text
-text key not in the English text: "title.name"
-```
-
-{% newcomer(to="rust", topic="a panic") %}
-A panic is Rust's way of stopping when something that should never happen did.
-{% end %}
-
-So run the screens you change, or better, test them.
+**A text key isn't in the file.** It compiles, and `cargo shuyi check` fails (`SH2014`).
 
 **An action's name is misspelled in the text.** `{Confirn}` names no action, and
 `cargo shuyi check` fails on it, with its line:

@@ -35,7 +35,7 @@ f23feaa7846d2643 crates/game/src/app_info.rs
 c2a32153feca5b36 crates/game/src/main.rs
 76dd188873c54d4d crates/game/src/stages.rs
 00f8c14d2f7aecbb crates/game/src/title.rs
-cbfc5a9a20bdd5cb crates/game/tests/it/main.rs
+916ebafe7ee13b9f crates/game/tests/it/main.rs
 5949141eaffdbf27 decisions/README.md
 2c9f60d4bc882b74 files-src/ter-u16n.bdf
 969b74db696cd1ab play.ron
@@ -80,11 +80,11 @@ b81bc51a482e531b crates/game/files/sfx/move.sfx.ron
 f23feaa7846d2643 crates/game/src/app_info.rs
 7e01385aabaf3bcb crates/game/src/lib.rs
 c2a32153feca5b36 crates/game/src/main.rs
-5e5b09aa15e9f264 crates/game/src/stages/top_down_grid/tools.rs
+2f2c0ad8b3449ef2 crates/game/src/stages/top_down_grid/tools.rs
 df0f80e15e89256a crates/game/src/stages/top_down_grid.rs
 fa79fef809ca4800 crates/game/src/stages.rs
 00f8c14d2f7aecbb crates/game/src/title.rs
-cbfc5a9a20bdd5cb crates/game/tests/it/main.rs
+916ebafe7ee13b9f crates/game/tests/it/main.rs
 5345aaa7d287c113 crates/game/tests/reload.rs
 9922133e1c8b12ac crates/game/tests/stage.rs
 b241dcd99afde332 crates/rules/AGENTS.md
@@ -139,7 +139,7 @@ f23feaa7846d2643 crates/game/src/app_info.rs
 c2a32153feca5b36 crates/game/src/main.rs
 76dd188873c54d4d crates/game/src/stages.rs
 00f8c14d2f7aecbb crates/game/src/title.rs
-cbfc5a9a20bdd5cb crates/game/tests/it/main.rs
+916ebafe7ee13b9f crates/game/tests/it/main.rs
 5949141eaffdbf27 decisions/README.md
 2c9f60d4bc882b74 files-src/ter-u16n.bdf
 969b74db696cd1ab play.ron

@@ -17,6 +17,9 @@ fn check_finds_no_error_and_checks_the_text_against_the_font() {
     let answer = check(&tools(), &CheckInput::default());
     assert!(answer.ok, "{answer:?}");
     assert!(answer.limits.is_empty(), "{:?}", answer.limits);
+    // Every screen it lists was drawn, and none panicked.
+    let warnings = &answer.result.as_ref().unwrap().warnings;
+    assert!(warnings.is_empty(), "{warnings:?}");
 }
 
 #[test]

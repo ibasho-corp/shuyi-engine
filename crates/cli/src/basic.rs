@@ -55,7 +55,8 @@ use crate::contract::replay::{Record, ReplayRun, ticks};
 use crate::contract::session::{Headless, Scene, Session};
 use crate::frame_png::{Image, Painter, Script, Shot};
 use crate::game::{
-    GameArg, GameBake, GameLang, GameOption, GameTools, OneBitSkin, PlaytestPlan, unsupported,
+    DrawnScreen, GameArg, GameBake, GameLang, GameOption, GameTools, OneBitSkin, PlaytestPlan,
+    draw_each_screen, unsupported,
 };
 
 /// The pattern map a one-bit screen paints the skin with, beside
@@ -589,6 +590,21 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> GameTools
             Box::new(game) as Box<dyn Controls>
         });
         Some(controls)
+    }
+
+    /// Each screen of `BasicGame::every_screen`, made on a context of its
+    /// own and drawn as the game's first screen, its modules installed
+    /// ([`draw_each_screen`]).
+    fn draw_screens(&self, each: &mut dyn FnMut(DrawnScreen<'_>)) -> Option<Result<(), String>> {
+        Some(draw_each_screen(
+            &mut || self.game.ctx(),
+            &|ctx| self.game.every_screen(ctx),
+            &|ctx, screen| {
+                let game = self.game.game_at(ctx, screen);
+                game.map_err(|e| e.to_string())
+            },
+            each,
+        ))
     }
 
     /// What the game says with `BasicGame::scale`, a whole scale until said.
