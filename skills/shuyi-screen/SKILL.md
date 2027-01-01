@@ -41,6 +41,16 @@ look can change, or be another device's, without touching the logic.
 3. **Give it its text** in `files/en.ron`, by key. Never write player
    text in the code: `cargo shuyi check-text` and `lint` (`SH2102`) find
    it there, once `shuyi.ron` has a `check_text` part.
+
+   **Another language** is a folder in `files/lang/` named by its tag,
+   with no code: `lang/ja/lang.ron` (`(name: "日本語", made_by: Machine)`)
+   and `lang/ja/ui.ron`, a list of `(key: "title.name", source: "Moon",
+   text: "月")`, `source` the English it was made from. `cargo shuyi
+   lang-status ja` lists what is missing or stale, which shows in
+   English, and `check` fails on a broken file.
+   `OptionRow::language()` lets the player pick. The font's characters
+   and a language's own picture: `shuyi-import-art`, its table's *a font
+   atlas* and *a language's own picture* rows.
 4. **Open it** from another screen: `Transition::Push(Box::new(MyScreen))`.
 5. **Run it and look at it:**
 
@@ -365,7 +375,8 @@ Before writing one, look for it in the engine:
   with a clone for all of them. Text keys: `log.title`, `log.help`,
   `log.empty`, `log.repeat` (`×{n}`).
 - **Widgets** (`shuyi::ui::widgets`): `Menu` and its `MenuItem`s,
-  `ListCursor` (a list's focus) and `GridCursor` (a grid's: rows of
+  `Button` and `Card`
+  (pressable: don't hit-test by hand), `ListCursor` (a list's focus) and `GridCursor` (a grid's: rows of
   different lengths, `UiAction::dir` gives its direction; don't write
   the wrap and clamp by hand), `Ask` (a question over the screen),
   `Count` ("Sell how many turnips?": a number from 1 to a most, by keys
@@ -386,6 +397,10 @@ Before writing one, look for it in the engine:
   and a skin paints it in `ctx.widget_look()`: another look on a black
   and white screen. `menu::glyph::paint_in` with a `MenuFrame` paints
   your own menu so, with a title, a footer and a most rows.
+- **A bar** (health, progress, a timer) is no widget: a skin draws it in
+  cells with `buf.meter(rect, filled, of, full, empty)`, `full` and
+  `empty` being the two `Cell`s. From two cells
+  wide, it never shows a bar as empty or full that isn't.
 - **A widget of your own** implements `Widget` (`measure`, `handle`,
   `keeps`, `paint`), as the engine's do, so a screen holds both as
   `Box<dyn Widget<G>>`. Give the one with the focus its frame with
