@@ -352,12 +352,12 @@ one when the run ends: `RunOver::new(Label::key("over.died")).with_line(score)`,
 
 Each pops with a `RunChoice` (`Resume`, `Again` or `Title`), which the stage reads as
 [asking the screen below](#asking-the-screen-below) does:
-`result.and_then(ScreenResult::take::<RunChoice>)`. Their words are keys in your language
-file: `pause.title`, `pause.resume`, `pause.quit`, `pause.help`, `over.again`,
+`result.and_then(ScreenResult::take::<RunChoice>)`. Their text keys:
+`pause.title`, `pause.resume`, `pause.quit`, `pause.help`, `over.again`,
 `over.title` and `over.help`, whose help lines name keys as `{confirm}` and `{cancel}`.
 `examples/snake` uses both.
 
-A game with levels has a ready-made level select too, `LevelSelect` in
+A game with levels has a level select too, `LevelSelect` in
 `shuyi::ui::screens::levels`. Give it how many levels there are and how to open one,
 `LevelSelect::new(|ctx| ctx.game.own.levels.len(), |ctx, n| Box::new(Board::new(ctx, n)))`,
 and the options' rows if it should offer them, `.with_options(option_rows)`; with that
@@ -376,7 +376,7 @@ A side menu and a header that stay while the page beside them changes are a `Pag
 {{ snippet(file="src/screens.rs", anchor="pages") }}
 
 Only the page shown is updated, so the simulation goes in `every_frame`. Cancel goes
-back, unless the page shown declares it.
+back, unless the page declares it; `PageLayout::with_back` places a mark to click.
 
 On a black and white screen, menus, questions and options wear `WidgetLook::ONE_BIT`,
 where a `×` marks what can't be chosen. So does your own menu, painted with
