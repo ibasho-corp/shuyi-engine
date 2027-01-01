@@ -1923,7 +1923,7 @@ the engine's words. None changes what the game gets.
 | 3387 (done) | Web saves that last: the page asks to keep its storage, reports its use, and moves to IndexedDB past `localStorage` |
 | 3612 (done) | `RandomSource` draws binomial and multinomial counts, in integers, with a frozen bound on its draws |
 | 3613 (done) | A turn game keeps a bounded history: `BoundedHistory` drops the oldest commands behind a checkpoint of the live state |
-| 3616 | `TimedTurns` drives a turn game's time as one advance command a frame, with hours at once spread over frames (split off 3613) |
+| 3616 (done) | `TimedTurns` drives a turn game's time as one advance command a frame, with hours at once spread over frames (split off 3613) |
 | 3614 | `shuyi new --kind idle` writes a game played on panels: a frame with a side menu, a page of cards, a growing big number and time away |
 | 3847 | Decimal text in a game's data reads exactly into a scaled integer, `Dec` or the game's own unit type |
 | 3848 (done) | Tables of rows keyed by id: a row names a row of another table, checked with file and line, and the rules get dense ids |
@@ -2106,7 +2106,7 @@ pin moves past its engine ticket:
 | 3090 (done) | The Playdate backend's opt-in run report, split out of 3011 | game#1170 |
 | 3201 | A credits screen | game#1211 |
 | 3202 (done) | A sprite-test debug screen | game#1212 |
-| 3203 | The grid kit's skins paint edge arrows and a range outline | game#1213 |
+| 3203 (done) | The grid kit's skins paint edge arrows and a range outline | game#1213 |
 | 3204 | Tests read a frame's text; a game's own Harness keeps the scripts | game#1214 |
 | 3205 (done) | A how-many question widget | game#1215 |
 | 3206 | A grid viewport, reading-order cycling and walk progress | game#1217 |
@@ -2134,7 +2134,7 @@ audit.
 | --- | --- |
 | 4649 | A test drives one screen with a rig, and `until` runs frames up to a condition |
 | 4650 | A snapshot of part of a frame, and one of its sprites alone |
-| 4651 | A game paints a panel once for a color screen and a black and white one, with a pen that takes roles |
+| 4651 (done) | A game paints a panel once for a color screen and a black and white one, with a pen that takes roles |
 | 4652 | A list of rows with aligned columns and a heading, measured in cells (after 4651) |
 | 4653 | A page is built in Rust from live values, with the nodes and the painter of a `.ui.ron` (after 2330 and 4652) |
 | 3891 | A game's content loads as parts that name what they read: order, skipped checks, steps and reload come from that |
