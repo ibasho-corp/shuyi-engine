@@ -1286,9 +1286,9 @@ const EXPORT: &str = "Check the game against `target` (`windows`, `linux`, `maco
      ledger gave their code. A mark is circumstantial evidence, never proof.";
 
 /// `lint`'s description.
-const LINT: &str = "Check the game's code: keys named in code or text, screen text written as literals, \
+const LINT: &str = "Check the game's code: keys named in code or text, literal screen text, \
      screens that paint in their logic, and the rules crate's fence (no hash maps, floats, clocks, \
-     files, outside luck, screen or device crates). Each finding with its file, line and code.";
+     files, outside luck, screen or device crates). Each with its file, line and code.";
 
 /// The `new` tool's description ([`new_description`]).
 static NEW: LazyLock<String> = LazyLock::new(new_description);
