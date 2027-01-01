@@ -811,7 +811,7 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 | ------ | ---- |
 | 2195 | Every shuyi-core serde type whose JSON shape is hand-written or set by attributes conforms to its own schema |
 | 2423 | A pad button let go while the game isn't listening no longer sticks: every held-input store, the pads' among them, model-tested across suspend, resume, focus loss and a keymap change |
-| 2424 | A skipped web frame never turns a press cut short by a focus loss into a click: a property over Held::take_input and every order of skipped and run polls |
+| 2424 (done) | A skipped web frame never turns a press cut short by a focus loss into a click: a property over Held::take_input and every order of skipped and run polls |
 | 2425 | A model-based property of Ctx's keyboard layout across profiles, settings changes, keymap reloads and a relaunch, and a saved layout the keymap lacks no longer erased |
 | 3378 | Property and state-machine tests for shuyi-sound-out's stream rules: Quiet's pacing, the Lead of silence, the Stall watch, TellOnce, Retry and buffer_size |
 | 3379 | A model test of the in-house sound's hand-offs: nothing kept is lost or overtaken with at most VOICES voices waiting, and no bank or stream place is lost while callbacks are withheld |
@@ -1281,7 +1281,7 @@ Of these, the release waits for 4247 to 4250, split out of 2005, and
 | 4159 | A game puts Options in its pause menu with one line, and the pause and the end of a run stand out from the screen under them |
 | 4160 | A player who closes the window, quits from the menu or runs low on battery keeps their progress, because the screen that holds it is told to save |
 | 4161 (done) | A game that adds one setting saves only that one, and never forgets a player's volume, language or other engine setting |
-| 4162 | A small game adds a setting, a font or a color theme without rewriting how it starts (after 4161) |
+| 4162 (done) | A small game adds a setting, a font or a color theme without rewriting how it starts (after 4161) |
 | 4163 (done) | A game made with `shuyi new` gets a second language by adding a folder of text, with no Rust changed |
 | 4083 | A new game opens on a menu that the mouse and the keys both work, with pause, options, key bindings, credits and the end of a run already wired; Snake, Trails and the box pusher too |
 | 4080 | A player of a new game can rebind its six default moves: the Key bindings screen lists them, where today it opens empty |
@@ -1359,7 +1359,7 @@ already. In each table the tickets the audit valued most come first.
 
 | Ticket | What |
 | ------ | ---- |
-| 4501 | playtest and autobalance give each try to the next free thread, so a slow bot is no longer held to a fixed share of the cores |
+| 4501 (done) | playtest and autobalance give each try to the next free thread, so a slow bot is no longer held to a fixed share of the cores |
 | 4502 | shuyi check-leaks looks for the game's private English text (private/files/en.ron) and for table text that spans lines |
 | 4503 | A game that prints to stdout never hangs or loses an MCP call: no lock on stdout is held while the game runs, and a reply starts its own line |
 | 4504 | The MCP server reads a cancel while any call waits on a game: every such call leaves its loop, and a reply wakes it at once |
@@ -1497,7 +1497,7 @@ already. In each table the tickets the audit valued most come first.
 | 4297 | The changelog groups tickets by today's number blocks, and counts only pull requests as pull requests |
 | 4298 | `cargo xtask contract` finds an answer that can now be another type, compares what stands beside a union, and counts from where the branch left main |
 | 4299 | shuyi-cli's public API is what a game's tools name: its internal modules leave it, and a new public module needs a reason |
-| 4701 | Two PRs that change the tool contract no longer always conflict: `schemas/versions.json` goes |
+| 4701 (done) | Two PRs that change the tool contract no longer always conflict: only a raise of its version adds a line to `schemas/versions.json` |
 | 4702 | The sound gate stops comparing one build with itself, and what served quad-snd alone leaves it |
 | 4703 (done) | `cargo xtask set-version 0.1.1` raises the engine's version everywhere at once, and docs/releasing.md says when to run it |
 | 4704 (done) | A GitHub Release opens with what it is and how to install it, the first one lists no ticket titles, and the monthly News posts keep their addresses |
@@ -1925,10 +1925,10 @@ the engine's words. None changes what the game gets.
 | 3613 (done) | A turn game keeps a bounded history: `BoundedHistory` drops the oldest commands behind a checkpoint of the live state |
 | 3616 (done) | `TimedTurns` drives a turn game's time as one advance command a frame, with hours at once spread over frames (split off 3613) |
 | 3614 | `shuyi new --kind idle` writes a game played on panels: a frame with a side menu, a page of cards, a growing big number and time away |
-| 3847 | Decimal text in a game's data reads exactly into a scaled integer, `Dec` or the game's own unit type |
+| 3847 (done) | Decimal text in a game's data reads exactly into a scaled integer, `Dec` or the game's own unit type |
 | 3848 (done) | Tables of rows keyed by id: a row names a row of another table, checked with file and line, and the rules get dense ids |
 | 3849 | A game on the short path bakes its own data kinds into its pack, measured first |
-| 3850 | A sheet of equal cells is cut into named pictures by a `sheet.ron` beside it |
+| 3850 (done) | A sheet of equal cells is cut into named pictures by a `sheet.ron` beside it |
 | 3851 | A picture's smaller sizes are made with an integer box filter, and drawing picks the closest |
 | 3852 (done) | A game reads one sheet of a spreadsheet workbook (XLSX or ODS) as its table, behind a feature |
 | 3853 (done) | A RON data file writes a row once over a list, its strings filled per entry, with problems on the template's line |
@@ -1946,7 +1946,7 @@ the engine's words. None changes what the game gets.
 | 4132 (done) | `PageHost`: pages swap inside a screen whose side menu and header stay |
 | 4133 (done) | A pop-up menu opens beside a hit or the pointer |
 | 4134 (done) | Every engine screen can be used and left with the pointer alone |
-| 4135 | A scroll bar widget: a track, a thumb to drag, arrows that step and a click on the track that pages |
+| 4135 (done) | A scroll bar widget: a track, a thumb to drag, arrows that step and a click on the track that pages |
 | 4136 | A text field takes the pointer: a click focuses it and places the caret, a drag selects |
 | 4241 (done) | `game-green` reads a list of games: those whose green holds a release, and those only reported |
 
@@ -2109,11 +2109,11 @@ pin moves past its engine ticket:
 | 3203 (done) | The grid kit's skins paint edge arrows and a range outline | game#1213 |
 | 3204 | Tests read a frame's text; a game's own Harness keeps the scripts | game#1214 |
 | 3205 (done) | A how-many question widget | game#1215 |
-| 3206 | A grid viewport, reading-order cycling and walk progress | game#1217 |
+| 3206 (done) | A grid viewport, reading-order cycling and walk progress | game#1217 |
 | 3207 (done) | The dialogue player's tests cover what the game's copy tests | game#1218 |
 | 2243 (done) | Terrain tiles for a tileset as a format | game#1219 |
 | 2244 (done) | A public comment-keeping RON editor (from 2517) | game#1220 |
-| 2245 | The one-bit bake takes styles, scale, a lift and a rim | game#1221 |
+| 2245 (done) | The one-bit bake takes styles, scale, a lift and a rim | game#1221 |
 | 2246 (done) | A picture set: named pictures per id | game#1222 |
 | 2247 (done) | Loader errors in one call each, across all of shuyi-assets | game#1223 |
 | 2578 (done) | `shuyi skills`: write and check a game's copy of the skill pack, and a new game's CI runs the check | game#1224 |

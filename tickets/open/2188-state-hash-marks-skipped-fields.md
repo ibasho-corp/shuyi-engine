@@ -60,10 +60,10 @@ so the reason is that the form freezes, not that a game is slow.
 **What moves.** Every `state_hash`: the golden tables, `examples/`'s
 records and sessions (28 frame hashes in
 `examples/hello-grid/tests/sessions/stage.session.ron`), the pins in
-`crates/core/src/timer/tests.rs`, `a_world_hashes_as_pinned_on_every_target`
-in `crates/ecs/src/tests/dump.rs`, and the last fingerprint in
-`crates/cli/schemas/versions.json` (`contract::fingerprint`,
-`crates/cli/src/contract.rs:616`, is a `state_hash`).
+`crates/core/src/timer/tests.rs`, and `a_world_hashes_as_pinned_on_every_target`
+in `crates/ecs/src/tests/dump.rs`. `contract::fingerprint` is a `state_hash`
+too, but nothing holds `crates/cli/schemas/versions.json` to it, so the file
+stays as it is (4701, ADR-0320).
 
 The game hashes its battle state (its
 `crates/ui/src/screens/battle/mod.rs`), so its hashes move: the
@@ -168,10 +168,8 @@ versions out of the docs: the form isn't settled yet.
    hashes (in `crates/core`), and an `SfxDef` with only `vibrato` set
    against one with only `step` set give two (in `crates/assets`).
 7. Refresh what moves: `cargo xtask golden --bless`, the pins, the
-   records and the session. In `versions.json`, replace the last line's
-   fingerprint, since no schema changed; if `cargo xtask contract`
-   refuses that, add a line at the same version. Write the `Breaking:`
-   line and a `migration` block.
+   records and the session. Leave `versions.json` alone: no schema
+   changed. Write the `Breaking:` line and a `migration` block.
 
 ## Acceptance criteria
 
