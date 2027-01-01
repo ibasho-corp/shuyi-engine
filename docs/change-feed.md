@@ -24,7 +24,8 @@ this way is [ADR-0169](adr/0169-the-change-feed-a-pull-on-the-site.md).
 `cargo shuyi changes` does all of this for a game: it reads the pin from
 the game's `Cargo.lock`, lists each entry past it, and finds each
 migration's call sites in the game's code ([contract.md](contract.md),
-ADR-0171). A game made by `shuyi new` runs it each Monday
+ADR-0171). A game made by `shuyi new` runs it each Monday, and when the
+engine's notice starts it (below)
 (`.github/workflows/engine-changes.yml`) and keeps one open issue
 labelled `engine-changes` with its answer, closed once the pin is
 current. By hand:
@@ -103,3 +104,10 @@ newest (an old run started again) fails and writes nothing. With
 `listing.json` missing, or of another build than `changes.json`, the entry
 lists no API diff and says so in its `note`, and the build warns
 (ADR-0256).
+
+After the deploy, that workflow's `notify` job starts the workflows listed
+in `DEPENDENT_WORKFLOWS`, with the commit as `engine_sha`, so a run it
+starts finds the commit in the feed (ADR-0298). A game's
+`engine-changes.yml` only says in a notice when the feed doesn't hold it
+yet: it never passes it as `--to`, which answers `SH3022` for a commit the
+feed ends before, as for the game's own pin.

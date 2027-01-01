@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 3276 — Save slots, autosave and a slots screen
@@ -135,21 +135,21 @@ None.
 
 ## Acceptance criteria
 
-- [ ] Three slots and an autosave written, then `list()` answers four headers
+- [x] Three slots and an autosave written, then `list()` answers four headers
       without reading a save body.
-- [ ] A slot with a damaged header is `Unreadable` and the others still list.
-- [ ] A slot of a version its format doesn't read is listed and refused on
+- [x] A slot with a damaged header is `Unreadable` and the others still list.
+- [x] A slot of a version its format doesn't read is listed and refused on
       load with its version; one of an older version it reads is listed as
       `Migratable` and loads.
-- [ ] Slot 1 written at 100,000 played steps and then slot 2 at 500:
+- [x] Slot 1 written at 100,000 played steps and then slot 2 at 500:
       `newest()` is slot 2. Slot 1 written again: it is slot 1.
-- [ ] A power cut between a slot's two writes: a first write leaves a slot
+- [x] A power cut between a slot's two writes: a first write leaves a slot
       that `list()` calls `Unreadable` and `read` still loads. A second one
       loads the new save, and `read` says the header is an older one's.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -162,3 +162,46 @@ None.
   an older save.
 
 ## Completion notes
+
+`SaveSlots` (`crates/ui/src/saves.rs`) and `SaveSlotsScreen`
+(`crates/ui/src/screens/save_slots.rs`), with their tests and docs. A
+game that keeps one save with `KeptSave` changes nothing: no key of its
+moves.
+
+Deviations from the plan:
+
+- A header's label is a `LogLine` (a text key and its values), the type a
+  saved log line already has, not a new one.
+- Each slot's save is a `KeptSave`, so `read` answers a `Kept` (with the
+  copy before a damaged save) and `write` refuses what this build can't
+  read. `overwrite` writes over it once the player said yes. A numbered
+  slot with a damaged header is refused too; the autosave only when its
+  save can't be read, so a cut doesn't stop every later autosave.
+- `SlotState::Migratable` carries the header, so the row shows its label.
+- The screen sets `saved_at` from `ctx.wall_time`, which the platform
+  already filled: `shuyi-app` didn't change. It shows the date in UTC, as
+  the engine knows no time zone.
+- Confirm on a slot asks with the question widget what to do (there is no
+  delete action to bind), and a Back row leaves by the pointer alone.
+- The screen's English is `crates/ui/lang/en/ui.ron` (`slots.*`), used
+  where a game's text lacks a key: the engine lint allows no screen text
+  as a literal in code. It is the file 2351 planned for all of it.
+- The power-cut tests fail the second write with `FaultyStorage`; 3045's
+  suite covers a cut inside each write.
+- `StateHash` serializes, for the header.
+- `docs/modules.md` is unchanged: slots are part of `shuyi-ui`, not a
+  module. The guides are unchanged: no direction, module or move.
+
+4652 is not done, so the slots screen paints its own rows; 4652 moves them
+to its `TextColumns`, as its text now says.
+
+To reconcile, for whichever lands second: 4134 (#1247) gives screens a
+Back mark, which this screen has no copy of yet; its Back row can go or
+stay. 4160 (#1246) adds the method a game's autosave on a stop goes in.
+
+Size: 2,317 counted lines, the screen was written and tested whole with the slots before the count passed the ticket's split point, and finished work stays in one PR.
+
+Follow-ups: none
+
+Coordinated: no peers told (the conductor's instruction)
+
