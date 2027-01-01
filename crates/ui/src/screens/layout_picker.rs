@@ -26,6 +26,8 @@ pub use view::{KeyCapView, KeyRole, LayoutPickerView, LayoutView, LegendRow};
 
 use shuyi_assets::keymap::{ActionSet, Chord, Key, Layout, UiAction};
 
+use super::BackMark;
+use crate::audio::MenuSound;
 use crate::ctx::{Ctx, GameData};
 use crate::frame::glyph_buffer::GlyphBuffer;
 use crate::input::help_keys::{all_key_names, cursor_keys_name, key_name};
@@ -85,6 +87,7 @@ pub struct LayoutPickerScreen<G: GameData> {
     cancellable: bool,
     /// What the legend lists.
     legend: &'static Legend<G::Action>,
+    back: BackMark,
 }
 
 impl<G: GameData> fmt::Debug for LayoutPickerScreen<G> {
@@ -94,6 +97,7 @@ impl<G: GameData> fmt::Debug for LayoutPickerScreen<G> {
             .field("menu", &self.menu)
             .field("cancellable", &self.cancellable)
             .field("legend", &self.legend)
+            .field("back", &self.back)
             .finish()
     }
 }
@@ -104,6 +108,7 @@ impl<G: GameData> Clone for LayoutPickerScreen<G> {
             menu: self.menu.clone(),
             cancellable: self.cancellable,
             legend: self.legend,
+            back: self.back,
         }
     }
 }
@@ -120,6 +125,7 @@ impl<G: GameData> LayoutPickerScreen<G> {
             menu: Self::menu(ctx).without_cancel(),
             cancellable: false,
             legend,
+            back: BackMark::default(),
         }
     }
 
@@ -131,6 +137,7 @@ impl<G: GameData> LayoutPickerScreen<G> {
             menu: Self::menu(ctx).focused(current.unwrap_or(0)),
             cancellable: true,
             legend,
+            back: BackMark::default(),
         }
     }
 
@@ -223,6 +230,7 @@ impl<G: GameData> LayoutPickerScreen<G> {
             title: ctx.text(TITLE).to_owned(),
             layouts: layouts.collect(),
             help: Self::help_with(ctx, self.cancellable),
+            back: self.back.view(ctx).filter(|_| self.cancellable),
         }
     }
 }
@@ -264,6 +272,10 @@ impl<G: GameData> Screen<G> for LayoutPickerScreen<G> {
     fn update(&mut self, ctx: &mut Ctx<G>, input: &FrameInput<G::Action>) -> Transition<G> {
         // Bound or not; the button does nothing else.
         if !self.cancellable && input.pad_pressed() {
+            return Transition::Pop;
+        }
+        if self.cancellable && self.back.clicked(input.pointer()) {
+            ctx.audio.menu(MenuSound::Cancel);
             return Transition::Pop;
         }
         let pointed = self.menu.point_with_sound(input.pointer(), &mut ctx.audio);

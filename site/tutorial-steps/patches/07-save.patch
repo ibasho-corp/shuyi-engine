@@ -1,7 +1,7 @@
 diff --git 06-levels/crates/game/files/en.ron 07-save/crates/game/files/en.ron
 --- 06-levels/crates/game/files/en.ron
 +++ 07-save/crates/game/files/en.ron
-@@ -14,16 +14,12 @@
+@@ -14,17 +14,13 @@
      "title.play": "{Confirm} play",
      "title.help": "{Cancel} leave",
  
@@ -16,6 +16,7 @@ diff --git 06-levels/crates/game/files/en.ron 07-save/crates/game/files/en.ron
      "levels.title": "Levels",
      "levels.level": "Level {n}",
      "levels.help": "{Cursor} move · {Confirm} choose · {Cancel} back",
+     "screen.back": "Back",
 -    // ANCHOR_END: levels
  }
 diff --git 06-levels/crates/game/src/board.rs 07-save/crates/game/src/board.rs

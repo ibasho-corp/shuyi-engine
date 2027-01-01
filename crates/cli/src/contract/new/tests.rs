@@ -731,6 +731,7 @@ fn the_private_part_writes_the_repository_its_ignore_line_and_its_ci_step() {
         (assets.checkout.as_str(), assets.pin_file.as_str()),
         ("private", "private.rev")
     );
+    assert_eq!(assets.pin_dir.as_deref(), Some("private.d"));
     assert_eq!(assets.folders, ["files", "docs"]);
     assert_eq!(assets.library.as_deref(), Some("library"));
     assert!(
@@ -775,6 +776,7 @@ fn the_private_part_writes_the_repository_its_ignore_line_and_its_ci_step() {
         ".gitignore",
         "private.rev",
         action,
+        ".github/workflows/private-fold.yml",
         "AGENTS.md",
         "README.md",
     ];
@@ -784,7 +786,7 @@ fn the_private_part_writes_the_repository_its_ignore_line_and_its_ci_step() {
             assert_eq!(private.files.get(path), Some(bytes), "{shown}");
         }
     }
-    assert_eq!(private.files.len(), blank.files.len() + 2);
+    assert_eq!(private.files.len(), blank.files.len() + 3);
 }
 
 /// The CI step is the base's, run when the part's action is there, and
@@ -2189,10 +2191,7 @@ fn the_action_makes_ssh_available(action: &serde_norway::Value) -> bool {
     let keyed: Vec<usize> = steps
         .iter()
         .enumerate()
-        .filter(|(_, step)| {
-            text_of(step.get("uses")).starts_with("actions/checkout@")
-                && step.get("with").and_then(|w| w.get("ssh-key")).is_some()
-        })
+        .filter(|(_, step)| text_of(step.get("name")) == "Check out the private files")
         .map(|(i, _)| i)
         .collect();
     !keyed.is_empty()

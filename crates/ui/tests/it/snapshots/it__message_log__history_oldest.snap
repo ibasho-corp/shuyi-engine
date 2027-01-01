@@ -3,7 +3,7 @@ source: crates/ui/tests/it/message_log.rs
 expression: h.snapshot()
 ---
                 Messages                
-                                        
+ ◄ Back                                 
  Turn 1 passes.                         
  Turn 2 passes.                         
  Turn 3 passes.                         
@@ -24,26 +24,27 @@ expression: h.snapshot()
          arrows scroll · d back         
 --- colours ---
 aaaaaaaaaaaaaaaabbbbbbbbaaaaaaaaaaaaaaaa
+accccccaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+addddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaa
+addddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaa
+addddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaa
+addddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaa
+addddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaa
+addddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaa
+addddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaa
+addddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaa
+addddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaa
+adddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaa
+adddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaa
+adddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaa
+adddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaa
+adddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaa
+adddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaa
+adddddddddddddddaaaaaaaaaaaaaaaaaaaaaaad
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-accccccccccccccaaaaaaaaaaaaaaaaaaaaaaaaa
-accccccccccccccaaaaaaaaaaaaaaaaaaaaaaaaa
-accccccccccccccaaaaaaaaaaaaaaaaaaaaaaaaa
-accccccccccccccaaaaaaaaaaaaaaaaaaaaaaaaa
-accccccccccccccaaaaaaaaaaaaaaaaaaaaaaaaa
-accccccccccccccaaaaaaaaaaaaaaaaaaaaaaaaa
-accccccccccccccaaaaaaaaaaaaaaaaaaaaaaaaa
-accccccccccccccaaaaaaaaaaaaaaaaaaaaaaaaa
-accccccccccccccaaaaaaaaaaaaaaaaaaaaaaaaa
-acccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaa
-acccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaa
-acccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaa
-acccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaa
-acccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaa
-acccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaa
-acccccccccccccccaaaaaaaaaaaaaaaaaaaaaaac
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaccccccccccccccccccccccaaaaaaaaa
+aaaaaaaaaddddddddddddddddddddddaaaaaaaaa
 --- legend ---
 a = fg:background bg:background
 b = fg:highlight bg:background
-c = fg:text_dim bg:background
+c = fg:text bg:background
+d = fg:text_dim bg:background
