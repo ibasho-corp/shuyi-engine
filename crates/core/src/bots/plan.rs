@@ -38,7 +38,7 @@ use super::Bot;
 use super::Sides;
 use super::determinize::{Determinize, Evaluate};
 use super::rollout::{
-    Order, Progress, apply_candidate, at_least_one, checked_copy, draw_seeds, pick,
+    Checking, Order, Progress, apply_candidate, at_least_one, checked_copy, draw_seeds, pick,
 };
 use crate::rng::SimRng;
 
@@ -128,6 +128,7 @@ pub struct TurnPlan<O, E> {
     eval: E,
     settings: PlanSettings,
     rng: SimRng,
+    checking: Checking,
 }
 
 impl<O, E> TurnPlan<O, E> {
@@ -140,6 +141,7 @@ impl<O, E> TurnPlan<O, E> {
             eval,
             settings,
             rng: SimRng::new(seed),
+            checking: Checking::BUILD,
         }
     }
 
@@ -156,7 +158,8 @@ impl<O, E> TurnPlan<O, E> {
     ///
     /// If the game lists no legal command, or the order drops them all;
     /// with a message naming `determinize` when a copy lists other
-    /// commands than the real state.
+    /// commands than the real state, compared at every decision in a build
+    /// with debug assertions and at the bot's first of a game in one without.
     pub fn search<R>(&mut self, rules: &R) -> PlanSearch<'_, R, O, E>
     where
         R: Determinize,
@@ -173,13 +176,15 @@ impl<O, E> TurnPlan<O, E> {
         );
         let side = rules.side_to_move();
         let seeds = draw_seeds(&mut self.rng, self.settings.samples);
+        let check = self.checking.due(rules.turn()).then_some(&legal[..]);
         let copies = seeds
             .iter()
             .map(|&seed| Sample {
-                state: checked_copy(rules, side, &legal, seed),
+                state: checked_copy(rules, side, check, seed),
                 playing: true,
             })
             .collect();
+        self.checking.made(rules.turn());
         PlanSearch {
             root: rules.clone(),
             side,

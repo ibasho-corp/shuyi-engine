@@ -86,10 +86,10 @@ None.
   ADR-0027 §2 and its cost line (one list a seed), ADR-0029 §8 (the
   bound) and §9 (a stopped copy is no longer cloned or scored).
 
-- **Either order with 4597** (a copy's check once a game in release): if
-  4597 is done, `checked_copy` checks as it says, and a bad `determinize`
-  panics on the first decision; if not, nothing to do (4597 changes when
-  it checks).
+- **From 4597 (done):** `checked_copy` compares the lists when it is
+  given the root's, which `Checking` decides (ADR-0310): every decision in
+  a debug build, a bot's first of a game in a release one. Keep it: the
+  check then runs once for each copy kept.
 
 **Out (do not do):**
 - Which command a bot picks, its units and its draws: unchanged.

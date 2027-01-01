@@ -100,10 +100,11 @@ by default).
 `App::frame` is synchronous. Anything the device can only do
 asynchronously, or only once the game's data exists (decoding its sounds,
 reading its stick thresholds), the backend does **between** frames, once
-`app.game()` is `Some` (`shuyi-app`'s `run` and `Macroquad::start` do).
-Where that takes frames, and the device clears the picture in each (the
-web), the backend shows the last frame again in them with
-`app.present_again`, or the player sees black.
+`app.game()` is `Some` (`shuyi-app`'s `run` and `Macroquad::start` do), and
+a share of it after each frame where it is long, as `shuyi-app` loads the
+sounds ([`audio`](#audiomut-self---mut-dyn-audio)). A backend that must wait
+through frames instead, on a device that clears the picture in each, shows
+the last one again with `app.present_again`, or the player sees black.
 
 A backend whose system says how long the last frame took, rather than
 what time it is, calls `App::frame_after(&mut platform, seconds)`
@@ -581,7 +582,7 @@ failed to load, which then plays nothing. A backend writes its
   backend can't say, and each clock runs from the play, as on the
   headless `Speaker`. `shuyi-app` says it from the mixer's queue
   (`Remote::reached`);
-- **provided, for files that arrive while the game runs** (ticket 4174):
+- **provided, for files that load while the game runs** (tickets 4174 and 4634):
   `still_arriving(file, files)`, whether a sound file that can't be loaded now
   may be later. The player asks it of a file that failed to load: on `true` the
   file waits, with no warning. The backend then calls
@@ -590,8 +591,14 @@ failed to load, which then plays nothing. A backend writes its
   then gets its warning. While a file waits, a sound played once plays nothing,
   then or later, and one started with a handle starts when its file is ready,
   unless it was stopped. `false` by default: every file is there from the start.
-  `shuyi-app` says `true` on the web while the page streams the pack or the
-  browser reads the file, and loads two a frame;
+  A backend that wants no wait before the game's second frame makes its player
+  with `Player::unloaded`, whose every file waits, and readies them in
+  `load_ahead(wanted, files)`, which `load_waiting` calls first: a frame's share
+  of the work, on a thread or for a bounded time, with `still_arriving` `true`
+  for what isn't ready. `wanted` starts with what a screen asked for, then
+  `Player::load_first`'s cues. `shuyi-app` does so
+  ([ADR-0303](adr/0303-the-sound-bank-loads-while-the-game-runs.md)): one thread
+  decodes, or on the web about 4 ms of each frame;
 - **provided, with a default that works:** `load_sound_file`, for a device that
   loads a sound from its own path, `hold_output`, for a device whose whole output
   can stop while the system suspends the game, and `warn`, which says the player's

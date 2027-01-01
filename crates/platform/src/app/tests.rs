@@ -419,6 +419,9 @@ mod reloaded_atlas;
 /// A load in steps, a slice a frame.
 mod steps;
 
+/// The sounds loading while the game runs.
+mod sounds;
+
 #[test]
 fn the_game_is_shown_with_its_look_and_its_background() {
     let start = Start::new(
