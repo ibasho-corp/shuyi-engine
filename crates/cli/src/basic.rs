@@ -33,10 +33,9 @@ use shuyi_assets::bundle::Layer;
 use shuyi_assets::font::FontAtlasDef;
 use shuyi_assets::format::{AssetPath, DecodeCx, TextFormat};
 use shuyi_assets::keymap::{ActionSet, KeymapDef, KeymapRon};
-use shuyi_assets::lang::English;
+use shuyi_assets::lang::{English, EnglishRon};
 use shuyi_assets::onebit::PatternMapDef;
 use shuyi_assets::palette::{PaletteDef, PaletteRon};
-use shuyi_assets::ron::Ron;
 use shuyi_core::Made;
 use shuyi_core::bots::playtest::Tries;
 use shuyi_core::tick::{TickRecord, TickSim};
@@ -540,7 +539,7 @@ impl<A: ActionSet, T: Debug + 'static> GameTools for BasicTools<A, T> {
         let _ = importers.formats.register(KeymapRon::<A>::new());
         let _ = importers.formats.register(ByName {
             name: ENGLISH_RON,
-            named: Ron::<English>::new(),
+            named: EnglishRon::new(),
             others: None,
         });
         if let Some(add) = self.game.added_formats() {

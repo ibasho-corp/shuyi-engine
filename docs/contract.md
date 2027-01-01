@@ -2668,7 +2668,7 @@ A game on the short path (a `shuyi_platform::BasicGame`) gives
 `check` (its files' errors), `font_atlas` (its loaded atlas), `session` (`Headless` over its Harness, with
 no scene), `session_edited` (the changed file in a layer laid over its
 files, in place of any layer `BasicGame::over` laid there), `controls` (its keymap and every screen it can show) and `bake`
-(`BasicGame::bake`: its English, palette and font atlas baked, every other
+(`BasicGame::bake`: its English, language packs, palette and font atlas baked, every other
 file as its own bytes, stamped with its id and version). Its `importers`,
 which `import` and `patch` use, are `Importers::standard()`'s kinds and,
 read as the game loads them, its keymap, the English of `en.ron` alone and

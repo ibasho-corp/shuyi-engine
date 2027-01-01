@@ -331,7 +331,7 @@ fn its_pack_holds_its_private_files_and_reads_back_as_them() {
     let english = pack.bytes("en.ron").unwrap_or_default();
     let has = |words: &[u8]| english.windows(words.len()).any(|w| w == words);
     assert!(has(b"Private"), "{english:?}");
-    assert!(!has(b"{{name}}"), "{english:?}");
+    assert!(!has(b"Demo"), "{english:?}");
     assert_eq!(pack.file("text/only.txt").as_deref(), Some("only private"));
     assert!(pack.has("palette.ron"), "the public files are there too");
     assert_eq!(
