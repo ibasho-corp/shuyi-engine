@@ -11,6 +11,7 @@ fn setting(frame: (u16, u16), scale: Scale, text_px: u16) -> TargetSetting {
         frame,
         scale,
         text_px,
+        capital_px: None,
     }
 }
 
@@ -436,4 +437,72 @@ fn one_lookup_finds_a_profile_or_says_why_not() {
         why.starts_with("the target profiles don't load: no-such-folder: "),
         "{why}"
     );
+}
+
+/// `setting` with its capitals `capital_px` high.
+fn capitals(frame: (u16, u16), scale: Scale, text_px: u16, capital_px: u16) -> TargetSetting {
+    TargetSetting {
+        capital_px: Some(capital_px),
+        ..setting(frame, scale, text_px)
+    }
+}
+
+#[test]
+fn the_capitals_are_measured_in_place_of_the_cell() {
+    let deck = engine("steam-deck");
+    let check = |capital_px| {
+        let setting = capitals((800, 512), Scale::Integer, 16, capital_px);
+        shown(&check_target("steam-deck", &setting, &deck))
+    };
+    assert_eq!(
+        check(10),
+        [
+            "Warning targets.\"steam-deck\".capital_px: capitals of 10 px at scale 1 are 10 px \
+             on 1280 × 800, below the 12 px the target recommends"
+        ]
+    );
+    assert_eq!(
+        check(8),
+        [
+            "Error targets.\"steam-deck\".capital_px: capitals of 8 px at scale 1 are 8 px on \
+             1280 × 800, below the target's minimum of 9 px"
+        ]
+    );
+    assert!(check(12).is_empty());
+    // At a fractional scale: 800 / 512 is 1.5625.
+    let fit = |capital_px| {
+        let setting = capitals((800, 512), Scale::Fit, 16, capital_px);
+        shown(&check_target("steam-deck", &setting, &deck))
+    };
+    assert_eq!(
+        fit(6),
+        [
+            "Warning targets.\"steam-deck\".capital_px: capitals of 6 px at scale 1.56 are 9 px \
+             on 1280 × 800, below the 12 px the target recommends"
+        ]
+    );
+    assert_eq!(
+        fit(5),
+        [
+            "Error targets.\"steam-deck\".capital_px: capitals of 5 px at scale 1.56 are 7 px \
+             on 1280 × 800, below the target's minimum of 9 px"
+        ]
+    );
+    assert!(fit(8).is_empty());
+}
+
+#[test]
+fn a_capital_taller_than_its_cell_is_an_error_that_names_both() {
+    let deck = engine("steam-deck");
+    let setting = capitals((800, 512), Scale::Integer, 16, 20);
+    assert_eq!(
+        shown(&check_target("steam-deck", &setting, &deck)),
+        [
+            "Error targets.\"steam-deck\".capital_px: capital_px 20 is over text_px 16: a \
+             capital letter isn't taller than its cell"
+        ]
+    );
+    // A capital as tall as its cell is no mistake.
+    let level = capitals((800, 512), Scale::Integer, 16, 16);
+    assert!(check_target("steam-deck", &level, &deck).is_empty());
 }

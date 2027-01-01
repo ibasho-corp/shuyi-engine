@@ -45,7 +45,7 @@ c2a32153feca5b36 crates/game/src/main.rs
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
 6c5f640413b994ee scripts/install-rust.sh
 cb07d49f2a162f85 scripts/setup-linux.sh
-639f9fe34a8e5199 shuyi.ron
+caa5706e45c44e5d shuyi.ron
 6230645ae14c5c5c work/README.md
 
 [grid] base, stage-top-down-grid
@@ -102,7 +102,7 @@ e6f00e342678c8ee play.ron
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
 6c5f640413b994ee scripts/install-rust.sh
 cb07d49f2a162f85 scripts/setup-linux.sh
-2e6002de5a940b79 shuyi.ron
+c1a1fd9eecc81465 shuyi.ron
 6230645ae14c5c5c work/README.md
 
 [blank+private] base, private-files
@@ -150,5 +150,5 @@ cbf29ce484222325 private.rev
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
 6c5f640413b994ee scripts/install-rust.sh
 cb07d49f2a162f85 scripts/setup-linux.sh
-b236737ab469151c shuyi.ron
+3ef0b64d2bcb5f20 shuyi.ron
 6230645ae14c5c5c work/README.md

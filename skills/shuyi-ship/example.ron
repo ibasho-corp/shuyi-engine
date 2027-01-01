@@ -26,8 +26,8 @@ Example(
         // until the keymap gives it buttons.
         Edit(
             file: "shuyi.ron",
-            find: "        \"web\": (frame: (384, 384), scale: integer, text_px: 16),\n",
-            replace: "        \"web\": (frame: (384, 384), scale: integer, text_px: 16),\n        \"steam-deck\": (frame: (384, 384), scale: integer, text_px: 16),\n",
+            find: "        \"web\": (frame: (384, 384), scale: integer, text_px: 16, capital_px: 10),\n",
+            replace: "        \"web\": (frame: (384, 384), scale: integer, text_px: 16, capital_px: 10),\n        \"steam-deck\": (frame: (384, 384), scale: integer, text_px: 16, capital_px: 10),\n",
         ),
         Shuyi(args: ["check", "--target", "all"], ok: false, expect: [
             Is("/result/targets/1/target", "steam-deck"),

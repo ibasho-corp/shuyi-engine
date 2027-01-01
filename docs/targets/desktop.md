@@ -16,6 +16,10 @@ tools are that system's. On another one, `export` says where it builds.
 | `linux` | `<game>-<version>-linux.tar.gz`: `<bin>`, the launcher players start, the program `<bin>.bin` beside it, `NOTICES.txt` and, with an `app` part, `share/` (its desktop entry and icons) | `x86_64-unknown-linux-gnu`, in the Steam Linux Runtime 3.0 ("sniper") SDK | 64-bit x86 Linux with glibc 2.31 or newer (Debian 11, Ubuntu 20.04, SteamOS 3 and later), with ALSA, libudev, X11 and OpenGL |
 | `macos` | `<game>-<version>-macos/`: the `.app` (named after the game), `NOTICES.txt`, `HOW-TO-OPEN.txt` | `aarch64-apple-darwin` alone, with `MACOSX_DEPLOYMENT_TARGET` 14.2 | Macs with Apple silicon (the M1 and later) on macOS 14.2 and later; no Intel Macs ([decision of 2026-11-29](../decisions.md#2026-11-29-macs-from-the-m1-on-no-older-macs)) |
 
+The profile's 10 px minimum and 12 px recommended are what
+`check --target desktop` holds the smallest text's capitals to
+(`capital_px`), or without it the font's cell (`text_px`), at scale 1.
+
 ## What each package holds
 
 - **The program.** Built with the features of `shuyi.ron`'s `export` part

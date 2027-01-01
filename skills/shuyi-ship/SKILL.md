@@ -47,7 +47,8 @@ Ship only what `check --target` passes.
    ```
 
    For each target it checks that the frame fits its display, `scale` is
-   the game's (`DEFAULT_SCALE`), the smallest text is tall enough, and every screen's
+   the game's (`DEFAULT_SCALE`), the smallest text is tall enough (its capitals,
+   `capital_px`; without it the font's cell, `text_px`), and every screen's
    required actions fit its buttons, and `app` too. A problem names the
    setting to change (`targets` or `app` in `shuyi.ron`, or the keymap's
    `targets`).

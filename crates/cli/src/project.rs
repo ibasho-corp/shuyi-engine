@@ -388,6 +388,12 @@ pub struct TargetSetting {
     /// The height of the smallest text on screen, in logical pixels: the
     /// font's cell height, at the smallest text size the game offers.
     pub text_px: u16,
+    /// The height of a capital letter of that text, in logical pixels.
+    /// When given, `check --target` measures it in place of
+    /// [`text_px`](Self::text_px), as a target's sizes are a character's
+    /// height, not its cell's. It is never over `text_px`.
+    #[serde(default)]
+    pub capital_px: Option<u16>,
 }
 
 /// How a frame is scaled to a display: the frame's own placement's mode
@@ -1254,7 +1260,7 @@ mod tests {
         let text = r#"(
     targets: {
         "desktop": (frame: (800, 512), scale: integer, text_px: 16),
-        "web": (frame: (400, 240), scale: fit, text_px: 8),
+        "web": (frame: (400, 240), scale: fit, text_px: 8, capital_px: 5),
     },
     target_profiles: "files/targets",
 )"#;
@@ -1265,9 +1271,11 @@ mod tests {
                 frame: (800, 512),
                 scale: Scale::Integer,
                 text_px: 16,
+                capital_px: None,
             }
         );
         assert_eq!(config.targets["web"].scale, Scale::Fit);
+        assert_eq!(config.targets["web"].capital_px, Some(5));
         assert_eq!(config.target_profiles.as_deref(), Some("files/targets"));
         assert!(
             Config::parse("(targets: {\"a\": (frame: (1, 1), scale: none, text_px: 1)})").is_err()

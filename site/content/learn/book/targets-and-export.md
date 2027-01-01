@@ -34,7 +34,7 @@ targets, check against them, and export.
 A game lists its targets in its project file, `shuyi.ron`, which is written in RON and read
 by the tools. Each has the size of its frame in pixels, the scale the game promises there
 (`integer`, whole multiples so pixels stay crisp, or `fit`, as big as the window allows) and
-the height of its smallest text:
+the height of its smallest text: `text_px`, its font's cell, and `capital_px`, a capital letter's:
 
 {{ snippet(file="project/shuyi.ron", anchor="targets", language="ron") }}
 
@@ -139,7 +139,8 @@ cargo shuyi check --target all
 checks, for each target the game lists, that:
 
 - its frame at its scale fits the target's display, inside its safe area (the part of a display
-  sure to be visible), and its smallest text is as tall as the target asks;
+  sure to be visible), and its smallest text is as tall as the target asks: its capitals
+  (`capital_px`), or without that its cell, which the answer's `limits` then says;
 - every screen's required actions bind to distinct inputs the target has
   ([chapter 4](@/learn/book/actions.md)). A target with no keyboard (a Steam Deck) plays with the
   buttons of the keymap file's table named after it, `targets: { "steam-deck": { … } }`; when the
