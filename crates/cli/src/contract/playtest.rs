@@ -341,13 +341,9 @@ pub fn playtest(game: &dyn GameTools, input: &PlaytestInput) -> Answer<Vec<Playt
     };
     let mut outputs = Vec::new();
     let mut limits = Vec::new();
-    let until = match input
-        .time
-        .map(|time| Instant::now().checked_add(Duration::from_secs(time)))
-    {
-        Some(None) => return failed(codes::WRONG_ARGUMENTS, "time: too long a limit".to_owned()),
-        Some(Some(until)) => Some(until),
-        None => None,
+    let until = match input.time.map(time_is_up).transpose() {
+        Ok(until) => until,
+        Err(e) => return failed(codes::WRONG_ARGUMENTS, e),
     };
     for (at, stage) in stages.iter().cloned().enumerate() {
         if at > 0 && until.is_some_and(|until| Instant::now() >= until) {
@@ -405,8 +401,15 @@ pub fn playtest(game: &dyn GameTools, input: &PlaytestInput) -> Answer<Vec<Playt
     if let Err(e) = lines::check(&outputs) {
         return failed(codes::GAME_ERROR, e);
     }
-    let ok = outputs.iter().all(|o| !o.report.blocked);
+    let ok = input.part.is_some() || outputs.iter().all(|o| !o.report.blocked);
     Answer::new(Op::Playtest, ok, outputs, limits)
+}
+
+/// When a limit of `time` seconds from now ends.
+fn time_is_up(time: u64) -> Result<Instant, String> {
+    Instant::now()
+        .checked_add(Duration::from_secs(time))
+        .ok_or_else(|| "time: too long a limit".to_owned())
 }
 
 /// The tries `input` plays of a run of `tries`: its part's, or all of

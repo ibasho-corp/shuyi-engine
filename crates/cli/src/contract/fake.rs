@@ -31,8 +31,8 @@ use super::replay::{Record, ReplayRun, ReplayStep, turns};
 use super::session::{Dropped, Event, LogEntry, ModuleEntry, Scene, Session, Sound};
 use crate::frame_png::{Image, Script, Shot, Step};
 use crate::game::{
-    AutobalancePlan, GameArg, GameAudio, GameBake, GameLang, GameOption, GameTools, OneBitSkin,
-    PlaytestChecks, PlaytestLines, PlaytestPlan, Tunable, unsupported,
+    AutobalancePlan, DrawnScreen, GameArg, GameAudio, GameBake, GameLang, GameOption, GameTools,
+    OneBitSkin, PlaytestChecks, PlaytestLines, PlaytestPlan, Tunable, unsupported,
 };
 use shuyi_platform::script::wait_frames;
 use shuyi_ui::perf::{FrameRecord, HeapSnapshot, PerfRing};

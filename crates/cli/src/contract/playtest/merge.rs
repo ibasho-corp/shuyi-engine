@@ -95,6 +95,7 @@ fn merge(
         outputs.push(output);
         limits.extend(cut);
     }
+    lines::check(&outputs).map_err(|e| (codes::GAME_ERROR, e))?;
     if several {
         limits.extend(unplayed(&game.playtest_stages(), &outputs));
     }
@@ -484,7 +485,6 @@ fn joined_run(
         tries_played: played,
         seconds: rounded(seconds, 3),
     };
-    lines::check(std::slice::from_ref(&output)).map_err(|e| (codes::GAME_ERROR, e))?;
     Ok((output, limits))
 }
 
