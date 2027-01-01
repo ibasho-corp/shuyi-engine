@@ -1717,6 +1717,35 @@ fn the_setting_picks_the_wide_set_of_the_next_frame() {
 }
 
 #[test]
+fn a_picked_wide_set_keeps_the_punctuation_of_each_language() {
+    use shuyi_assets::font::CellWidths;
+    use shuyi_assets::lang::LangCode;
+    let info =
+        r#"(name: "Debug", made_by: Machine, wide_font: Some("round"), wide_punctuation: true)"#;
+    let mut ctx = Ctx::new(Toy::with_debug_info(info)).unwrap();
+    ctx.debug_tools = true;
+    let mut game = home(ctx);
+    game.set_widths(CellWidths::of(&two_wide_sets()));
+    game.ctx_mut()
+        .change_settings(|s| s.game.wide = Some("square".to_owned()))
+        .unwrap();
+    // The pick stays the same while the language changes, and back.
+    let debug = LangCode::new(crate::toy::DEBUG_LANG).unwrap();
+    for (lang, wide) in [
+        (LangCode::default(), false),
+        (debug, true),
+        (LangCode::default(), false),
+    ] {
+        game.ctx_mut().lang = lang;
+        game.frame(&[], 0.1);
+        game.frame(&[], 0.1);
+        let widths = game.ctx().widths();
+        assert_eq!(widths.wide_font(), Some("square"));
+        assert_eq!(widths.is_wide('…'), wide);
+    }
+}
+
+#[test]
 fn a_set_the_atlas_lacks_draws_the_packs_own_and_warns_once() {
     use shuyi_assets::font::CellWidths;
     use shuyi_assets::lang::{LangCode, SourceLang};

@@ -72,6 +72,12 @@ mod tests {
     use super::*;
     use proptest::prelude::*;
 
+    #[test]
+    fn a_spacing_says_its_rows() {
+        assert_eq!(LineSpacing::default().rows(), 0);
+        assert_eq!(LineSpacing::new(3).rows(), 3);
+    }
+
     proptest! {
         #[test]
         fn the_lines_a_box_holds_are_the_most_that_fit(spacing in 0u8..5, rows in 0usize..40) {

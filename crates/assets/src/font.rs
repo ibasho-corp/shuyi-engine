@@ -1189,6 +1189,19 @@ mod tests {
     }
 
     #[test]
+    fn widths_name_the_atlass_wide_sets() {
+        let names = |def: &FontAtlasDef| -> Vec<String> {
+            let widths = CellWidths::of(def);
+            widths.atlas_wide_sets().map(str::to_owned).collect()
+        };
+        // An atlas that says no ink names its sets too.
+        let def = with_sets();
+        assert!(def.ink.is_none() && def.bold_ink.is_none());
+        assert_eq!(names(&def), ["ja", "zh-Hans"]);
+        assert_eq!(names(&required_only()), Vec::<String>::new());
+    }
+
+    #[test]
     fn widths_count_a_wide_glyph_twice() {
         let widths = CellWidths::of(&with_wide());
         assert!(widths.is_wide('あ') && !widths.is_wide('A'));

@@ -252,3 +252,29 @@ fn a_page_typed_in_part_keeps_the_letters_shown() {
     assert_eq!(b.page_lines(), ["1", "2", "3", "4"]);
     assert_eq!(b.shown(), 3);
 }
+
+#[test]
+fn a_later_page_typed_in_part_adds_only_the_letters_of_its_new_lines() {
+    let mut b = TextBox::new(TWELVE, 2, 4, &CellWidths::NARROW);
+    b.set_line_spacing(LineSpacing::new(1));
+    for _ in 0..3 {
+        b.next_page();
+    }
+    b.type_on(1.0, Some(1.0));
+    assert_eq!((b.page_lines().join(" "), b.shown()), ("7 8".to_owned(), 1));
+    b.set_line_spacing(LineSpacing::new(0));
+    // Lines 5 and 6 join the page; those of the page before don't count.
+    assert_eq!(b.page_lines(), ["5", "6", "7", "8"]);
+    assert_eq!(b.shown(), 3);
+}
+
+#[test]
+fn a_page_with_nothing_typed_yet_stays_so_at_a_new_spacing() {
+    let mut b = TextBox::new(TWELVE, 2, 4, &CellWidths::NARROW);
+    b.set_line_spacing(LineSpacing::new(1));
+    b.next_page();
+    assert_eq!((b.page_lines().join(" "), b.shown()), ("3 4".to_owned(), 0));
+    b.set_line_spacing(LineSpacing::new(0));
+    assert_eq!(b.page_lines(), ["1", "2", "3", "4"]);
+    assert_eq!(b.shown(), 0);
+}
