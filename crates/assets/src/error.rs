@@ -57,6 +57,8 @@ pub mod codes {
     pub const UNFILLED_PLACEHOLDER: Code = Code("SH2015");
     /// `plural-with-no-number`: a plural has no number to choose by.
     pub const PLURAL_WITH_NO_NUMBER: Code = Code("SH2016");
+    /// `undrawn-character`: no font of a text run can draw a character.
+    pub const UNDRAWN_CHARACTER: Code = Code("SH2017");
 }
 
 /// One problem found while loading or validating an asset. Build it with

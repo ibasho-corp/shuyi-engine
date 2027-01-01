@@ -232,8 +232,9 @@ Once the content loads, each screen the game lists
 `BasicGame::every_screen`) is drawn once, headless. A key the source
 text lacks (`SH2014`), a `{name}` nothing fills (`SH2015`) and a plural
 or selectordinal given no number, or a number as text (`SH2016`), are
-errors, each listed once with the screens that drew it. A screen that
-panics is a warning: it may need state it wasn't given. A game that
+errors, each listed once with the screens that drew it. A character that
+a text run's font and its fallbacks can't draw (`SH2017`) is a warning. A
+screen that panics is a warning too: it may need state it wasn't given. A game that
 lists no screen gets a line in `limits`. Not seen: a key asked for only
 after some play, such as a card's name not in the first hand, and a text
 filled with no `Ctx` (`text::fill`, `fill_values`, `fill_styled`) or

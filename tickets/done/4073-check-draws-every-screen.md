@@ -148,6 +148,9 @@ None.
   once in `crates/ui/src`, its test files left out.
 - [x] A listed screen that panics without its state gives a warning, and
   `check` still passes.
+- [x] A screen that draws a character no font can draw gets one warning
+  (`SH2017`) naming it and the screen; one whose characters all draw
+  gets none.
 - [x] Every template's new game and every example passes `check`.
 - [x] Outside `check`, a missing key still panics in a debug build.
 - [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
@@ -179,7 +182,8 @@ Deviations:
   has tools of its own, draws its screens with it; the grid template's
   tools pass `draw_screens` on.
 - `BasicGame::game_at` makes the game at a listed screen.
-- No character check: 4195 isn't done, so it adds that warning.
+- 4195 landed first, so `check` also warns of a character no font of a
+  text run can draw (`SH2017`), once for each font and character.
 - The engine's own `keys.*` are named too when a game's English lacks
   them: naming a key reads them, and a debug build panics there.
 
@@ -190,7 +194,7 @@ Follow-ups: none
 Guard: `the_missing_key_message_is_written_once` in `shuyi-ui`
 Skills: `shuyi-screen` says what `check` draws.
 Book: `games-and-screens.md`'s missing key case is updated.
-Behaviour: shuyi-cli: `check` draws the listed screens and fails on a missing text key, an unfilled placeholder or a plural with no number.
+Behaviour: shuyi-cli: `check` draws the listed screens and fails on a missing text key, an unfilled placeholder or a plural with no number, and warns of a character no font can draw.
 
 A game with a `GameTools` of its own keeps passing, with a `limits`
 line, until it passes the draw on at its next update (the grid template,

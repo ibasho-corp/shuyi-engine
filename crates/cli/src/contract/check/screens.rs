@@ -1,10 +1,16 @@
 //! The screens `check` draws ([`GameTools::draw_screens`]): each fault of
 //! the text one asks for is an error, once for each key and placeholder,
-//! naming each screen that drew it, and a screen that panics is a warning:
-//! a listed screen may need state it wasn't given.
+//! naming each screen that drew it. A character no font of a text run can
+//! draw ([`TextRun::missing`]) is a warning, once for each font and
+//! character, and so is a screen that panics: a listed screen may need
+//! state it wasn't given.
+//!
+//! [`TextRun::missing`]: shuyi_ui::frame::TextRun::missing
 
 use shuyi_assets::ContentError;
 use shuyi_assets::error::codes;
+use shuyi_assets::font::FontId;
+use shuyi_ui::frame::{Backdrop, GlyphBuffer};
 use shuyi_ui::{TextFault, TextSource};
 
 use super::super::codes::Code;
@@ -28,10 +34,20 @@ struct Found {
     screens: Vec<String>,
 }
 
+/// One character a font can't draw, with the first text seen to hold it and
+/// the screens that drew it.
+struct Undrawn {
+    font: FontId,
+    character: char,
+    text: String,
+    screens: Vec<String>,
+}
+
 /// Draws each of `game`'s screens once; the code and message to fail with if
 /// its files don't load.
 pub(super) fn check(game: &dyn GameTools) -> Result<Screens, (Code, String)> {
     let mut found: Vec<Found> = Vec::new();
+    let mut undrawn: Vec<Undrawn> = Vec::new();
     let mut warnings = Vec::new();
     let mut drawn = 0;
     let offered = game.draw_screens(&mut |screen| {
@@ -43,6 +59,9 @@ pub(super) fn check(game: &dyn GameTools) -> Result<Screens, (Code, String)> {
                 screen.name, panic.message
             );
             warnings.push(ContentError::new(screen.name, message).as_warning());
+        }
+        if let Some(buffer) = screen.buffer {
+            keep_undrawn(&mut undrawn, buffer, screen.name);
         }
         for fault in screen.faults {
             keep(&mut found, fault, screen.name);
@@ -57,7 +76,7 @@ pub(super) fn check(game: &dyn GameTools) -> Result<Screens, (Code, String)> {
     };
     // The file a fault of the text is about: the source language's, as a
     // character no atlas draws is named.
-    let file = if found.is_empty() {
+    let file = if found.is_empty() && undrawn.is_empty() {
         String::new()
     } else {
         game.lang().map_or_else(
@@ -65,11 +84,63 @@ pub(super) fn check(game: &dyn GameTools) -> Result<Screens, (Code, String)> {
             |l| l.lang.source_lang().code.to_string(),
         )
     };
+    warnings.extend(undrawn.iter().map(|u| unfit(&file, u)));
     Ok(Screens {
         errors: found.iter().map(|found| error(&file, found)).collect(),
         warnings,
         limit,
     })
+}
+
+/// Adds to `found` what the text runs of `buffer`, its backdrop's scene's
+/// too, have no font for.
+fn keep_undrawn(found: &mut Vec<Undrawn>, buffer: &GlyphBuffer, screen: &str) {
+    let scene = buffer.backdrop().map(Backdrop::scene);
+    for run in core::iter::once(buffer)
+        .chain(scene)
+        .flat_map(GlyphBuffer::texts)
+    {
+        for &character in &run.missing {
+            let font = run.style.font;
+            let at = found
+                .iter()
+                .position(|u| u.font == font && u.character == character);
+            let Some(at) = at else {
+                found.push(Undrawn {
+                    font,
+                    character,
+                    text: run.text.clone(),
+                    screens: vec![screen.to_owned()],
+                });
+                continue;
+            };
+            if !found[at].screens.iter().any(|s| s == screen) {
+                found[at].screens.push(screen.to_owned());
+            }
+        }
+    }
+}
+
+/// Screen names, in words.
+fn named(screens: &[String]) -> String {
+    let screens: Vec<String> = screens.iter().map(|s| format!("`{s}`")).collect();
+    screens.join(", ")
+}
+
+/// The warning that says `undrawn`, about `file`.
+fn unfit(file: &str, undrawn: &Undrawn) -> ContentError {
+    let message = format!(
+        "the font `{}` and its fallbacks can't draw {:?} (U+{:04X}) of the text {:?} \
+         (drawn by {})",
+        undrawn.font.as_str(),
+        undrawn.character,
+        u32::from(undrawn.character),
+        undrawn.text,
+        named(&undrawn.screens)
+    );
+    ContentError::new(file, message)
+        .with_code(codes::UNDRAWN_CHARACTER)
+        .as_warning()
 }
 
 /// Adds `screen`'s `fault` to `found`: a fault of the same kind, text and
@@ -155,8 +226,7 @@ fn passes(given: &[String]) -> String {
 
 /// The error that says `found`, about `file`.
 fn error(file: &str, found: &Found) -> ContentError {
-    let screens: Vec<String> = found.screens.iter().map(|s| format!("`{s}`")).collect();
-    let screens = screens.join(", ");
+    let screens = named(&found.screens);
     let (code, message) = match &found.fault {
         TextFault::Unfilled {
             source,

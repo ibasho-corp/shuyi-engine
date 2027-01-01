@@ -577,6 +577,14 @@ pub static TABLE: &[Entry] = &[
         "pass the value as an integer, not as text"
     ),
     row!(
+        content::UNDRAWN_CHARACTER,
+        "undrawn-character",
+        Content,
+        "SH2017",
+        "No font of a text can draw one of its characters",
+        "add the character to the font's atlas, give the font a fallback that has it, or change the text"
+    ),
+    row!(
         HARD_CODED_KEY,
         "hard-coded-key",
         Content,

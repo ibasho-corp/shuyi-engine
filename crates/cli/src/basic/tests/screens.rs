@@ -1,8 +1,14 @@
 //! `check` drawing the screens a game lists, on a toy with two screens.
 
+use std::rc::Rc;
+
 use super::*;
 use crate::contract::Answer;
 use crate::contract::check::{CheckInput, CheckOutput, check};
+use shuyi_assets::font::{FontAtlasDef, FontTable};
+use shuyi_assets::image::{ImageInfo, ImageTable};
+use shuyi_ui::frame::text::TextStyle;
+use shuyi_ui::frame::{Cell, Rect, Rgb};
 use shuyi_ui::text::Label;
 
 /// The engine's own words for keys, which naming a key reads.
@@ -310,4 +316,60 @@ fn outside_check_a_missing_key_still_panics() {
         let _ = c.text("home.help");
     }));
     assert_eq!(panicked.is_err(), cfg!(debug_assertions));
+}
+
+/// A screen of proportional text in `fonts/title`, which has `C`, `a` and
+/// `f` only: "Café" in the frame, and in a scene behind it.
+fn cafe(name: &'static str, behind: bool) -> Box<dyn Screen<BasicData<UiAction>>> {
+    Box::new(Proportional(name, behind))
+}
+
+struct Proportional(&'static str, bool);
+
+impl Screen<BasicData<UiAction>> for Proportional {
+    fn name(&self) -> &'static str {
+        self.0
+    }
+
+    fn actions(&self) -> Option<Vec<UiAction>> {
+        Some(Vec::new())
+    }
+
+    fn update(&mut self, _: &mut Toy, _: &FrameInput<UiAction>) -> Transition<BasicData<UiAction>> {
+        Transition::None
+    }
+
+    fn draw(&self, _: &Toy, buf: &mut GlyphBuffer) {
+        let images = ImageTable::new([("fonts/cells.png", ImageInfo::new(32, 16))].into());
+        let page = images.id("fonts/cells.png").expect("the page");
+        let title = FontAtlasDef::new(8, 16, [('C', 0), ('a', 1), ('f', 2)].into(), 4);
+        let mut fonts = FontTable::new();
+        let id = fonts.insert_cells("fonts/title", &title, page);
+        let face = fonts.get(id).expect("the font");
+        if self.1 {
+            let black = Rgb::new(0, 0, 0);
+            let mut scene = GlyphBuffer::new(10, 2, Cell::new(' ', black, black));
+            scene.add_text(face, "Café", (0, 0), &TextStyle::new(id));
+            buf.set_backdrop(Rc::new(scene), Rect::new(0, 4, 10, 2), (0.0, 0.0), 1);
+        } else {
+            buf.add_text(face, "Café", (0, 0), &TextStyle::new(id));
+        }
+    }
+}
+
+#[test]
+fn a_character_no_font_can_draw_warns_once_naming_its_screens() {
+    let answer = pages(TEXT, |_| {
+        vec![cafe("menu", false), cafe("menu", false), cafe("shop", true)]
+    });
+    assert!(answer.ok, "{answer:?}");
+    assert_eq!(
+        warnings(&answer),
+        [
+            "the font `fonts/title` and its fallbacks can't draw 'é' (U+00E9) of the text \
+          \"Café\" (drawn by `menu`, `shop`)"
+        ]
+    );
+    let output = answer.result.as_ref().expect("an output");
+    assert_eq!(output.warnings[0].code.as_deref(), Some("SH2017"));
 }
