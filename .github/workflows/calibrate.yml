@@ -55,7 +55,7 @@ jobs:
           COUNT: ${{ inputs.count }}
         run: |
           # The jobs this workflow can run, each a block below.
-          jobs="compile-times sound-parity heap-counter"
+          jobs="compile-times sound-parity"
           if ! [[ " $jobs " == *" $JOB "* ]]; then
             echo "::error::No job '$JOB' to calibrate: give one of $jobs"
             exit 1
@@ -99,37 +99,6 @@ jobs:
       suffix: -run-${{ matrix.run }}
       # Only the jobs whose timings a calibration measures.
       ports: false
-
-  # Ticket 4742's numbers: taken out again before its pull request.
-  heap-counter:
-    name: heap-counter (${{ matrix.os }}, ${{ matrix.run }})
-    needs: runs
-    if: inputs.job == 'heap-counter'
-    strategy:
-      fail-fast: false
-      max-parallel: 8
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-        run: ${{ fromJSON(needs.runs.outputs.list) }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: bash scripts/install-rust.sh
-      - name: The step
-        run: cargo bench -p shuyi-alloc-count --bench threads --locked -- --check
-      - name: The slow counter fails it
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: |
-          if cargo bench -p shuyi-alloc-count --bench threads --locked -- --check --slow; then
-            echo "::error::the slow counter passed"
-            exit 1
-          fi
 
   summary:
     name: summary
