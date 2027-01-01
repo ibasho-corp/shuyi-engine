@@ -323,13 +323,13 @@ and `lang.text_in(code, key)` gives a text with that language's tag. Every choic
 `shuyi::prelude::text::Message` reads one (`Message::parse`) and fills it
 (`Message::format`). The languages read each text once, as they load, and keep what it is:
 `lang.form_in(code, key)` gives it as a `Form` (plain, a message with its parse, or not a
-message), which every `ctx.text_with` fills from.
+message), which `ctx.text_with` fills from.
 
 Numbers take a [style](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md):
 `{gold, number, ::compact-short}` writes `1.2M`, `{left, duration}` `1h 05m`. Beyond
 English, add `numbers.ron`.
 
-The languages check their messages as they load. A text that doesn't parse (an unclosed
+Languages check their messages as they load. A text that doesn't parse (an unclosed
 `{`, or `{}`) fails, naming its file and key, and so does a translation that loses one of
 its source's `{name}`s, drops a branch of its source's select (the Playdate's wording,
 say), or uses a plural form its language hasn't (French has no `few`). A translation may
