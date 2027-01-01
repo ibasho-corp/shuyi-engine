@@ -32,10 +32,10 @@
 //! | `lose` | `SH2207` | the file's `lose` is written, and a scenario ends lost |
 //! | `restart` | `SH2208` | after a scenario that ends, [`Ship::restart`] starts a new run |
 //! | `levels` | `SH2209` | after `play`, [`Ship::levels`] counts at least its `min` |
-//! | `audio` | `SH2210` | `audio.ron` names a music cue and a sound cue |
+//! | `audio` | `SH2210` | [`Ship::audio_file`] names a music cue and a sound cue |
 //! | `credits` | `SH2211` | the game's screens include [`Ship::credits`] |
 //! | `placeholder` | `SH2212` | no text of the game, nor `about`, holds `{{` or `TODO` |
-//! | `web` | `SH2213` | `export web` builds |
+//! | `web` | `SH2213` | `export web` builds, `--release` with [`Ship::web_release`] |
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -409,7 +409,7 @@ pub fn bar(
     step(1, "reading the game's files");
     let credits = screen(game, "credits", &ship.credits);
     out.extend([
-        ShipVerdict::of("audio", codes::SHIP_AUDIO, audio(game)),
+        ShipVerdict::of("audio", codes::SHIP_AUDIO, audio(game, ship)),
         ShipVerdict::of("credits", codes::SHIP_CREDITS, credits),
         ShipVerdict::of(
             "placeholder",
@@ -774,15 +774,17 @@ struct Cues {
     music: Vec<ron::Value>,
 }
 
-/// `audio`: the game's `audio.ron` names a music cue and a sound cue.
-fn audio(game: &dyn GameTools) -> Result<(), String> {
-    let file = shuyi_ui::basic::AUDIO_RON;
+/// `audio`: the game's audio manifest, [`Ship::audio_file`], names a
+/// music cue and a sound cue.
+fn audio(game: &dyn GameTools, ship: &Ship) -> Result<(), String> {
+    let file = ship.audio_file.as_str();
     let baked = game
         .bake(None)
         .map_err(|e| format!("the game's files couldn't be read: {e}"))?;
     let Some(text) = baked.bundle.file(file) else {
         return Err(format!(
-            "the game's files have no {file}: write its music and sound cues there"
+            "the game's files have no {file} (ship.audio_file): write its music and sound \
+             cues there, or name your manifest as ship.audio_file"
         ));
     };
     let cues: Cues = parse_ron_implicit_some(file, &text).map_err(|e| e.to_string())?;
@@ -835,18 +837,36 @@ fn placeholders(game: &dyn GameTools, file: &PlayFile) -> Result<(), String> {
     ))
 }
 
-/// The web export of the game at `root`, built into [`WEB_OUT`].
+/// What the bar exports for its `web` part: into [`WEB_OUT`], a release
+/// build with [`Ship::web_release`].
+pub(crate) fn web_input(ship: Option<&Ship>) -> ExportInput {
+    ExportInput {
+        target: "web".to_owned(),
+        out: Some(WEB_OUT.to_owned()),
+        release: ship.is_some_and(|ship| ship.web_release),
+        ..ExportInput::default()
+    }
+}
+
+/// The web export of the game at `root`, a debug build in [`WEB_OUT`].
 ///
 /// # Errors
 /// The project doesn't load, or the export's error.
 pub fn web(game: &dyn GameTools, root: &Path) -> Result<(), String> {
+    exported(game, root, &web_input(None))
+}
+
+/// The export `input` asks of the game at `root`.
+///
+/// # Errors
+/// As [`web`]'s.
+pub(crate) fn exported(
+    game: &dyn GameTools,
+    root: &Path,
+    input: &ExportInput,
+) -> Result<(), String> {
     let project = Project::load(root)?;
-    let input = ExportInput {
-        target: "web".to_owned(),
-        out: Some(WEB_OUT.to_owned()),
-        ..ExportInput::default()
-    };
-    let answer = export::export(&project, &input, Some(game));
+    let answer = export::export(&project, input, Some(game));
     if answer.ok {
         return Ok(());
     }

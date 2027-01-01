@@ -24,6 +24,7 @@ fn all_changed<S: GameSettings>(theme: S::Theme, game: S) -> Settings<S> {
         text_speed: TextSpeed::Instant,
         fullscreen: true,
         theme,
+        named_theme: Some("dusk".to_owned()),
         volumes: volumes(&[("ambience", 30), (MUSIC, 0)]),
         voices: false,
         frame_cap: FrameCap::Fps(144),
@@ -41,6 +42,7 @@ fn all_changed<S: GameSettings>(theme: S::Theme, game: S) -> Settings<S> {
         text_speed,
         fullscreen,
         theme: _,
+        named_theme,
         volumes,
         voices,
         frame_cap,
@@ -56,6 +58,7 @@ fn all_changed<S: GameSettings>(theme: S::Theme, game: S) -> Settings<S> {
     } = Settings::<S>::default();
     assert_ne!(changed.text_speed, text_speed);
     assert_ne!(changed.fullscreen, fullscreen);
+    assert_ne!(changed.named_theme, named_theme);
     assert_ne!(changed.volumes, volumes);
     assert_ne!(changed.voices, voices);
     assert_ne!(changed.frame_cap, frame_cap);
@@ -92,7 +95,8 @@ fn the_record_has_the_engines_fields_at_its_top_and_the_games_in_game() {
         "(text_speed:Instant,fullscreen:true,volumes:{\"ambience\":30,\"music\":0},\
          voices:false,frame_cap:Fps(144),scale:Some(fit),layout:Some(\"LeftHanded\"),\
          language:Some(\"pt-BR\"),motion:Reduced,shake_strength:40,flashing:false,\
-         show_frame_rate:true,text_size:2,theme:Night,game:(speed:7))"
+          show_frame_rate:true,text_size:2,theme:Night,named_theme:Some(\"dusk\"),\
+          game:(speed:7))"
     );
     // The engine's fields read without the game's types.
     let (engines, _) = Settings::<()>::read(&toy.to_ron());
@@ -106,6 +110,7 @@ fn the_form_of_a_game_with_no_settings_reads_whole() {
     ));
     let expected = Settings {
         text_speed: TextSpeed::Fast,
+        named_theme: None,
         volumes: volumes(&[("ambience", 30), (SFX, 12)]),
         // Written before the settings were added: off, and the first size.
         show_frame_rate: false,

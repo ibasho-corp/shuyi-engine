@@ -16,6 +16,8 @@ use shuyi::prelude::grid::{
 use shuyi::prelude::text::{Label, print_centered_styled};
 use shuyi::prelude::*;
 use shuyi::ui::frame::Palette;
+use shuyi::ui::frame::text::{TextAlign, TextStyle};
+use shuyi::ui::screens::options::{OptionRow, OptionsScreen, RowValue};
 use shuyi::ui::tick::TickDriver;
 
 use crate::Data;
@@ -32,11 +34,31 @@ pub const DIE: &str = "die";
 pub fn every(ctx: &mut Ctx<Data>) -> Vec<Box<dyn Screen<Data>>> {
     vec![
         Box::new(Title),
+        Box::new(OptionsScreen::new(option_rows)),
         Box::new(Stage::new(ctx)),
         Box::new(PauseMenu::new()),
         Box::new(over(Outcome::Filled, 0, 0)),
     ]
 }
+
+/// The Options screen's rows: the engine's Colors, which lists the themes
+/// of `files/themes/`, and the game's own floor dots.
+fn option_rows(_: &Ctx<Data>) -> Vec<OptionRow<Data>> {
+    vec![
+        OptionRow::theme(),
+        OptionRow::new(
+            "options.row.dots",
+            RowValue::<Data>::toggle(
+                |ctx| ctx.settings().game.dots,
+                |ctx, on| ctx.preview_settings(|s| s.game.dots = on),
+            ),
+        ),
+    ]
+}
+
+/// The title's font: `files/fonts/title.fnt`.
+// check-text: not player text, a font's id
+pub const TITLE_FONT: &str = "fonts/title";
 
 /// The play line's row on the title, counted from the box's top row.
 const PLAY: i32 = 7;
@@ -51,9 +73,9 @@ impl Screen<Data> for Title {
         "title"
     }
 
-    /// Confirm to play, Cancel to leave.
+    /// Confirm to play, Up for the options, Cancel to leave.
     fn actions(&self) -> Option<Vec<UiAction>> {
-        Some(vec![UiAction::Confirm, UiAction::Cancel])
+        Some(vec![UiAction::Confirm, UiAction::Up, UiAction::Cancel])
     }
 
     fn update(&mut self, ctx: &mut Ctx<Data>, input: &FrameInput<UiAction>) -> Transition<Data> {
@@ -63,6 +85,9 @@ impl Screen<Data> for Title {
         if input.actions.contains(&UiAction::Confirm) {
             return Transition::Push(Box::new(Stage::new(ctx)));
         }
+        if input.actions.contains(&UiAction::Up) {
+            return Transition::Push(Box::new(OptionsScreen::new(option_rows)));
+        }
         Transition::None
     }
 
@@ -70,19 +95,21 @@ impl Screen<Data> for Title {
         let c = |e| ctx.palette.engine(e);
         let bg = c(EngineColor::Background);
         buf.fill_rect(buf.bounds(), Cell::new(' ', bg, bg));
-        // The `blank` template's title (its `title.rs`), plus the steering
-        // line under the play line.
-        let title = ctx.text("title.name");
+        // The `blank` template's title (its `title.rs`), its name in the
+        // game's own font, plus the steering line under the play line.
         let top = ((i32::from(buf.height()) - PLAY - 1) / 2).max(0);
-        let width = i32::try_from(title.chars().count()).unwrap_or(0) + 6;
-        let x = (i32::from(buf.width()) - width).max(0) / 2;
-        buf.draw_box(
-            Rect::new(x, top, width, 3),
-            BoxStyle::Double,
-            c(EngineColor::Border),
-            bg,
-        );
-        print_centered(buf, top + 1, title, c(EngineColor::Highlight), bg);
+        let fonts = ctx.game.fonts();
+        if let Some((font, face)) = fonts
+            .id(TITLE_FONT)
+            .and_then(|id| Some((id, fonts.get(id)?)))
+        {
+            let mut style = TextStyle::new(font);
+            style.color = Some(c(EngineColor::Highlight));
+            style.align = TextAlign::Center;
+            style.max_width = u16::try_from(buf.pixel_bounds().w).ok();
+            let y = top * i32::from(ctx.console.cell_h);
+            buf.add_text(face, ctx.text("title.name"), (0, y), &style);
+        }
         let subtitle = ctx.text("title.subtitle");
         print_centered(buf, top + 4, subtitle, c(EngineColor::TextDim), bg);
         let colors = ctx.palette.text_colors_on(c(EngineColor::Text), bg);
@@ -110,6 +137,15 @@ pub const TERRAINS: TerrainLooks = TerrainLooks::new(
     TERRAIN_NAMES,
     &[
         TerrainGlyphs::new(['·', ' '], "floor_fg", "floor_bg"),
+        TerrainGlyphs::new(['▓', '▓'], "wall_fg", "wall_bg"),
+    ],
+);
+
+/// The terrains with the floor dots off ([`crate::Prefs::dots`]).
+pub const PLAIN_TERRAINS: TerrainLooks = TerrainLooks::new(
+    TERRAIN_NAMES,
+    &[
+        TerrainGlyphs::new([' ', ' '], "floor_fg", "floor_bg"),
         TerrainGlyphs::new(['▓', '▓'], "wall_fg", "wall_bg"),
     ],
 );
@@ -315,7 +351,12 @@ impl Screen<Data> for Stage {
         let x = i32::from(buf.width()) - width - 1;
         buf.print(x, 0, &length, c(EngineColor::Text), bg);
         let lights = Lighting::default();
-        let looks = Looks::new(palette, &TERRAINS, &lights);
+        let terrains = if ctx.settings().game.dots {
+            &TERRAINS
+        } else {
+            &PLAIN_TERRAINS
+        };
+        let looks = Looks::new(palette, terrains, &lights);
         GLYPHS.paint(&looks, &scene(&self.snake), AREA, &Glyphs { palette }, buf);
     }
 

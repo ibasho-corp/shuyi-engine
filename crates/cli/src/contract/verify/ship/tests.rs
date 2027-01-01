@@ -36,8 +36,10 @@ struct Shape {
     screens: &'static [&'static str],
     /// Its English, by key.
     english: &'static [(&'static str, &'static str)],
-    /// Its `audio.ron`, if it has one.
+    /// Its audio manifest, if it has one.
     audio: Option<&'static str>,
+    /// Where in its files the manifest is.
+    manifest: &'static str,
     /// The levels its scene counts.
     levels: u32,
     /// A table of its own the stage reads as it opens, dropping the error.
@@ -66,6 +68,7 @@ const SHIPPED: Shape = Shape {
     ),
     levels: 3,
     table: "{}",
+    manifest: "audio.ron",
 };
 
 /// A game shaped like `shuyi new`'s grid game: no pause, no settings, no
@@ -84,6 +87,7 @@ const NEW_GAME: Shape = Shape {
     ),
     levels: 1,
     table: "{}",
+    manifest: "audio.ron",
 };
 
 /// The fixture game: a title whose Confirm opens the stage; in the stage,
@@ -243,7 +247,7 @@ impl GameTools for Game {
 
     fn bake(&self, _: Option<&str>) -> Result<GameBake, String> {
         let files: BTreeMap<String, Vec<u8>> = (self.0.audio.iter())
-            .map(|text| ("audio.ron".to_owned(), text.as_bytes().to_vec()))
+            .map(|text| (self.0.manifest.to_owned(), text.as_bytes().to_vec()))
             .collect();
         let layer = Layer::owned("base".to_owned(), files).map_err(|e| format!("{e:?}"))?;
         Ok(GameBake {
@@ -289,7 +293,7 @@ fn complete(name: &str, shape: Shape, play: &str, web: &Result<(), String>) -> V
         complete: true,
         ..VerifyInput::default()
     };
-    let answer = verify_with(&Game(shape), &dir, &input, &|| web.clone());
+    let answer = verify_with(&Game(shape), &dir, &input, &|_| web.clone());
     let _ = fs::remove_dir_all(&dir);
     let ok = answer.ok;
     let output = answer.result.expect("verify ran");
@@ -428,7 +432,7 @@ fn each_failure_has_a_code_explain_describes_for_its_part() {
 fn a_play_ron_without_ship_still_verifies_and_complete_takes_the_defaults() {
     let old = "(about: \"A toy.\", scenarios: [(name: \"opens\", expect: [Is(\"/top_screen\", \"title\")])])";
     let dir = folder("old", old);
-    let plain = verify_with(&Game(SHIPPED), &dir, &VerifyInput::default(), &|| {
+    let plain = verify_with(&Game(SHIPPED), &dir, &VerifyInput::default(), &|_| {
         panic!("plain verify builds nothing")
     });
     let _ = fs::remove_dir_all(&dir);
@@ -620,7 +624,7 @@ fn complete_plays_every_scenario_and_no_guide() {
             guide,
             complete: true,
         };
-        let answer = verify_with(&Game(SHIPPED), &dir, &input, &|| Ok(()));
+        let answer = verify_with(&Game(SHIPPED), &dir, &input, &|_| Ok(()));
         assert!(!answer.ok);
         assert_eq!(answer.code.as_deref(), Some("SH0001"));
     }

@@ -6,12 +6,14 @@
 //! ([`name_entry`]), a pop-up menu beside an anchor ([`popup`]), a label
 //! drawn as a text run in a rectangle of pixels
 //! ([`TextLabel`]), a [`Button`], a [`Card`] that makes an area of the
-//! screen pressable, [`word_wrap`] and [`wrap_hanging`] for text boxes, and
+//! screen pressable, a [`ScrollBar`] beside a long list, [`word_wrap`] and
+//! [`wrap_hanging`] for text boxes, and
 //! [`pad_cells`], [`pad_cells_left`], [`clip_cells`] and [`column_width`]
 //! for text in columns measured in cells. Each widget says what it shows as
 //! plain data (a view) and a skin paints it (`menu::glyph` and `ask::glyph`
 //! for glyphs, and so on) in a [`WidgetLook`], one for a screen with colours and one for
-//! a black and white one. The menus, the questions, the name boxes and the
+//! a black and white one, and a [`PanelPen`] paints a game's own panel in
+//! either. The menus, the questions, the name boxes and the
 //! label, and a game's own widgets, implement one contract, [`Widget`]
 //! ([`contract`]). A [layout](crate::layout) places them in rows and columns.
 
@@ -26,9 +28,11 @@ pub mod log_box;
 pub mod look;
 pub mod menu;
 pub mod name_entry;
+pub mod pen;
 mod picture;
 pub mod popup;
 mod press;
+pub mod scroll_bar;
 pub mod text_label;
 
 pub use ask::{AnswerView, Ask, AskView};
@@ -45,8 +49,10 @@ pub use log_box::{LogBox, LogView};
 pub use look::WidgetLook;
 pub use menu::{Menu, MenuEvent, MenuItem, MenuItemView, MenuView};
 pub use name_entry::{NameBox, NameEntry, NameEvent, NameRules, Titled};
+pub use pen::{PanelPen, PenRole};
 pub use popup::{Popup, PopupMenu, PopupView, place_beside};
 pub use press::Press;
+pub use scroll_bar::{ScrollBar, ScrollBarView, ScrollPart};
 pub use shuyi_assets::text::{
     clip_cells, column_width, pad_cells, pad_cells_left, word_wrap, wrap_hanging,
 };

@@ -341,7 +341,7 @@ game](@/learn/book/box-pusher/01-new.md#what-the-game-is-lib-rs) shows). `cargo 
 ## The engine's own screens and widgets
 
 Before writing a screen, look for it in the engine: options, key rebinding, the layout
-picker and player profiles in `shuyi::ui::screens`; a menu, `Button`/`Card`, a list's focus, `Ask`,
+picker and player profiles in `shuyi::ui::screens`; a menu, `Button`/`Card`, a list's focus, `ScrollBar`, `Ask`,
 `Count` (how many), name entry and word wrap in `shuyi::ui::widgets`.
 
 So are two overlays, in `shuyi::ui::screens::run` and the prelude. A `PauseMenu` offers
@@ -381,7 +381,8 @@ back, unless the page declares it; `PageLayout::with_back` places a mark to clic
 On a black and white screen, menus, questions and options wear `WidgetLook::ONE_BIT`,
 where a `×` marks what can't be chosen. So does your own menu, painted with
 `menu::glyph::paint_in(ctx, &view, buf, at, &ctx.widget_look(), &frame)`: a `MenuFrame`
-sets its title, its footer and the most rows it takes.
+sets its title, footer and most rows. So does
+[your own panel](@/learn/book/frame-and-skins.md#a-panel-of-your-own).
 
 A context menu is a `PopupMenu`. A right click (`pointer.secondary_clicked`) or your action on the focused entry opens it: `open_at_hit(&hit)`, `open_at(rect)` or `open_at_pointer(&pointer)`. While `is_open()`, give it the frame's actions and pointer first: a click outside only closes it. It answers once, `Popup::Chosen(value)` or `Popup::Closed`, and its painter, `widgets::popup::glyph::paint`, flips it to stay in the frame.
 
@@ -621,18 +622,22 @@ A capitalized name in braces is a key, and lowercase is a value the screen passe
 
 ## When a game outgrows the short path
 
-The short path's parts grow one at a time, and the game's start stays as it is:
+The short path grows a part at a time, and the game's start stays as it is:
 
 - *actions of its own*: an action set of the game's in place of `UiAction`
   ([chapter 4](@/learn/book/actions.md#actions-of-a-game-s-own));
 - *a part of its own*: a map, a table of rules, read by the function
   `BasicGame::with_own` takes ([chapter 3](@/learn/book/assets-and-formats.md));
+- *settings of its own*: a type, and a row for each in the options
+  ([chapter 7](@/learn/book/saves-and-settings.md#settings-of-the-game-s-own));
+- *color themes*: files in `themes/`
+  ([chapter 7](@/learn/book/saves-and-settings.md#color-themes));
+- *text fonts*: files in `fonts/`, read by `ctx.game.fonts()`
+  ([chapter 2](@/learn/book/frame-and-skins.md#text-off-the-grid));
 - *tools of its own*: a scene, records and bots, through a `GameTools` of its own
   ([chapter 10](@/learn/book/tools-for-agents.md)).
 
-You can leave this section until you need it. A game whose data needs more than
-`BasicData` has (sounds, voices, color themes, settings of its own) writes its own
-`GameData`. Each method hands the engine a part it reads:
+A game that needs more than `BasicData` has (voices, say) writes its own `GameData`:
 
 {{ snippet(file="src/screens.rs", anchor="game_data") }}
 
@@ -646,11 +651,10 @@ Such a game makes its context with `Ctx::new(data)`, its game with `Game::new(ct
 first_screen, GameHooks::default())`, and its binary's plain `main` calls
 `shuyi::app::run_app` with its own `AppConfig`, the window and its files, and how it
 starts, a `Start`. `Window::console("My Game", CONSOLE, 2, 16)` sizes the window to the
-console drawn twice, with a margin, as `run_game` does. A desktop window then opens as the
-player left it: its last size and whether it filled the screen. `.with_fullscreen(true)`
+console drawn twice, with a margin, as `run_game` does. A desktop window then opens at its
+last size, filling the screen if it did. `.with_fullscreen(true)`
 fills the screen the first time (not on Linux). The mouse's arrow hides after 2 idle
-seconds, at once in fullscreen, and returns as it moves or clicks. More: the API docs
-of `shuyi_ui` and `shuyi_app`.
+seconds, at once in fullscreen, and returns as it moves or clicks.
 
 A game with a debug menu of its own sets its hook on the default hooks, field by field:
 

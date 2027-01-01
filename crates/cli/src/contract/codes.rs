@@ -672,7 +672,8 @@ pub static TABLE: &[Entry] = &[
         Content,
         "SH2210",
         "audio.ron names no music cue, or no sound cue",
-        "add the missing cues to the game's files/audio.ron, and play them"
+        "add the missing cues to the game's files/audio.ron (or the file ship.audio_file \
+         names), and play them"
     ),
     row!(
         SHIP_CREDITS,

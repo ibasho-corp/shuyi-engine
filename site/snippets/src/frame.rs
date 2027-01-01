@@ -28,8 +28,8 @@ use shuyi::ui::frame::{
 };
 use shuyi::ui::layout::{Edges, Layout, Length, Node, NodeKey, Style, layout_widgets};
 use shuyi::ui::widgets::{
-    Handled, PaintCtx, Size, Widget, WidgetArgs, WidgetEvent, WidgetInput, WidgetKindError,
-    WidgetKinds,
+    Handled, PaintCtx, PanelPen, PenRole, Size, Widget, WidgetArgs, WidgetEvent, WidgetInput,
+    WidgetKindError, WidgetKinds,
 };
 
 use crate::Data;
@@ -438,12 +438,47 @@ pub fn shop<G: GameData>(
 }
 // ANCHOR_END: layout
 
+// ANCHOR: pen
+/// The shed: each kind of seed and how many bags are left, the one at `at`
+/// in focus, and the water in the barrel, of 20 cans.
+pub fn paint_shed(
+    ctx: &Ctx<Data>,
+    buf: &mut GlyphBuffer,
+    (title, seeds): (&str, &[(String, u32)]),
+    at: usize,
+    water: u32,
+) {
+    let whole = buf.bounds();
+    let mut pen = PanelPen::open(ctx, buf, whole, Some(title));
+    let (w, h) = pen.size();
+    // The last row is the water's.
+    for ((y, i), (name, bags)) in (0..h - 1).zip(0..).zip(seeds) {
+        let row = |pen: &mut PanelPen<'_, Data>| {
+            let role = if *bags > 0 {
+                PenRole::Text
+            } else {
+                PenRole::Off
+            };
+            let start = pen.right(w, y, PenRole::Highlight, &bags.to_string());
+            pen.cut(0, y, start - 1, role, name);
+        };
+        if i == at {
+            pen.focus_row(y, *bags > 0, row);
+        } else {
+            row(&mut pen);
+        }
+    }
+    pen.meter(0, h - 1, w, water, 20);
+}
+// ANCHOR_END: pen
+
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;
     use std::rc::Rc;
 
     use shuyi::ui::input::pointer::PointerInput;
+    use shuyi::ui::platform_facts::ScreenColor;
     use shuyi::ui::widgets::{Menu, MenuItem};
 
     use super::*;
@@ -516,6 +551,57 @@ mod tests {
         assert_eq!(narrow.overflows(), [BAGS]);
     }
     // ANCHOR_END: test_layout
+
+    #[test]
+    fn one_painter_draws_the_shed_in_either_look() {
+        let mut h = game().harness();
+        let shed = |ctx: &Ctx<Data>| {
+            let mut buf = GlyphBuffer::new(16, 5, ctx.game.blank_cell(&ctx.palette));
+            let seeds = [("Moonflowers".to_owned(), 12), ("Ferns".to_owned(), 0)];
+            paint_shed(ctx, &mut buf, ("Shed", &seeds), 0, 5);
+            let glyph = |x, y| buf.get(x, y).map_or(' ', |c| c.glyph);
+            let row = |y| (0..16).map(|x| glyph(x, y)).collect::<String>();
+            [0, 1, 2, 3].map(row)
+        };
+        let color = ["┌─ Shed ───────┐", "│ Moonflow… 12 │", "│ Ferns      0 │"];
+        assert_eq!(shed(h.ctx())[..3], color);
+        h.ctx_mut().platform.screen = ScreenColor::OneBit;
+        let one_bit = ["╔═ Shed ═══════╗", "║ Moonflow… 12 ║", "║×Ferns      0 ║"];
+        assert_eq!(shed(h.ctx())[..3], one_bit);
+        assert_eq!(shed(h.ctx())[3], "║ ███░░░░░░░░░ ║");
+    }
+
+    #[test]
+    fn the_sheds_last_row_is_the_waters() {
+        let h = game().harness();
+        let painted = |kinds: usize| {
+            let mut buf = GlyphBuffer::new(16, 5, h.ctx().game.blank_cell(&h.ctx().palette));
+            let seeds = vec![("Ferns".to_owned(), 3); kinds];
+            paint_shed(h.ctx(), &mut buf, ("Shed", &seeds), 2, 5);
+            buf
+        };
+        // A third kind has no row, in focus or not.
+        assert_eq!(painted(3), painted(2));
+        assert_ne!(painted(2), painted(1));
+    }
+
+    #[test]
+    fn the_sheds_bar_is_on_the_seeds_in_focus_and_dull_on_none_left() {
+        let h = game().harness();
+        let ctx = h.ctx();
+        // What is behind each of the two rows, the one at `at` in focus.
+        let behind = |at| {
+            let mut buf = GlyphBuffer::new(16, 5, ctx.game.blank_cell(&ctx.palette));
+            let seeds = [("Moonflowers".to_owned(), 12), ("Ferns".to_owned(), 0)];
+            paint_shed(ctx, &mut buf, ("Shed", &seeds), at, 5);
+            [1, 2].map(|y| buf.get(1, y).map(|c| c.bg))
+        };
+        let color = |e| Some(ctx.palette.engine(e));
+        let (panel, bar) = (color(EngineColor::Panel), color(EngineColor::Focus));
+        assert_ne!(bar, color(EngineColor::Border));
+        assert_eq!(behind(0), [bar, panel]);
+        assert_eq!(behind(1), [panel, color(EngineColor::Border)]);
+    }
 
     /// A ring of three bags, the first in front.
     fn ring() -> SeedRing {

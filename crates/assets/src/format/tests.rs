@@ -784,7 +784,7 @@ fn the_standard_formats_are_the_engines_that_need_nothing_of_a_game() {
     assert_eq!(formats.ids::<Names>(), ["names"]);
     assert_eq!(formats.ids::<DialogueFile>(), ["dlg"]);
     assert_eq!(formats.ids::<TargetProfile>(), ["target-ron"]);
-    assert_eq!(formats.ids::<crate::atlas::Atlas>(), ["atlas"]);
+    assert_eq!(formats.ids::<crate::atlas::Atlas>(), ["atlas", "sheet.ron"]);
     assert_eq!(
         formats.ids::<crate::anim::AnimationSet>(),
         ["animation-set"]
@@ -794,7 +794,10 @@ fn the_standard_formats_are_the_engines_that_need_nothing_of_a_game() {
     let kinds = format!("{formats:?}").matches("\", [\"").count();
     assert_eq!(kinds, 18);
     // And the engine's sections of import settings.
-    assert_eq!(formats.import_settings_sections(), ["onebit", "table"]);
+    assert_eq!(
+        formats.import_settings_sections(),
+        ["convert", "onebit", "table"]
+    );
     // Registered again, the first is refused.
     let mut twice = Formats::standard();
     assert_eq!(
@@ -1124,7 +1127,10 @@ fn a_section_is_refused_twice_without_defaults_or_open_to_unknown_fields() {
         Some(3)
     );
     let standard = Formats::standard();
-    assert_eq!(standard.import_settings_sections(), ["onebit", "table"]);
+    assert_eq!(
+        standard.import_settings_sections(),
+        ["convert", "onebit", "table"]
+    );
 }
 
 #[test]
