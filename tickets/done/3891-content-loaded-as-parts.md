@@ -6,11 +6,11 @@ milestone: After MVP
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
-touches: ["crates/assets/src/lib.rs"]
+completed: 2027-01-01
+touches: ["crates/assets/src/lib.rs", "crates/assets/src/content_parts.rs", "crates/platform/tests/it/content_parts.rs", "site/content/learn/book/assets-and-formats.md", "tools/exhaustive.ron"]
 ---
 
 # 3891 — A game's content loads as parts that name what they read: order, skipped checks, steps and reload come from that
@@ -129,16 +129,16 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A broken file gives its own problems, and none from the parts that depend on it.
-- [ ] `load` and the steps give the same values and the same problems.
-- [ ] A changed file runs its part and those that depend on it, and no other: a test counts the calls.
-- [ ] A reload with a problem keeps every old value, and the next one reads what that one missed.
-- [ ] A missing file that appears runs its part again.
-- [ ] `load` and `step` build without `std`.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A broken file gives its own problems, and none from the parts that depend on it.
+- [x] `load` and the steps give the same values and the same problems.
+- [x] A changed file runs its part and those that depend on it, and no other: a test counts the calls.
+- [x] A reload with a problem keeps every old value, and the next one reads what that one missed.
+- [x] A missing file that appears runs its part again.
+- [x] `load` and `step` build without `std`.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -148,16 +148,41 @@ None.
 - Snapshot / integration: a toy game loaded at once, in steps and after a
   changed file.
 
-## Progress
-
-- Steps 2 to 5 done: `content_parts.rs`, its tests, and the toy in `crates/platform/tests/it/content_parts.rs`. Next: clippy, the ADR (0322), the book, the skill.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+`shuyi_assets::content_parts` (ADR-0322): `ContentParts` lists parts and
+checks, `build` gives a `ContentLoader`, and `load`, `start(..).step()` and
+`Loaded::reload` are one run, so they can't differ. Tested by a farm of
+four files and a check, a property over any acyclic list of six parts, and
+a toy game that loads in steps behind its card and follows a changed file
+(`crates/platform/tests/it/content_parts.rs`).
+
+Choices the ticket left open:
+- A check's warning (`ContentError::as_warning`) doesn't fail the load, and
+  is in `Loaded::warnings`.
+- An equal error of two parts is told once, and a part that fails with an
+  empty list gets an error that says so.
+- `step` answers `ContentStep::Of` or `ContentStep::Done(result)`, so a
+  closure for `Start::in_steps` is one `match`. Skipped parts are counted.
+- `reload` with no changed path reads nothing, also after a failure.
+- `?` makes a `LoadProblems` and a `BadParts` a `Vec<ContentError>`, and a
+  reload's result makes a `Reload` for `Ctx::note_reload`.
+- The closure of `part_in_steps` borrows nothing of the arguments, so a
+  function that returns `impl FnMut` adds `+ use<>`.
+
+**`BasicData` would not get shorter on this**, so no ticket: its files are
+apart and each reloads on its own, where a list of parts keeps every old
+value when one is broken (ADR-0322 §7).
+
+Found: a file new in a folder that a part listed, or one it only asked
+`Bundle::has` about, doesn't run the part again. `Hot` has the same gap:
+3894.
+
+Deviation: the ticket's split point (1,000 lines) was passed with the reload
+written and tested, so it lands here.
+
+Size: 1,982 counted lines, not split: the reload, which the split would move, was finished and tested with the load it shares its run with, when the count was known
+Book: *Assets and formats*, *Files checked against each other*; five of the chapter's sentences were cut shorter to stay under its cap
+Skills: `shuyi-new-game` names it beside `TableSet`
+Coordinated: no peers told (the conductor's instruction)
+Follow-ups: 3894

@@ -7,11 +7,11 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
+use shuyi::assets::Formats;
 use shuyi::assets::content_parts::{ContentParts, Loaded};
-use shuyi::assets::{Formats, parse_ron};
 use shuyi::assets::format::AssetKind;
 use shuyi::assets::hot::Hot;
-use shuyi::assets::ron::Ron;
+use shuyi::assets::ron::{Ron, parse_ron};
 use shuyi::assets::table::{Row, RowRef, Table, TableSet};
 use shuyi::prelude::*;
 
