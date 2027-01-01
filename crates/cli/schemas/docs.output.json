@@ -84,6 +84,13 @@
           "items": {
             "$ref": "#/$defs/HowRow"
           }
+        },
+        "text": {
+          "description": "What `read` named.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "additionalProperties": false,

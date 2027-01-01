@@ -7,6 +7,7 @@ use shuyi_assets::bundle::{Bundle, Layer};
 use shuyi_assets::hot::Reload;
 use shuyi_assets::image::ImageTable;
 use shuyi_assets::import_settings::ImportSettings;
+use shuyi_assets::lang::LangCode;
 use shuyi_assets::palette::PaletteRon;
 use shuyi_ui::basic::{FONT_PNG, OWN_PART, PALETTE_RON};
 
@@ -93,6 +94,25 @@ fn the_data_loads_and_reloads_with_the_formats_the_game_adds() {
     assert!(game().data().is_ok());
     let errors = game().formats(module).data().unwrap_err();
     assert!(errors[0].message.contains("accent2"), "{errors:?}");
+}
+
+/// `written_in` and `formats` reach one load: neither drops the other.
+#[test]
+fn a_game_written_in_another_language_loads_with_the_formats_it_adds() {
+    fn french() -> SourceLang {
+        let code = LangCode::new("fr").unwrap_or_else(|| panic!("a tag"));
+        SourceLang::new(code, "Français")
+    }
+    let game = || game().written_in(french).formats(module);
+    let errors = game().data().unwrap_err();
+    assert!(errors[0].message.contains("accent2"), "{errors:?}");
+    let accented = with_accent();
+    let mut files = GOOD.to_vec();
+    files.retain(|(path, _)| *path != PALETTE_RON);
+    files.push((PALETTE_RON, &accented));
+    let data = game().over(owned(&files)).data();
+    let data = data.unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(data.lang().source_lang(), &french());
 }
 
 #[test]

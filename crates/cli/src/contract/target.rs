@@ -3,7 +3,8 @@
 //! ([`TargetSetting`]). Five checks for now:
 //!
 //! - **Fits.** The frame times its scale fits the display inside its safe
-//!   area.
+//!   area. With the game's tools (`GameTools::scale`), its scale is the
+//!   one the game draws ([`game_scale`]).
 //! - **Text.** The smallest text (the font's cell height × the scale) is
 //!   at least the profile's `min_text_px` (an error) and its
 //!   `good_text_px` (a warning).
@@ -372,6 +373,46 @@ pub fn check_target(
         }
     }
     out
+}
+
+/// The game's `setting` for target `id` compared with `drawn`, the scale
+/// the game draws until the player picks: an error if the two place the
+/// frame differently on a display of `profile`, or if it takes any size (a
+/// window). Where both give one scale on every size (a Playdate's frame,
+/// as large as its display), the other checks hold for what the game
+/// draws, so there is nothing to change.
+pub fn game_scale(
+    id: &str,
+    setting: &TargetSetting,
+    drawn: Scale,
+    profile: &TargetProfile,
+) -> Option<TargetProblem> {
+    let display = &profile.display;
+    let same = setting.scale == drawn
+        || !display.sizes.is_empty()
+            && display.sizes.iter().all(|size| {
+                let space = size.inside(display.safe_area);
+                scale_on(setting.scale, setting.frame, &space)
+                    == scale_on(drawn, setting.frame, &space)
+            });
+    (!same).then(|| {
+        let (here, game) = (scale_name(setting.scale), scale_name(drawn));
+        TargetProblem::display(
+            Level::Error,
+            TargetCheck::Fits,
+            format!("targets.\"{id}\".scale"),
+            format!(
+                "`{here}` here, but the game draws `{game}` by default \
+                 (`GameSettings::DEFAULT_SCALE`, or `BasicGame::scale`): write `{game}` here in \
+                 {FILE}, or make the game's `{here}`"
+            ),
+        )
+    })
+}
+
+/// `scale` as `shuyi.ron` writes it: its variant's name in lowercase.
+fn scale_name(scale: Scale) -> String {
+    format!("{scale:?}").to_lowercase()
 }
 
 /// What the controls' check found on target `id` ([`FitProblem`]s), as

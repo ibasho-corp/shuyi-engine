@@ -33,8 +33,6 @@ const MANIFEST: &str = "package.toml";
 
 #[path = "../../cli/build/embedded.rs"]
 mod embedded;
-#[path = "../../cli/src/contract/docs/example_text.rs"]
-mod example_text;
 
 /// Writes the copies of the repository `root` into its `crates/cli/.package/`
 /// and `crates/shuyi/.package/`, and says how many files it wrote.

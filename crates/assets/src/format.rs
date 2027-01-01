@@ -48,6 +48,7 @@ use core::any::Any;
 use core::fmt;
 
 use once_cell::race::OnceBox;
+use serde::de::DeserializeOwned;
 
 use crate::bundle::{Bundle, LayerCopy};
 use crate::error::{ContentError, all_ok, codes};
@@ -55,6 +56,7 @@ use crate::import_settings::{
     self, CheckSection, ImportSettings, SETTINGS_EXTENSION, is_settings_file, settings_chain,
 };
 use crate::lines::Rows;
+use crate::pack::Packed;
 use crate::refused::told_whole;
 
 mod several;
@@ -523,6 +525,23 @@ pub fn decode_with<F: Format + ?Sized>(
         }
         format.decode(file, bytes, cx)
     })
+}
+
+/// What `decode` gives of `bytes`, the contents of `file`, a
+/// [`watch_decodes`] watch told before and after.
+fn watched<K: AssetKind>(
+    file: &AssetPath,
+    bytes: &[u8],
+    decode: impl FnOnce() -> Result<K, Vec<ContentError>>,
+) -> Result<K, Vec<ContentError>> {
+    let Some(watch) = DECODE_WATCH.get() else {
+        return decode();
+    };
+    let token = (watch.before)(K::NAME);
+    let decoded = decode();
+    let told = Decoded::new(K::NAME, file.path(), bytes.len(), decoded.is_ok());
+    (watch.after)(token, &told);
+    decoded
 }
 
 /// One decode the registry made ([`Formats::decode`]), as a
@@ -1125,14 +1144,36 @@ impl Formats {
         bytes: &[u8],
         cx: &DecodeCx<'_>,
     ) -> Result<K, Vec<ContentError>> {
-        let Some(watch) = DECODE_WATCH.get() else {
-            return self.decode_unwatched(file, bytes, cx);
-        };
-        let token = (watch.before)(K::NAME);
-        let decoded = self.decode_unwatched(file, bytes, cx);
-        let told = Decoded::new(K::NAME, file.path(), bytes.len(), decoded.is_ok());
-        (watch.after)(token, &told);
-        decoded
+        watched(file, bytes, || self.decode_unwatched(file, bytes, cx))
+    }
+
+    /// The file at `path` of `bundle`, decoded by `format` itself, or from
+    /// its baked form ([`Packed`]) if it is baked, with the registry's
+    /// [`limits`](Self::limits): for a reader whose format holds more than
+    /// a registered one can.
+    pub(crate) fn read_by<F: Format>(
+        &self,
+        format: &F,
+        bundle: &Bundle,
+        path: &str,
+    ) -> Result<F::Asset, Vec<ContentError>>
+    where
+        F::Asset: DeserializeOwned,
+    {
+        if !bundle.has(path) {
+            return Err(vec![ContentError::not_found(bundle.display_path(path))]);
+        }
+        let bytes = read_now(bundle, path).map_err(|e| vec![e])?;
+        let cx = DecodeCx::in_bundle(bundle).with_limits(self.limits);
+        let file = AssetPath::in_bundle(bundle, path);
+        let packed = Packed::<F::Asset>::new();
+        watched(&file, &bytes, || {
+            if packed.sniff(&bytes) {
+                decode_with(&packed, &file, &bytes, &cx)
+            } else {
+                decode_with(format, &file, &bytes, &cx)
+            }
+        })
     }
 
     /// [`decode`](Self::decode), with no watch told.

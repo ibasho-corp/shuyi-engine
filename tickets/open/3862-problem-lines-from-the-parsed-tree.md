@@ -26,8 +26,11 @@ Found by the audit of 2026-12-22, by reading. `Format::decode` promises
 of `lang.ron` (`lang.rs:815-834`), build a `ContentError::new` with no
 `.at`. A bad placeholder, a plural or a key used twice reads
 `lang/fr/ui.ron: "menu.quit": …`, and the author searches the file. Only
-RON's own syntax errors have a place. 4163 asks that `cargo shuyi check`
-fail on a broken pack "with its file and line".
+RON's own syntax errors have a place. **From 4163 (done):** an entry of a
+pack's `ui.ron` and `data.ron` and a text of the source now name a line,
+found by searching the file for the key (`line_of_entry`, `line_of_key`):
+the parsed tree replaces that search. `add_lines` and the checks of
+`lang.ron` still name none.
 
 **A keymap's lines are guessed.** `line_of_quoted` (`keymap.rs:1482`)
 takes the first line past the section's that holds the name in quotes:

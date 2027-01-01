@@ -410,3 +410,56 @@ fn the_scores_are_the_same_numbers_on_every_machine() {
         ]
     );
 }
+
+#[test]
+fn read_answers_the_text_alone_and_takes_nothing_else() {
+    let mut input = DocsInput {
+        read: Some("examples/snake/src/rules.rs".to_owned()),
+        ..DocsInput::default()
+    };
+    let output = docs(&input).result.unwrap();
+    let read = output.text.clone().unwrap();
+    assert!(output.hits.is_empty() && output.how.is_empty());
+    // The file as it is, with no line added.
+    assert_eq!(text(&output), read);
+    input.read = Some("docs/modules.ron#shuyi-ecs".to_owned());
+    let module = docs(&input).result.unwrap();
+    assert!(text(&module).ends_with("them all.\n"), "{}", text(&module));
+    for (query, limit, kinds) in [
+        ("sound", None, None),
+        ("", Some(1), None),
+        ("", None, Some(vec![HitKind::Learn])),
+    ] {
+        let mut wrong = input.clone();
+        wrong.query = query.to_owned();
+        wrong.limit = limit;
+        wrong.kinds = kinds;
+        let answer = docs(&wrong);
+        assert_eq!(answer.code.as_deref(), Some("SH0001"), "{answer:?}");
+    }
+    input.read = Some("examples/snake/src/rule.rs".to_owned());
+    let answer = docs(&input);
+    assert_eq!(answer.code.as_deref(), Some("SH0001"));
+    let error = answer.error.unwrap();
+    assert!(error.contains("examples/snake/src/rules.rs"), "{error}");
+}
+
+#[test]
+fn read_is_a_flag_and_each_hit_ends_with_it() {
+    let args: Vec<String> = ["--read", "docs/modules.ron"].map(str::to_owned).to_vec();
+    assert_eq!(
+        parse_args(&args).unwrap().read.as_deref(),
+        Some("docs/modules.ron")
+    );
+    assert!(parse_args(&["--read".to_owned()]).is_err());
+    let output = asked("play a sound");
+    let printed = text(&output);
+    for (hit, block) in output.hits.iter().zip(printed.split("\n\n").skip(1)) {
+        let place = hit
+            .anchor
+            .as_ref()
+            .map_or_else(|| hit.path.clone(), |a| format!("{}#{a}", hit.path));
+        let open = format!("  shuyi docs --read {place}");
+        assert_eq!(block.lines().last(), Some(open.as_str()), "{printed}");
+    }
+}
