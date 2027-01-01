@@ -1,7 +1,7 @@
 //! A sound belongs to the screen that started it, and leaves with it.
 
 use super::*;
-use crate::audio::{AudioRequest, SoundId};
+use crate::audio::{AudioRequest, CueQueue, SoundId};
 use crate::toy::Voice;
 
 /// A screen that starts `hum` in each update, then answers as told.
@@ -208,4 +208,49 @@ proptest::proptest! {
             proptest::prop_assert!(owner < depth, "{id:?} belongs to {owner}, the stack is {depth}");
         }
     }
+}
+
+/// A screen with a cue due in a quarter second, which it plays when due.
+struct Splash {
+    cues: CueQueue,
+    frames: u32,
+}
+
+impl Screen<Toy> for Splash {
+    fn name(&self) -> &'static str {
+        "splash"
+    }
+
+    fn update(&mut self, ctx: &mut ToyCtx, _: &FrameInput<Action>) -> Transition<Toy> {
+        for cue in self.cues.tick(0.125) {
+            ctx.audio.play_sound(cue);
+        }
+        self.frames -= 1;
+        if self.frames == 0 {
+            Transition::Pop
+        } else {
+            Transition::None
+        }
+    }
+
+    fn draw(&self, _: &ToyCtx, _: &mut GlyphBuffer) {}
+}
+
+#[test]
+fn a_delayed_cue_dies_with_the_screen_that_queued_it() {
+    let heard = |frames| {
+        let mut cues = CueQueue::default();
+        cues.extend([(0.25, "splash")]);
+        let log = Log::default();
+        let mut stack = ScreenStack::new(Probe::boxed("a", false, &log));
+        stack.push(Box::new(Splash { cues, frames }));
+        let mut ctx = ctx();
+        for _ in 0..4 {
+            stack.update(&mut ctx, &input(&[]));
+        }
+        ctx.audio.take()
+    };
+    assert_eq!(heard(3), [AudioRequest::play_sound("splash", 1.0)]);
+    let closed = heard(1);
+    assert!(closed.is_empty(), "{closed:?}");
 }

@@ -279,6 +279,9 @@ exclude_re = [
     # The default `Screen::debug_draw` hands in nothing: its only mutant,
     # `()`, is the same function.
     'screen\.rs:\d+:\d+: replace Screen::debug_draw with \(\)',
+    # A platform that doesn't say was asleep for no time: `Duration::ZERO` is
+    # `Duration::default()`, so its only mutant is the same function.
+    'replace Platform::time_slept -> Duration with Default::default\(\)',
     # `Game::keeps_stack_frame` only spares a copy of the screens' drawing
     # where none is needed (idle motion off, when no look plays): keeping
     # one more often shows the same frames, so its `true` mutant and its
@@ -300,4 +303,8 @@ exclude_re = [
     # stereo one: dividing or multiplying by one channel gives the same frames.
     'mp3\.rs:\d+:\d+: replace / with \* in Mp3Source<\w+>::fill',
     'mp3\.rs:\d+:\d+: replace \* with / in <impl Source for Mp3Source<\w+>>::read',
+    # Hello, Grid keeps the engine's `GameSettings::DEFAULT_SCALE`, a whole
+    # scale, which is `ScaleMode::default()`: the mutant that returns
+    # `Some` of the default is the same function. Its `None` is caught.
+    '<impl GameTools for HelloTools>::scale -> .* with Some\(Default::default\(\)\)',
 ]

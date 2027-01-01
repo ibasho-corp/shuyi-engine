@@ -2,17 +2,19 @@
 //! read by the rules.
 use crate::prelude::*;
 
+use alloc::collections::BTreeMap;
 use alloc::sync::Arc;
-use core::any::Any;
+use core::any::{Any, TypeId};
 use core::fmt;
 
-use super::places::Texts;
+use super::places::{Spot, Texts};
 use super::walk::Wrong;
 use super::{Place, Row, RowId, Table, names, no_row, no_table, walk};
 use crate::bundle::Bundle;
 use crate::error::{Code, ContentError, all_ok, codes, excerpt};
 use crate::format::Formats;
-use crate::ron::TextPlace;
+use crate::lines::Copies;
+use crate::ron_template::in_copy;
 
 /// A game's tables, one for each kind of row, whose references are all
 /// resolved: what a load made with [`TableSet::load`] gives. Copies share
@@ -32,6 +34,7 @@ impl TableSet {
             formats,
             bundle,
             tables: Tables::default(),
+            copies: Expansions::new(),
             errors: Vec::new(),
         }
     }
@@ -60,6 +63,7 @@ pub struct TableLoader<'a> {
     formats: &'a Formats,
     bundle: &'a Bundle,
     tables: Tables,
+    copies: Expansions,
     errors: Vec<ContentError>,
 }
 
@@ -102,9 +106,15 @@ impl TableLoader<'_> {
                         first: filled.table.len(),
                         cells: places.as_ref().is_some_and(|places| places.cells),
                     });
-                    let lines = places.map_or_default(|places| places.lines);
-                    filled.table.append(rows, shown, &lines);
+                    let lines = places.as_ref().map_or(&[][..], |places| &places.lines);
+                    let copies = places.as_ref().and_then(|places| places.copies.as_deref());
+                    let entries = copies.map_or(&[][..], |copies| &copies.entries);
+                    filled.table.append(rows, shown, lines, entries);
                 });
+                if let Some(copies) = places.and_then(|places| places.copies) {
+                    let file = (TypeId::of::<T>(), path.to_owned());
+                    self.copies.insert(file, copies);
+                }
             }
             Err(errors) => self.broken::<T>(errors),
         }
@@ -137,7 +147,7 @@ impl TableLoader<'_> {
         let tables = Arc::new(self.tables);
         names::walking(&tables, || {
             for kind in &tables.0 {
-                kind.check_references(self.bundle, &mut self.errors);
+                kind.check_references(self.bundle, &self.copies, &mut self.errors);
             }
         });
         // Every reference has a row by now, but in a field that writes a copy
@@ -145,7 +155,7 @@ impl TableLoader<'_> {
         if self.errors.is_empty() {
             names::checking(&tables, || {
                 for kind in &tables.0 {
-                    kind.check_references(self.bundle, &mut self.errors);
+                    kind.check_references(self.bundle, &self.copies, &mut self.errors);
                 }
             });
         }
@@ -261,6 +271,10 @@ struct Source {
     cells: bool,
 }
 
+/// What the templates of the files that have any were written out as, by a
+/// table's type of row and the file: kept for the load's checks alone.
+type Expansions = BTreeMap<(TypeId, String), Arc<Copies>>;
+
 /// A [`Filled`] of any kind of row.
 trait Kind: Any + fmt::Debug + Send + Sync {
     fn sort(&mut self);
@@ -272,7 +286,12 @@ trait Kind: Any + fmt::Debug + Send + Sync {
     /// Resolves each row's references, in [`names::walking`], and reports
     /// those no row answers; in [`names::checking`], those that didn't keep
     /// their row.
-    fn check_references(&self, bundle: &Bundle, errors: &mut Vec<ContentError>);
+    fn check_references(
+        &self,
+        bundle: &Bundle,
+        copies: &Expansions,
+        errors: &mut Vec<ContentError>,
+    );
 }
 
 impl<T: Row> Filled<T> {
@@ -338,12 +357,7 @@ impl<T: Row> Filled<T> {
 /// The error of `wrong`, a reference of the row written at `row`, itself
 /// written at `at` when that is known. In a file of cells it names its
 /// column, as every error of a cell does (ADR-0180 §4).
-fn unanswered(
-    row: Place<'_>,
-    source: &Source,
-    wrong: &Wrong,
-    at: Option<TextPlace>,
-) -> ContentError {
+fn unanswered(row: Place<'_>, source: &Source, wrong: &Wrong, at: Option<&Spot>) -> ContentError {
     let mut message = if wrong.loaded {
         no_row(wrong.kind, &wrong.id)
     } else {
@@ -355,9 +369,14 @@ fn unanswered(
     if let Some(column) = wrong.field.as_ref().filter(|_| source.cells) {
         message = format!("column `{column}`: {message}");
     }
+    // A copy of a template inside the row, which names no entry itself.
+    let entry = at.as_ref().and_then(|at| at.1.as_deref());
+    if let Some(entry) = entry.filter(|_| row.entry.is_none()) {
+        message = in_copy(&message, entry);
+    }
     let error = row.error(message).with_code(codes::UNKNOWN_NAME);
     match at {
-        Some(at) => error.at(at.line, Some(at.column)),
+        Some((at, _)) => error.at(at.line, Some(at.column)),
         None => error,
     }
 }
@@ -409,7 +428,12 @@ impl<T: Row> Kind for Filled<T> {
         }));
     }
 
-    fn check_references(&self, bundle: &Bundle, errors: &mut Vec<ContentError>) {
+    fn check_references(
+        &self,
+        bundle: &Bundle,
+        copies: &Expansions,
+        errors: &mut Vec<ContentError>,
+    ) {
         let mut texts = Texts::new(bundle);
         for (id, row) in self.table.iter() {
             let wrong = walk::wrong_in(row);
@@ -423,12 +447,17 @@ impl<T: Row> Kind for Filled<T> {
                 Ok(wrong) => {
                     let places = match place.line {
                         Some(_) if !source.cells => {
-                            texts.places(&source.path, id.place() - source.first, &wrong)
+                            let copies = copies.get(&(TypeId::of::<T>(), source.path.clone()));
+                            let expanded = copies.map(|copies| &copies.expanded);
+                            let row = id.place() - source.first;
+                            texts.places(&source.path, row, &wrong, expanded)
                         }
                         _ => vec![None; wrong.len()],
                     };
                     let told = wrong.iter().zip(places);
-                    errors.extend(told.map(|(wrong, at)| unanswered(place, source, wrong, at)));
+                    errors.extend(
+                        told.map(|(wrong, at)| unanswered(place, source, wrong, at.as_ref())),
+                    );
                 }
                 Err(why) => errors.push(place.error(format!(
                     "the references of a row ({}) can't be read, as its `Serialize` fails: {why}",

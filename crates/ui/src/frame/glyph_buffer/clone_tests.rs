@@ -31,7 +31,7 @@ fn op() -> impl Strategy<Value = Op> {
         (any::<u8>(), any::<u8>()).prop_map(|(x, y)| Op::Style(x, y)),
         (any::<u8>(), any::<u8>()).prop_map(|(x, y)| Op::Overlay(x, y)),
         (any::<u8>(), any::<u8>()).prop_map(|(x, y)| Op::Hit(x, y)),
-        (any::<u8>(), any::<u8>(), "[AV]{1,4}").prop_map(|(x, y, t)| Op::Text(x, y, t)),
+        (any::<u8>(), any::<u8>(), "[AVé]{1,4}").prop_map(|(x, y, t)| Op::Text(x, y, t)),
         (0..PICTURES.len(), 1..9u8, any::<u8>()).prop_map(|(i, w, b)| Op::Picture(i, w, b)),
         (any::<u8>(), any::<u8>()).prop_map(|(x, y)| Op::Caret(x, y)),
     ]

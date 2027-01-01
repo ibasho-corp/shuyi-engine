@@ -4,6 +4,7 @@
 
 mod bounded_history;
 mod constructors;
+mod corners_recipe;
 mod fuzz;
 mod growing_types;
 mod hot;

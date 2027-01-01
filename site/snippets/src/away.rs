@@ -2,8 +2,9 @@
 //! seconds from then to its load as one command to the rules.
 
 use serde::{Deserialize, Serialize};
+use shuyi::assets::keymap::ActionSet;
 use shuyi::core::prelude::{AwayFor, SaveFormat, WallTime};
-use shuyi::prelude::{Ctx, GameData};
+use shuyi::prelude::{Ctx, FrameInput, GameData};
 use shuyi::ui::storage::{KeepError, KeptSave};
 
 // ANCHOR: away_rules
@@ -76,8 +77,18 @@ pub fn load_bed<G: GameData>(kept: &mut KeptSave<BedSave>, ctx: &Ctx<G>) -> Opti
 }
 // ANCHOR_END: away
 
+// ANCHOR: missed
+/// The command for the time the running game missed, if it missed any.
+pub fn missed<A: ActionSet>(input: &FrameInput<A>) -> Option<Command> {
+    let away = input.away()?;
+    Some(Command::Away(away.limited_to(LONGEST_AWAY)))
+}
+// ANCHOR_END: missed
+
 #[cfg(test)]
 mod tests {
+    use shuyi::assets::keymap::UiAction;
+    use shuyi::core::prelude::{Away, AwayCause};
     use shuyi::prelude::test::Harness;
 
     use super::*;
@@ -99,6 +110,15 @@ mod tests {
         assert_eq!(bed.leaves, 65);
     }
     // ANCHOR_END: test_away
+
+    #[test]
+    fn a_sleep_while_the_game_runs_is_the_same_command() {
+        let input = |away| FrameInput::<UiAction>::new(vec![], 0.0, vec![]).with_away(away);
+        assert_eq!(missed(&input(None)), None);
+        let slept = Away::new(3_600_000, AwayCause::Suspended);
+        let hour = Command::Away(AwayFor(3_600));
+        assert_eq!(missed(&input(Some(slept))), Some(hour));
+    }
 
     #[test]
     fn a_week_counts_as_the_longest_time_and_picking_empties_the_bed() {
