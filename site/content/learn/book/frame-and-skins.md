@@ -521,12 +521,8 @@ and `.count()` counts them.
 before and this one's, it is true once, so the screen plays its sound or moves on
 without keeping a flag.
 
-On a grid map, a computer side's move is shown the same way.
-`shuyi::prelude::grid::MovePlayback` takes the path, the camera's two origins and a
-`MovePacing`: it slides the camera over, marks the piece, walks it a tile at a time, and
-hurries while a key is held. The screen asks it for the camera, the mark, the piece's
-tile and gait, and how many tiles the next tick enters, for a sound on each. The rules
-made the move at once; this only shows it.
+On a grid map, `shuyi::prelude::grid::MovePlayback` shows a computer side's move: the
+camera slides over, the piece is marked and walks its path, faster while a key is held.
 
 ## Seeing what the game sees
 
