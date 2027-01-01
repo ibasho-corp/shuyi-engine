@@ -617,6 +617,14 @@ fn a_change_is_applied_to_the_game_and_the_theme_to_the_palette() {
     assert_eq!(first_launch().with_storage(storage).palette, night);
 }
 
+/// A game that says nothing of themes by name has none.
+#[test]
+fn a_game_has_no_themes_by_name_until_it_gives_them() {
+    let c = ctx();
+    assert_eq!(c.game.named_themes(), [""; 0]);
+    assert_eq!(c.game.named_theme("night"), None);
+}
+
 /// A previewed change applies at once and is saved only when kept;
 /// restoring puts it back and saves nothing unless the storage holds
 /// something else.

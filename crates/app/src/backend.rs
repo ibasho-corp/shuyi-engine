@@ -41,6 +41,7 @@ use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
 use shuyi_ui::frame_cap::FrameCap;
 use shuyi_ui::perf::{HeapCounts, HeapSnapshot, MemoryReading, MemoryScopes, PerfClock, TagClass};
 use shuyi_ui::player_files::Folder;
+use shuyi_ui::work::WorkSlice;
 use shuyi_ui::{Game, GameData, PlatformFacts, RawInputEvent};
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -52,7 +53,6 @@ use crate::focus::WindowFocus;
 use crate::ime::{Ime, ImeCall, caret_px};
 use crate::keys::InputStream;
 use crate::languages;
-use crate::pacing::Held;
 use crate::pads::PadInput;
 use crate::pictures::{self, PictureErrors, decode_each, remakes};
 use crate::player_files::{self, PlayerFiles};
@@ -73,9 +73,12 @@ use shuyi_platform::Millis;
 /// the game has loaded there is nothing to play.
 type Sound = PlayerDevice<InHouse>;
 
-/// The most sound files that arrived late loaded in one frame, as each is decoded
-/// whole on the game's thread.
-const LATE_SOUNDS: usize = 2;
+/// The most sound files a frame puts in the bank, each decoded ahead.
+const SOUNDS_A_FRAME: usize = 8;
+
+/// How long a frame may spend on work cut in slices: 8 ms, about half a
+/// frame at 60 a second, so the update and the drawing still fit.
+const WORK_SLICE_US: u64 = 8_000;
 
 /// The macroquad backend.
 pub(crate) struct Macroquad {
@@ -126,7 +129,7 @@ pub(crate) struct Macroquad {
     text_input: Option<Box<dyn TextInput>>,
     /// Whether [`start`](Self::start) has run.
     started: bool,
-    /// How many of the game's sound files are still on their way.
+    /// How many of the game's sound files aren't loaded yet.
     sounds_waiting: usize,
     /// Where the game runs: this build's target's facts.
     facts: PlatformFacts,
@@ -136,9 +139,6 @@ pub(crate) struct Macroquad {
     rest: Option<u16>,
     /// Its cap for a window without focus, if it had none.
     background_cap: Option<FrameCap>,
-    /// The input of frames that didn't run the game, for the next that
-    /// does (`hold_input`, on the web).
-    held: Held,
     /// What tells that the computer slept.
     #[cfg(not(target_arch = "wasm32"))]
     asleep: Asleep,
@@ -217,7 +217,6 @@ impl Macroquad {
             frame_cap: (FrameCap::DEFAULT, 0),
             rest: None,
             background_cap: None,
-            held: Held::default(),
             #[cfg(not(target_arch = "wasm32"))]
             asleep: Asleep::default(),
             #[cfg(feature = "link")]
@@ -247,9 +246,10 @@ impl Macroquad {
     }
 
     /// The rate the last frame presented rests at: `None` for a game that
-    /// isn't at rest.
+    /// isn't at rest, and while its sounds load, which each frame does a share
+    /// of.
     pub(crate) fn rest(&self) -> Option<u16> {
-        self.rest
+        self.rest.filter(|_| self.sounds_waiting == 0)
     }
 
     /// The last frame presented's cap for a window without focus: `None`
@@ -258,41 +258,29 @@ impl Macroquad {
         self.background_cap
     }
 
-    /// Reads the input and the system's events of a frame that doesn't run
-    /// the game (the web's, while the browser checks the sounds) and keeps
-    /// them, in order, for the next frame that does: macroquad forgets a frame's key
-    /// presses and releases at its end. The system's events first, as
-    /// `App` reads them, so the pads hear this frame's focus.
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn hold_input(&mut self) {
-        let (mut input, mut system) = (Vec::new(), Vec::new());
-        self.system_events(&mut system);
-        self.poll_input(&mut input);
-        self.held.keep(input, system);
-        self.held.keep_press(mouse_pressed());
-    }
-
-    /// Readies what plays the loaded `game`: decodes its sounds (which takes
-    /// frames on the web only for a file the browser wasn't asked about yet,
-    /// `ask_sounds`) and starts watching for controllers
-    /// with its stick thresholds.
-    pub(crate) async fn start<G: GameData>(
-        &mut self,
-        game: &Game<G>,
-        sounds: &Files<'static>,
-        voice_dir: String,
-    ) {
-        let data = &game.ctx().game;
-        let player = Player::load(
-            self.sound.backend_mut(),
-            data.audio_manifest().clone(),
-            sounds,
-            audio::platform_folder(sounds.music_dir),
-            voice_dir,
-        )
-        .await;
+    /// Readies what plays the loaded `game`, and starts watching for controllers with
+    /// its stick thresholds. It waits for none of the game's sounds: they load between
+    /// its frames ([`load_waiting`](Self::load_waiting)), the menus' own first. The
+    /// output opens here, before the game's first picture is on the screen.
+    pub(crate) fn start<G: GameData>(&mut self, game: &Game<G>, music_dir: &str, voices: String) {
+        let ctx = game.ctx();
+        let data = &ctx.game;
+        let manifest = data.audio_manifest().clone();
+        if !manifest.sounds.is_empty() {
+            self.sound.backend_mut().open_output();
+        }
+        let mut player = Player::unloaded(manifest, audio::platform_folder(music_dir), voices);
+        let menu = ctx.audio.config();
+        player.load_first([
+            menu.cursor_cue,
+            menu.move_cue,
+            menu.select_cue,
+            menu.cancel_cue,
+            menu.denied_cue,
+        ]);
         self.sound.set_player(player);
-        self.sounds_waiting = self.sound.load_waiting(sounds, 0).await;
+        // Unknown until the first frame that loads some.
+        self.sounds_waiting = usize::MAX;
         self.pads = Some(PadInput::new(data.keymap_def().stick));
         self.started = true;
     }
@@ -302,31 +290,13 @@ impl Macroquad {
         self.sound.set_voice_dir(dir.to_owned());
     }
 
-    /// Loads the sound files that have arrived since [`start`](Self::start),
-    /// at most [`LATE_SOUNDS`] a call, which `run_app` makes once a frame:
-    /// nothing once none is waited for, as where every file is there at the start.
+    /// Does a frame's share of loading the game's sounds, and puts at most
+    /// [`SOUNDS_A_FRAME`] of those ready in the bank: nothing once all are.
+    /// `run_app` calls it after each frame.
     pub(crate) async fn load_waiting(&mut self, sounds: &Files<'static>) {
         if self.sounds_waiting > 0 {
-            self.sounds_waiting = self.sound.load_waiting(sounds, LATE_SOUNDS).await;
+            self.sounds_waiting = self.sound.load_waiting(sounds, SOUNDS_A_FRAME).await;
         }
-    }
-
-    /// Asks the browser about every sound file the loaded `game` names that
-    /// needs its word before a library reads it, all together. The answers
-    /// take frames: [`sounds_pending`](Self::sounds_pending) until they are in.
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn ask_sounds<G: GameData>(&mut self, game: &Game<G>, sounds: &Files<'_>) {
-        let manifest = game.ctx().game.audio_manifest();
-        let names = manifest.sounds.values().flat_map(|sound| &sound.files);
-        let backend = self.sound.backend_mut();
-        backend.ask_sounds(names.map(String::as_str), sounds);
-    }
-
-    /// Whether the browser still has a sound file of
-    /// [`ask_sounds`](Self::ask_sounds) to answer about: asked once a frame.
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn sounds_pending(&mut self, sounds: &Files<'_>) -> bool {
-        self.sound.backend_mut().sounds_pending(sounds)
     }
 
     /// After `run_app`'s frame at `now`: the window is seen, and its record
@@ -346,7 +316,7 @@ impl Macroquad {
             now,
             mouse: Mouse {
                 at: mouse_at(),
-                pressed: self.held.take_press() || mouse_pressed(),
+                pressed: mouse_pressed(),
             },
             fullscreen: self.fullscreen,
             focused: self.focus.is_focused(),
@@ -749,21 +719,18 @@ impl Platform for Macroquad {
     fn poll_input(&mut self, out: &mut Vec<RawInputEvent>) {
         let (reader, drawn) = &mut self.pointer;
         let (stream, pads, focused) = (&mut self.stream, &mut self.pads, self.focus.is_focused());
-        self.held.take_input(out, reader, |reader| {
-            let reading = reader.read(focused);
-            let mut events = stream.poll(reader, *drawn, &reading);
-            if let Some(pads) = pads {
-                let at = keys::before_the_first_press(&events);
-                events.splice(at..at, pads.poll(focused));
-            }
-            events
-        });
+        let reading = reader.read(focused);
+        let mut events = stream.poll(reader, *drawn, &reading);
+        if let Some(pads) = pads {
+            let at = keys::before_the_first_press(&events);
+            events.splice(at..at, pads.poll(focused));
+        }
+        out.append(&mut events);
         #[cfg(feature = "link")]
         out.append(&mut self.link_input);
     }
 
     fn system_events(&mut self, out: &mut Vec<SystemEvent>) {
-        self.held.take_system(out);
         let start = out.len();
         self.focus.events(out);
         #[cfg(target_arch = "wasm32")]
@@ -825,6 +792,11 @@ impl Platform for Macroquad {
 
     fn clock(&self) -> Option<PerfClock> {
         Some(PerfClock::Real(now_us))
+    }
+
+    /// Half a frame, timed as `clock` is.
+    fn work_slice(&self) -> Option<WorkSlice> {
+        Some(WorkSlice::new(WORK_SLICE_US, PerfClock::Real(now_us)))
     }
 
     /// The system's own time, `Date.now()` on the web.

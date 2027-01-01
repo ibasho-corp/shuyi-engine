@@ -144,6 +144,9 @@ colours or the frame's text.
    Harness has no time until a test sets it with
    `h.set_wall_time(WallTime(ms))`: set one, write the save, set a later
    one, then load. Test the limit and a clock set back (0 seconds) too.
+   A turn game whose time moves by itself sends it with
+   `shuyi::ui::timed_turns::TimedTurns` and `ctx.work_time()`: in the Harness, steps
+   owed go one slice a frame. End its test with `check_record`.
    While the game runs, the time it missed (a sleep, a hidden tab) comes
    once as `input.away()`: hand `away.limited_to(limit)` to the same command.
    `h.away(Duration::from_secs(3600))` fakes a sleep.
@@ -181,8 +184,9 @@ colours or the frame's text.
    pause drawn over play is open), settings with rebinding, the HUD's values in the scene
    (`ship.hud`), a scenario won and one lost, restart, enough levels
    (`ship.levels: (at: "/scene/data/levels", min: 3)`), music and sounds
-   in `audio.ron`, credits, no `{{` or `TODO` left, a web export that
-   builds. Each part missing has its code (`SH2201`–`SH2213`): run
+   in `audio.ron` (or `ship.audio_file`), credits, no `{{` or `TODO`
+   left, a web export that builds (`ship.web_release: true`: a release
+   one). Each part missing has its code (`SH2201`–`SH2213`): run
    `cargo shuyi explain <code>`, fix the game, run it again. Fix the
    game, never the bar: lower it (a `min`, a screen's name) only when the
    game truly differs.

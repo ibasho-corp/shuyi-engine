@@ -767,3 +767,19 @@ fn help_is_asked_in_an_options_place_never_as_a_value() {
         assert!(error.contains("needs a value"), "{name}: {error}");
     }
 }
+
+#[test]
+fn bench_builds_with_its_own_profile_alone() {
+    let named = GameProgram {
+        package: "game".to_owned(),
+        profile: Some("bots".to_owned()),
+        ..GameProgram::default()
+    };
+    let args = build_args(&named);
+    assert_eq!(args[..3], ["build", "--profile", PROFILE]);
+    assert_eq!(args.iter().filter(|a| *a == "--profile").count(), 1);
+    assert!(!args.contains(&"bots".to_owned()), "{args:?}");
+    let assertions = format!("profile.{PROFILE}.debug-assertions=true");
+    assert!(args.contains(&assertions), "{args:?}");
+    assert_eq!(args[args.len() - 2..], ["-p", "game"]);
+}

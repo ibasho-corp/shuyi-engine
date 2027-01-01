@@ -63,9 +63,9 @@ None.
 - The Playdate bakes it as it does today, as a sound.
 - `docs/formats.md`, `docs/platform-backends.md` and the audio skill and
   chapter. An amendment of ADR-0128 §2.
-- **Either order with 4634:** if 4634 is done, a streamed cue isn't in the
-  bank it loads; if not, `Player::load` leaves it out, and 4634 keeps
-  it out.
+- **From 4634 (done):** the bank loads from `Player`'s queue, which
+  `Player::unloaded` fills from the manifest (`Player::load` starts from it
+  too): leave a streamed cue out of it there, and `load_ahead` never sees it.
 - **Either order with 4177:** if 4177 is done, a streamed cue takes one of
   its voices for streams; if not, nothing to do (4177 counts streamed cues
   among those voices).

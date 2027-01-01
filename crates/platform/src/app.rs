@@ -473,7 +473,7 @@ impl<G: GameData> Start<G> {
 
     /// The same start with `policy` what the game does without focus, in
     /// place of its settings' [`GameSettings::BACKGROUND`]: a game whose
-    /// settings aren't its own (one on the short path, whose settings are
+    /// settings aren't its own (one on the short path with the settings
     /// `()`) says its policy here.
     #[must_use]
     pub fn background(mut self, policy: Background) -> Self {
@@ -1656,8 +1656,7 @@ impl<G: GameData> App<G> {
             }
             Phase::Running(game) if self.quit.is_none() => {
                 let recording = self.recorder.as_ref().is_some_and(|r| r.is_on());
-                game.ctx_mut()
-                    .set_session_recording(recording || self.frame_hashes.on);
+                begin_work(platform, game, recording || self.frame_hashes.on);
                 let mut recorder = self.recorder.as_deref_mut();
                 if let Some(pacing) = self.pacing.take() {
                     game.set_pacing(pacing);
@@ -2147,6 +2146,16 @@ struct FrameAudio<'a, V> {
     lists: &'a mut Lists<V>,
     cues: &'a mut Cues,
     muted: bool,
+}
+
+/// Tells `game` whether the run is `kept`, recorded or hashed, and how long
+/// this frame may run work cut in slices: no longer than the first slice in
+/// a kept run, as where the others end depends on the clock, which a
+/// playback doesn't repeat.
+fn begin_work<G: GameData>(platform: &impl Platform, game: &mut Game<G>, kept: bool) {
+    let ctx = game.ctx_mut();
+    ctx.set_session_recording(kept);
+    ctx.set_work_slice(platform.work_slice().filter(|_| !kept));
 }
 
 /// Hands `game` the voice `manifest`, empty for none, and notes it.

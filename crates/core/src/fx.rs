@@ -50,6 +50,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::ease::Lerp;
 
+pub mod decimal;
 pub mod int;
 mod rect;
 mod vec2;

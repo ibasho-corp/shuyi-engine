@@ -73,6 +73,16 @@ impl UiAction {
             _ => None,
         }
     }
+
+    /// The action that moves `dir`: [`dir`](Self::dir)'s inverse.
+    pub const fn of_dir(dir: Dir) -> Self {
+        match dir {
+            Dir::Up => Self::Up,
+            Dir::Down => Self::Down,
+            Dir::Left => Self::Left,
+            Dir::Right => Self::Right,
+        }
+    }
 }
 
 /// The input map: everything a player can ask for in one game, the game's
@@ -304,6 +314,13 @@ mod tests {
         assert_eq!(UiAction::Right.dir(), Some(Dir::Right));
         for action in [UiAction::Confirm, UiAction::Cancel, UiAction::Debug] {
             assert_eq!(action.dir(), None, "{action:?}");
+        }
+    }
+
+    #[test]
+    fn of_dir_is_the_inverse() {
+        for dir in [Dir::Up, Dir::Down, Dir::Left, Dir::Right] {
+            assert_eq!(UiAction::of_dir(dir).dir(), Some(dir));
         }
     }
 

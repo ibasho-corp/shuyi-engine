@@ -634,8 +634,8 @@ passed. A game with no `play.ron` passes with a line in `limits`.
 `--complete` (`complete`; ticket 4002) plays every scenario, then checks
 the game against its **ship bar**: each part a finished game has, read
 through the game's tools (a fresh `session`, the scenarios' outcomes,
-`controls`' screens, `audio.ron` in the bundle `bake` gives, `lang`,
-`export web`), never its code. `play.ron`'s `ship:` gives only the
+`controls`' screens, the audio manifest in the bundle `bake` gives,
+`lang`, `export web`), never its code. `play.ron`'s `ship:` gives only the
 game's own facts, each with a default; a file without it still reads.
 
 ```ron
@@ -651,6 +651,8 @@ ship: (
     restart: [act("Confirm")],       // once a scenario has ended a run, these start one
     levels: (at: "/scene/data/levels", min: 3),
     credits: "credits",              // the credits' screen
+    audio_file: "audio.ron",         // the audio manifest, in the game's files
+    web_release: false,              // true: the web part is `export web --release`
 ),
 ```
 
@@ -660,10 +662,11 @@ Its parts, in the answer's `ship` in this order, each with `item`,
 `win` and `lose` (`SH2206`, `SH2207`: written, and a scenario ends so),
 `restart` (`SH2208`: after the first scenario that ends, lost first,
 neither end holds and the title isn't on top), `levels` (`SH2209`: a
-number, or a list's length), `audio` (`SH2210`: `audio.ron` names a music
+number, or a list's length), `audio` (`SH2210`: `audio_file` names a music
 cue and a sound cue), `credits` (`SH2211`), `placeholder` (`SH2212`: no
 text of the game's languages, nor `about`, holds `{{` or `TODO`) and
-`web` (`SH2213`: `export web` into `target/shuyi/verify/web` builds).
+`web` (`SH2213`: `export web` into `target/shuyi/verify/web` builds, a
+release build with `web_release`, which needs `wasm-opt`).
 Ok only when every scenario passed and every part held. A part that plays
 the game fails for a refused file too, as a scenario does. A failed part is
 no error of the answer: its code is the part's, and `shuyi explain`
@@ -788,9 +791,11 @@ shuyi autobalance [--stage <id>] [--entrant <name>]... [--tries N] [--quick N] [
 
 The game's knobs change one of its stages, never its bots, until each of
 its entrants succeeds as often as its checks' bands want
-(`shuyi_core::autobalance_by`). Each setting's tries run on every core and are judged once in seed order, so
-what it finds never depends on `--threads`. It fails while a rate is
-outside its band.
+(`shuyi_core::autobalance_beating`). Each setting's tries run on every core and are judged once in seed order, so
+what it finds never depends on `--threads`. The entrants whose tries cost
+fewest commands play first, and once their rates alone put a setting no
+nearer its bands than the best one, the others don't play it: it can't
+win. It fails while a rate is outside its band.
 
 Flags:
 
@@ -2132,11 +2137,12 @@ other operation's schema. Two answers have a schema of their own beside
 them: `export.exposure.json`, the exposure report `export` writes, and
 `new.questions.json`, `new --questions`' answer.
 
-Each set of them has its line in
-[`versions.json`](../crates/cli/schemas/versions.json): its fingerprint
-and the contract's version. A test fails when the checked-in schemas are
-not what the types generate, and when their fingerprint is not the last
-line's.
+[`versions.json`](../crates/cli/schemas/versions.json) has a line for
+each raise of the contract's version, with the fingerprint of the schemas
+that raised it ([ADR-0320](adr/0320-only-a-raise-of-the-contract-adds-a-version-line.md);
+up to 62, one for each set of schemas). A test fails when the checked-in
+schemas are not what the types generate, and when the last line is not the
+contract's version.
 
 ### What the version promises
 
@@ -2176,15 +2182,16 @@ break gathers several.
    in an answer, a field that may now be absent or a type it can now have
    (`null` among them); in an input, a new required field or a type it no
    longer takes;
-4. nothing breaks: keep `contract::VERSION`, and add the line the
-   schemas' test asks for to `versions.json`, with the same version;
+4. nothing breaks: keep `contract::VERSION`, and leave `versions.json`
+   alone;
 5. something breaks: raise `contract::VERSION` by one over `main`'s,
-   after merging `main` last, add the line with the new version, and
-   write the `Breaking:` line.
+   after merging `main` last, add the line the schemas' test asks for to
+   `versions.json`, and write the `Breaking:` line.
 
 CI's `api` job runs the same comparison against its base: it fails a
-break that keeps the version, a raise with no break and a raise of more
-than one (ticket 2052), and asks for the `Breaking:` line naming
+break that keeps the version, a raise with no break, a raise of more
+than one (ticket 2052), a raise without its one line in `versions.json`
+and a line without a raise, and asks for the `Breaking:` line naming
 `shuyi-cli`.
 
 ## The MCP server

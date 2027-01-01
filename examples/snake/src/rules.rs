@@ -14,8 +14,7 @@
 use serde::{Deserialize, Serialize};
 use shuyi::assets::format::AssetKind;
 use shuyi::core::prelude::{
-    ActionId, Dir, Every, Grid, Pos, RandomSource, SimRng, TerrainId, TerrainNames, TickInput,
-    TickSim,
+    Dir, Every, Grid, Pos, RandomSource, SimRng, TerrainId, TerrainNames, TickInput, TickSim,
 };
 use shuyi::prelude::UiAction;
 use shuyi::prelude::grid::{GridMap, MapFeature, MapFormat, grid_map};
@@ -67,16 +66,6 @@ pub struct Tuning {
 
 impl AssetKind for Tuning {
     const NAME: &'static str = "tuning";
-}
-
-/// The four direction actions and their directions.
-fn turns_of() -> [(ActionId, Dir); 4] {
-    [
-        (UiAction::Up.id(), Dir::Up),
-        (UiAction::Down.id(), Dir::Down),
-        (UiAction::Left.id(), Dir::Left),
-        (UiAction::Right.id(), Dir::Right),
-    ]
 }
 
 /// What happened in a step.
@@ -267,9 +256,8 @@ impl Snake {
         let Some(seat) = input.seat(0) else {
             return;
         };
-        let turns = turns_of();
-        for pressed in &seat.pressed {
-            let Some(&(_, dir)) = turns.iter().find(|(id, _)| id == pressed) else {
+        for &pressed in &seat.pressed {
+            let Some(dir) = UiAction::from_id(pressed).and_then(UiAction::dir) else {
                 continue;
             };
             let last = self.turns.last().copied().unwrap_or(self.heading);
