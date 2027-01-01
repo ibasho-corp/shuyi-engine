@@ -8,7 +8,8 @@
 //! card's sorted sprites as `frame-png` paints them (`draw_order`), the
 //! player's message log as it paints it (`message_log`), and
 //! the tool types a game builds, built as a game builds them
-//! (`growing_types`), a game whose engine comes from a registry
+//! (`growing_types`), a new game given a language by a folder in its
+//! files (`languages`), a game whose engine comes from a registry
 //! (`registry`), and the questions `docs` answers (`discovery`).
 
 mod binary;
@@ -20,6 +21,7 @@ mod doctor;
 mod draw_order;
 mod exported;
 mod growing_types;
+mod languages;
 mod leaks;
 mod mcp;
 mod message_log;

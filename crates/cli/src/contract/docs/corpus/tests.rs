@@ -244,13 +244,13 @@ fn example_on_disk(path: &str) -> Vec<u8> {
 }
 
 #[test]
-fn an_examples_rust_file_is_embedded_as_its_example_text() {
+fn an_examples_rust_file_is_embedded_whole_and_searched_by_its_example_text() {
     let path = "snake/src/rules.rs";
     let (_, entry) = EXAMPLES.iter().find(|(p, _)| *p == path).unwrap();
+    assert_eq!(*entry, example_on_disk(path).as_slice());
     let source = String::from_utf8(example_on_disk(path)).unwrap();
-    let text = example_text(&source);
+    let text = example_text(&source.replace("\r\n", "\n"));
     assert!(text.len() * 4 < source.len(), "{text}");
-    assert_eq!(std::str::from_utf8(entry).unwrap(), text);
     let chunk = chunks()
         .into_iter()
         .find(|c| c.path == format!("{EXAMPLES_ROOT}/{path}"))
@@ -278,31 +278,25 @@ fn the_examples_tests_are_in_the_corpus() {
 }
 
 #[test]
-fn the_examples_table_is_smaller_than_their_files() {
-    let embedded: usize = EXAMPLES.iter().map(|(_, bytes)| bytes.len()).sum();
-    let whole: usize = EXAMPLES
-        .iter()
-        .map(|(path, _)| example_on_disk(path).len())
-        .sum();
-    println!("examples: {embedded} bytes embedded, {whole} in their files");
-    assert!(embedded * 2 < whole, "{embedded} of {whole}");
-}
-
-#[test]
 fn the_embedded_corpus_stays_small() {
     let sizes = embedded_bytes();
     println!("{sizes:?}");
-    let total: usize = sizes.iter().map(|(_, bytes)| bytes).sum();
-    // The Learn pages, the snippets and the examples, as the ticket
-    // planned them, under 1 MB; the tutorial's files the snippets show,
-    // under 600 KB more.
-    let planned: usize = sizes
+    let size = |table: &str| sizes.iter().find(|(name, _)| *name == table).unwrap().1;
+    // The Learn pages and the snippets, with the examples' searched text,
+    // under 1 MB, as the search's ticket planned them; the tutorial's
+    // files the snippets show, under 600 KB more; and the examples'
+    // files, which `docs --read` opens, under 800 KB.
+    let searched: usize = chunks()
         .iter()
-        .filter(|(name, _)| *name != "tutorial")
-        .map(|(_, bytes)| bytes)
+        .filter(|c| c.kind == super::super::HitKind::Example)
+        .map(|c| c.text.len())
         .sum();
-    assert!(planned < 1_000_000, "{sizes:?}");
-    assert!(total - planned < 600_000, "{sizes:?}");
+    assert!(
+        size("learn") + size("snippets") + searched < 1_000_000,
+        "{sizes:?}"
+    );
+    assert!(size("tutorial") < 600_000, "{sizes:?}");
+    assert!(size("examples") < 800_000, "{sizes:?}");
 }
 
 #[test]

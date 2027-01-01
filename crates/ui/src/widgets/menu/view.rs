@@ -8,6 +8,7 @@
 use crate::frame::hit::WidgetKey;
 use crate::prelude::*;
 use crate::text::Label;
+use shuyi_assets::image::Picture;
 
 /// The whole menu, as it is this frame.
 ///
@@ -70,6 +71,8 @@ pub struct MenuItemView {
     /// Its text, as the menu holds it: the skin puts a key in the player's
     /// language when it paints ([`Ctx::label`](crate::Ctx::label)).
     pub label: Label,
+    /// The picture left of the label.
+    pub picture: Option<Picture>,
     /// Text that follows the label (e.g. why it can't be chosen) and what
     /// it is.
     pub suffix: Option<(String, SuffixKind)>,
@@ -88,6 +91,7 @@ impl MenuItemView {
     pub fn new(label: Label) -> Self {
         Self {
             label,
+            picture: None,
             suffix: None,
             note: None,
             enabled: true,
@@ -115,6 +119,7 @@ mod tests {
     fn an_item_starts_enabled_without_the_cursor() {
         let literal = MenuItemView {
             label: Label::Text("Load".to_owned()),
+            picture: None,
             suffix: None,
             note: None,
             enabled: true,

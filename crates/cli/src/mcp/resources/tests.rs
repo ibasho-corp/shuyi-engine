@@ -165,6 +165,37 @@ fn a_guide_reads_as_its_file() {
 }
 
 #[test]
+fn every_learn_chunk_reads_at_its_anchor() {
+    let chunks = crate::contract::docs::corpus::chunks();
+    let learn = chunks
+        .iter()
+        .filter_map(|c| Some((c, c.path.strip_prefix("site/content/learn/")?)));
+    for (chunk, path) in learn {
+        let uri = match &chunk.anchor {
+            Some(anchor) => format!("{LEARN}{path}#{anchor}"),
+            None => format!("{LEARN}{path}"),
+        };
+        let read = read(&uri).unwrap_or_else(|| panic!("{uri}"));
+        let text = read["contents"][0]["text"].as_str().unwrap();
+        for line in chunk.text.lines() {
+            assert!(text.contains(line.trim()), "{uri} has no line {line:?}");
+        }
+        assert_eq!(read["contents"][0]["uri"], uri.as_str());
+    }
+}
+
+#[test]
+fn a_guide_reads_at_an_anchor() {
+    let read = read("shuyi://guides/isometric.md").unwrap();
+    let whole = read["contents"][0]["text"].as_str().unwrap();
+    let heading = whole.lines().find_map(|l| l.strip_prefix("## ")).unwrap();
+    let anchor = crate::contract::docs::corpus::slug(heading);
+    let section = super::read(&format!("shuyi://guides/isometric.md#{anchor}")).unwrap();
+    let text = section["contents"][0]["text"].as_str().unwrap();
+    assert!(text.starts_with(&format!("## {heading}")), "{text}");
+}
+
+#[test]
 fn a_schema_reads_as_shuyi_schema_prints_it() {
     let files = crate::contract::schemas();
     for name in ["run.output", "session.step.output"] {
@@ -229,6 +260,8 @@ fn an_unknown_uri_is_none() {
         "shuyi://learn/nope.md",
         "shuyi://learn/",
         "shuyi://guides/nope.md",
+        "shuyi://learn/book/actions.md#nope",
+        "shuyi://guides/isometric.md#nope",
         "shuyi://guides/",
         "shuyi://schema/nope",
         "skill://shuyi-input/nope.md",
