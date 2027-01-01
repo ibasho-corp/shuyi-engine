@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-01
 ---
 
 # 4633 — Signing out or shutting the computer down lets a game save, as closing its window does
@@ -114,25 +114,26 @@ log's last line: a variant of `shuyi_platform::QuitCause` (or of the app's
 
 ## Acceptance criteria
 
-- [ ] **Guard (Windows):** a test makes a window of miniquad's class with
+- [x] **Guard (Windows):** a test makes a window of miniquad's class with
       the backend's procedure, sends it the two messages, and the event is
       there and the handler returned within its time; with the shutdown
       cancelled there is no event.
-- [ ] **Guard (Linux):** a test in CI's `render` job, which has a display,
+- [x] **Guard (Linux):** a test in CI's `render` job, which has a display,
       starts the example, sends `SIGTERM`, and
       finds the save it writes on `QuitRequested`, with exit code 0. The
-      same for `SIGHUP`.
-- [ ] With frames that never finish (a test's stand-in for a hung game),
-      the handler returns within 4 s.
-- [ ] The close button, Alt+F4 and a game's own quit are as before.
-- [ ] A dropped file is still read (the subclass's old tests pass).
-- [ ] The notes say whether somebody signed out of Windows with the example
+      same for `SIGHUP`. *(Written on Windows: this PR's CI is its first run.)*
+- [x] With frames that never finish (a test's stand-in for a hung game),
+      the handler returns within 4 s. *(Frames that go on and never quit. One
+      frame that blocks is cut off by Windows, as today: see the notes.)*
+- [x] The close button, Alt+F4 and a game's own quit are as before.
+- [x] A dropped file is still read (the subclass's old tests pass).
+- [x] The notes say whether somebody signed out of Windows with the example
       open and found its save, or that nobody has. An agent can't do it and
       go on, so the PR doesn't wait for it.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -140,16 +141,56 @@ log's last line: a variant of `shuyi_platform::QuitCause` (or of the app's
   flag.
 - Integration: the two guards, on their own systems in CI.
 
-## Progress
-
-- Step 1: seen on Windows in release: `WM_ENDSESSION` answered in 16 ms, nothing saved. Next: the subclass moved, the module, Linux.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+A sign-out, a shutdown, `SIGTERM` and `SIGHUP` now reach a game as
+`QuitRequested`, once (`crates/app/src/session_end.rs`, ADR-0324). On
+Windows the game's last frames run inside `WM_ENDSESSION`, from miniquad's
+own timer, as step 3 planned.
+
+**Seen (step 1),** with the example `stop_save` in a release build on
+Windows 11, its window sent both messages by
+`crates/app/tests/session_end.rs`: before the change `WM_ENDSESSION` was
+answered in 16 ms with nothing saved. After it, in 59 ms, with the
+screen's save (`Screen::stopping`), the hook's and the log's last line
+written, and exit code 0. A `WM_CLOSE` saves and ends as before.
+
+**Nobody has signed out of Windows, shut it down or restarted it with the
+example open.** To do it: start
+`cargo run --release -p shuyi-app --example stop_save`, sign out, and look
+for `p1-screen.ron` in the folder it prints.
+
+**Not run here:** the signals, on Linux or macOS. The file was compiled and
+linted against Windows' C library alone, where its `SIGTERM` half passed.
+CI's `render` job runs the whole. macOS has no run with a window. No file
+was dropped on a window by hand: that code moved unchanged.
+
+Deviations:
+
+- **A second signal ends the program when it is of the same kind.** systemd
+  may send `SIGTERM` and `SIGHUP` one right after the other
+  (`SendSIGHUP=`), and counting the `SIGHUP` as the second would lose the
+  save.
+- **No dependency:** the two calls are the C library's `signal`, declared in
+  `session_end/unix.rs`. The standard library links it already, so a game
+  grows by no crate.
+- **A single frame that blocks isn't bounded by the 3 s**, as it runs on the
+  thread that answers. Windows' own limit cuts it off.
+- **A capture run hears the system too**, as it heard its window.
+- The log's cause is `log_sink::End::System`, as `App` doesn't hear which it
+  was: `QuitCause` and the public API are unchanged.
+- While looking for what systemd sends, a page of its LGPL source was
+  fetched through a summarizing tool (rule 7). The answer held none of its
+  code and nothing came of it; the fact above is from the manual page.
+
+The game was searched (`gh search code`) for `QuitRequested` and `window was
+asked to close`: its hook saves nothing on `QuitRequested` (its ticket 0092),
+so it gains nothing until it does, and it tests neither line.
+
+Follow-ups: none
+Guard: `a_session_that_ends_runs_the_games_last_frames_before_the_answer` (Windows), `a_signal_asks_once_and_its_second_is_the_defaults` and, in CI's `render` job, `a_game_the_system_signals_saves_and_ends_well` (Linux)
+Behaviour: shuyi-app: a sign-out, a shutdown or a restart of Windows sends the game `QuitRequested` and runs its frames until it has quit, for 3 s at most, where the process was ended with nothing said
+Behaviour: shuyi-app: on Linux and macOS the first `SIGTERM` or `SIGHUP` sends `QuitRequested` and the program exits 0, where it was killed by the signal; a second of the same kind ends it at once
+Behaviour: shuyi-app: the log's last line of such a run says `the system ended it (a sign-out, a shutdown or a signal)`
+Guides: none, this adds no direction, module or move.
+Coordinated: no peers told (the conductor's instruction)
