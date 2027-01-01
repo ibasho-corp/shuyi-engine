@@ -508,8 +508,8 @@ the game starts once the pack's index has arrived, and its load waits for the fo
 screen that opens a later part asks `arrived("part2/")` first, and shows its own wait.
 On desktop and the Playdate every folder has always arrived.
 
-Sound files load while the game runs, those asked for first. One played before it has
-loaded is silent; a looped one starts once it has.
+Sound files load while the game runs: one played too early is silent, or starts late if
+it loops.
 
 ## A target's own files
 
