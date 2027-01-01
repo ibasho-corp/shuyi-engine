@@ -205,8 +205,7 @@ impl TextColumns {
             .collect();
         let shown = sizes.iter().filter(|&&w| w > 0).count();
         let used = sizes.iter().sum::<usize>();
-        // With `n` of them there are `shown + n - 1` gaps.
-        let left = |n: usize| room.saturating_sub(used + (shown + n).saturating_sub(1) * GAP);
+        let left = |n: usize| room.saturating_sub(used + gaps(shown + n));
         let Some(n) = (1..=filling.len()).rev().find(|&n| left(n) >= n) else {
             return;
         };
@@ -221,7 +220,12 @@ impl TextColumns {
 /// have any.
 fn taken(sizes: &[usize]) -> usize {
     let shown = sizes.iter().filter(|&&w| w > 0).count();
-    sizes.iter().sum::<usize>() + shown.saturating_sub(1) * GAP
+    sizes.iter().sum::<usize>() + gaps(shown)
+}
+
+/// The cells of the gaps between `shown` columns: one gap fewer than them.
+fn gaps(shown: usize) -> usize {
+    (1..shown).map(|_| GAP).sum()
 }
 
 fn cells(n: usize) -> i32 {

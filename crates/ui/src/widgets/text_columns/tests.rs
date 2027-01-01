@@ -198,6 +198,10 @@ fn rows_left_out_are_marked_and_the_heading_stays() {
     let short = |view: &TextColumnsView<EngineColor>| painted_rows(view, ScreenColor::Color, 2).0;
     let buf = short(&view);
     assert_eq!((mark(&buf, 1), mark(&buf, 3)), ('▲', '▼'));
+    assert_eq!(mark(&buf, 2), ' ');
+    // No row shown leaves nothing to mark.
+    let (none, _) = painted_rows(&view, ScreenColor::Color, 0);
+    assert_eq!(mark(&none, 1), ' ');
     assert!(buf.row_text(1).contains("Driver"));
     // With no heading the mark above is on the first row.
     for column in &mut view.columns.columns {
@@ -209,7 +213,7 @@ fn rows_left_out_are_marked_and_the_heading_stays() {
     view.first_shown = 0;
     view.rows = (0..9).map(|_| Row::new(["1"])).collect();
     let (buf, _) = painted_rows(&view, ScreenColor::Color, 99);
-    assert_eq!(mark(&buf, 6), '▼');
+    assert_eq!((mark(&buf, 1), mark(&buf, 6)), (' ', '▼'));
 }
 
 fn clicked(clicked: Option<Hit>) -> PointerInput {
@@ -237,6 +241,10 @@ fn a_click_on_a_row_gives_the_index_the_focus_moves_to() {
         at(1).map(|h| (h.widget, h.item())),
         Some((menu.widget(), None))
     );
+    // It reaches the free column on the left, and ends with its last row.
+    let list = |x, y: i32| buf.hit_at(x * cw, y * ch).map(|h| h.widget);
+    assert_eq!(list(1, 1), Some(menu.widget()));
+    assert_ne!(list(3, 6), Some(menu.widget()));
     for (y, index) in [(2, 1), (3, 2), (5, 4)] {
         let pointer = clicked(at(y));
         assert_eq!(menu.point(Some(&pointer)), Some(MenuEvent::Chosen(())));
