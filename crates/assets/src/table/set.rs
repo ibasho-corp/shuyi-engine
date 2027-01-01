@@ -9,9 +9,9 @@ use core::fmt;
 
 use super::places::{Spot, Texts};
 use super::walk::Wrong;
-use super::{Place, Row, RowId, Table, names, no_row, walk};
+use super::{Place, Row, RowId, Table, names, no_row, no_table, walk};
 use crate::bundle::Bundle;
-use crate::error::{ContentError, all_ok, codes, excerpt};
+use crate::error::{Code, ContentError, all_ok, codes, excerpt};
 use crate::format::Formats;
 use crate::lines::Copies;
 use crate::ron_template::in_copy;
@@ -133,7 +133,8 @@ impl TableLoader<'_> {
     ///
     /// Every problem of every table at once: the files that didn't read,
     /// the ids that are empty or written twice (at the later row, naming
-    /// both places), and the references no row answers. A reference to a
+    /// both places), the old ids ([`Row::was`]) that a row has now or two
+    /// rows list, and the references no row answers. A reference to a
     /// table with a file that didn't read isn't reported when no row
     /// answers it: that file may have the row.
     pub fn finish(mut self) -> Result<TableSet, Vec<ContentError>> {
@@ -170,6 +171,8 @@ pub(super) struct Tables(Vec<Box<dyn Kind>>);
 pub(super) enum Found<T> {
     /// The row that has it.
     Row(RowId<T>),
+    /// No row has it, and one had it before, whose id now this is.
+    Renamed(String),
     /// Its table was read whole, and no row has it.
     NoRow,
     /// Its table has a file that didn't read, which may have it.
@@ -210,15 +213,42 @@ impl Tables {
         self.filled::<T>()?.table.find(id)
     }
 
+    /// The row that had the id `old` before, and its id now.
+    pub(super) fn renamed<T: Row>(&self, old: &str) -> Option<(RowId<T>, &str)> {
+        let table = &self.filled::<T>()?.table;
+        let row = table.renamed(old)?;
+        Some((row, table.id_of(row.index())))
+    }
+
+    /// What a save is told whose `id` is no row's of kind `T`, with the
+    /// files that would have it.
+    pub(super) fn unknown<T: Row>(&self, id: &str) -> String {
+        let Some(filled) = self.filled::<T>() else {
+            return no_table(T::NAME, id);
+        };
+        let mut message = no_row(T::NAME, id);
+        if let [first, more @ ..] = &*filled.table.written.0.files {
+            message = format!("{message} in {first}");
+            if !more.is_empty() {
+                message = format!("{message} and {} more", more.len());
+            }
+        }
+        message
+    }
+
     /// What `id` is among the rows of kind `T`.
     pub(super) fn look_up<T: Row>(&self, id: &str) -> Found<T> {
         let Some(filled) = self.filled::<T>() else {
             return Found::NoTable;
         };
-        match filled.table.find(id) {
-            Some(row) => Found::Row(row),
-            None if filled.whole => Found::NoRow,
-            None => Found::Unsure,
+        if let Some(row) = filled.table.find(id) {
+            Found::Row(row)
+        } else if let Some((_, now)) = self.renamed::<T>(id) {
+            Found::Renamed(now.to_owned())
+        } else if filled.whole {
+            Found::NoRow
+        } else {
+            Found::Unsure
         }
     }
 }
@@ -249,7 +279,8 @@ type Expansions = BTreeMap<(TypeId, String), Arc<Copies>>;
 trait Kind: Any + fmt::Debug + Send + Sync {
     fn sort(&mut self);
 
-    /// Reports each id that is empty or an earlier row's.
+    /// Reports each id that is empty or an earlier row's, and each old id
+    /// that is empty, a row's now or an earlier row's too.
     fn check_ids(&self, errors: &mut Vec<ContentError>);
 
     /// Resolves each row's references, in [`names::walking`], and reports
@@ -277,6 +308,50 @@ impl<T: Row> Filled<T> {
         let after = self.files.partition_point(|file| file.first <= id.place());
         self.files.get(after.checked_sub(1)?)
     }
+
+    /// Where the row numbered `row` was written, as errors show it.
+    fn shown(&self, row: u32) -> String {
+        let place = self.table.place(RowId::new(row));
+        place.map_or_default(|place| place.to_string())
+    }
+
+    /// Each row with an old id that is empty, a row's now or an earlier
+    /// row's too, and why it is wrong.
+    fn wrong_old_ids(&self) -> Vec<(u32, (Code, String))> {
+        let rows = self.table.iter();
+        let mut old: Vec<(&str, u32)> = rows
+            .flat_map(|(at, row)| row.was().iter().map(move |id| (&**id, at.index())))
+            .collect();
+        old.sort_unstable();
+        // One row may list an id twice: it is the same row's.
+        old.dedup();
+        let mut found = Vec::new();
+        let mut last = None;
+        for (id, row) in old {
+            let earlier = last.replace((id, row)).filter(|&(other, _)| other == id);
+            let shown = excerpt(id);
+            if id.is_empty() {
+                let message = format!("a row ({}) lists an empty old id", T::NAME);
+                found.push((row, (codes::UNKNOWN_NAME, message)));
+            } else if let Some(now) = self.table.find(id) {
+                let message = format!(
+                    "the old {} id \"{shown}\" is the id of the row at {}: a save can't tell \
+                     the two apart, so give that row an id never used",
+                    T::NAME,
+                    self.shown(now.index())
+                );
+                found.push((row, (codes::DUPLICATE, message)));
+            } else if let Some((_, first)) = earlier {
+                let message = format!(
+                    "the old {} id \"{shown}\" is listed by two rows, here and at {}: keep one",
+                    T::NAME,
+                    self.shown(first)
+                );
+                found.push((row, (codes::DUPLICATE, message)));
+            }
+        }
+        found
+    }
 }
 
 /// The error of `wrong`, a reference of the row written at `row`, itself
@@ -286,12 +361,11 @@ fn unanswered(row: Place<'_>, source: &Source, wrong: &Wrong, at: Option<&Spot>)
     let mut message = if wrong.loaded {
         no_row(wrong.kind, &wrong.id)
     } else {
-        let id = excerpt(&wrong.id);
-        format!(
-            "\"{id}\" names a row of a table that isn't loaded ({})",
-            wrong.kind
-        )
+        no_table(wrong.kind, &wrong.id)
     };
+    if let Some(now) = &wrong.now {
+        message = format!("{message}: its id is \"{}\" now", excerpt(now));
+    }
     if let Some(column) = wrong.field.as_ref().filter(|_| source.cells) {
         message = format!("column `{column}`: {message}");
     }
@@ -332,14 +406,11 @@ impl<T: Row> Kind for Filled<T> {
                     format!("a row ({}) has an empty id", T::NAME),
                 ))
             } else if let Some(first) = first.filter(|&first| table.id_of(first) == id) {
-                let at = table
-                    .place(RowId::new(first))
-                    .map(|place| place.to_string());
                 let message = format!(
                     "the {} id \"{}\" is written twice, here and at {}: keep one",
                     T::NAME,
                     excerpt(id),
-                    at.unwrap_or_default()
+                    self.shown(first)
                 );
                 Some((codes::DUPLICATE, message))
             } else {
@@ -348,6 +419,7 @@ impl<T: Row> Kind for Filled<T> {
             };
             found.extend(message.map(|message| (row, message)));
         }
+        found.extend(self.wrong_old_ids());
         // By id until here; reported in the order they are written.
         found.sort_by_key(|&(row, _)| row);
         errors.extend(found.into_iter().filter_map(|(row, (code, message))| {

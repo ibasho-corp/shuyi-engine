@@ -183,6 +183,9 @@
                 // 2231: a clip's orders (forward, reverse, ping-pong) and its
                 // repeats (for ever, once, n times), the sets ADR-0004 §3 names.
                 "shuyi_assets::anim::Direction", "shuyi_assets::anim::Repeat",
+                // A row a save names is one of the tables' or it isn't: a
+                // third case can't be (4339).
+                "shuyi_assets::table::SavedRow",
                 // Not argued yet (ADR-0209): 3935 gives each a reason, or moves it.
                 "shuyi_assets::cinematic::Length", "shuyi_assets::dialogue::NoDirective",
                 "shuyi_assets::dialogue::Present", "shuyi_assets::dialogue::Side", "shuyi_assets::grid_map::NoFeature",
