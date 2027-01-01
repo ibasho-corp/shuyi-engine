@@ -30,8 +30,11 @@ const GAMES: &[(&str, &str)] = &[
     ("quest", "quest"),
     ("language pack", "lang-pack"),
     ("table", "ron"),
+    ("templated table", "ron-templated"),
     ("table", "json"),
     ("table", "csv"),
+    ("table", "xlsx"),
+    ("table", "ods"),
     ("terrain tiles", "terrain-tiles"),
     ("picture set", "picture-set"),
     ("part set", "parts"),
@@ -567,6 +570,7 @@ const NO_MAP: &[(&str, &str)] = &[
     ("sound effect", "sfx"),
     ("table", "ron"),
     ("target profile", "target-ron"),
+    ("templated table", "ron-templated"),
 ];
 
 /// Every map in brackets under `node`, `node` too, that holds an entry.
@@ -648,4 +652,15 @@ fn a_key_written_twice_in_any_map_of_any_ron_kind_is_an_error_at_its_second_line
             );
         }
     }
+}
+
+#[test]
+fn the_templated_table_has_the_list_and_the_entry_it_names() {
+    let text = r#"(rows: [Over("l", "{m}{M}{m.f}"), Over(["a"], "{m.f}")])"#;
+    let lists = super::template_lists();
+    let read = crate::ron::parse_ron_templated::<super::Templated>("t.ron", text, &lists);
+    assert!(read.is_err_and(|e| e[0].message.ends_with("(in the copy for \"é\")")));
+    let text = r#"(rows: [Over("l", "{m}{M}"), Over(["a"], "{m.f}")])"#;
+    let read = crate::ron::parse_ron_templated::<super::Templated>("t.ron", text, &lists);
+    assert_eq!(read.map(|table| table.rows.len()), Ok(3));
 }

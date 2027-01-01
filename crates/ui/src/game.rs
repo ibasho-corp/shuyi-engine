@@ -9,10 +9,12 @@
 //! with [`Game::with_module`] ([`crate::module`]).
 
 use crate::prelude::*;
+use alloc::borrow::Cow;
+use alloc::collections::BTreeSet;
 use core::any::Any;
 use core::fmt;
 
-use shuyi_core::StateHash;
+use shuyi_core::{Away, StateHash};
 
 use shuyi_assets::audio::AudioManifest;
 use shuyi_assets::dialogue::LineId;
@@ -27,7 +29,8 @@ use crate::debug;
 use crate::debug::gizmo::{Gizmo, GizmoRole, Gizmos, READOUT};
 use crate::ease::millis;
 use crate::frame::EngineColor;
-use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
+use crate::frame::console::ConsoleSpec;
+use crate::frame::glyph_buffer::{Backdrop, Cell, GlyphBuffer, Rect};
 use crate::frame::key_cap::KeyCaps;
 use crate::frame::transition::{TransitionLook, compose, progress};
 use crate::frame_cap::{FrameCap, Pacing};
@@ -40,10 +43,11 @@ use crate::input::state::{Device, InputState};
 use crate::log::{LogCategory, LogLevel};
 use crate::module::{self, Hook, Install, InstalledModule, Module, ModuleError};
 use crate::perf::{self, TagClass};
+use crate::platform_facts::ScreenColor;
 use crate::screen::{FrameInput, Screen, ScreenStack, Transition};
 use effects::{Effects, Rules};
 use pads::PadMerge;
-use shuyi_assets::font::CellWidths;
+use shuyi_assets::font::{CellWidths, FontId};
 
 /// A keyboard, controller or pointer event as the platform reports it.
 /// A pointer's events are in console pixels of the frame last shown, in
@@ -297,6 +301,11 @@ pub struct Game<G: GameData> {
     ctx: Ctx<G>,
     hooks: GameHooks<G>,
     buffer: GlyphBuffer,
+    /// The console at its own size, before the player's text size.
+    own_console: ConsoleSpec,
+    /// The text size the buffer has, and the screen it was worked out for:
+    /// what [`sync_text_size`](Self::sync_text_size) compares.
+    text_size: (u8, ScreenColor),
     quit: bool,
     music: MusicState,
     /// The ducking rules' multipliers (ADR-0099), stepped every frame.
@@ -313,6 +322,9 @@ pub struct Game<G: GameData> {
     /// Whether the game came back from a suspend before the next frame
     /// ([`set_resumed`](Self::set_resumed)).
     resumed: bool,
+    /// The time missed that no screen has been told
+    /// ([`set_away`](Self::set_away)).
+    away: Option<Away>,
     /// The installed modules, and what each declared, in install order.
     modules: Vec<Box<dyn Module<G>>>,
     installed: Vec<InstalledModule>,
@@ -334,6 +346,10 @@ pub struct Game<G: GameData> {
     /// The frame rate line's number while the player has it on: when it
     /// was taken ([`Ctx::clock_ms`]) and the frames a second.
     frame_rate: Option<(u64, u16)>,
+    /// The characters no font could draw in a text run, each with the
+    /// run's font: those a debug build has logged
+    /// ([`log_missing`](Self::log_missing)).
+    missing: BTreeSet<(FontId, char)>,
 }
 
 /// How long the frame rate line keeps a number before it takes the next.
@@ -393,13 +409,19 @@ impl<G: GameData> Game<G> {
         let duck = DuckState::new(&ctx.game.audio_manifest().ducks);
         ctx.sound_groups = SoundGroups::new(&ctx.game.audio_config(), ctx.game.audio_manifest());
         let gains = GroupGains::of(&ctx.sound_groups, &ctx.settings().volumes);
+        let own_console = ctx.console;
+        ctx.use_text_size(own_console);
         let mut game = Self {
             stack,
             input,
             pads: PadMerge::default(),
             pointer: Pointer::default(),
             keys_down: KeysDown::default(),
-            buffer: GlyphBuffer::with_spec(ctx.console, blank).with_widths(ctx.widths().clone()),
+            buffer: GlyphBuffer::with_spec(ctx.console, blank)
+                .with_glyph_scale(ctx.glyph_scale())
+                .with_widths(ctx.widths().clone()),
+            own_console,
+            text_size: (ctx.settings().text_size, ctx.platform.screen),
             ctx,
             hooks,
             quit: false,
@@ -410,6 +432,7 @@ impl<G: GameData> Game<G> {
             gains,
             ticks: 0,
             resumed: false,
+            away: None,
             modules: Vec::new(),
             installed: Vec::new(),
             slow_events: Vec::new(),
@@ -418,6 +441,7 @@ impl<G: GameData> Game<G> {
             stack_frame: None,
             effects: Effects::default(),
             frame_rate: None,
+            missing: BTreeSet::new(),
         };
         game.stack.own_top(&mut game.ctx);
         game.redraw();
@@ -535,13 +559,32 @@ impl<G: GameData> Game<G> {
     /// [`frame`](Self::frame): its screen reads it as
     /// [`FrameInput::resumed`], and a tick stage's
     /// [`TickDriver`](crate::tick::TickDriver) forgets the presses it kept
-    /// from before. That frame lets go of every key and button held before
-    /// the suspend ([`InputState::release_all`]) before it applies its
-    /// events, so a key let go while suspended doesn't stay held, and one
+    /// from before. That frame lets go of every key, button and pointer press
+    /// held before the suspend ([`InputState::release_all`]) before it applies
+    /// its events, so a key let go while suspended doesn't stay held, and one
     /// pressed in that frame counts. The platform's `App` calls it on the
     /// system's `Resume`.
     pub fn set_resumed(&mut self) {
         self.resumed = true;
+    }
+
+    /// Tells every open screen to save, top first
+    /// ([`Screen::stopping`]): the platform's `App` calls it as the system
+    /// suspends or closes the game, or its battery runs low. After a quit,
+    /// nothing: the screens heard as the game quit.
+    pub fn stopping(&mut self) {
+        if !self.quit {
+            self.stack.stopping(&mut self.ctx);
+        }
+    }
+
+    /// Says the game missed `away` before the next [`frame`](Self::frame):
+    /// real time no fixed step ran for. The next screen updated reads it as
+    /// [`FrameInput::away`], and each screen covered then, in its first
+    /// update on top again. The debug pause and slow motion only put it
+    /// off, and one said meanwhile adds to it. The platform's `App` calls it.
+    pub fn set_away(&mut self, away: Away) {
+        self.away = Some(self.away.map_or(away, |before| before.and(away)));
     }
 
     /// Lets go of every key and button held now ([`InputState::release_all`]):
@@ -559,12 +602,21 @@ impl<G: GameData> Game<G> {
         drop_presses(&mut self.slow_events);
     }
 
-    /// In the frame after a resume (`resumed`), lets go of every key and
-    /// button held before the suspend, ahead of the frame's presses: a key
+    /// Whether the player holds a key or button bound to an action, or a
+    /// pointer press, as of the last [`frame`](Self::frame): input goes on
+    /// with no event of its own (a key's repeats, a walk). The platform's
+    /// `App` keeps such a game from resting ([`Rest`](crate::frame_cap::Rest)).
+    pub fn holds_input(&self) -> bool {
+        self.input.holds_any() || self.pointer.is_pressed()
+    }
+
+    /// In the frame after a resume (`resumed`), lets go of every key, button
+    /// and pointer press held before the suspend, ahead of the frame's presses: a key
     /// let go while the game was suspended never came up.
     fn release_after_resume(&mut self, resumed: bool) {
         if resumed {
             self.input.release_all();
+            self.pointer.let_go();
             self.keys_down.forget();
         }
     }
@@ -749,6 +801,17 @@ impl<G: GameData> Game<G> {
         (self.gains).update_ducked(&self.ctx.sound_groups, volumes, &self.duck);
     }
 
+    /// What of `events` the game hears: all of them, but for a game that
+    /// takes no pointer ([`GameData::takes_pointer`]) none of the pointer's,
+    /// left out before anything reads them.
+    fn heard<'a>(&self, events: &'a [RawInputEvent]) -> Cow<'a, [RawInputEvent]> {
+        if self.ctx.game.takes_pointer() {
+            Cow::Borrowed(events)
+        } else {
+            Cow::Owned(without_pointer(events))
+        }
+    }
+
     /// One frame's update: `events` in order, `dt` seconds, and the fixed
     /// steps due with whether the game just resumed, as the debug pause
     /// and slow motion let it ([`Pace`]). Returns the time the game's
@@ -756,6 +819,8 @@ impl<G: GameData> Game<G> {
     fn step(&mut self, events: &[RawInputEvent], dt: f32, (ticks, resumed): (u32, bool)) -> f32 {
         // Bindings changed between frames (a test rebinding keys).
         self.sync_keymap();
+        let events = self.heard(events);
+        let events = events.as_ref();
         let pace = self.pace(events);
         let Some((kept, dt, ticks)) = self.paced(pace, events, (dt, ticks), resumed) else {
             return 0.0;
@@ -867,6 +932,7 @@ impl<G: GameData> Game<G> {
                     .with_resumed(resumed)
                     .with_pointer(pointer)
             };
+            let input = input.with_away(self.away.take());
             self.quit = self.stack.update(&mut self.ctx, &input);
             self.sync_keymap();
         }
@@ -1203,7 +1269,15 @@ impl<G: GameData> Game<G> {
     /// photosensitivity rules, and after the look is composed the frame
     /// takes the shake's offset and, while a flash shows, its veil, in
     /// place of a fade's. With idle motion off they are dropped.
+    ///
+    /// Once the player picks another text size ([`Settings::text_size`])
+    /// the frame is a new buffer of that size's console
+    /// ([`Ctx::console`]), and a look playing stops, as it plays between
+    /// two frames of one size.
+    ///
+    /// [`Settings::text_size`]: crate::settings::Settings::text_size
     pub fn redraw(&mut self) {
+        self.sync_text_size();
         if let Some(look) = self.ctx.take_transition_look() {
             self.start_look(look);
         }
@@ -1255,6 +1329,60 @@ impl<G: GameData> Game<G> {
         self.draw_frame_rate(now_ms);
         self.draw_gizmos();
         self.buffer.seal();
+        self.log_missing();
+    }
+
+    /// Warns in the log of the characters the frame's text runs, its
+    /// backdrop's too, have no font for ([`TextRun::missing`]), each once a
+    /// font for as long as the game runs. Nothing without debug tools
+    /// ([`crate::DEBUG_TOOLS`]).
+    ///
+    /// [`TextRun::missing`]: crate::frame::TextRun::missing
+    fn log_missing(&mut self) {
+        if !crate::DEBUG_TOOLS {
+            return;
+        }
+        let scene = self.buffer.backdrop().map(Backdrop::scene);
+        for buffer in core::iter::once(&self.buffer).chain(scene) {
+            for run in buffer.texts() {
+                let font = run.style.font;
+                let new: Vec<String> = run
+                    .missing
+                    .iter()
+                    .filter(|&&c| self.missing.insert((font, c)))
+                    .map(|&c| format!("{c:?} (U+{:04X})", u32::from(c)))
+                    .collect();
+                if !new.is_empty() {
+                    // check-text: not player text (a warning for the log)
+                    let text = format!(
+                        "{}: neither the font nor its fallbacks can draw {} of the text {:?}",
+                        font.as_str(),
+                        new.join(", "),
+                        run.text
+                    );
+                    self.ctx.log(LogLevel::Warn, LogCategory::Assets, text);
+                }
+            }
+        }
+    }
+
+    /// Takes the text size the settings say, if it isn't the frame's: a
+    /// new buffer, and no frame kept of the old size.
+    fn sync_text_size(&mut self) {
+        let wanted = (self.ctx.settings().text_size, self.ctx.platform.screen);
+        if self.text_size == wanted {
+            return;
+        }
+        self.text_size = wanted;
+        if self.ctx.use_text_size(self.own_console) {
+            let blank = self.ctx.game.blank_cell(&self.ctx.palette);
+            let mut buffer = GlyphBuffer::with_spec(self.ctx.console, blank)
+                .with_glyph_scale(self.ctx.glyph_scale());
+            buffer.watch_lost_text(self.buffer.watches_lost_text());
+            self.buffer = buffer;
+            self.look = None;
+            self.stack_frame = None;
+        }
     }
 
     /// Starts playing `look` from the screens' last drawing, or from the
@@ -1523,6 +1651,26 @@ fn types(event: &RawInputEvent) -> bool {
     matches!(event, RawInputEvent::Down(c) if c.key.takes_shift())
 }
 
+/// `events` without the pointer's: its moves, its primary button, the
+/// wheel and the mouse buttons that arrive as keys (ADR-0213).
+fn without_pointer(events: &[RawInputEvent]) -> Vec<RawInputEvent> {
+    let of_pointer = |event: &RawInputEvent| match *event {
+        RawInputEvent::Down(chord) => chord.key.is_mouse(),
+        RawInputEvent::Up(key) => key.is_mouse(),
+        RawInputEvent::PointerMoved { .. }
+        | RawInputEvent::PointerLeft
+        | RawInputEvent::PointerDown
+        | RawInputEvent::PointerUp
+        | RawInputEvent::Wheel(_)
+        | RawInputEvent::WheelX(_) => true,
+        RawInputEvent::Text(_)
+        | RawInputEvent::PadDown(..)
+        | RawInputEvent::PadUp(..)
+        | RawInputEvent::PadRemoved(_) => false,
+    };
+    events.iter().copied().filter(|e| !of_pointer(e)).collect()
+}
+
 /// Drops the presses from `events` (a key's, a button's, the pointer's,
 /// and the text typed with them), keeping the releases and removals in
 /// order: what was held is let go, and the pads' merge still hears each
@@ -1646,5 +1794,7 @@ mod pads;
 mod restart_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod text_size_tests;
 #[cfg(test)]
 mod transition_tests;

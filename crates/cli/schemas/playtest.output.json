@@ -513,6 +513,28 @@
         }
       ]
     },
+    "GameArg": {
+      "description": "A game option as given.",
+      "type": "object",
+      "properties": {
+        "flag": {
+          "description": "Its flag.",
+          "type": "string"
+        },
+        "value": {
+          "description": "Its value, if it takes one.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "flag"
+      ]
+    },
     "GapVerdict": {
       "description": "How a gap between two entrants' shares compares with its most\n([`Check::Gap`]).",
       "oneOf": [
@@ -662,10 +684,77 @@
         "seconds_per_try"
       ]
     },
+    "PlaytestAsked": {
+      "description": "How a run was asked for, which a merge of its report checks.",
+      "type": "object",
+      "properties": {
+        "commit": {
+          "description": "The short hash of the commit the project was on, or `unknown`.",
+          "type": "string"
+        },
+        "date": {
+          "description": "When it ran: `2026-10-22 14:05 UTC`.",
+          "type": "string"
+        },
+        "part": {
+          "description": "The part of a run it is, if it is one: `seed` and `tries` are the\npart's own.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "seed": {
+          "description": "The first try's seed.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "start": {
+          "description": "The game's own options, as given.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GameArg"
+          }
+        },
+        "tries": {
+          "description": "The tries of each entrant asked for; `tries_played` says how many\nran.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "turns": {
+          "description": "The turn a try stopped at if it hadn't ended.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "turns",
+        "seed",
+        "tries",
+        "start",
+        "date",
+        "commit"
+      ]
+    },
     "PlaytestOutput": {
       "description": "What `playtest` found on one stage.",
       "type": "object",
       "properties": {
+        "asked": {
+          "description": "How it was asked for, as [`kept`] ran it: a report without it\ncan't be merged.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlaytestAsked"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "entrants": {
           "description": "Every entrant that played, in report order.",
           "type": "array",

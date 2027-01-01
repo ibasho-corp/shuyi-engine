@@ -27,6 +27,13 @@
 //! runs on silently, so a track's clock runs too, and comes back at the
 //! volume it would have had. A paused track's clock holds.
 //!
+//! **A sound file still on its way.** The files of a player that starts
+//! [`unloaded`](Player::unloaded), and one the backend says may still come
+//! ([`Backend::still_arriving`]), wait, and [`Player::load_waiting`] loads them
+//! while the game runs, those asked for first. Meanwhile a sound played once plays nothing, as a late
+//! one is worse than none, and one started with a handle is kept: it starts
+//! once its file is loaded, unless it was stopped.
+//!
 //! It also knows when each track really started ([`Player::music_playing`]):
 //! a track asked for only sounds once its file has loaded, and
 //! screens that keep time with the music need the real moment.
@@ -141,6 +148,26 @@ pub trait Backend {
                 (Some(_), Some(Err(why))) => Err(why),
             }
         }
+    }
+
+    /// A frame's share of readying sound files ahead of their load: `wanted`
+    /// is every file the player still waits for, the one it wants most first.
+    /// [`Player::load_waiting`] calls it once, before it asks
+    /// [`still_arriving`](Self::still_arriving) of each. A backend that
+    /// decodes on a thread hands files over here, and one without threads
+    /// decodes for a bounded time; either says a file is still arriving until
+    /// it is ready. By default nothing is done.
+    fn load_ahead(&mut self, _wanted: &[&str], _files: &Files<'_>) {}
+
+    /// Whether the sound file `file` of the manifest, which can't be loaded
+    /// now, may be later: a page still receives the game's files, or
+    /// [`load_ahead`](Self::load_ahead) hasn't readied it yet. The player asks
+    /// it of a file that failed to load, and then before each new try
+    /// ([`Player::load_waiting`]): `false` means that loading it now gives the
+    /// sound or its error. By default `false`: every file is there from the
+    /// start.
+    fn still_arriving(&mut self, _file: &str, _files: &Files<'_>) -> bool {
+        false
     }
 
     /// Stops `playing` so that [`resume`](Self::resume) goes on from where
@@ -406,12 +433,70 @@ impl Provided {
     }
 }
 
+/// A sound cue's file.
+enum Slot<S> {
+    /// Loaded.
+    Ready(S),
+    /// It failed, and was warned of then.
+    Failed,
+    /// It isn't loaded yet: nobody tried, or it may still arrive
+    /// ([`Backend::still_arriving`]).
+    Waiting,
+}
+
+impl<S> Slot<S> {
+    /// The sound, once loaded.
+    const fn ready(&self) -> Option<&S> {
+        match self {
+            Self::Ready(sound) => Some(sound),
+            Self::Failed | Self::Waiting => None,
+        }
+    }
+}
+
+/// The files still to load, in the order they are loaded.
+#[derive(Default)]
+struct Queue {
+    /// Each one's cue, and its place in the cue's files.
+    files: Vec<(String, usize)>,
+    /// How many at the front a screen asked for, in the order it did.
+    asked: usize,
+}
+
+impl Queue {
+    /// Moves file `variant` of `cue`, which a screen asked for, before all that
+    /// nobody did.
+    fn ask(&mut self, cue: &str, variant: usize) {
+        let unasked = self.files.iter().skip(self.asked);
+        if let Some(at) = unasked
+            .enumerate()
+            .find_map(|(at, (c, v))| (c == cue && *v == variant).then_some(at))
+        {
+            self.files[self.asked..=self.asked + at].rotate_right(1);
+            self.asked += 1;
+        }
+    }
+}
+
+/// A sound started with a handle whose file is still on its way.
+struct Late {
+    cue: String,
+    picked: Picked,
+    /// Whether `PauseSounds` paused it, until `ResumeSounds`.
+    paused: bool,
+}
+
 /// The audio player: owns the decoded sounds and the music tracks.
 pub struct Player<B: Backend> {
     manifest: AudioManifest,
-    /// Every sound cue's decoded files, one slot per file of its `files`:
-    /// `None` for one that failed (warned at the load).
-    sounds: BTreeMap<String, Vec<Option<B::Sound>>>,
+    /// Every sound cue's decoded files, one slot per file of its `files`.
+    sounds: BTreeMap<String, Vec<Slot<B::Sound>>>,
+    /// The files whose slot waits.
+    queue: Queue,
+    /// The sounds started with a handle whose file is still on its way.
+    late: BTreeMap<SoundId, Late>,
+    /// The rate asked for a cue while one of its files was on its way.
+    late_rates: BTreeMap<String, u32>,
     /// The sounds the game added at run time, by cue.
     added: BTreeMap<String, B::Sound>,
     /// Music tracks loading or loaded, by cue.
@@ -564,7 +649,9 @@ enum TrackState<B: Backend> {
 
 impl<B: Backend> Player<B> {
     /// Readies every sound in `manifest` (reading its files through `files`,
-    /// the game's own sounds). A sound that fails is left out with a warning.
+    /// the game's own sounds). A sound that fails is left out with a warning,
+    /// but for one whose file may still arrive, which waits for
+    /// [`load_waiting`](Self::load_waiting).
     /// Music tracks are looked for in `music_dir` and voice clips in
     /// `voice_dir`. Which file of a cue plays, and at what volume, is the
     /// request's ([`SoundRequest::Sound`]): the cue rules picked them.
@@ -575,31 +662,54 @@ impl<B: Backend> Player<B> {
         music_dir: String,
         voice_dir: String,
     ) -> Self {
-        let mut warnings = Vec::new();
-        let mut sounds = BTreeMap::new();
-        for (cue, sound) in &manifest.sounds {
-            let mut variants = Vec::new();
-            for file in &sound.files {
-                match backend.load_sound_file(file, files).await {
-                    Ok(s) => variants.push(Some(s)),
-                    Err(e) => {
-                        let shown = (files.sound_shown)(file);
-                        warnings.push(format!("sound \"{cue}\": {shown}: {e}"));
-                        variants.push(None);
-                    }
+        let mut player = Self::unloaded(manifest, music_dir, voice_dir);
+        for (cue, variant) in core::mem::take(&mut player.queue.files) {
+            let file = &player.manifest.sounds[&cue].files[variant];
+            let slot = match backend.load_sound_file(file, files).await {
+                Ok(sound) => Slot::Ready(sound),
+                Err(_) if backend.still_arriving(file, files) => {
+                    player.queue.files.push((cue, variant));
+                    continue;
                 }
-            }
-            sounds.insert(cue.clone(), variants);
+                Err(e) => {
+                    let warning = failed_sound(&cue, file, files, &e);
+                    player.warnings.push(warning);
+                    Slot::Failed
+                }
+            };
+            player.fill(&cue, variant, slot);
         }
+        player
+    }
+
+    /// A player of `manifest` with none of its sounds loaded, for a backend
+    /// that loads them while the game runs, with
+    /// [`load_waiting`](Self::load_waiting) once a frame: until its file is
+    /// loaded, a sound played once plays nothing, then or later, and one
+    /// started with a handle starts when it is. The files load in this order:
+    /// those a screen has asked for, those of [`load_first`](Self::load_first),
+    /// then the manifest's. The folders are [`load`](Self::load)'s.
+    pub fn unloaded(manifest: AudioManifest, music_dir: String, voice_dir: String) -> Self {
+        let sounds = manifest.sounds.iter();
+        let waiting = sounds.clone().map(|(cue, sound)| {
+            let slots = sound.files.iter().map(|_| Slot::Waiting).collect();
+            (cue.clone(), slots)
+        });
+        let files = sounds
+            .flat_map(|(cue, sound)| (0..sound.files.len()).map(|variant| (cue.clone(), variant)))
+            .collect();
         Self {
+            sounds: waiting.collect(),
+            queue: Queue { files, asked: 0 },
             manifest,
-            sounds,
+            late: BTreeMap::new(),
+            late_rates: BTreeMap::new(),
             added: BTreeMap::new(),
             tracks: BTreeMap::new(),
             abandoned: Vec::new(),
             music_dir,
             voices: Voices::new(voice_dir),
-            warnings,
+            warnings: Vec::new(),
             gains: KeptGains::full(),
             handled: BTreeMap::new(),
             copies: BTreeMap::new(),
@@ -607,6 +717,73 @@ impl<B: Backend> Player<B> {
             provided: Provided::default(),
             now: None,
             starts: 0,
+        }
+    }
+
+    /// Loads the files of `cues` before the rest of the manifest's, in that
+    /// order: the menus' own sounds, say. A cue the manifest hasn't is passed
+    /// over, and what a screen has asked for still comes first.
+    pub fn load_first<'a>(&mut self, cues: impl IntoIterator<Item = &'a str>) {
+        let mut rest = self.queue.files.split_off(self.queue.asked);
+        for cue in cues {
+            let (first, others) = rest.into_iter().partition(|(c, _)| c == cue);
+            self.queue.files.extend::<Vec<_>>(first);
+            rest = others;
+        }
+        self.queue.files.append(&mut rest);
+    }
+
+    /// Loads the sound files that still wait and that the backend has ready
+    /// (they are no longer [`still_arriving`](Backend::still_arriving)), at
+    /// most `most` of them, once the backend has done a frame's share of
+    /// readying them ([`Backend::load_ahead`]): how many still wait. A
+    /// file that fails now is left out with a warning, as at the
+    /// [`load`](Self::load). A sound started with a handle meanwhile starts at
+    /// the next [`play`](Self::play). With `most` 0 it only counts.
+    pub async fn load_waiting(&mut self, backend: &mut B, files: &Files<'_>, most: usize) -> usize {
+        if most == 0 || self.queue.files.is_empty() {
+            return self.queue.files.len();
+        }
+        let Queue {
+            files: queued,
+            asked,
+        } = core::mem::take(&mut self.queue);
+        let name = |(cue, variant): &(String, usize)| &*self.manifest.sounds[cue].files[*variant];
+        let wanted: Vec<&str> = queued.iter().map(name).collect();
+        backend.load_ahead(&wanted, files);
+        let mut tried = 0;
+        for (at, (cue, variant)) in queued.into_iter().enumerate() {
+            let file = &self.manifest.sounds[&cue].files[variant];
+            if tried == most || backend.still_arriving(file, files) {
+                self.queue.files.push((cue, variant));
+                self.queue.asked += usize::from(at < asked);
+                continue;
+            }
+            tried += 1;
+            let slot = match backend.load_sound_file(file, files).await {
+                Ok(sound) => {
+                    if let Some(rate) = self.late_rates.get(&cue) {
+                        let result = backend.set_rate(&sound, *rate);
+                        self.provided
+                            .call(Feature::Rate, result, &mut self.warnings);
+                    }
+                    Slot::Ready(sound)
+                }
+                Err(e) => {
+                    self.warnings.push(failed_sound(&cue, file, files, &e));
+                    Slot::Failed
+                }
+            };
+            self.fill(&cue, variant, slot);
+        }
+        self.queue.files.len()
+    }
+
+    /// Puts `slot` in the place of file `variant` of sound `cue`.
+    fn fill(&mut self, cue: &str, variant: usize, slot: Slot<B::Sound>) {
+        let slots = self.sounds.get_mut(cue);
+        if let Some(place) = slots.and_then(|slots| slots.get_mut(variant)) {
+            *place = slot;
         }
     }
 
@@ -741,6 +918,7 @@ impl<B: Backend> Player<B> {
             self.voices
                 .request(backend, request, now, &mut self.abandoned);
         }
+        self.start_late(backend);
         for command in music {
             self.music(backend, command, now);
         }
@@ -849,11 +1027,15 @@ impl<B: Backend> Player<B> {
                 self.start_sound(backend, *id, cue, picked);
             }
             SoundRequest::Stop { id } => {
+                self.late.remove(id);
                 if let Some(handled) = self.handled.remove(id) {
                     backend.stop_playing(handled.playing);
                 }
             }
             SoundRequest::Volume { id, volume } => {
+                if let Some(late) = self.late.get_mut(id) {
+                    late.picked.volume = *volume;
+                }
                 if let Some(handled) = self.handled.get_mut(id) {
                     handled.volume = *volume;
                     let level = handled.level(self.suspended, self.provided.mutes);
@@ -916,7 +1098,7 @@ impl<B: Backend> Player<B> {
 
     /// Plays the file of sound `cue` that `picked` names, at its volumes
     /// and the cue's gain, looped or not: the playback and the cue's own
-    /// volume (0–1), unless the cue is unknown or that file didn't load.
+    /// volume (0–1), unless the cue is unknown or that file isn't loaded.
     fn play_sound(
         &mut self,
         backend: &mut B,
@@ -927,7 +1109,7 @@ impl<B: Backend> Player<B> {
         let manifest = self.manifest.sounds.get(cue);
         let (sound, own) = match (manifest, self.sounds.get(cue), self.added.get(cue)) {
             (Some(_), Some(files), _) => (
-                files.get(picked.variant).and_then(Option::as_ref),
+                files.get(picked.variant).and_then(Slot::ready),
                 percent(picked.cue_volume),
             ),
             // A sound added plays at its own volume, full.
@@ -937,8 +1119,13 @@ impl<B: Backend> Player<B> {
                 return None;
             }
         };
-        // A file that failed to load (warned then) plays nothing.
-        let sound = sound?;
+        // A file that failed to load (warned then) plays nothing, and so does
+        // one still on its way: a sound played late is worse than none. That
+        // one loads before those nobody asked for.
+        let Some(sound) = sound else {
+            self.queue.ask(cue, picked.variant);
+            return None;
+        };
         let volume = own * picked.volume * factor(self.gains.view().sound(cue));
         Some((backend.play(sound, volume, looped), own))
     }
@@ -946,6 +1133,9 @@ impl<B: Backend> Player<B> {
     /// Pauses every sound started with a handle, or resumes the ones paused.
     /// While suspended they are held already, and stay so until the resume.
     fn pause_handled(&mut self, backend: &mut B, paused: bool) {
+        for late in self.late.values_mut() {
+            late.paused = paused;
+        }
         let suspended = self.suspended;
         let (provided, warnings) = (&mut self.provided, &mut self.warnings);
         for handled in self.handled.values_mut() {
@@ -962,8 +1152,41 @@ impl<B: Backend> Player<B> {
         }
     }
 
-    /// Starts sound `cue` as `id`, looped if its cue says so.
+    /// Whether file `variant` of sound `cue` is still on its way.
+    fn is_waiting(&self, cue: &str, variant: usize) -> bool {
+        let slot = self.sounds.get(cue).and_then(|slots| slots.get(variant));
+        matches!(slot, Some(Slot::Waiting))
+    }
+
+    /// Starts the sounds asked for with a handle whose file has loaded since,
+    /// and lets go of those whose file failed: none paused, and none while
+    /// the system holds the game, which start when that ends.
+    fn start_late(&mut self, backend: &mut B) {
+        if self.suspended || self.late.is_empty() {
+            return;
+        }
+        for (id, late) in core::mem::take(&mut self.late) {
+            if late.paused || self.is_waiting(&late.cue, late.picked.variant) {
+                self.late.insert(id, late);
+            } else {
+                self.start_sound(backend, id, &late.cue, late.picked);
+            }
+        }
+    }
+
+    /// Starts sound `cue` as `id`, looped if its cue says so: once its file is
+    /// loaded, if that is still on its way.
     fn start_sound(&mut self, backend: &mut B, id: SoundId, cue: &str, picked: Picked) {
+        if self.is_waiting(cue, picked.variant) {
+            let late = Late {
+                cue: cue.to_owned(),
+                picked,
+                paused: false,
+            };
+            self.late.insert(id, late);
+            self.queue.ask(cue, picked.variant);
+            return;
+        }
         let looped = self.manifest.sounds.get(cue).is_some_and(|d| d.looped);
         if let Some((playing, cue_volume)) = self.play_sound(backend, cue, picked, looped) {
             let handled = Handled {
@@ -1058,20 +1281,36 @@ impl<B: Backend> Player<B> {
         for cue in cues {
             self.stop_track(backend, &cue);
         }
+        self.late.clear();
         for handled in core::mem::take(&mut self.handled).into_values() {
             backend.stop_playing(handled.playing);
         }
         self.voices.stop_all(backend, &mut self.abandoned);
     }
 
+    /// Looks for voice clips in `voice_dir` from now on (another language's
+    /// folder): the voice playing stops, and the clips loaded are let go.
+    pub fn set_voice_dir(&mut self, backend: &mut B, voice_dir: String) {
+        self.voices.set_dir(backend, voice_dir, &mut self.abandoned);
+    }
+
     /// Sets how fast sound `cue` plays from its next play, in 16.16 fixed
     /// point ([`RATE_ONE`] as recorded). On a backend without a rate it plays
-    /// as recorded, and the log says so once.
+    /// as recorded, and the log says so once. A file still on its way gets the
+    /// rate once it is loaded.
     pub fn set_rate(&mut self, backend: &mut B, cue: &str, rate: u32) {
-        for sound in self.sounds.get(cue).into_iter().flatten().flatten() {
-            let result = backend.set_rate(sound, rate);
-            self.provided
-                .call(Feature::Rate, result, &mut self.warnings);
+        for slot in self.sounds.get(cue).into_iter().flatten() {
+            match slot {
+                Slot::Ready(sound) => {
+                    let result = backend.set_rate(sound, rate);
+                    self.provided
+                        .call(Feature::Rate, result, &mut self.warnings);
+                }
+                Slot::Waiting => {
+                    self.late_rates.insert(cue.to_owned(), rate);
+                }
+                Slot::Failed => {}
+            }
         }
     }
 
@@ -1152,6 +1391,28 @@ impl<B: Backend> PlayerDevice<B> {
         self.player = Some(player);
     }
 
+    /// Looks for voice clips in `voice_dir` from now on
+    /// ([`Player::set_voice_dir`]); nothing before the game has loaded.
+    pub fn set_voice_dir(&mut self, voice_dir: String) {
+        if let Some(player) = &mut self.player {
+            player.set_voice_dir(&mut self.backend, voice_dir);
+        }
+    }
+
+    /// Loads the sound files that have arrived since the player was made, at
+    /// most `most` of them ([`Player::load_waiting`]): how many still wait,
+    /// none with no player. A backend with a
+    /// [`still_arriving`](Backend::still_arriving) of its own calls it once a
+    /// frame until it answers 0.
+    pub async fn load_waiting(&mut self, files: &Files<'_>, most: usize) -> usize {
+        let Some(player) = &mut self.player else {
+            return 0;
+        };
+        let waiting = player.load_waiting(&mut self.backend, files, most).await;
+        self.log_warnings();
+        waiting
+    }
+
     /// Says the player's problems in the backend's log.
     fn log_warnings(&mut self) {
         if let Some(player) = &mut self.player {
@@ -1210,6 +1471,12 @@ impl<B: Backend> Audio for PlayerDevice<B> {
         }
         self.log_warnings();
     }
+}
+
+/// The warning of `file`, a file of sound `cue` that didn't load for `why`.
+fn failed_sound(cue: &str, file: &str, files: &Files<'_>, why: &str) -> String {
+    let shown = (files.sound_shown)(file);
+    format!("sound \"{cue}\": {shown}: {why}")
 }
 
 /// A manifest volume (percent) as a 0–1 factor.
@@ -1408,6 +1675,12 @@ mod tests {
         pub(crate) looping: Option<Looping>,
         /// What `reached` says of every playback: `None`, it can't say.
         pub(crate) reached: Option<bool>,
+        /// Whether a file that isn't there may still arrive.
+        pub(crate) coming: bool,
+        /// Whether it can set a rate.
+        pub(crate) rates: bool,
+        /// The files each `load_ahead` was told of.
+        pub(crate) ahead: Vec<Vec<String>>,
     }
 
     impl Backend for Fake {
@@ -1491,6 +1764,23 @@ mod tests {
 
         fn warn(&mut self, line: &str) {
             self.log.borrow_mut().push(format!("warn {line}"));
+        }
+
+        fn still_arriving(&mut self, file: &str, files: &Files<'_>) -> bool {
+            self.coming && (files.sound)(file).is_none()
+        }
+
+        fn load_ahead(&mut self, wanted: &[&str], _files: &Files<'_>) {
+            let wanted = wanted.iter().map(|file| (*file).to_owned());
+            self.ahead.push(wanted.collect());
+        }
+
+        fn set_rate(&mut self, sound: &String, rate: u32) -> Result<(), Unsupported> {
+            if !self.rates {
+                return Err(Unsupported);
+            }
+            self.log.borrow_mut().push(format!("rate {sound} {rate}"));
+            Ok(())
         }
 
         fn reached(&mut self, _playing: &u32) -> Option<bool> {
@@ -1763,6 +2053,236 @@ mod tests {
         audio.hear(&mut fake, &queue.take(), &[], 3.0);
         assert_eq!(fake.calls(), ["volume #1 0.50", "volume #2 0.50"]);
         assert!(queue.sound_is_live(below) && queue.sound_is_live(other));
+    }
+
+    /// A player loaded while none of its files is there.
+    fn started_early() -> (Audio<Fake>, Fake) {
+        let mut fake = Fake {
+            coming: true,
+            rates: true,
+            ..Fake::default()
+        };
+        let none = |_: &str| None;
+        let files = Files::new(&none, &shown, &|_: &str| false, "music");
+        let (music, voice) = ("music".into(), "voice/en".into());
+        let load = Audio::load(&mut fake, manifest(), &files, music, voice);
+        let mut audio = block_on(load);
+        assert_eq!(audio.take_warnings(), Vec::<String>::new());
+        (audio, fake)
+    }
+
+    /// Loads at most `most` files, those of `there` having arrived.
+    fn arrive(audio: &mut Audio<Fake>, fake: &mut Fake, there: &[&str], most: usize) -> usize {
+        let read = |file: &str| bytes(file).filter(|_| there.contains(&file));
+        let files = Files::new(&read, &shown, &|_: &str| false, "music");
+        block_on(audio.load_waiting(fake, &files, most))
+    }
+
+    const BEEP: &str = "sfx/beep.wav";
+
+    #[test]
+    fn a_sound_missing_for_some_reads_plays_from_when_it_is_there() {
+        let (mut audio, mut fake) = started_early();
+        let beep = [sound("beep", 1.0)];
+        for _ in 0..3 {
+            assert_eq!(arrive(&mut audio, &mut fake, &[], 2), 6);
+            audio.hear(&mut fake, &beep, &[], 0.0);
+        }
+        // Played once while it waited: nothing, then or later, and no warning.
+        assert_eq!(arrive(&mut audio, &mut fake, &[BEEP], 2), 4);
+        audio.hear(&mut fake, &[], &[], 0.0);
+        assert_eq!(fake.calls(), Vec::<String>::new());
+        audio.hear(&mut fake, &beep, &[], 0.0);
+        assert_eq!(fake.calls(), ["play wav100 0.50"]);
+        assert_eq!(audio.take_warnings(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_file_that_never_arrives_is_warned_of_once_when_no_more_comes() {
+        let (mut audio, mut fake) = started_early();
+        let mut queue = shuyi_ui::audio::AudioQueue::<Take>::default();
+        queue.start_sound("rain");
+        audio.hear(&mut fake, &queue.take(), &[], 0.0);
+        fake.coming = false;
+        while arrive(&mut audio, &mut fake, &["sfx/broken.wav"], 2) > 0 {}
+        assert_eq!(
+            audio.take_warnings(),
+            [
+                "sound \"rain\": bundle/sfx/beep.wav: not in the asset bundle",
+                "sound \"beep\": bundle/sfx/beep.wav: not in the asset bundle",
+                "sound \"broken\": bundle/sfx/broken.wav: not a PCM WAV",
+                "sound \"step\": bundle/sfx/step_1.wav: not in the asset bundle",
+                "sound \"step\": bundle/sfx/step_2.wav: not in the asset bundle",
+                "sound \"step\": bundle/sfx/step_3.wav: not in the asset bundle",
+            ]
+        );
+        assert_eq!(arrive(&mut audio, &mut fake, &[BEEP], 2), 0);
+        // What was started with a handle meanwhile is let go.
+        audio.hear(&mut fake, &[], &[], 0.0);
+        assert!(audio.late.is_empty());
+        assert_eq!(audio.take_warnings(), Vec::<String>::new());
+        assert_eq!(fake.calls(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn no_more_files_load_at_once_than_asked() {
+        let (mut early, mut fake) = started_early();
+        let steps = ["sfx/step_1.wav", "sfx/step_2.wav", "sfx/step_3.wav"];
+        assert_eq!(arrive(&mut early, &mut fake, &steps, 0), 6, "only counted");
+        assert_eq!(arrive(&mut early, &mut fake, &steps, 2), 4);
+        let ready = early.sounds["step"].iter().filter_map(Slot::ready).count();
+        assert_eq!(ready, 2);
+        assert_eq!(arrive(&mut early, &mut fake, &steps, 2), 3);
+        // With every file there at the start none waits.
+        let mut fake = Fake::default();
+        let mut whole = audio(&mut fake);
+        assert_eq!(arrive(&mut whole, &mut fake, &[], 2), 0);
+    }
+
+    #[test]
+    fn a_sound_started_while_its_file_waits_starts_once_unless_it_was_stopped() {
+        let (mut audio, mut fake) = started_early();
+        let mut queue = shuyi_ui::audio::AudioQueue::<Take>::default();
+        let rain = queue.start_sound("rain");
+        let stopped = queue.start_sound("rain");
+        audio.hear(&mut fake, &queue.take(), &[], 0.0);
+        queue.set_sound_volume(rain, 0.5);
+        queue.stop_sound(stopped, 0);
+        audio.hear(&mut fake, &queue.take(), &[], 0.0);
+        audio.set_gains(&mut fake, levels(100, 40, 100).view());
+        assert_eq!(arrive(&mut audio, &mut fake, &[BEEP], 2), 4);
+        assert_eq!(fake.calls(), Vec::<String>::new());
+        // At the volume it was turned down to, and the gain of now.
+        audio.hear(&mut fake, &[], &[], 0.0);
+        assert_eq!(fake.calls(), ["play wav100 0.10 looped"]);
+        audio.hear(&mut fake, &[], &[], 0.0);
+        assert_eq!(fake.calls(), Vec::<String>::new());
+        queue.stop_sound(rain, 0);
+        audio.hear(&mut fake, &queue.take(), &[], 0.0);
+        assert_eq!(fake.calls(), ["stop #1"]);
+    }
+
+    #[test]
+    fn a_waiting_sound_paused_or_suspended_starts_when_that_ends() {
+        let (mut audio, mut fake) = started_early();
+        let mut queue = shuyi_ui::audio::AudioQueue::<Take>::default();
+        queue.start_sound("rain");
+        queue.pause_sounds();
+        // The menu's own, asked for over the pause, isn't paused.
+        queue.start_sound_at("rain", 0.5);
+        audio.hear(&mut fake, &queue.take(), &[], 0.0);
+        audio.suspend(&mut fake);
+        assert_eq!(arrive(&mut audio, &mut fake, &[BEEP], 2), 4);
+        audio.hear(&mut fake, &[], &[], 0.0);
+        assert_eq!(fake.calls(), Vec::<String>::new(), "suspended");
+        audio.resume(&mut fake);
+        audio.hear(&mut fake, &[], &[], 0.0);
+        assert_eq!(fake.calls(), ["play wav100 0.25 looped"]);
+        queue.resume_sounds();
+        audio.hear(&mut fake, &queue.take(), &[], 0.0);
+        assert_eq!(fake.calls(), ["play wav100 0.50 looped"]);
+    }
+
+    #[test]
+    fn a_stop_of_everything_lets_go_of_the_sounds_that_wait() {
+        let (mut audio, mut fake) = started_early();
+        let mut queue = shuyi_ui::audio::AudioQueue::<Take>::default();
+        queue.start_sound("rain");
+        audio.hear(&mut fake, &queue.take(), &[], 0.0);
+        audio.stop_all(&mut fake);
+        arrive(&mut audio, &mut fake, &[BEEP], 2);
+        audio.hear(&mut fake, &[], &[], 0.0);
+        assert_eq!(fake.calls(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_rate_set_while_a_file_waits_is_the_files_once_it_is_there() {
+        let (mut audio, mut fake) = started_early();
+        audio.set_rate(&mut fake, "beep", RATE_ONE * 2);
+        audio.set_rate(&mut fake, "beep", RATE_ONE / 2);
+        assert_eq!(fake.calls(), Vec::<String>::new());
+        arrive(&mut audio, &mut fake, &[BEEP], 2);
+        assert_eq!(fake.calls(), ["rate wav100 32768"], "beep's alone");
+        audio.set_rate(&mut fake, "beep", RATE_ONE);
+        assert_eq!(fake.calls(), ["rate wav100 65536"]);
+    }
+
+    /// A player with nothing loaded, whose backend decodes elsewhere.
+    fn unloaded() -> (Audio<Fake>, Fake) {
+        let audio = Audio::unloaded(manifest(), "music".into(), "voice/en".into());
+        (audio, Fake::default())
+    }
+
+    /// The files in the order they are to load, a cue's by its number.
+    fn order(audio: &Audio<Fake>) -> Vec<String> {
+        let files = audio.queue.files.iter();
+        files.map(|(cue, at)| format!("{cue}{at}")).collect()
+    }
+
+    #[test]
+    fn an_unloaded_player_loads_the_manifest_while_the_game_runs() {
+        let (mut audio, mut fake) = unloaded();
+        audio.hear(&mut fake, &[sound("beep", 1.0)], &[], 0.0);
+        assert_eq!(audio.take_warnings(), Vec::<String>::new());
+        let mut left = Vec::new();
+        for _ in 0..4 {
+            left.push(block_on(audio.load_waiting(&mut fake, &files(), 2)));
+        }
+        assert_eq!(left, [4, 2, 0, 0]);
+        assert_eq!(fake.ahead.len(), 3, "once a frame while a file waits");
+        assert_eq!(fake.ahead[0][..2], [BEEP, "sfx/broken.wav"]);
+        assert_eq!(audio.take_warnings().len(), 1, "the broken file's");
+        audio.hear(&mut fake, &[sound("beep", 1.0)], &[], 0.0);
+        assert_eq!(fake.calls(), ["play wav100 0.50"]);
+    }
+
+    #[test]
+    fn what_was_asked_for_loads_first_then_the_first_cues_then_the_rest() {
+        let (mut audio, mut fake) = unloaded();
+        let whole = ["beep0", "broken0", "rain0", "step0", "step1", "step2"];
+        assert_eq!(order(&audio), whole);
+        audio.load_first(["step", "none", "rain", "step"]);
+        let menu = ["step0", "step1", "step2", "rain0", "beep0", "broken0"];
+        assert_eq!(order(&audio), menu);
+        let mut queue = shuyi_ui::audio::AudioQueue::<Take>::default();
+        queue.start_sound("broken");
+        queue.play_sound("beep");
+        queue.play_sound("beep");
+        audio.hear(&mut fake, &queue.take(), &[], 0.0);
+        let asked = ["broken0", "beep0", "step0", "step1", "step2", "rain0"];
+        assert_eq!(order(&audio), asked);
+        // A frame in which none is ready changes nothing.
+        fake.coming = true;
+        assert_eq!(arrive(&mut audio, &mut fake, &[], 2), 6);
+        assert_eq!(
+            (order(&audio), audio.queue.asked),
+            (asked.map(String::from).to_vec(), 2)
+        );
+        // One loaded leaves the other asked for ahead of what is asked for next.
+        assert_eq!(block_on(audio.load_waiting(&mut fake, &files(), 1)), 5);
+        audio.hear(&mut fake, &[sound("rain", 1.0)], &[], 0.0);
+        audio.load_first(["step"]);
+        let left = ["beep0", "rain0", "step0", "step1", "step2"];
+        assert_eq!(order(&audio), left);
+    }
+
+    /// The device logs what its player warns of, and has nothing to load without one.
+    #[test]
+    fn the_device_loads_what_waits_and_logs_its_warnings() {
+        let (player, mut fake) = started_early();
+        fake.coming = false;
+        let log = Rc::clone(&fake.log);
+        let mut device = PlayerDevice::new(fake);
+        assert_eq!(block_on(device.load_waiting(&files(), 9)), 0);
+        assert!(log.borrow().is_empty());
+        device.set_player(player);
+        assert_eq!(block_on(device.load_waiting(&files(), 1)), 5);
+        assert!(log.borrow().is_empty());
+        assert_eq!(block_on(device.load_waiting(&files(), 9)), 0);
+        assert_eq!(
+            *log.borrow(),
+            ["warn sound \"broken\": bundle/sfx/broken.wav: not a PCM WAV"]
+        );
     }
 
     /// `frames` frames of 8-bit silence, mono, at 11,025 a second.
@@ -2530,6 +3050,18 @@ mod tests {
     }
 
     #[test]
+    fn a_backend_that_says_nothing_of_late_files_waits_for_none() {
+        let mut backend = Required::default();
+        let (music, voice) = ("music".into(), "voice".into());
+        let none = |_: &str| None;
+        let files = Files::new(&none, &shown, &|_: &str| false, "music");
+        let load = Audio::load(&mut backend, manifest(), &files, music, voice);
+        let mut audio = block_on(load);
+        assert_eq!(audio.take_warnings().len(), 6, "each file, at the load");
+        assert_eq!(block_on(audio.load_waiting(&mut backend, &files, 0)), 0);
+    }
+
+    #[test]
     fn the_provided_methods_default_to_unsupported() {
         let mut backend = Required::default();
         assert_eq!(RATE_ONE, 65_536);
@@ -2662,6 +3194,8 @@ mod tests {
             Millis(2000),
         );
         assert_eq!(device.voice_playing(Millis(2000)), Some("a.ogg"));
+        device.set_voice_dir("voice/fr".to_owned());
+        assert_eq!(device.voice_playing(Millis(2000)), None, "let go");
         device.backend_mut().calls();
         device.suspend();
         let said = device.backend_mut().calls();

@@ -12,7 +12,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
 use crate::contract::codes::{self, Code};
 
@@ -385,7 +386,7 @@ pub struct TargetSetting {
     /// How the frame is scaled to the display.
     pub scale: Scale,
     /// The height of the smallest text on screen, in logical pixels: the
-    /// font's cell height.
+    /// font's cell height, at the smallest text size the game offers.
     pub text_px: u16,
 }
 
@@ -424,6 +425,11 @@ pub struct GameProgram {
     /// package spec (`game@1.2.3`). Without a program's name, or with a
     /// spec, the package is built alone, with `-p`, as with None.
     pub workspace: Option<String>,
+    /// The cargo profile it is built with, one of the workspace's
+    /// `Cargo.toml` (`"release"`, or one of its own), for its bots to play
+    /// at speed; cargo's own, `dev`, with None. `bench` and a bake of a
+    /// content root build it with their own.
+    pub profile: Option<String>,
 }
 
 impl GameProgram {
@@ -443,6 +449,15 @@ impl GameProgram {
         self.selected(&["build"])
     }
 
+    /// It without the project's profile, for a command that builds it with
+    /// a profile of its own: cargo takes one.
+    pub(crate) fn without_profile(&self) -> Self {
+        Self {
+            profile: None,
+            ..self.clone()
+        }
+    }
+
     /// `first`, then the arguments that pick the program and its
     /// features: in its package alone, or in its whole workspace
     /// ([`Self::workspace`]), where a feature is its package's.
@@ -454,6 +469,9 @@ impl GameProgram {
         let named = self.bin.is_some() || self.example.is_some();
         let plain = !self.package.contains(['@', ':', '#', '/']);
         let workspace = self.workspace.as_ref().filter(|_| named && plain);
+        if let Some(profile) = &self.profile {
+            out.extend(["--profile".to_owned(), profile.clone()]);
+        }
         match workspace {
             Some(dir) => {
                 let manifest = format!("{}/Cargo.toml", dir.trim_end_matches(['/', '\\']));
@@ -759,6 +777,21 @@ pub struct ExportPart {
     /// ADR-0118), by its path in the pack (`tiles.png`): a picture of the
     /// game's, not its text, with at least seven colors.
     pub overlay_picture: Option<String>,
+    /// Which graphics chip a laptop with two runs the game on (`any` until
+    /// said): what the Windows and Linux packages ask of it.
+    pub gpu: GpuChoice,
+}
+
+/// Which graphics chip a game asks a laptop with two to run it on.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+#[non_exhaustive]
+pub enum GpuChoice {
+    /// Whichever the system picks: nothing is asked.
+    #[default]
+    Any,
+    /// The fast one, at the cost of battery.
+    Fast,
 }
 
 /// Whether a release web export needs Binaryen's `wasm-opt`.
@@ -901,6 +934,12 @@ pub struct PrivateAssets {
     pub checkout: String,
     /// The file in the project's root that names the commit to build with.
     pub pin_file: String,
+    /// The folder in the project's root of the pin files of changes in
+    /// flight, if they have any: each change pins the head of its own
+    /// private branch in `<branch>.rev` (`private-assets --add`), and the
+    /// project builds with the pin file's commit merged with them all.
+    /// `None`, the default: every change edits the one pin file.
+    pub pin_dir: Option<String>,
     /// The folders of the repository a checkout made here holds (the first
     /// is the one a new clone starts with).
     pub folders: Vec<String>,
@@ -1253,7 +1292,7 @@ mod tests {
             example: Some("toy".to_owned()),
             features: args(&["toy", "x"]),
             args: args(&["--first"]),
-            workspace: None,
+            ..GameProgram::default()
         };
         assert_eq!(
             example.cargo_args("lang-status", &[]),
@@ -1344,6 +1383,39 @@ mod tests {
             unnamed.cargo_build_args(),
             args(&["build", "-p", "game", "--features", "tools,x"])
         );
+    }
+
+    #[test]
+    fn the_game_program_is_built_with_the_profile_the_project_names() {
+        let config = |profile: &str| -> Config {
+            let game = format!("(game: (package: \"tools\", example: \"t\"{profile}))");
+            Config::parse(&game).unwrap()
+        };
+        let named = config(", profile: \"bots\"").game.unwrap();
+        assert_eq!(
+            named.cargo_args("playtest", &["--brief".to_owned()]),
+            [
+                "run",
+                "--quiet",
+                "--profile",
+                "bots",
+                "-p",
+                "tools",
+                "--example",
+                "t",
+                "--",
+                "playtest",
+                "--brief"
+            ]
+        );
+        assert_eq!(
+            named.cargo_build_args()[..3],
+            ["build", "--profile", "bots"]
+        );
+        let plain = config("").game.unwrap();
+        assert_eq!(plain.profile, None);
+        let all = [plain.cargo_args("playtest", &[]), plain.cargo_build_args()].concat();
+        assert!(!all.contains(&"--profile".to_owned()), "{all:?}");
     }
 
     #[test]

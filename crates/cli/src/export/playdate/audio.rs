@@ -10,16 +10,18 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
 use shuyi_assets::audio::{BAKED_MUSIC_DIR, BAKED_SOUND_DIR, SAMPLE_RATE, without_extension};
+use shuyi_sound::vorbis::VorbisSource;
+use shuyi_sound::wav::WavSource;
+use shuyi_sound::{Limits, Pcm, Source, read_all};
 
 use crate::game::GameAudio;
 
 /// The conversion's version: the cache folder is named after it, so a change
 /// to what is written must change it.
-pub const FORMAT: u32 = 1;
+pub const FORMAT: u32 = 2;
 
 /// Bytes in one ADPCM block: what both tools the SDK's docs name (ffmpeg's
 /// `adpcm_ima_wav` and Audacity) write for mono at 44.1 kHz, so it is what
@@ -104,6 +106,9 @@ pub fn jobs(audio: &GameAudio, root: &Path) -> Result<Vec<Job>, String> {
 /// a `.sfx.ron` sound effect, rendered from its numbers the
 /// same way; or else OGG Vorbis), at [`SAMPLE_RATE`]: a stereo
 /// file's channels are averaged.
+///
+/// It reads with `shuyi-sound`'s adapters, as the desktop plays, under
+/// [`Limits::DEFAULT`].
 pub fn decode(name: &str, bytes: &[u8]) -> Result<Vec<i16>, String> {
     let extension = Path::new(name).extension().and_then(|ext| ext.to_str());
     // A `.flac`, `.mp3` or `.sfx.ron` file `decode_to_wav` leaves is a WAV
@@ -111,61 +116,27 @@ pub fn decode(name: &str, bytes: &[u8]) -> Result<Vec<i16>, String> {
     let is_wav = shuyi_assets::sfx::is_sfx_name(name)
         || extension
             .is_some_and(|ext| ext.eq_ignore_ascii_case("wav") || ext == "flac" || ext == "mp3");
-    let (channels, rate, samples) = match shuyi_assets::audio::decode_to_wav(name, bytes) {
-        Some(wav) => wav.and_then(|wav| decode_wav(&wav)),
-        None if is_wav => decode_wav(bytes),
-        None => decode_ogg(bytes),
+    let pcm = match shuyi_assets::audio::decode_to_wav(name, bytes) {
+        Some(wav) => wav.and_then(|wav| whole(WavSource::new(&wav[..], &Limits::DEFAULT))),
+        None if is_wav => whole(WavSource::new(bytes, &Limits::DEFAULT)),
+        None => whole(VorbisSource::new(bytes, &Limits::DEFAULT)),
     }
     .map_err(|e| format!("{name}: {e}"))?;
-    if rate != SAMPLE_RATE {
-        return Err(format!("{name}: {rate} Hz; must be {SAMPLE_RATE} Hz"));
+    let format = pcm.format();
+    if format.rate != SAMPLE_RATE {
+        return Err(format!(
+            "{name}: {} Hz; must be {SAMPLE_RATE} Hz",
+            format.rate
+        ));
     }
-    Ok(mono(&samples, channels))
+    Ok(mono(pcm.samples(), format.channels.count()))
 }
 
-/// An OGG Vorbis file's channels, sample rate and interleaved samples.
-fn decode_ogg(bytes: &[u8]) -> Result<(u16, u32, Vec<i16>), String> {
-    let mut reader =
-        lewton::inside_ogg::OggStreamReader::new(Cursor::new(bytes)).map_err(|e| e.to_string())?;
-    let channels = u16::from(reader.ident_hdr.audio_channels);
-    let rate = reader.ident_hdr.audio_sample_rate;
-    let mut samples = Vec::new();
-    while let Some(packet) = reader.read_dec_packet_itl().map_err(|e| e.to_string())? {
-        samples.extend(packet);
-    }
-    Ok((channels, rate, samples))
-}
-
-/// A PCM (16-bit) or float (32-bit) WAV file's channels, sample rate and
-/// interleaved samples.
-fn decode_wav(bytes: &[u8]) -> Result<(u16, u32, Vec<i16>), String> {
-    let reader = hound::WavReader::new(Cursor::new(bytes)).map_err(|e| e.to_string())?;
-    let spec = reader.spec();
-    let samples: Result<Vec<i16>, hound::Error> = match (spec.sample_format, spec.bits_per_sample) {
-        (hound::SampleFormat::Int, 16) => reader.into_samples::<i16>().collect(),
-        (hound::SampleFormat::Float, 32) => reader
-            .into_samples::<f32>()
-            .map(|s| s.map(float_to_i16))
-            .collect(),
-        (format, bits) => {
-            return Err(format!(
-                "{bits}-bit {format:?} samples; must be 16-bit PCM or 32-bit float"
-            ));
-        }
-    };
-    Ok((
-        spec.channels,
-        spec.sample_rate,
-        samples.map_err(|e| e.to_string())?,
-    ))
-}
-
-/// A float sample (−1 to 1) as a 16-bit one, clamped.
-fn float_to_i16(sample: f32) -> i16 {
-    // Clamped into the i16 range first, so the cast never truncates.
-    #[allow(clippy::cast_possible_truncation)]
-    let sample = (sample * 32_767.0).round().clamp(-32_768.0, 32_767.0) as i16;
-    sample
+/// Everything the `source` opened yields, or why it couldn't be.
+fn whole(source: Result<impl Source, shuyi_sound::Error>) -> Result<Pcm, String> {
+    source
+        .and_then(|mut source| read_all(&mut source, &Limits::DEFAULT))
+        .map_err(|e| e.to_string())
 }
 
 /// Interleaved `samples` of `channels` channels averaged into one.

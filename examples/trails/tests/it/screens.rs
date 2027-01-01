@@ -3,7 +3,7 @@
 //! the round, the line of wins and the end of a round over the arena, and
 //! what a frame's hash holds.
 
-use shuyi::core::prelude::{Pos, StateHash, TickSim};
+use shuyi::core::prelude::{Pos, TickSim};
 use shuyi::prelude::UiAction;
 use trails::rules::Cell;
 use trails::screens::{SEAT_COLORS, Stage, scene};
@@ -107,7 +107,7 @@ fn a_frames_hash_is_the_games() {
     h.act(UiAction::Confirm);
     h.wait(0.5);
     let game = &stage(&h).offline;
-    assert_eq!(h.game().state_hash(), Some(StateHash(game.hash())));
+    assert_eq!(h.game().state_hash(), game.hash().ok());
     // A test may reach the game to change it (`Screen::as_any_mut`).
     let app = h.app_mut().game_mut().unwrap_or_else(|| panic!("no game"));
     let found = app.screen_mut::<Stage>().map(|stage| stage.seed);

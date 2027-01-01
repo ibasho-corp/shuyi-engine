@@ -5,7 +5,7 @@
 //! for it and stepped with the room's inputs, ends equal to the room's.
 //! Pure, so CI checks it on wasm32 under wasmtime too (`determinism`).
 
-use shuyi::core::prelude::{Made, SeatInput, SimRng, TickInput, TickSim};
+use shuyi::core::prelude::{HashError, Made, SeatInput, SimRng, StateHash, TickInput, TickSim};
 use shuyi::net::room::{Outbox, Room, RoomGame, RoundEnd};
 use trails::room::Trails;
 use trails::rules::{Event, Round};
@@ -34,7 +34,7 @@ impl TickSim for LoggedRound {
         self.round.step(input)
     }
 
-    fn hash(&self) -> u64 {
+    fn hash(&self) -> Result<StateHash, HashError> {
         self.round.hash()
     }
 }
@@ -110,11 +110,11 @@ fn golden_a_room_of_eight_bots_plays_ten_rounds() {
         }
         assert_eq!(&replayed, sim, "round {round}");
         let line = format!(
-            "{:?} after {} moves, seed {:016x}, {:016x}",
+            "{:?} after {} moves, seed {:016x}, {}",
             sim.winner().flatten(),
             sim.steps(),
             sim.seed(),
-            sim.hash()
+            sim.hash().unwrap_or_else(|e| panic!("{e}"))
         );
         golden.check(format!("round {round:02}"), line);
     }

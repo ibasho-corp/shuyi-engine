@@ -1,0 +1,50 @@
+---
+source: crates/ui/tests/it/message_log.rs
+expression: h.snapshot()
+---
+                Messages                
+ ◄ Back                                 
+ Turn 1 passes.                         
+ Turn 2 passes.                         
+ Turn 3 passes.                         
+ Turn 4 passes.                         
+ Turn 5 passes.                         
+ Turn 6 passes.                         
+ Turn 7 passes.                         
+ Turn 8 passes.                         
+ Turn 9 passes.                         
+ Turn 10 passes.                        
+ Turn 11 passes.                        
+ Turn 12 passes.                        
+ Turn 13 passes.                        
+ Turn 14 passes.                        
+ Turn 15 passes.                        
+ Turn 16 passes.                       ▼
+                                        
+         arrows scroll · d back         
+--- colours ---
+aaaaaaaaaaaaaaaabbbbbbbbaaaaaaaaaaaaaaaa
+accccccaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+addddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaa
+addddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaa
+addddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaa
+addddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaa
+addddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaa
+addddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaa
+addddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaa
+addddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaa
+addddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaa
+adddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaa
+adddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaa
+adddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaa
+adddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaa
+adddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaa
+adddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaa
+adddddddddddddddaaaaaaaaaaaaaaaaaaaaaaad
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaddddddddddddddddddddddaaaaaaaaa
+--- legend ---
+a = fg:background bg:background
+b = fg:highlight bg:background
+c = fg:text bg:background
+d = fg:text_dim bg:background

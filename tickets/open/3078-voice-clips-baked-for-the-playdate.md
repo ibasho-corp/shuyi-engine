@@ -2,7 +2,7 @@
 id: "3078"
 title: "Voice clips baked for the Playdate: the export bakes a game's voice folder and its manifest, and a game's voices play there"
 type: feature
-milestone: After MVP
+milestone: "Engine: Playdate"
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
@@ -12,6 +12,8 @@ completed:
 ---
 
 # 3078 — Voice clips baked for the Playdate
+
+> **After 0.2.0 and 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.2): the Playdate ships later than the releases lined up so far. It was questioned with the Playdate requests of the games (D-2026-12-30.5).
 
 ## Context
 
@@ -58,6 +60,11 @@ None.
 - `Driver::new` reads the manifest with `Sdk::read_bundled` and hands it to
   the game through `Start::before_load`. With no such file the game has no
   voices and nothing is logged, as on the desktop.
+- **From 4637 (done):** `Setup::ctx` leaves that manifest out for a game that
+  names its voices' language (`GameData::voice_lang`), which would be silent
+  here. So `Driver` hands such a game the one baked manifest once it has
+  loaded, with `App::set_voice_manifest`, when `Ctx::voice_lang` is the baked
+  language or a region of it, and `None` when it is another.
 - `docs/targets/playdate.md` and ADR-0063's line say what is true now.
 
 **Out (do not do):**

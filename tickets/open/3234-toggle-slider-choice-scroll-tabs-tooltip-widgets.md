@@ -134,11 +134,9 @@ None.
   `with_bar()`, which draws 4135's `ScrollBar` in its right column
   beside the child; if not, nothing to do (4135 adds `with_bar()` when it
   lands).
-- **Either order with 4134:** if 4134 is done, the options screen's
-  volume row opens its box, holding the volume with its pointer hits,
-  from the `Slider`'s click as 4134 does from `OptionsScreen::point`;
-  if not, nothing to do (4134 builds that on the `Slider` when it
-  lands).
+- **From 4134 (done):** the options screen's volume row opens its box,
+  holding the volume with its pointer hits, from the `Slider`'s click as
+  `OptionsScreen::point` does today.
 - **Either order with 3235:** if 3235 is done, each new widget's painter
   takes its look from the look file through its `WidgetLook`, with a
   snapshot under a test look; if not, nothing to do (3235 covers them in
@@ -148,9 +146,10 @@ None.
 - **Either order with 4154:** if 4154 is done, the rows of its knob page
   become this ticket's `Slider`; if not, nothing to do (4154 uses the
   `Slider` when it lands).
-- **Either order with 2371:** if 2371 is done, each new widget's painter
-  takes a `WidgetLook` and has a one-bit snapshot; if not, 2371 gives
-  them their one-bit look with the other widgets.
+- **From 2371 (done):** each new widget's painter takes a `WidgetLook`
+  (`PaintCtx::look` through the contract) and has a one-bit snapshot.
+  What can't be used shows the look's `off_mark`, not a colour alone
+  (ADR-0289 §4).
 - **From 2409 (done):** the options screen's pointer handling of its
   rows (`OptionsScreen::point`: a row clicked does what Confirm does,
   its `◄` and `►` what Left and Right do, hits `grid_item(i, 0..=2)`)
@@ -158,7 +157,7 @@ None.
   (`screens/options/pointer_tests.rs`, `tests/it/pointer_screens.rs`)
   unchanged.
 
-- **Either order with 4132:** if 4132 is done, its `GlyphBuffer::blit_window` is there, written to this ticket's name and signature: use it; if not, write it here, and 4132 uses this one when it lands.
+- **From 4132 (done):** `GlyphBuffer::blit_window` is there, with this ticket's name and signature: use it. It brings the hits and the text caret too, moved and clipped.
 
 **Out (do not do):**
 - The widget contract itself: 3230.

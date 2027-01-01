@@ -428,6 +428,16 @@ jobs:
       # web build (2102) is what shows the loader runs it.
       - name: The script runtime for the web
         run: cargo clippy --target wasm32-unknown-unknown -p shuyi-script --lib --locked -- -D warnings
+      # The web loader supplies no wasm-bindgen imports, and newer releases
+      # of the workbook reader's zip bring them (ticket 3852, ADR-0283).
+      - name: A workbook's reader brings no wasm-bindgen
+        run: |
+          tree="$(cargo tree -p shuyi-assets --features workbook --target wasm32-unknown-unknown -e normal --prefix none --locked)"
+          grep -q '^zip ' <<< "$tree"
+          if grep -E '^(wasm-bindgen|js-sys) ' <<< "$tree"; then
+            echo "::error::the workbook feature brings wasm-bindgen into a web build (ADR-0283)"
+            exit 1
+          fi
       # The notices each build owes (ticket 3039): a crate, the font and a
       # vendored script of the shell. Each build is copied to
       # `target/web-builds/<example>` for one artifact of them all.
@@ -753,6 +763,28 @@ jobs:
             echo "::error::check.py due didn't fail the page that never asks whether a frame is due"
             exit 1
           fi
+      # Ticket 3043: a hidden or a left page suspends the game inside the
+      # browser's event, so its save lands. A debug build logs the system's
+      # events; a copy whose plugin runs no frame must fail.
+      - name: A hidden page suspends the game inside the event
+        run: |
+          (cd examples/hello-grid && cargo shuyi web)
+          rm -rf target/web/hello-grid-debug
+          mkdir -p target/web/hello-grid-debug
+          cp -r examples/hello-grid/dist/web/. target/web/hello-grid-debug/
+          "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py lifecycle target/web/hello-grid-debug \
+            --out target/web-check/lifecycle-hello-grid
+          page="$RUNNER_TEMP/no-frame-in-the-event"
+          cp -r target/web/hello-grid-debug "$page"
+          sed -i '/wasm_exports\.frame();/d' "$page/lifecycle.js"
+          code=0
+          "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py lifecycle "$page" \
+            --out target/web-check/no-frame-in-the-event > "$RUNNER_TEMP/no-frame-in-the-event.txt" || code=$?
+          cat "$RUNNER_TEMP/no-frame-in-the-event.txt"
+          if [ "$code" != 1 ] || ! grep -qF "hide: the game heard Suspend 0 times inside" "$RUNNER_TEMP/no-frame-in-the-event.txt"; then
+            echo "::error::check.py lifecycle didn't fail the page that runs no frame in the event"
+            exit 1
+          fi
       # Ticket 3300: the release export reads its files from the pack beside
       # the page, which the page fetches before the game starts. A release
       # web export needs wasm-opt (ticket 3099).
@@ -790,6 +822,20 @@ jobs:
           sed -e 's/%TITLE%/Render card/g' -e 's/%WASM%/render_card.wasm/g' -e 's/%WASM_BYTES%//g' -e 's/%PACK%//g' -e 's/%BUILD%/ci/g' crates/cli/web/index.html > "$page/index.html"
           "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py capture "$page" --size 896x784 \
             --out target/web-check/capture-render-card
+      # Ticket 4634: the game runs while its sounds load. Snake, given 40 made
+      # sound files, six of them 40 s long, keeps its frames short. Last, as it
+      # changes Snake's files.
+      - name: A game with many sounds runs while they load
+        run: |
+          set -o pipefail
+          python3 tools/web-check/many_sounds.py examples/snake/files
+          (cd examples/snake && cargo shuyi web --release)
+          "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py boot examples/snake/dist/web --max-frame 50 \
+            --out target/web-check/boot-many-sounds | tee "$RUNNER_TEMP/many-sounds.txt"
+          if ! grep -qxF "sounds: the browser was asked about 40" "$RUNNER_TEMP/many-sounds.txt"; then
+            echo "::error::the page didn't load the 40 made sounds"
+            exit 1
+          fi
       - name: The consoles in the summary
         if: always()
         run: |
@@ -1180,6 +1226,7 @@ jobs:
           cargo shuyi check --target all
           cargo shuyi check-keys
           cargo shuyi check-skills .claude/skills
+          cargo shuyi skills --check
           cargo shuyi lint
           cargo shuyi doctor
       # Ticket 3943: its tools, built as `cargo shuyi` and the MCP server's
@@ -1278,6 +1325,49 @@ jobs:
             echo "::error::an SH3023 answer didn't fail the step, or made a body"
             exit 1
           fi
+          # Ticket 4056: the engine's commit as the input `engine_sha`. One
+          # the feed holds says nothing more. One it doesn't prints a notice
+          # and the run is the weekly run: the open issue is edited from the
+          # feed as it is, not closed. Anything but 7 to 40 hex digits fails
+          # the step, naming the input, and isn't printed.
+          held=c3c3c3c3c3c3
+          unheld=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+          bad='abc1234;echo injected'
+          for input in held unheld bad short; do
+            case "$input" in
+              held) sha=$held ;;
+              unheld) sha=$unheld ;;
+              bad) sha=$bad ;;
+              short) sha=abc123 ;;
+            esac
+            mkdir -p "$guard/$input"
+            status=0
+            ENGINE_SHA="$sha" TEXT=report PATH="$guard/bin:$PATH" RUNNER_TEMP="$guard/$input" \
+              GITHUB_OUTPUT="$guard/$input/output" FEED_URL="$feed" \
+              bash -e "$guard/step.sh" > "$guard/$input/log" 2>&1 || status=$?
+            echo "== engine_sha $input"; cat "$guard/$input/log"
+            echo "$status" > "$guard/$input/status"
+          done
+          grep -qx 0 "$guard/held/status"
+          if grep -qF "hasn't published" "$guard/held/log"; then
+            echo "::error::a commit the feed holds was called unpublished"
+            exit 1
+          fi
+          grep -qx 0 "$guard/unheld/status"
+          grep -qF "hasn't published $unheld yet" "$guard/unheld/log"
+          grep -qx 'current=false' "$guard/unheld/output"
+          for input in bad short; do
+            if grep -qx 0 "$guard/$input/status" || [ -e "$guard/$input/body.md" ] \
+              || ! grep -qF "the input engine_sha isn't" "$guard/$input/log" \
+              || grep -qF injected "$guard/$input/log"; then
+              echo "::error::a bad engine_sha ($input) didn't fail the step by its name"
+              exit 1
+            fi
+          done
+          if grep -qE -- '(^|[[:space:]])--to([[:space:]=]|$)' .github/workflows/engine-changes.yml; then
+            echo "::error::the workflow passes --to"
+            exit 1
+          fi
           # The steps after it: the keep step closes the issue when the pin
           # is past the feed, and a last step fails the run then; the
           # changes step asks GitHub with the game's token.
@@ -1331,6 +1421,17 @@ jobs:
             fi
             grep -qF 'left as it was' "$guard/keep-$name-other/log"
           done
+          # Ticket 4056: the unpublished commit's run edits the open issue.
+          dir="$guard/unheld"
+          : > "$dir/gh.log"
+          PATH="$guard/bin:$PATH" RUNNER_TEMP="$dir" GH_LOG="$dir/gh.log" OPEN_ISSUE=7 \
+            CURRENT=false PAST_FEED= REF=refs/heads/main DEFAULT_REF=refs/heads/main \
+            bash -e "$guard/keep.sh"
+          grep -q '^issue edit 7' "$dir/gh.log"
+          if grep -q '^issue close' "$dir/gh.log"; then
+            echo "::error::an engine_sha past the feed closed the issue"
+            exit 1
+          fi
           grep -qF 'the engine pin is current' "$guard/keep-current-other/log"
           grep -qF '51 commits past the change feed' "$guard/keep-past-other/log"
           grep -qF 'the engine: a1a1a1a1a1a1' "$guard/keep-edit-other/log"
@@ -1358,6 +1459,17 @@ jobs:
           cd "$RUNNER_TEMP/demo"
           git init -q
           "$RUNNER_TEMP/actionlint/actionlint" -verbose
+      # Ticket 3547: a game's call of the mutants workflow names inputs and
+      # secrets it declares.
+      - name: A caller of the mutants workflow passes actionlint
+        if: matrix.template == 'blank'
+        run: |
+          mkdir -p "$RUNNER_TEMP/caller/.github/workflows"
+          cp .github/workflows/mutants.yml "$RUNNER_TEMP/caller/.github/workflows/"
+          cp tools/mutants-caller/caller.yml "$RUNNER_TEMP/caller/.github/workflows/"
+          cd "$RUNNER_TEMP/caller"
+          git init -q
+          "$RUNNER_TEMP/actionlint/actionlint" -verbose .github/workflows/caller.yml
       - name: Its release plan names its version
         run: |
           cd "$RUNNER_TEMP/demo"
@@ -1517,6 +1629,54 @@ jobs:
             echo "::error::the layers test did not name shuyi-ui"
             exit 1
           fi
+
+      # Ticket 3784 (ADR-0282): with the private files checked out, the
+      # gates its ci.yml runs through scripts/gate.sh print no line of
+      # them. A marker in a private file, a test, a scenario and a repeated
+      # key to fail on it; each gate run bare first shows the marker, so
+      # the check bites. Last: it breaks the game.
+      - name: A failing gate names nothing of the private files
+        if: matrix.template == 'grid'
+        run: |
+          cd "$RUNNER_TEMP/demo"
+          marker=PRIVATE-MARKER-3784
+          mkdir -p private/files/data
+          sed "s/\"title\.name\": \"[^\"]*\"/\"title.name\": \"$marker\"/" crates/game/files/en.ron > private/files/en.ron
+          grep -qF "$marker" private/files/en.ron
+          printf '{ "%s": 1, "%s": 2 }\n' "$marker" "$marker" > private/files/data/notes.ron
+          sed -i 's/^    scenarios: \[$/&\n        (name: "broken on purpose", expect: [Is("\/top_screen", "nope")]),/' play.ron
+          grep -qF 'broken on purpose' play.ron
+          cat > crates/game/tests/broken.rs <<'EOF'
+          //! Fails with a frame of the private files.
+          #[test]
+          fn broken_on_purpose() {
+              let h = game::game().harness();
+              panic!("{}", h.snapshot());
+          }
+          EOF
+          sed -nE 's/^ *(- )?run: bash scripts\/gate\.sh (.*)$/\2/p' .github/workflows/ci.yml > gates.txt
+          test "$(wc -l < gates.txt)" = 6
+          while read -r gate; do
+            status=0
+            # shellcheck disable=SC2086 # a gate is words
+            bash scripts/gate.sh $gate < /dev/null > quiet.log 2>&1 || status=$?
+            cat quiet.log
+            if grep -qF "$marker" quiet.log; then
+              echo "::error::$gate printed the private files' text"
+              exit 1
+            fi
+            case "$gate" in
+              "cargo test "*) named='test failed: broken_on_purpose' ;;
+              "cargo shuyi verify") named='scenario failed: broken on purpose' ;;
+              "cargo shuyi check") named='in private/data/notes.ron' ;;
+              *) continue ;;
+            esac
+            test "$status" != 0
+            grep -qF "$named" quiet.log
+            # shellcheck disable=SC2086
+            $gate < /dev/null > bare.log 2>&1 || true
+            grep -qF "$marker" bare.log
+          done < gates.txt
 
   # Several perspectives in one game (ticket 2503, ADR-0013 §4): the
   # engine template's game for every pair of its ready perspectives, each a
@@ -1945,6 +2105,7 @@ jobs:
           expect 0 burns-in-frame-5 desktop ""
           expect 1 holds-11-mb playdate "holds-11-mb on playdate: the heap's peak reached"
           expect 0 holds-11-mb desktop ""
+          expect 0 resolves-10000-rows desktop ""
       - name: The toy's long-run fixtures fail where they must
         working-directory: crates/cli/toy
         run: |
@@ -2481,10 +2642,12 @@ jobs:
   # and anchors (`@/…`; no network), and site/check-build.sh: two base URLs
   # give outputs that never name each other's, and no page loads anything
   # from another host. Then the docs for agents over a build (ticket 2808):
-  # no shortcode left unexpanded, every llms.txt link resolving but the API
-  # docs' (pages.yml builds those), each API link naming a crate of
-  # site/data/api.toml, every published engine crate with its row there
-  # (ticket 3955), and llms-full.txt under its budget.
+  # no shortcode left unexpanded, every link of llms.txt, the topics and the
+  # lists resolving but the API docs' (pages.yml builds those), each API link
+  # naming a crate of site/data/api.toml, every published engine crate with
+  # its row there (ticket 3955), every page of Learn in one topic of
+  # site/data/doc-parts.toml, and the caps of each topic and of llms.txt,
+  # which fail the PR that grew the file past its own (4413, ADR-0291).
   # The feature cards' statuses come from their tickets (ticket 2815), the
   # playground's files from Hello, Grid's (ticket 2814), the Examples
   # cards' previews from each example's preview.png (ticket 2811), and the
@@ -2497,9 +2660,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The PR's base, HEAD^1 of GitHub's merge: `check-book` fails a
-          # cap of tools/book-budget.ron raised above the base's with no
-          # comment saying why (ticket 2890).
+          # The PR's base, HEAD^1 of GitHub's merge: `check-book` and `llms`
+          # fail the PR that grew a text over its budget, and `check-book` a
+          # cap raised with no new comment saying why (ADR-0291).
           fetch-depth: 2
       - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -2544,7 +2707,10 @@ jobs:
         run: |
           out="$RUNNER_TEMP/site"
           (cd site && zola build --base-url "$BASE_URL" --output-dir "$out" --force)
-          cargo xtask llms --public "$out" --base-url "$BASE_URL" --commit "$GITHUB_SHA"
+          # A PR's base; none on main, where the budget only warns (ADR-0291).
+          base=()
+          if [ -n "$GITHUB_BASE_REF" ]; then base=(--base HEAD^1); fi
+          cargo xtask llms --public "$out" --base-url "$BASE_URL" --commit "$GITHUB_SHA" "${base[@]}"
       # The playground's editors color RON and dialogue as Zola colors a
       # `ron` or `dlg` block (ticket 2832): ron-paint.js against Zola's
       # output for Hello, Grid's and the book's project's `.ron`, `.map` and
@@ -2590,6 +2756,7 @@ jobs:
     uses: ./.github/workflows/mutants.yml
     with:
       code: ${{ needs.changes.outputs.code }}
+      adapters: true
 
   codeql:
     name: codeql

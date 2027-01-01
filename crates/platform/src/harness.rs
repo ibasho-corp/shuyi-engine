@@ -27,6 +27,8 @@
 //! [`Harness::start_recording`] records that run ([`session`]),
 //! and [`Harness::from_session`] plays such a record to any frame
 //! ([`play_to`](Harness::play_to)).
+//!
+//! A game that wraps the `Harness` keeps its scripts through [`Scripts`].
 
 use crate::alloc_prelude::*;
 use alloc::{format, vec};
@@ -63,8 +65,11 @@ use crate::session::{self, Playback, Played, SessionError, SessionRecord, Stamps
 #[cfg(feature = "std")]
 mod kept;
 mod pointer;
+mod readers;
+mod scripts;
 #[cfg(feature = "std")]
 pub use kept::assert_session;
+pub use scripts::Scripts;
 
 /// Simulated length of one frame, in seconds (60 fps): a script's frame.
 pub use crate::script::FRAME_DT;
@@ -142,7 +147,7 @@ impl FrameClock {
 ///     }
 /// }
 ///
-/// # const EN: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/en.ron");
+/// # const EN: &[u8] = include_bytes!("../../ui/src/basic/template_en.ron");
 /// # const ATLAS_PNG: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.png");
 /// # const ATLAS_RON: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.ron");
 /// # const KEYMAP: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/keymap.ron");
@@ -442,6 +447,15 @@ impl<G: GameData> Harness<G> {
         self
     }
 
+    /// Hands the game the text of a voice manifest from the next frame on,
+    /// or `None` for no voices, as a backend does when the language the game
+    /// wants its voices in ([`Ctx::voice_lang`]) changes: the voice playing
+    /// stops ([`App::set_voice_manifest`]).
+    pub fn set_voice_manifest(&mut self, manifest: Option<&str>) -> &mut Self {
+        self.app.set_voice_manifest(manifest);
+        self
+    }
+
     /// Makes no music ever sound, as when the music files are missing:
     /// [`Ctx::music_clock`] stays `None`.
     pub fn without_music(&mut self) -> &mut Self {
@@ -635,12 +649,25 @@ impl<G: GameData> Harness<G> {
 
     /// The system tells the game `event` (a suspend, a resume, a lost
     /// focus), in a frame of [`FRAME_DT`] with no input. A lost focus
-    /// forgets the pointer's place too, as the game does.
+    /// forgets the pointer's place too, as the game does. A suspend, a
+    /// `QuitRequested` and a `LowBattery` have the screens save
+    /// ([`Screen::stopping`](shuyi_ui::Screen::stopping)), as a quit the
+    /// script plays does: read the save from the context's storage after.
     pub fn system(&mut self, event: SystemEvent) -> &mut Self {
         if event == SystemEvent::FocusLost {
             self.pointer = None;
         }
         self.platform.push_system(event);
+        self.frame(&[], FRAME_DT)
+    }
+
+    /// The computer sleeps for `time`, then a frame of [`FRAME_DT`] with no
+    /// input comes: its screen is told the time once
+    /// ([`FrameInput::away`](shuyi_ui::FrameInput::away)), and no step runs
+    /// for it. A game suspended or paused without focus is told it in the
+    /// frame it goes on.
+    pub fn away(&mut self, time: Duration) -> &mut Self {
+        self.platform.sleep(time);
         self.frame(&[], FRAME_DT)
     }
 

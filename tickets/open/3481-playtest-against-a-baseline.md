@@ -14,6 +14,8 @@ completed:
 
 # 3481 — Playtest against a baseline
 
+> **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.4): at the back of the release, from an outside review Nick asked for. It names the gap: no playtester that ships with the engine. This is one of the pieces (with 3479, 3481, 3482, 3485 and 4065).
+
 ## Context
 
 Wanaka's agent loop checkpoints before each change and **rolls back
@@ -79,9 +81,9 @@ None.
 - The workflow `playtest.yml` gains the inputs `against` (a report file of
   the game's repository, none by default) and `fail-worse` (default
   `false`): a CI run has no history of its own.
-- **Either order with 3447:** if 3447 is done, a merged report is a valid
-  `--against`, and the report's `asked` field says its turn cap and start
-  options: refuse a baseline whose differ; if not, nothing to do.
+- **From 3447 (done):** a merged report is a valid `--against`, and the
+  report's `asked` field says its turn cap and start options: refuse a
+  baseline whose differ.
 - **Either order with 3707:** if 3707 is done, `last` is the record its
   rule picks (this worktree's newest, else the newest on HEAD's own
   history), and only its checks are read, since a history line keeps no

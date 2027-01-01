@@ -1176,3 +1176,23 @@ proptest! {
         prop_assert_eq!(repeated_keys(&pretty), []);
     }
 }
+
+#[test]
+fn the_end_before_a_token_is_past_no_comment_marker_a_value_holds() {
+    for (value, after) in [
+        // A string, a character and a raw string that hold what would read
+        // as a comment or open a string.
+        (r#""a // b""#, ","),
+        (r#"'"'"#, ","),
+        ("r#\"a\" // \"#", ","),
+        // A raw name, which is no raw string.
+        ("r#name", ","),
+        // A letter or digit that is no raw name, with a comment at once.
+        ("a", " /* b */,"),
+        ("7", "// c\n,"),
+    ] {
+        let text = format!("{value}{after}");
+        let next = text.len() - 1;
+        assert_eq!(end_before(&text, next), value.len(), "{text:?}");
+    }
+}

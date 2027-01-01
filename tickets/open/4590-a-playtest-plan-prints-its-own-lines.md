@@ -61,10 +61,10 @@ None.
 - `--brief` keeps both: it drops only the lines per try.
 - A line that holds a line break is split at it, and one equal to the title
   is refused with a `SH3002` naming it, so the workflow's blocks stay right.
-- **Either order with 3447:** if 3447 is done, a merged report's lines are
-  made by the plan again from the joined tries, never joined as text, and
-  parts whose notes differ are refused with the rest of its list; if not,
-  nothing to do (3447 does both when it lands).
+- **From 3447 (done):** a merged report's lines are made by the plan again
+  from the joined tries, never joined as text, and parts whose notes differ
+  are refused with the rest of its list (`contract/playtest/merge.rs`): this
+  ticket does both.
 - The `shuyi-balance-bots` skill and the book's playtest section, with an
   example of a table by key.
 

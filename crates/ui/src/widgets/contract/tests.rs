@@ -13,8 +13,8 @@ use crate::frame::hit::{Hit, grid_item};
 use crate::text::Label;
 use crate::toy::{self, Action, Toy, ToyCtx, ctx};
 use crate::widgets::{
-    Ask, Menu, MenuItem, NameBox, NameEntry, NameRules, PopupMenu, Scroll, Titled, ask, menu,
-    name_entry, popup,
+    Ask, Count, Menu, MenuItem, NameBox, NameEntry, NameRules, PopupMenu, Scroll, Titled, ask,
+    menu, name_entry, popup,
 };
 use Action::{Cancel, Confirm, CursorDown, CursorLeft, CursorRight, CursorUp, Info};
 use WidgetEvent::{Cancelled, Changed, Chosen, Done};
@@ -78,6 +78,7 @@ fn all() -> Vec<Box<dyn Widget<Toy>>> {
         Box::new(name_box("Ana")),
         Box::new(name_entry("Ana")),
         Box::new(open_popup()),
+        Box::new(Count::new("options.question.keep", 5).keyed(KEY)),
     ]
 }
 
@@ -97,13 +98,25 @@ fn painted(widget: &dyn Widget<Toy>, c: &ToyCtx, (x, y): (i32, i32)) -> (Rect, G
 
 /// Asserts that `widget` paints at `at` the cells and the hits `own` does.
 fn same_as(widget: &dyn Widget<Toy>, at: (i32, i32), own: impl FnOnce(&mut GlyphBuffer, Rect)) {
+    same_but(widget, at, own, None);
+}
+
+/// [`same_as`], but for the hits of `own` on the item `without`.
+fn same_but(
+    widget: &dyn Widget<Toy>,
+    at: (i32, i32),
+    own: impl FnOnce(&mut GlyphBuffer, Rect),
+    without: Option<u32>,
+) {
     let c = ctx();
     let (rect, buf) = painted(widget, &c, at);
     let mut expected = frame(&c);
     own(&mut expected, rect);
     let snapshot = |b: &GlyphBuffer| b.to_snapshot(&c.palette);
     assert_eq!(snapshot(&buf), snapshot(&expected), "{}", widget.kind());
-    assert_eq!(buf.hits(), expected.hits(), "{}", widget.kind());
+    let mut hits = expected.hits().to_vec();
+    hits.retain(|h| Some(h.item) != without);
+    assert_eq!(buf.hits(), hits, "{}", widget.kind());
 }
 
 fn act(widget: &mut dyn Widget<Toy>, c: &mut ToyCtx, action: Action) -> Handled {
@@ -147,7 +160,14 @@ fn each_widget_says_its_kind() {
     let widgets = all();
     let mut kinds: Vec<_> = widgets.iter().map(|w| w.kind()).collect();
     kinds.dedup();
-    let expected = ["menu", "question", "name_box", "name_entry", "popup_menu"];
+    let expected = [
+        "menu",
+        "question",
+        "name_box",
+        "name_entry",
+        "popup_menu",
+        "count",
+    ];
     assert_eq!(kinds, expected);
 }
 
@@ -165,18 +185,30 @@ fn a_menu_measures_and_paints_as_its_glyph_look() {
 #[test]
 fn a_question_measures_and_paints_as_its_glyph_look() {
     let c = ctx();
+    // Among other widgets it leaves them their clicks.
+    let among = Some(Hit::OUTSIDE);
     let view = question().view(&c);
     let middle = ask::glyph::rect(&view, &frame(&c));
     let size = question().measure(&c, ROOM);
     assert_eq!((size.w, size.h), (middle.w, middle.h));
-    same_as(&question(), (middle.x, middle.y), |buf, _| {
-        ask::glyph::paint_in(&c, &view, buf);
-    });
+    same_but(
+        &question(),
+        (middle.x, middle.y),
+        |buf, _| {
+            ask::glyph::paint_in(&c, &view, buf);
+        },
+        among,
+    );
     let view = yes_no().view(&c);
     let middle = ask::glyph::rect(&view, &frame(&c));
-    same_as(&yes_no(), (middle.x, middle.y), |buf, _| {
-        ask::glyph::paint_in(&c, &view, buf);
-    });
+    same_but(
+        &yes_no(),
+        (middle.x, middle.y),
+        |buf, _| {
+            ask::glyph::paint_in(&c, &view, buf);
+        },
+        among,
+    );
 }
 
 #[test]
@@ -321,10 +353,18 @@ fn a_question_gives_its_answers_index_and_cancelled() {
     assert_eq!(point(&mut ask, &mut c, hover(KEY, 0)), Handled::Used);
     let clicked = point(&mut ask, &mut c, click(KEY, 2));
     assert_eq!(clicked, Handled::Event(Chosen(2)));
-    // A yes/no: yes is its one answer, and no is Cancel's.
+    // A yes/no: yes is Confirm's, and no is Cancel's.
     let mut ask = yes_no();
     assert_eq!(act(&mut ask, &mut c, Confirm), Handled::Event(Chosen(0)));
     assert_eq!(act(&mut ask, &mut c, Cancel), Handled::Event(Cancelled));
+    // By clicks too, on its no and outside its box.
+    let clicks = [(0, Chosen(0)), (1, Cancelled), (Hit::OUTSIDE, Cancelled)];
+    for (item, event) in clicks {
+        let clicked = point(&mut ask, &mut c, click(KEY, item));
+        assert_eq!(clicked, Handled::Event(event), "{item}");
+    }
+    assert_eq!(point(&mut ask, &mut c, hover(KEY, 1)), Handled::Used);
+    assert_eq!(point(&mut ask, &mut c, hover(KEY, 1)), Handled::Unused);
     // A question Cancel answers nothing on leaves it to the screen.
     let mut ask = Ask::new("options.question.keep", [('k', "options.leave.keep")]);
     assert_eq!(act(&mut ask, &mut c, Cancel), Handled::Unused);
@@ -437,10 +477,12 @@ fn every_widget_records_its_hits_in_its_rectangle_under_its_key() {
         assert_eq!(widget.key(), KEY, "{kind}");
         for hit in buf.hits() {
             assert_eq!(hit.widget, KEY, "{kind}");
-            // The pop-up places itself, and takes the clicks outside it.
+            // The pop-up places itself, and it and the how-many question take
+            // the clicks outside them.
             let px = Rect::new(rect.x * 8, rect.y * 16, rect.w * 8, rect.h * 16);
             let inside = hit.rect.intersect(&px) == Some(hit.rect);
-            assert!(inside || kind == "popup_menu", "{kind}: {hit:?}");
+            let outside = matches!(kind, "popup_menu" | "count");
+            assert!(inside || outside, "{kind}: {hit:?}");
         }
     }
 }

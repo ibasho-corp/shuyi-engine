@@ -34,11 +34,9 @@ It builds on 2757 (`SkillState`: cooldowns, charges, refusals), 2758
 (the loot filter and item names), 2311's meter (done) and the frame's
 sprite and text items.
 
-**Either order with 2329:** if 2329 is done, `PoolGauge` and `SkillBar`
-implement 3230's `Widget` (its `Widget::measure`) and the HUD's pieces
-are laid out by 2329's rows and columns. If not, each piece takes a
-rectangle from the game, and 2329 gives the two 3230's `Widget` when it
-lands.
+**From 2329 (done):** `PoolGauge` and `SkillBar` implement 3230's
+`Widget` (its `Widget::measure`), and the HUD's pieces are laid out by
+2329's rows and columns (`shuyi_ui::layout::layout_widgets`).
 
 ## Nick input
 

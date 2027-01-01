@@ -19,3 +19,5 @@ shuyi-probe.workspace = true
 [dev-dependencies]
 # The Harness its test drives it with.
 shuyi-platform = { workspace = true, features = ["std", "harness"] }
+# The tools that bake its files, as `cargo shuyi bake` does.
+shuyi-cli.workspace = true

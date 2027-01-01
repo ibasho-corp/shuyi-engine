@@ -1,3 +1,6 @@
+//! The golden tables. The floors' (ticket 2119), `tests/golden/carve.ron`,
+//! holds the state hash of the rooms of a few seeds.
+//!
 //! The noise's golden table (ticket 2118), `tests/golden/noise.ron`: 12 × 12
 //! samples from `(-6, -6)` of each kind, with one octave and four, at
 //! periods 8 and 13, for two seeds. CI checks it natively on x64 and ARM64
@@ -9,7 +12,8 @@
 //! --bless` and carries a `Breaking:` line.
 
 use shuyi_core::grid::Pos;
-use shuyi_procgen::{Noise, NoiseKind};
+use shuyi_core::{SimRng, state_hash};
+use shuyi_procgen::{Noise, NoiseKind, RoomRules, rooms};
 
 #[test]
 fn the_noise_gives_its_golden_samples() {
@@ -37,6 +41,17 @@ fn the_noise_gives_its_golden_samples() {
                 }
             }
         }
+    }
+    golden.assert();
+}
+
+#[test]
+fn the_rooms_give_their_golden_floors() {
+    let mut golden = shuyi_assets::golden!("tests/golden/carve.ron");
+    for seed in 1u64..=4 {
+        let made = rooms(48, 32, &RoomRules::default(), &mut SimRng::new(seed));
+        let hash = state_hash(&made).unwrap_or_else(|e| panic!("{e}"));
+        golden.check(format!("rooms seed {seed}"), hash.to_string());
     }
     golden.assert();
 }

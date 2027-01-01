@@ -11,7 +11,7 @@ use crate::frame::glyph_buffer::Cell;
 use crate::input::state::Device;
 use crate::screen::{ScreenResult, Transition};
 use crate::toy::{
-    Action, Home, LEFT_HANDED, Menu, RIGHT_HANDED, Toy, ToyCtx, Voice, ctx, first_launch,
+    Action, Home, LEFT_HANDED, Lobby, Menu, RIGHT_HANDED, Toy, ToyCtx, Voice, ctx, first_launch,
 };
 
 fn down(key: Key) -> RawInputEvent {
@@ -330,6 +330,26 @@ fn forget_held_input_lets_go_of_what_is_held() {
     assert!(!seen[1].is_held(Action::CursorRight));
     let got = &seen[1].actions;
     assert!(got.is_empty(), "no repeat: {got:?}");
+}
+
+#[test]
+fn the_time_missed_waits_out_the_debug_pause_and_is_told_once() {
+    use shuyi_core::AwayCause::{LateFrame, Suspended};
+    let (mut game, seen) = spied();
+    game.ctx_mut().debug_tools = true;
+    game.set_away(Away::new(5, LateFrame));
+    game.frame(&[], 0.1);
+    game.ctx_mut().debug_view.set_paused(true);
+    game.set_away(Away::new(70, LateFrame));
+    game.frame(&[], 0.1);
+    game.set_away(Away::new(600, Suspended));
+    game.frame(&[], 0.1);
+    game.ctx_mut().debug_view.set_paused(false);
+    game.frame(&[], 0.1);
+    game.frame(&[], 0.1);
+    let told: Vec<_> = seen.borrow().iter().map(FrameInput::away).collect();
+    let both = Away::new(670, Suspended);
+    assert_eq!(told, [Some(Away::new(5, LateFrame)), Some(both), None]);
 }
 
 #[test]
@@ -729,6 +749,41 @@ fn the_hooks_screens_cover_the_top_screen() {
     tap(&mut game, Key::Z);
     assert_eq!(game.screens(), ["watcher", "picker"]);
     assert_eq!(*seen.borrow(), (2, 1));
+}
+
+/// A screen that counts the times it is told to save, and quits on Cancel.
+struct Saver(Rc<RefCell<u32>>);
+
+impl Screen<Toy> for Saver {
+    fn name(&self) -> &'static str {
+        "saver"
+    }
+    fn update(&mut self, _: &mut ToyCtx, input: &FrameInput<Action>) -> Transition<Toy> {
+        if input.actions.contains(&Action::Cancel) {
+            return Transition::Quit;
+        }
+        Transition::None
+    }
+    fn draw(&self, _: &ToyCtx, _: &mut GlyphBuffer) {}
+    fn stopping(&mut self, _: &mut ToyCtx) {
+        *self.0.borrow_mut() += 1;
+    }
+}
+
+/// Each time the system stops the game its screens save, and once more as
+/// it quits; nothing after that.
+#[test]
+fn a_game_told_it_stops_has_its_screens_save_until_it_quits() {
+    let saves = Rc::new(RefCell::new(0));
+    let mut game = Game::new(ctx(), Box::new(Saver(Rc::clone(&saves))), hooks());
+    game.stopping();
+    game.stopping();
+    assert_eq!(*saves.borrow(), 2);
+    game.act(Action::Cancel);
+    assert!(game.quit_requested());
+    assert_eq!(*saves.borrow(), 3);
+    game.stopping();
+    assert_eq!(*saves.borrow(), 3);
 }
 
 /// The frame that opens the debug screen doesn't reach the screen below.
@@ -1534,4 +1589,96 @@ fn a_key_let_go_keeps_the_others_down_for_their_own_release() {
     assert_eq!(keys.released(&again), []);
     keys.forget();
     assert_eq!(keys.released(&[RawInputEvent::Up(shift)]), []);
+}
+
+/// What a game that takes no pointer never hears: every pointer event and
+/// the mouse buttons that arrive as keys, and nothing else.
+#[test]
+fn without_the_pointer_each_of_its_events_is_left_out() {
+    let pointer = [
+        RawInputEvent::PointerMoved { x: 1, y: 2 },
+        RawInputEvent::PointerLeft,
+        RawInputEvent::PointerDown,
+        RawInputEvent::PointerUp,
+        RawInputEvent::Wheel(1),
+        RawInputEvent::WheelX(-1),
+        down(Key::MouseRight),
+        RawInputEvent::Up(Key::MouseMiddle),
+        down(Key::MouseBack),
+        RawInputEvent::Up(Key::MouseForward),
+    ];
+    let other = [
+        down(Key::Shift),
+        RawInputEvent::Up(Key::Z),
+        RawInputEvent::Text('a'),
+        RawInputEvent::PadDown(Button::South, PadKind::Xbox, 0),
+        RawInputEvent::PadUp(Button::South, 0),
+        RawInputEvent::PadRemoved(0),
+    ];
+    assert_eq!(super::without_pointer(&pointer), []);
+    let both: Vec<RawInputEvent> = pointer.iter().chain(&other).copied().collect();
+    assert_eq!(super::without_pointer(&both), other);
+}
+
+/// The toy's context, taking a pointer or not.
+fn pointer_ctx(takes: bool) -> ToyCtx {
+    let mut ctx = ctx();
+    ctx.game.pointer = takes;
+    ctx
+}
+
+/// In a game that takes no pointer no click of any button ends the wait for
+/// a key; a key does. The same clicks end it in a game that takes one.
+#[test]
+fn a_click_ends_the_wait_for_a_key_only_in_a_game_that_takes_a_pointer() {
+    let clicks = [
+        RawInputEvent::PointerDown,
+        down(Key::MouseRight),
+        down(Key::MouseMiddle),
+    ];
+    for click in clicks {
+        for takes in [true, false] {
+            let mut waiting = pointer_ctx(takes);
+            waiting.key_prompt = KeyPrompt::Waiting;
+            let mut game = home(waiting);
+            game.frame(&[click], 0.0);
+            let prompt = if takes {
+                KeyPrompt::Pressed
+            } else {
+                KeyPrompt::Waiting
+            };
+            assert_eq!(game.ctx().key_prompt, prompt, "{click:?} {takes}");
+            game.frame(&[down(Key::Z)], 0.0);
+            assert_eq!(game.ctx().key_prompt, KeyPrompt::Pressed);
+        }
+    }
+}
+
+/// A click on a row of an engine menu picks it and shows the hand; in a
+/// game that takes no pointer it does neither.
+#[test]
+fn a_menu_row_is_clicked_only_in_a_game_that_takes_a_pointer() {
+    for takes in [true, false] {
+        let mut game = Game::new(
+            pointer_ctx(takes),
+            Box::new(Lobby::new()),
+            GameHooks::default(),
+        );
+        game.frame(&[], 0.0);
+        let (width, height) = game.buffer().spec().px();
+        let (x, y) = (0..height)
+            .flat_map(|y| (0..width).map(move |x| (x, y)))
+            .find(|&(x, y)| CursorShape::over(game.buffer().hit_at(x, y)) == CursorShape::Hand)
+            .expect("the lobby's menu records hit areas");
+        game.frame(&[RawInputEvent::PointerMoved { x, y }], 0.0);
+        let hand = if takes {
+            CursorShape::Hand
+        } else {
+            CursorShape::Arrow
+        };
+        assert_eq!(game.cursor(), hand, "{takes}");
+        game.frame(&[RawInputEvent::PointerDown], 0.0);
+        game.frame(&[RawInputEvent::PointerUp], 0.0);
+        assert_eq!(game.screens() != ["lobby"], takes, "{:?}", game.screens());
+    }
 }

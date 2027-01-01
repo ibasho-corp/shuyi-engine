@@ -277,6 +277,9 @@ fn step<G: RoomGame + Clone>(director: &mut Director<G>, links: &mut Links, out:
         // step.
         let _ = links.send(*peer, Channel::Reliable, &frame.encode());
     }
+    for failed in &out.failed {
+        log::error!("{failed}");
+    }
     for peer in &out.drop {
         links.disconnect(*peer);
     }

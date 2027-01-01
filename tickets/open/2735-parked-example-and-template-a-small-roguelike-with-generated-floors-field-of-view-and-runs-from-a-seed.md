@@ -7,12 +7,14 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2118", "2119", "2120", "2114", "2116", "2003", "2511", "2501", "2004"]
+blocked_by: ["2118", "2119", "4345", "4346", "2120", "2114", "2116", "2003", "2511", "2501", "2004"]
 nick_input: none
 completed:
 ---
 
 # 2735 — Example and template: a small roguelike
+
+> **For 0.4.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.5): placed in this release by the split Nick agreed to, and **still held**: it starts when D-2026-12-16.3 lets genre work start, or when Nick says yes to it.
 
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
@@ -40,7 +42,7 @@ What Shuyi has today:
 
 What it builds on (all in `blocked_by`):
 
-- `shuyi-procgen` (2118, 2119): integer noise (`Noise`, `Noise::grid`),
+- `shuyi-procgen` (2118, 2119, 4345) and the core (4346): integer noise (`Noise`, `Noise::grid`),
   `Grid::map`, the generators `caves`, `rooms` and `walk`, `repair`,
   `WeightedTable`, and 2118's ADR on what a seed promises;
 - `shuyi_core::sight` (2120): `field_of_view`, `sees`, `line`;
@@ -273,7 +275,7 @@ None.
 
 1. Read `examples/hello-grid` (its README, `src/rules.rs`,
    `src/screens.rs` and `tests/it/`), 2511's short path, 2118's ADR and
-   README, and the APIs of 2119 (`carve`, `regions`, `WeightedTable`),
+   README, and the APIs of 2119 (`carve`, `regions`), 4345, 4346,
    2120 (`shuyi_core::sight`), 2114 (`SimRng::stream`, `mix_at`,
    `chance`) and 2116 (hello-grid's golden table). Check which of
    2502, 2512, 2524, 2527, 2801, 2019 and the other examples

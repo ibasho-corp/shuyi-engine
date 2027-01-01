@@ -320,12 +320,13 @@ impl Painter {
             let src = [rect.x, rect.y, rect.w, rect.h].map(|v| v as f32);
             let (x, y) = at(cx, cy);
             let (x, y) = (x + i64::from(style.dx) * px, y + i64::from(style.dy) * px);
+            let apart = i64::from(buf.glyph_scale()) * px;
             for strike in 0..i64::from(strikes) {
                 blit(
                     out,
                     &self.atlas_image,
                     src,
-                    (x + strike * px, y, cell_w * cells, cell_h),
+                    (x + strike * apart, y, cell_w * cells, cell_h),
                     false,
                     Paint::Image,
                     (fg, u8::MAX),

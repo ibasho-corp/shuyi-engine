@@ -3,7 +3,7 @@ source: crates/ui/tests/it/screens.rs
 expression: h.snapshot()
 ---
 ┌─ Options ────────────────────────────┐
-│                                      │
+│ ◄ Back                               │
 │   Speed                     Calm     ▲
 │   Fullscreen                Off      │
 │   Frame rate                60 FPS   │
@@ -17,7 +17,7 @@ expression: h.snapshot()
 │                                      │
 │   Layout                    Right-hand
 │   Key bindings                       │
-│   Language                ◄ Debug ►  ▼
+│   Language                ◄ Debug (ma▼
 └──────────────────────────────────────┘
                                         
                                         
@@ -38,7 +38,7 @@ acccccccccccccccccccccccccccccccccccccca
 acccccccccccccccccccccccccccccccccccccca
 accccccccccccccccccccccccccccccccccccccc
 acccccccccccccccccccccccccccccccccccccca
-accddddddddddcccccccccccccccecbbbbbcecca
+accddddddddddcccccccccccccccecbbbbbbbbba
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ffffffffffffffffffffffffffffffffffffffff
 ffffffffffffffffffffffffffffffffffffffff

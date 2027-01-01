@@ -16,6 +16,9 @@
 - **Extended by [ADR-0091](0091-sound-groups-the-players-volumes-as-a-tree-of-groups-on-a-loudness-curve-worked-out-before-any-backend.md)**
 - **Extended by [ADR-0137](0137-a-tracks-loop-region-is-the-cues-or-its-files-played-by-the-backend-and-the-clock-told-where-it-is.md):** (a provided `Backend` method)
 - **Extended by [ADR-0139](0139-cue-rules-decided-once-in-app-before-every-backend.md):** (the audio player shared by every backend; the player plays the file and volume the cue rules picked, with no picker of its own)
+- **Extended by [ADR-0271](0271-late-sounds-wait-in-the-player.md):** (a provided `Backend` method)
+- **Amended by [ADR-0273](0273-the-export-reads-sounds-as-the-desktop-does.md):** §9 (the CLI reaches `lewton` and `hound` through `shuyi-sound`, not by readers of its own)
+- **Extended by [ADR-0303](0303-the-sound-bank-loads-while-the-game-runs.md):** (a provided `Backend` method, and a player that starts with nothing loaded)
 <!-- /changed-by -->
 
 ## Context

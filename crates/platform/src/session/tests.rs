@@ -10,6 +10,7 @@ use core::cell::RefCell;
 use proptest::prelude::*;
 use shuyi_assets::keymap::Button;
 use shuyi_core::made::ContentHash;
+use shuyi_ui::audio::AudioRequest;
 use shuyi_ui::frame_cap::{FrameCap, Pacing};
 use shuyi_ui::input::pad::PadKind;
 use shuyi_ui::input::{Chord, DoubleClick, Key};
@@ -22,9 +23,11 @@ use shuyi_ui::{Game, GameHooks, KeyPrompt};
 use super::*;
 use crate::app::{App, Card, FrameOutcome, Setup};
 use crate::audio::Audio;
+use crate::harness::Harness;
 use crate::headless::ScriptedKeyboard;
 use crate::platform::{Look, Platform};
 
+mod missed;
 mod wall;
 
 /// An empty font and image table: the toy draws neither.
@@ -616,9 +619,11 @@ fn any_frame() -> impl Strategy<Value = FrameRecord> {
         proptest::option::of(pacing),
         proptest::option::of(any::<u64>().prop_map(WallTime)),
         proptest::option::of(any::<u64>()),
+        proptest::option::of(any::<u64>()),
+        proptest::option::of(any::<String>()),
     )
         .prop_map(
-            |(dt, system, input, keyboard, music, track, voice, pacing, wall, hash)| FrameRecord {
+            |(
                 dt,
                 system,
                 input,
@@ -628,7 +633,24 @@ fn any_frame() -> impl Strategy<Value = FrameRecord> {
                 voice,
                 pacing,
                 wall,
+                slept,
                 hash,
+                voice_manifest,
+            )| {
+                FrameRecord {
+                    dt,
+                    system,
+                    input,
+                    keyboard,
+                    music,
+                    track,
+                    voice,
+                    pacing,
+                    voice_manifest,
+                    wall,
+                    slept,
+                    hash,
+                }
             },
         )
 }
@@ -1372,4 +1394,135 @@ fn the_errors_say_what_they_hold() {
         SessionError::Made(mismatch.clone()).to_string(),
         mismatch.to_string()
     );
+}
+
+/// A start of a [`Probe`] whose toy names its voices' language, so the
+/// manifest in the setup isn't used.
+fn probe_with_a_voice_lang() -> (Start<Toy>, Log) {
+    let log = Log::default();
+    let seen = Rc::clone(&log);
+    let start = Start::new(Card::text("Toy"), look, move |setup: Setup| {
+        let display = setup.display;
+        let probe = Probe { log: seen, display };
+        let mut ctx = toy::ctx();
+        ctx.game.voice_lang = |_, shown| Some(shown.clone());
+        let ctx = setup.ctx(ctx);
+        assert!(!ctx.has_voices(), "another language's, maybe");
+        Ok(Game::new(ctx, Box::new(probe), GameHooks::default()))
+    })
+    .before_load(|setup| {
+        setup.key_prompt = KeyPrompt::Off;
+        setup.voice_manifest = Some(toy::ctx().game.manifest(&[(0, "Only")]));
+    });
+    (start, log)
+}
+
+/// Acceptance: a session whose voices change language replays to the same
+/// requests, frame by frame; the voice sounding stops at the change, and
+/// each manifest is in the record at the frame it came in.
+#[test]
+fn a_change_of_the_voices_language_plays_back() {
+    let (start, seen) = probe_with_a_voice_lang();
+    let mut app = App::new(start);
+    assert!(app.record());
+    let mut platform = HeadlessPlatform::new();
+    let manifest = toy::ctx().game.manifest(&[(0, "Only")]);
+    let mut requests = Vec::new();
+    for frame in 1..=12u64 {
+        match frame {
+            3 | 9 => app.set_voice_manifest(Some(&manifest)),
+            // The later of two before a frame is the one handed over.
+            6 => {
+                app.set_voice_manifest(Some("not a manifest"));
+                app.set_voice_manifest(None);
+            }
+            _ => {}
+        }
+        if [4, 7, 10].contains(&frame) {
+            let press = press_action(Action::Info);
+            let RawInputEvent::Down(chord) = press[0] else {
+                panic!("a press");
+            };
+            platform.push_input(&[press[0], RawInputEvent::Up(chord.key)]);
+        }
+        let _ = app.frame(&mut platform, Millis(frame * 16));
+        requests.push(app.audio().to_vec());
+    }
+    let record = app.take_session().unwrap();
+    let handed: Vec<_> = (1..)
+        .zip(&record.frames)
+        .filter_map(|(frame, f)| Some((frame, f.voice_manifest.as_deref()?)))
+        .collect();
+    assert_eq!(handed, [(3, manifest.as_str()), (6, ""), (9, &manifest)]);
+    let line = toy::ctx().game.lines().swap_remove(0);
+    let said = AudioRequest::play_voice(line, toy::Voice::Only);
+    assert_eq!(requests[2], [], "nothing to stop yet");
+    assert_eq!(requests[3], core::slice::from_ref(&said));
+    assert_eq!(
+        requests[5],
+        [
+            AudioRequest::StopVoice,
+            AudioRequest::PreloadVoices { lines: vec![] },
+            AudioRequest::KeepVoices { lines: vec![] },
+        ]
+    );
+    assert_eq!(requests[6], [], "no voices to say it with");
+    assert_eq!(requests[9], [said]);
+    // The probe's first frame is the run's third.
+    assert!(seen.borrow()[2].voice.is_some(), "it sounds before");
+    assert_eq!(seen.borrow()[4].voice, None, "and has stopped after");
+
+    let record = SessionRecord::from_ron(&record.to_ron()).unwrap();
+    let (start, again) = probe_with_a_voice_lang();
+    let (start, _) = prepare(start, &record, Stamps::Ignore).unwrap();
+    let mut app = App::new(start);
+    let mut platform = HeadlessPlatform::from_session(&record);
+    let mut playback = Playback::new(&record);
+    let mut replayed = Vec::new();
+    while let Some(answer) = playback.next(&mut app, &mut platform) {
+        assert!(answer.is_ok(), "{answer:?}");
+        replayed.push(app.audio().to_vec());
+    }
+    assert_eq!(replayed, requests);
+    assert_eq!(*seen.borrow(), *again.borrow());
+}
+
+/// Acceptance: a record made before its frames held manifests still loads.
+#[test]
+fn a_record_with_no_manifest_in_its_frames_still_loads() {
+    let mut record = SessionRecord::new();
+    record.voice_manifest = Some("voices".to_owned());
+    record.frames = vec![FrameRecord::default()];
+    let text = record.to_ron();
+    assert_eq!(text.matches("voice_manifest").count(), 1, "{text}");
+    assert_eq!(SessionRecord::from_ron(&text), Ok(record));
+}
+
+/// A recording that stopped notes no more manifests.
+#[test]
+fn a_stopped_recording_keeps_no_manifest() {
+    let mut recorder = Recorder::new(None);
+    recorder.handed_voices("one".to_owned());
+    recorder.stop();
+    recorder.handed_voices("two".to_owned());
+    assert_eq!(recorder.frame.voice_manifest.as_deref(), Some("one"));
+}
+
+/// A test hands its game two languages' manifests through the Harness.
+#[test]
+fn the_harness_changes_the_voices_language() {
+    let mut harness = Harness::new(toy::game_on(toy::ctx()));
+    let line = harness.ctx().game.lines().swap_remove(0);
+    let voiced = harness.ctx().game.manifest(&[(0, "Only")]);
+    let other = harness.ctx().game.manifest(&[(1, "Only")]);
+    harness.set_voice_manifest(Some(&voiced)).wait(0.1);
+    assert!(harness.ctx().has_voice(&line));
+    harness.ctx_mut().play_voice(&line);
+    harness.wait(0.1);
+    assert_eq!(harness.ctx().voice_playing(), Some(&line));
+    harness.set_voice_manifest(Some(&other)).wait(0.1);
+    assert_eq!(harness.ctx().voice_playing(), None);
+    assert!(harness.ctx().has_voices() && !harness.ctx().has_voice(&line));
+    harness.set_voice_manifest(None).wait(0.1);
+    assert!(!harness.ctx().has_voices());
 }

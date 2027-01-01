@@ -18,6 +18,9 @@ fn check_finds_no_error_and_checks_the_text_against_the_font() {
     let answer = check(&tools(), &CheckInput::default());
     assert!(answer.ok, "{answer:?}");
     assert!(answer.limits.is_empty(), "{:?}", answer.limits);
+    // Every screen it lists was drawn, and none panicked.
+    let warnings = &answer.result.as_ref().unwrap().warnings;
+    assert!(warnings.is_empty(), "{warnings:?}");
 }
 
 #[test]
@@ -81,7 +84,7 @@ fn the_playthroughs_record_replays_a_step_per_tick_with_no_difference() {
     // same hash, the same wins.
     let played = &crate::stage(&h).offline;
     let last = run.steps.last().map(|s| s.hash.as_str());
-    assert_eq!(last, Some(format!("{:016x}", played.hash()).as_str()));
+    assert_eq!(last, Some(played.hash().unwrap().to_string().as_str()));
     assert_eq!(
         run.outcome.as_deref(),
         Some(format!("{:?}", played.wins()).as_str())

@@ -65,7 +65,7 @@ Shuyi today (checked 2026-10-21):
   them their words.
 - Each engine ticket that adds a row puts its English in two files
   (2321, 3240). The tickets that add engine keys have an either-order
-  clause with this ticket: 2340, 3043 and 4630, and the parked
+  clause with this ticket: 2340, 4645 and 4630, and the parked
   2366, 2404, 2408 and 3054. So do 2226, 2353 and 2511. 2342 and 2349
   (done) added four, below.
 
@@ -187,9 +187,9 @@ None.
   `skills/shuyi-dialogue`, the preview) say it need only write the ones
   it words itself.
 - **Either order:**
-  - **4163:** if 4163 is done, one function in `shuyi_assets::lang` reads
-    a game's English and its packs: lay the engine's English beneath the
-    game's there, not at each `Lang::new`. If not, 4163 does.
+  - **From 4163 (done):** `shuyi_assets::lang::from_bundle` reads a
+    game's English and its packs: lay the engine's English beneath the
+    game's there, not at each `Lang::new`.
   - **4083:** if 4083 is done, move the English of its title menu and
     credits here too. If not, nothing to
     do: 4083 then finds the engine's English and copies no text.
@@ -241,12 +241,13 @@ None.
     `options.value.sharp` ("Sharp pixels") and `options.value.fill`
     ("Fill the screen") are in the toy's `en.ron` and hello-grid's. This
     PR moves them into the engine's file with the rest.
-  - **2340, 3043 and 4630, and the parked
-    2323** (each adds engine keys): any done first put its English in
-    the toy's `en.ron`, and some in hello-grid's too. This PR moves
+  - **2340, 4645 and 4630** (each adds engine keys): any done first put
+    its English in the toy's `en.ron`, and some in hello-grid's too. This PR moves
     those keys into the engine's file with the rest, and hello-grid
     drops the ones whose words equal the engine's. Any done after puts
     its English straight in the engine's file.
+  - **From 2323 (done):** `options.row.text_size` ("Text size") is in the
+    toy's `en.ron` alone. This PR moves it into the engine's file.
   - **From 4630 (done):** `options.row.show_frame_rate` ("Show frame
     rate") is in the toy's `en.ron` and hello-grid's. This PR moves it
     into the engine's file with the rest.
@@ -281,16 +282,18 @@ None.
     (`keys.not_mapped`, …) must be in the game's file: change that line,
     and the book's `site/snippets/files/en.ron` if it no longer needs
     them.
-  - **Either order with 4073** (`check` draws every screen and names each
-    missing text key): if 4073 is done, its test also shows that an
-    engine key the game's file lacks is no error; if not, nothing to do
-    (4073 reads the merged English when it lands).
+  - **From 4073 (done):** `check` draws every screen and names each
+    missing text key, the engine's `keys.*` too: this ticket's test also
+    shows that an engine key the game's file lacks is no error.
   - **2227** (parked, PO files): if it is done, `write_po` writes a
     key whose English is the engine's (`Lang::is_engine`) with
     `#: engine` in place of the game's `ui.ron`; if not, nothing to do
     (2227's clause does it).
 
-- **Either order with 3276** (Save slots for every game; written 2026-11-28): 3276 builds beside this ticket and its scope says what it takes from here. If 3276 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3276 does its part when it lands).
+- **From 3276 (done):** `crates/ui/lang/en/ui.ron` exists, holding the
+  save slots screen's `slots.*` keys, which `screens::save_slots::english`
+  reads and the screen shows in a game whose text lacks a key. Add the
+  other keys to that file, and let the screen read them as the rest do.
 - **Either order with 4080** (the six default moves can be rebound): if
   4080 is done, `UiAction` names six keys of its own,
   `key_bindings.action.up`, `.down`, `.left`, `.right`, `.confirm` and
@@ -326,7 +329,7 @@ None.
    `crates/cli/src/lib.rs` (lines 60 to 70 and 239 to 260) and
    `crates/ui/src/toy.rs` (lines 339 to 478). Check which of
    2226, 2330, 3240, 2340, 2353, 2511, 3218,
-   and 3043 are done.
+   and 4645 are done.
 2. In `shuyi_assets::lang`, write `merged_english`,
    `Lang::with_engine_english`, `Lang::is_engine`,
    `from_files_with_engine` and `LangPackRon::with_engine_english`,

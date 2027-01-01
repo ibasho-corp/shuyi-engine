@@ -183,11 +183,11 @@ if he wants rumble in the game.
     save `vibration`, and a saved form without it reads the default
     (`#[serde(default)]`, as today). The templates aren't formatted by
     `cargo fmt --all`; CI's template job checks them;
-  - **either order with 2110:** if it is done, each of these saved
+  - **either order with 4344:** if it is done, each of these saved
     forms that has a `VERSION` (the engine's `()` settings, the grid
     template's) raises it, keeps its old fixtures, adds the new
-    version's, and reads the old one through `Migrate::upgrade` with
-    `vibration` at its default, as 2110's check asks. If not, 2110's
+    version's, and reads the old one through `SaveFormat::upgrade` with
+    `vibration` at its default, as `check_saved_forms` asks. If not, 4344's
     version 1 holds the field.
 - **The rules** (`crates/platform/src/rumble.rs`, `no_std`, integers, on
   the `Millis` that `App` gets from the backend; no clock is read here):
@@ -224,8 +224,8 @@ if he wants rumble in the game.
     queue's `OUTSIDE_THE_STACK` owner. Cues asked for after it play, as
     a menu's own sounds do. 2394 left this wiring to this ticket;
   - **From 3042 (done):** `shuyi-app` sends `FocusLost` from the
-    window (ADR-0076). **Either order with 3043:** if 3043 is done, it
-    sends `Suspend` from a hidden tab; if not, nothing to do. The rule
+    window (ADR-0076). **From 3043 (done):** a hidden web tab sends
+    `Suspend`. The rule
     above needs nothing more from them, and it holds whatever background
     policy (3093) the game picks.
 - **The platform slot** (`crates/platform/src/rumble.rs`,
@@ -374,7 +374,7 @@ if he wants rumble in the game.
    audio path (`crates/ui/src/audio.rs`; `Game::frame` and
    `collect_audio` in `crates/ui/src/game.rs`; `step` in
    `crates/platform/src/app.rs`; `crates/platform/src/audio.rs`) and the
-   Harness. Check which of 2110, 2340, 2342, 2344, 2351, 2406 and 2515
+   Harness. Check which of 4344, 2340, 2342, 2344, 2351, 2406 and 2515
    are done.
 2. Write `shuyi_assets::rumble`, its format and its tests; register it;
    add the rows to `docs/formats.md`, the kind to
@@ -382,7 +382,7 @@ if he wants rumble in the game.
    if it is done.
 3. Write `shuyi_ui::rumble`, the `Ctx` field, `GameData::rumble_cues`,
    the `FrameOutput` fields and the debug-build check.
-4. Add the setting, the row, its text and the saved forms (with 2110's
+4. Add the setting, the row, its text and the saved forms (with 4344's
    versions if it is done).
 5. Write `shuyi_platform::rumble` (`MotorLevel`, `Motors`,
    `RumblePlayer`), `Platform::motors`, `App`'s part and the stops; then

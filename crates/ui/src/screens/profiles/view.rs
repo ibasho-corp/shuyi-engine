@@ -5,6 +5,7 @@
 
 use super::{DeleteChoice, RowKind};
 use crate::prelude::*;
+use crate::screens::BackView;
 use crate::screens::options::LeaveChoice;
 use crate::text::StyledText;
 pub use crate::widgets::name_entry::{GridView, TypingView};
@@ -35,6 +36,12 @@ pub struct ProfilesView {
     pub message: Option<String>,
     /// The help line: what the keys do here.
     pub help: StyledText,
+    /// Where the saves are, on a platform that keeps them in a folder, on
+    /// a screen asked to say it
+    /// ([`ProfilesScreen::with_place`](super::ProfilesScreen::with_place)).
+    pub place: Option<PlaceView>,
+    /// The Back mark, where a click can reach it.
+    pub back: Option<BackView>,
 }
 
 impl ProfilesView {
@@ -53,6 +60,8 @@ impl ProfilesView {
             deleting: None,
             message: None,
             help: StyledText::default(),
+            place: None,
+            back: None,
         }
     }
 
@@ -94,6 +103,26 @@ impl RowView {
             current: false,
             focused: false,
             enabled: true,
+        }
+    }
+}
+
+/// Where the saves are, as the line under the panel shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct PlaceView {
+    /// The words before the path.
+    pub label: String,
+    /// The folder's whole path: the painter cuts it from the left to fit.
+    pub path: String,
+}
+
+impl PlaceView {
+    /// The folder `path`, introduced by `label`.
+    pub fn new(label: impl Into<String>, path: impl Into<String>) -> Self {
+        Self {
+            label: label.into(),
+            path: path.into(),
         }
     }
 }
@@ -146,6 +175,7 @@ mod tests {
         assert_eq!(actions, literal);
         let view = ProfilesView::new("Profiles", vec![row.clone()]);
         let literal = ProfilesView {
+            back: None,
             title: "Profiles".to_owned(),
             rows: vec![row],
             current_mark: String::new(),
@@ -156,7 +186,14 @@ mod tests {
             deleting: None,
             message: None,
             help: StyledText::default(),
+            place: None,
         };
         assert_eq!(view, literal);
+        let place = PlaceView::new("Saves:", "C:/farm");
+        let literal = PlaceView {
+            label: "Saves:".to_owned(),
+            path: "C:/farm".to_owned(),
+        };
+        assert_eq!(place, literal);
     }
 }

@@ -11,8 +11,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use shuyi::core::prelude::{
-    ActionId, Countdown, Every, QuestLog, SequenceRunner, Sides, SimRng, StoryDecls, StoryState,
-    TickInput, TickSim, TurnRules, state_hash,
+    ActionId, Countdown, Every, HashError, QuestLog, SequenceRunner, Sides, SimRng, StateHash,
+    StoryDecls, StoryState, TickInput, TickSim, TurnRules, state_hash,
 };
 use shuyi::core::quest::{ObjectiveDef, QuestDef};
 use shuyi::core::sequence::{Cue, EventSequence, EventStep, SequenceError};
@@ -321,8 +321,8 @@ impl TickSim for Bee {
         vec![Buzz::Landed(self.at)]
     }
 
-    fn hash(&self) -> u64 {
-        state_hash(self).map_or(0, |hash| hash.0)
+    fn hash(&self) -> Result<StateHash, HashError> {
+        state_hash(self)
     }
 }
 // ANCHOR_END: tick
@@ -690,7 +690,7 @@ mod tests {
         assert_eq!(bee.step(&held(&[LEFT, RIGHT])), []);
         let landed = (1..=10).filter(|_| !bee.step(&held(&[LEFT])).is_empty());
         assert_eq!((landed.count(), bee.at()), (1, 1));
-        assert_eq!(bee.hash(), state_hash(&bee).unwrap().0);
+        assert_eq!(bee.hash(), state_hash(&bee));
     }
 
     #[test]

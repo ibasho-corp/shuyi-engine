@@ -14,8 +14,9 @@
 //! are the same on every run.
 //!
 //! `bench`'s fixtures (`toy/*.bench.ron`) start it with `--burn-frame N`,
-//! which spends some millions of instructions in frame N, or `--hold-mb N`,
-//! which holds N MB from the first frame on. Either gives it the real clock
+//! which spends some millions of instructions in frame N, `--hold-mb N`,
+//! which holds N MB from the first frame on, or `--resolve-rows N`, which
+//! resolves a table of N rows in one frame. Each gives it the real clock
 //! and heap a measured session reads; its session on the Playdate
 //! converts each frame as the device does ([`GameTools::session_on`]).
 //!
@@ -30,6 +31,7 @@
 //! what attaches to a running build.
 
 pub mod link;
+mod rows;
 
 use std::collections::BTreeMap;
 
@@ -53,7 +55,7 @@ use crate::frame_png::{Capture, Painter, Script, Shot, one_bit_picture};
 use crate::game::{GameArg, GameLang, GameOption, GameTools};
 
 /// The toy's own `frame-png` options.
-const OPTIONS: [GameOption; 9] = [
+const OPTIONS: [GameOption; 10] = [
     GameOption {
         flag: "--lobby",
         value: None,
@@ -83,6 +85,11 @@ const OPTIONS: [GameOption; 9] = [
         flag: "--hold-mb",
         value: Some("N"),
         help: "hold N MB of heap from the first frame on (a bench fixture)",
+    },
+    GameOption {
+        flag: "--resolve-rows",
+        value: Some("N"),
+        help: "check and resolve a table of N rows in frame 3 (a bench fixture)",
     },
     GameOption {
         flag: "--leak-bytes",
@@ -120,18 +127,21 @@ fn number(options: &[GameArg], flag: &str) -> Result<Option<u64>, String> {
         .map_err(|_| format!("{flag}: not a whole number: {value}"))
 }
 
-/// What `--burn-frame`, `--hold-mb` and `--leak-bytes` ask of each frame
-/// presented, if one is given: a burn in that frame, that heap held from
-/// the first, and those bytes kept more each frame.
+/// What `--burn-frame`, `--hold-mb`, `--resolve-rows` and `--leak-bytes`
+/// ask of each frame presented, if one is given: a burn in that frame, that
+/// heap held from the first, a table of so many rows resolved in one frame
+/// ([`rows`]), and those bytes kept more each frame.
 fn fixture(options: &[GameArg]) -> Result<Option<impl FnMut() + 'static>, String> {
     let (burn, hold_mb, leak) = (
         number(options, "--burn-frame")?,
         number(options, "--hold-mb")?,
         number(options, "--leak-bytes")?,
     );
-    if burn.is_none() && hold_mb.is_none() && leak.is_none() {
+    let count = number(options, "--resolve-rows")?;
+    if burn.is_none() && hold_mb.is_none() && leak.is_none() && count.is_none() {
         return Ok(None);
     }
+    let mut ring = count.map(rows::Ring::new).transpose()?;
     let (mut frame, mut kept) = (0_u64, None::<Vec<u8>>);
     let mut leaked: Vec<Box<[u8]>> = Vec::new();
     let leak = leak.filter(|&bytes| bytes > 0).map(|bytes| {
@@ -150,6 +160,9 @@ fn fixture(options: &[GameArg]) -> Result<Option<impl FnMut() + 'static>, String
         {
             let bytes = usize::try_from(mb << 20).unwrap_or(usize::MAX);
             kept = Some(std::hint::black_box(vec![0; bytes]));
+        }
+        if let Some(ring) = &mut ring {
+            ring.present(frame);
         }
         if burn == Some(frame) {
             let mut sum = 0_u64;

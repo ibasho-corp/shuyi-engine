@@ -18,12 +18,12 @@ pub fn cores() -> usize {
 }
 
 /// Runs `run` on every item of `work` on `threads` threads (at least one,
-/// and no more than there are items): thread `w` takes items `w`,
-/// `w + threads`, `w + 2 × threads`, …, and times each. The answers come
-/// back in `work`'s order with their times, or the first error in that
-/// order, whatever the thread count: once an item fails, no thread starts
-/// a later one, but the earlier ones all run. A panic in `run` is resumed
-/// here, on the calling thread.
+/// and no more than there are items): each free thread takes the next item
+/// no thread has taken, and times it, so a slow item holds its own thread
+/// and no other. The answers come back in `work`'s order with their times,
+/// or the first error in that order, whatever the thread count: once an
+/// item fails, no thread starts a later one, but the earlier ones all run.
+/// A panic in `run` is resumed here, on the calling thread.
 pub fn run<T, A, E, F>(work: &[T], threads: usize, run: &F) -> Result<Vec<(A, Duration)>, E>
 where
     T: Sync,
@@ -58,15 +58,21 @@ where
     // The earliest item that failed yet.
     let failed = AtomicUsize::new(usize::MAX);
     let failed = &failed;
+    // The next item no thread has taken. Items are handed out in the list's
+    // order, so every one before a failed item has been taken already.
+    let next = AtomicUsize::new(0);
+    let next = &next;
     let late = move || until.is_some_and(|until| Instant::now() >= until);
     let (ended, ends) = channel::<()>();
     let finished: Vec<Done<A, E>> = thread::scope(|scope| {
         let workers: Vec<_> = (0..threads)
-            .map(|worker| {
+            .map(|_| {
                 let ended = ended.clone();
                 scope.spawn(move || {
                     let mut done = Vec::new();
-                    for (i, item) in work.iter().enumerate().skip(worker).step_by(threads) {
+                    loop {
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(item) = work.get(i) else { break };
                         if i > failed.load(Ordering::Relaxed) || late() {
                             break;
                         }
@@ -106,6 +112,8 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashSet;
+    use std::sync::{Condvar, Mutex};
 
     /// Item `i` of `n` sleeps longer the earlier it is, so the threads
     /// finish them out of order.
@@ -189,6 +197,35 @@ mod tests {
         let later = Instant::now() + Duration::from_secs(3600);
         let all = run_until(&work, 2, &slow(6), Some(later), &mut |_| {}).unwrap();
         assert!(all.iter().all(Option::is_some), "{all:?}");
+    }
+
+    /// The guard of the share-out: a slow item holds its own thread and no
+    /// other. Each even item waits for three threads to have taken one, and
+    /// the odd ones return at once. A fixed share of the list per thread
+    /// gives the even items to two of four threads, so that wait times out.
+    #[test]
+    fn a_free_thread_takes_the_next_item_however_slow_the_others_are() {
+        let work: Vec<usize> = (0..16).collect();
+        let slow_on = Mutex::new(HashSet::new());
+        let joined = Condvar::new();
+        let play = |&i: &usize| -> Result<usize, String> {
+            if i % 2 == 0 {
+                let mut ids = slow_on.lock().unwrap();
+                ids.insert(thread::current().id());
+                joined.notify_all();
+                let (_ids, waited) = joined
+                    .wait_timeout_while(ids, Duration::from_secs(30), |ids| ids.len() < 3)
+                    .unwrap();
+                if waited.timed_out() {
+                    return Err(format!("item {i}: no third thread took a slow item"));
+                }
+            }
+            Ok(i)
+        };
+        let done = run(&work, 4, &play).unwrap();
+        // Whichever thread played each, the answers are in the list's order.
+        let answers: Vec<usize> = done.iter().map(|(a, _)| *a).collect();
+        assert_eq!(answers, work);
     }
 
     #[test]

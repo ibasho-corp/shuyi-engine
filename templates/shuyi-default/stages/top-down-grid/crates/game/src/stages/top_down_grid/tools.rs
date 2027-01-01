@@ -18,10 +18,11 @@ use shuyi::prelude::grid::GridMap;
 use shuyi::prelude::test::{Harness, Measures, PlayedTry, SessionRecord, Stamps, Tried, bot_seed};
 use shuyi::prelude::text::FontAtlasDef;
 use shuyi::prelude::*;
+use shuyi::ui::frame::console::ScaleMode;
 use shuyi::ui::input::fit::Controls;
 use shuyi_cli::prelude::{
-    BasicTools, GameArg, GameBake, GameLang, GameOption, GameTools, Headless, Importers,
-    PlaytestInput, PlaytestPlan, Record, ReplayRun, Scene, Script, Session, Shot, turns,
+    BasicTools, DrawnScreen, GameArg, GameBake, GameLang, GameOption, GameTools, Headless,
+    Importers, PlaytestInput, PlaytestPlan, Record, ReplayRun, Scene, Script, Session, Shot, turns,
 };
 
 use super::{MAP, StageRecord, StageScreen, TERRAINS};
@@ -286,17 +287,19 @@ impl GameTools for Tools {
     }
 
     fn importers(&self) -> Importers {
-        // The `.map` format and kind: `patch` edits a map through its
-        // value, keeping its comments.
+        // The short path's, and the `.map` format and kind: `patch` edits a
+        // map through its value, keeping its comments.
         let terrain = |n: &str| rules::TERRAIN_NAMES.named(n);
-        Importers::standard().map_kind::<TerrainId, Feature>(rules::FORMAT, terrain, |map| {
-            format!(
-                "{} tiles by {}, {} piece(s)",
-                map.tiles.width(),
-                map.tiles.height(),
-                map.features.len()
-            )
-        })
+        self.basic()
+            .importers()
+            .map_kind::<TerrainId, Feature>(rules::FORMAT, terrain, |map| {
+                format!(
+                    "{} tiles by {}, {} piece(s)",
+                    map.tiles.width(),
+                    map.tiles.height(),
+                    map.features.len()
+                )
+            })
     }
 
     /// Its keymap and every screen it can show (`game::game`'s screens).
@@ -306,6 +309,14 @@ impl GameTools for Tools {
 
     fn controls(&self) -> Option<Result<Box<dyn Controls>, String>> {
         self.basic().controls()
+    }
+
+    fn draw_screens(&self, each: &mut dyn FnMut(DrawnScreen<'_>)) -> Option<Result<(), String>> {
+        self.basic().draw_screens(each)
+    }
+
+    fn scale(&self) -> Option<ScaleMode> {
+        self.basic().scale()
     }
 
     /// The engine's bake of the game's files, its stage's maps among them as

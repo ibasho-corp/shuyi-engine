@@ -116,7 +116,7 @@ pub(crate) fn command(
             msys_install("mingw-w64-x86_64-gcc mingw-w64-x86_64-lld")
         ),
         "lld" => msys_install("mingw-w64-x86_64-lld"),
-        "windres" | "objcopy" => format!(
+        "windres" | "objcopy" | "as" => format!(
             "{}; {user_path}",
             msys_install("mingw-w64-x86_64-gcc mingw-w64-x86_64-binutils")
         ),

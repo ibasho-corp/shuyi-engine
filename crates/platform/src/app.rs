@@ -28,6 +28,11 @@
 //! last frame is shown again, and the time away is forgotten as after a
 //! resume; muted, its audio goes to the device at volume 0.
 //!
+//! The time those rules drop, with the steps a late frame is over
+//! [`MAX_STEPS`](crate::tick::MAX_STEPS) and the time the computer slept
+//! ([`Platform::time_slept`]), is told to the game once, in its next frame
+//! ([`Game::set_away`], ADR-0308), and never makes a step.
+//!
 //! `App` keeps the log (ADR-0030): at the end of every frame it takes the
 //! lines the game logged ([`Ctx::log`]), stamps them with the frame's
 //! number and keeps the last [`LOG_LINES`] for tests, tools and the
@@ -42,6 +47,10 @@
 //! frame), `perf` (its record), and `app` for the rest; the game's own
 //! frame tags `update`, `draw` and its spans.
 //!
+//! `App` finds when the game is at rest, by its [`GameSettings::REST`]
+//! policy (ADR-0286): it compares each frame's picture with the last, and
+//! hands the backend the rate to show frames at ([`Frame::rest`]).
+//!
 //! `App` also records a run, when told ([`App::record`], ADR-0072): it notes
 //! each value where it reads it from the [`Platform`], since only it sees
 //! the order of a frame's calls, the keyboard's handshake and the load.
@@ -55,12 +64,12 @@ use shuyi_assets::dialogue::LineId;
 use shuyi_assets::font::CellWidths;
 use shuyi_assets::voice::clip_file;
 use shuyi_core::made::Made;
-use shuyi_core::{StateHash, WallTime, state_hash};
+use shuyi_core::{AwayCause, StateHash, WallTime, state_hash};
 use shuyi_ui::audio::{AudioRequest, Gains, MusicCommand};
 use shuyi_ui::frame::Rgb;
 use shuyi_ui::frame::console::ScaleMode;
 use shuyi_ui::frame::onebit::luminance;
-use shuyi_ui::frame_cap::Pacing;
+use shuyi_ui::frame_cap::{FrameCap, Pacing};
 use shuyi_ui::input::frame_seconds;
 use shuyi_ui::log::{LOG_LINES, LogCategory, LogFilter, LogLevel, LogLine, LogRing};
 use shuyi_ui::perf::{
@@ -81,7 +90,13 @@ use crate::platform::{DisplayInfo, Frame, LoadSlice, Look, Millis, Platform, Sho
 use crate::player_files::{self, Offered};
 use crate::session::{Recorder, SessionRecord};
 use crate::text_input::TextInput;
-use crate::tick::TickClock;
+use crate::tick::{Steps, TickClock};
+
+mod missed;
+mod rest;
+
+use missed::Missed;
+use rest::Resting;
 
 /// What a frame tells the backend's loop.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -93,6 +108,51 @@ pub enum FrameOutcome {
     /// that can close does; one that can't (a web page) may go on calling
     /// [`App::frame`], which shows the last frame in silence.
     Quit,
+}
+
+/// Why the game quit ([`App::quit_cause`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum QuitCause {
+    /// The game asked to.
+    Game,
+    /// The system asked for it
+    /// ([`SystemEvent::QuitRequested`]): the player closed the window.
+    Window,
+}
+
+/// A frame that starts more than this after the one before it is a stop
+/// worth a warning.
+const LONG_STOP: Duration = Duration::from_secs(2);
+/// The least time between two warnings of a stop.
+const STOP_WARNINGS_APART: Duration = Duration::from_secs(60);
+
+/// What the warning of a long stop measures from.
+#[derive(Debug, Clone, Copy, Default)]
+struct Stops {
+    /// The last frame's start, if the game had focus then and the next
+    /// frame may be measured from it.
+    last: Option<Millis>,
+    /// When the last warning was logged.
+    warned: Option<Millis>,
+}
+
+impl Stops {
+    /// Takes the start of a frame at `now`, `counts` when the game has
+    /// focus and isn't suspended, quit or loading: the stop before it, if it
+    /// is one to warn of.
+    fn at(&mut self, now: Millis, counts: bool) -> Option<Duration> {
+        let last = core::mem::replace(&mut self.last, counts.then_some(now));
+        let gap = now.since(last.filter(|_| counts)?);
+        let soon = self
+            .warned
+            .is_some_and(|at| now.since(at) < STOP_WARNINGS_APART);
+        if gap <= LONG_STOP || soon {
+            return None;
+        }
+        self.warned = Some(now);
+        Some(gap)
+    }
 }
 
 /// What the screen shows while the game's data loads, from the first frame
@@ -195,7 +255,10 @@ pub struct Setup {
     /// A seed from the clock, different each launch: the music's random
     /// picks, and a game's own luck where it wants that.
     pub seed: u64,
-    /// The text of the voice manifest the backend read, if it found one.
+    /// The text of the voice manifest the backend read, if it found one:
+    /// the one of a game that names no language for its voices
+    /// (`GameData::voice_lang`). One that does is handed its language's
+    /// once it has loaded ([`App::set_voice_manifest`]).
     pub voice_manifest: Option<String>,
     /// Where the game runs: the target's id, whether the game may quit,
     /// whether its window goes full screen, and the keyboard, pointer and
@@ -216,7 +279,8 @@ pub struct Setup {
 
 impl Setup {
     /// `ctx` on this platform: its saves and settings in the platform's
-    /// storage, the voices the voice manifest allows, idle motion on, the
+    /// storage, the voices the voice manifest allows (none yet for a game
+    /// that names their language, `GameData::voice_lang`), idle motion on, the
     /// platform's facts and the key prompt the backend says, and the music
     /// seeded from the clock so each launch picks differently. The facts go
     /// in before the settings load, so the system's languages among them
@@ -232,7 +296,9 @@ impl Setup {
         ctx.platform = self.platform;
         ctx.set_wall_time(self.wall_time);
         let mut ctx = ctx.with_storage(self.storage);
-        if let Some(manifest) = &self.voice_manifest {
+        if let Some(manifest) = &self.voice_manifest
+            && ctx.voice_lang().is_none()
+        {
             ctx.set_voice_manifest(manifest);
         }
         ctx
@@ -315,8 +381,10 @@ pub type LookOf<G> = fn(&G) -> Look<'_>;
 /// The game's hook for the system's events: it hears each one after `App`
 /// has done its part. On [`SystemEvent::Suspend`],
 /// [`QuitRequested`](SystemEvent::QuitRequested) and
-/// [`LowBattery`](SystemEvent::LowBattery) it is where the game saves what
-/// it hasn't; on [`FocusLost`](SystemEvent::FocusLost), whose held input
+/// [`LowBattery`](SystemEvent::LowBattery) it runs after the screens have
+/// saved ([`Screen::stopping`](shuyi_ui::Screen::stopping), which hears a
+/// quit the game asks for too, as this hook doesn't), and may save what no
+/// screen holds; on [`FocusLost`](SystemEvent::FocusLost), whose held input
 /// `App` has let go of and whose [`GameSettings::BACKGROUND`] it applies,
 /// it may do more (open a pause menu: the engine's opens before the hook
 /// runs over a screen the start names, [`Start::pause_on_focus_lost`]).
@@ -407,7 +475,7 @@ impl<G: GameData> Start<G> {
 
     /// The same start with `policy` what the game does without focus, in
     /// place of its settings' [`GameSettings::BACKGROUND`]: a game whose
-    /// settings aren't its own (one on the short path, whose settings are
+    /// settings aren't its own (one on the short path with the settings
     /// `()`) says its policy here.
     #[must_use]
     pub fn background(mut self, policy: Background) -> Self {
@@ -586,8 +654,17 @@ struct Elapsed {
     now: Millis,
     /// Seconds since the last frame, for the screens.
     dt: f32,
+    /// The same time, exact.
+    time: Duration,
     /// Fixed simulation steps due.
     ticks: u32,
+    /// The steps past those, dropped: the frame came too late for them.
+    dropped: u64,
+}
+
+/// `time` in whole milliseconds, the most there are for a longer one.
+fn whole_ms(time: Duration) -> u64 {
+    u64::try_from(time.as_millis()).unwrap_or(u64::MAX)
 }
 
 /// `App`'s clock: the backend's time at the last frame, or the driver's
@@ -603,26 +680,43 @@ struct Clock {
 }
 
 impl Clock {
-    /// A frame at `now` on the backend's clock.
-    fn at(&mut self, now: Millis) -> Elapsed {
+    /// A frame at `now` on the backend's clock. One the game is `held` in
+    /// (suspended, or paused without focus) owes no steps.
+    fn at(&mut self, now: Millis, held: bool) -> Elapsed {
         let elapsed = self.last.map_or(Duration::ZERO, |last| now.since(last));
         self.last = Some(now);
+        let steps = self.steps(elapsed, held);
         Elapsed {
             now,
             dt: elapsed.as_secs_f32(),
-            ticks: self.ticks.advance(elapsed),
+            time: elapsed,
+            ticks: steps.run,
+            dropped: steps.dropped,
         }
     }
 
-    /// A frame `seconds` after the last on the driver's own clock.
-    fn after(&mut self, seconds: f32) -> Elapsed {
+    /// The steps due after `elapsed`: none in a frame the game is `held` in.
+    fn steps(&mut self, elapsed: Duration, held: bool) -> Steps {
+        if held {
+            Steps::default()
+        } else {
+            self.ticks.advance_counting(elapsed)
+        }
+    }
+
+    /// A frame `seconds` after the last on the driver's own clock, as
+    /// [`at`](Self::at).
+    fn after(&mut self, seconds: f32, held: bool) -> Elapsed {
         let dt = frame_seconds(seconds);
         let elapsed = Duration::try_from_secs_f32(dt).unwrap_or(Duration::ZERO);
         self.driven = self.driven.saturating_add(elapsed);
+        let steps = self.steps(elapsed, held);
         Elapsed {
             now: Millis(0).after(self.driven),
             dt,
-            ticks: self.ticks.advance(elapsed),
+            time: elapsed,
+            ticks: steps.run,
+            dropped: steps.dropped,
         }
     }
 
@@ -633,10 +727,13 @@ impl Clock {
     }
 
     /// Forgets the time since the last frame and the steps owed: the next
-    /// frame starts counting again.
-    fn restart(&mut self) {
-        self.last = None;
+    /// frame starts counting again. Answers the time forgotten, up to `now`;
+    /// none on a driver's own clock, whose next frame says its time itself.
+    fn restart(&mut self, now: Millis) -> Duration {
         self.ticks.reset();
+        self.last
+            .take()
+            .map_or(Duration::ZERO, |last| now.since(last))
     }
 }
 
@@ -698,6 +795,8 @@ struct Perf {
     /// The end of the last frame measured; `None` after a frame that
     /// wasn't, so the time away isn't counted as a wait.
     last_end: Option<u64>,
+    /// The start of the last frame measured, if it read input.
+    input_at: Option<u64>,
     records: PerfRing,
     /// The sequence number of the first record [`App::take_new_perf`]
     /// hasn't given.
@@ -715,6 +814,7 @@ impl Perf {
             start: None,
             paint_us: None,
             last_end: None,
+            input_at: None,
             records: PerfRing::new(PERF_FRAMES),
             read: 0,
         }
@@ -807,17 +907,23 @@ pub struct App<G: GameData> {
     /// ([`Start::pause_on_focus_lost`]).
     pause_over: Option<&'static str>,
     clock: Clock,
+    /// The time the game missed and hasn't been told.
+    missed: Missed,
     wall: Wall,
     suspended: bool,
     focused: bool,
     /// What the game does without focus: its settings'
     /// [`GameSettings::BACKGROUND`], or its start's [`Start::background`].
     background: Background,
+    /// Whether the game is at rest, by its [`GameSettings::REST`].
+    resting: Resting,
     /// How the loading card fills the window: the settings'
     /// [`GameSettings::DEFAULT_SCALE`], or its start's [`Start::scale`]
     /// (the player's settings aren't read yet).
     card_scale: ScaleMode,
-    quit: bool,
+    /// Why the game quit, once it has.
+    quit: Option<QuitCause>,
+    stops: Stops,
     lists: Lists<G::Voice>,
     /// The cue rules (ADR-0139): each sound's file and volume, and the
     /// plays dropped, decided here for every backend.
@@ -837,6 +943,10 @@ pub struct App<G: GameData> {
     /// The backend's report of its pacing, until the next frame that runs
     /// the game hands it over ([`set_pacing`](Self::set_pacing)).
     pacing: Option<Pacing>,
+    /// The voice manifest the backend handed over, empty for none, until
+    /// the next frame that runs the game takes it
+    /// ([`set_voice_manifest`](Self::set_voice_manifest)).
+    voice_manifest: Option<String>,
     /// The build's stamp ([`Start::made`]).
     made: Option<Made>,
     /// The game's own state hash ([`Start::state_hash`]).
@@ -923,12 +1033,15 @@ impl<G: GameData> App<G> {
             on_system,
             pause_over: None,
             clock: Clock::default(),
+            missed: Missed::default(),
             wall: Wall::default(),
             suspended: false,
             focused: true,
             background: <G::Settings as GameSettings>::BACKGROUND,
+            resting: Resting::new(<G::Settings as GameSettings>::REST),
             card_scale: <G::Settings as GameSettings>::DEFAULT_SCALE,
-            quit: false,
+            quit: None,
+            stops: Stops::default(),
             lists: Lists {
                 input: Vec::new(),
                 system: Vec::new(),
@@ -947,6 +1060,7 @@ impl<G: GameData> App<G> {
             log_read: 0,
             perf: Perf::new(),
             pacing: None,
+            voice_manifest: None,
             made: None,
             game_hash: None,
             crash_record: None,
@@ -992,8 +1106,33 @@ impl<G: GameData> App<G> {
             recorder.begin(now.0);
         }
         self.begin(platform, now);
-        let elapsed = self.clock.at(now);
+        self.warn_of_a_stop(now);
+        let elapsed = self.clock.at(now, self.is_held());
         self.end(platform, elapsed)
+    }
+
+    /// Why the game quit: `None` until it has. A backend that keeps a log
+    /// says it in its last line.
+    pub fn quit_cause(&self) -> Option<QuitCause> {
+        self.quit
+    }
+
+    /// Logs a warning if this frame, starting at `now`, comes long after
+    /// the last one while the game ran with focus, at most once a minute. A
+    /// frame after a lost focus, a resume or the load counts none.
+    fn warn_of_a_stop(&mut self, now: Millis) {
+        let running = matches!(self.phase, Phase::Running(_));
+        let counts = running && self.focused && !self.suspended && self.quit.is_none();
+        if let Some(gap) = self.stops.at(now, counts) {
+            self.log_line(
+                LogLevel::Warn,
+                LogCategory::Platform,
+                format!(
+                    "the game stopped: {:.1} seconds between two frames",
+                    gap.as_secs_f64()
+                ),
+            );
+        }
     }
 
     /// Takes the backend's report of how it paces the frames: the frame
@@ -1007,6 +1146,20 @@ impl<G: GameData> App<G> {
         self.pacing = Some(pacing);
     }
 
+    /// Takes the text of the voice manifest of the language the game wants
+    /// its voices in (`GameData::voice_lang`), or `None` when there is none,
+    /// or none yet. A backend with voice clips calls this between frames
+    /// when the game's answer ([`Ctx::voice_lang`]) has changed and it has
+    /// read that language's folder, and plays clips from that folder from
+    /// then on. The next frame that runs the game hands it over before the
+    /// update ([`Ctx::replace_voice_manifest`]): the voice playing stops,
+    /// and what was loaded ahead is let go. A later call before that frame
+    /// replaces it. A recording keeps it, with its frame
+    /// ([`FrameRecord::voice_manifest`](crate::session::FrameRecord::voice_manifest)).
+    pub fn set_voice_manifest(&mut self, manifest: Option<&str>) {
+        self.voice_manifest = Some(manifest.unwrap_or_default().to_owned());
+    }
+
     /// Presents the last frame again without running one: no input is
     /// read, nothing steps and no time passes for the game. For a backend
     /// whose display wants a picture on a frame the game isn't due (the
@@ -1018,8 +1171,16 @@ impl<G: GameData> App<G> {
                 card, shown: true, ..
             } => platform.present(&card_frame(card, self.load_ran.progress, self.card_scale)),
             Phase::Loading { .. } => {}
-            Phase::Running(game) => present_tagged(platform, game, self.look),
-            Phase::Failed(errors) => platform.present(&Frame::new(Show::Errors(errors))),
+            Phase::Running(game) => {
+                let background_cap = self.background_cap();
+                let cap = rest::lower(game.ctx().settings().frame_cap, background_cap);
+                let rest = self.resting.rate_under(cap);
+                present_tagged(platform, game, self.look, rest, background_cap);
+            }
+            Phase::Failed(errors) => {
+                let rest = self.resting.rate_under(FrameCap::DEFAULT);
+                platform.present(&errors_frame(errors, rest));
+            }
         }
     }
 
@@ -1036,7 +1197,7 @@ impl<G: GameData> App<G> {
         }
         let now = self.clock.driven_to(seconds);
         self.begin(platform, now);
-        let elapsed = self.clock.after(seconds);
+        let elapsed = self.clock.after(seconds, self.is_held());
         self.end(platform, elapsed)
     }
 
@@ -1048,7 +1209,64 @@ impl<G: GameData> App<G> {
         self.perf.app_tag = enter(self.memory_scopes(), "app");
         self.begin_perf();
         self.read_wall_time(platform, now);
-        self.system_events(platform);
+        self.read_time_slept(platform);
+        self.system_events(platform, now);
+    }
+
+    /// Counts the time the computer slept since the last frame, which the
+    /// frame clock didn't, as missed. Whole milliseconds, as a record holds
+    /// it, and none before the game runs.
+    fn read_time_slept(&mut self, platform: &mut impl Platform) {
+        let slept = whole_ms(platform.time_slept());
+        if slept == 0 || !self.is_running() {
+            return;
+        }
+        if let Some(recorder) = &mut self.recorder {
+            recorder.slept(slept);
+        }
+        self.missed
+            .add(Duration::from_millis(slept), AwayCause::Suspended);
+    }
+
+    /// Counts what of a frame's time the running game misses, and tells it
+    /// what it missed if this frame runs it.
+    fn count_missed(&mut self, elapsed: Elapsed) {
+        if !self.is_running() {
+            return;
+        }
+        if self.suspended {
+            self.missed.add(elapsed.time, AwayCause::Suspended);
+        } else if self.is_paused() {
+            self.missed.add(elapsed.time, AwayCause::Unfocused);
+        } else {
+            self.missed.frame(elapsed.dropped);
+            if let Some(away) = self.missed.take()
+                && let Some(game) = self.game_mut()
+            {
+                game.set_away(away);
+            }
+        }
+    }
+
+    /// Whether the game has loaded and hasn't quit: time counts for it.
+    fn is_running(&self) -> bool {
+        matches!(self.phase, Phase::Running(_)) && self.quit.is_none()
+    }
+
+    /// Whether the game is suspended or paused without focus: no step runs,
+    /// and the time is missed.
+    fn is_held(&self) -> bool {
+        self.suspended || self.is_paused()
+    }
+
+    /// Starts the clock anew at `now`: what it forgets is time the running
+    /// game missed, for `cause`.
+    fn restart_clock(&mut self, now: Millis, cause: AwayCause) {
+        let forgotten = self.clock.restart(now);
+        if self.is_running() {
+            self.missed.add(forgotten, cause);
+            self.missed.end(cause);
+        }
     }
 
     /// Starts the count of the system's time anew from the platform's next
@@ -1082,6 +1300,7 @@ impl<G: GameData> App<G> {
     /// The rest of a frame, then the lines the game logged in it and its
     /// record.
     fn end(&mut self, platform: &mut impl Platform, elapsed: Elapsed) -> FrameOutcome {
+        self.count_missed(elapsed);
         let outcome = self.run(platform, elapsed);
         self.carry_out_file_requests(platform);
         self.take_game_log();
@@ -1115,7 +1334,7 @@ impl<G: GameData> App<G> {
         let facts = FrameFacts {
             phase,
             screens,
-            quit: self.quit,
+            quit: self.quit.is_some(),
             sounds: &self.lists.sounds,
             music: &self.lists.music,
             game,
@@ -1174,7 +1393,7 @@ impl<G: GameData> App<G> {
     fn begin_perf(&mut self) {
         self.perf.start = None;
         self.perf.paint_us = None;
-        if self.suspended || self.quit || self.is_paused() {
+        if self.suspended || self.quit.is_some() || self.is_paused() {
             return;
         }
         if let Phase::Running(game) = &mut self.phase
@@ -1187,6 +1406,7 @@ impl<G: GameData> App<G> {
     /// Ends this frame's measuring: its record, if it stepped the game and
     /// presented it, with the platform's memory read at its end.
     fn end_perf(&mut self, platform: &mut impl Platform) {
+        let input_at = self.perf.input_at.take();
         let Some(start) = self.perf.start.take() else {
             self.perf.last_end = None;
             return;
@@ -1210,6 +1430,10 @@ impl<G: GameData> App<G> {
         record.times.paint_us = paint_us;
         record.times.present_us = present_us;
         record.times.frame_us = present_us.saturating_add(micros(start, end));
+        record.input_us = input_at.map(|at| micros(at, start));
+        if !self.lists.input.is_empty() {
+            self.perf.input_at = Some(start);
+        }
         record.heap = platform.memory().map(|memory| memory.heap);
         self.perf.last_end = Some(end);
         self.perf.records.push(record);
@@ -1280,7 +1504,7 @@ impl<G: GameData> App<G> {
     /// Reads the system's events and acts on them; a resume restarts the
     /// clock before this frame reads it. The answers to the last frame's
     /// requests about the player's files come first.
-    fn system_events(&mut self, platform: &mut impl Platform) {
+    fn system_events(&mut self, platform: &mut impl Platform, now: Millis) {
         let mut events = core::mem::take(&mut self.lists.system);
         events.clear();
         events.append(&mut self.lists.answers);
@@ -1289,8 +1513,11 @@ impl<G: GameData> App<G> {
         if let Some(recorder) = &mut self.recorder {
             recorder.system(&events);
         }
+        if !events.is_empty() {
+            self.resting.disturb();
+        }
         for event in events.drain(..) {
-            self.on_system_event(platform, event);
+            self.on_system_event(platform, event, now);
         }
         self.lists.system = events;
     }
@@ -1320,8 +1547,8 @@ impl<G: GameData> App<G> {
         }
     }
 
-    fn on_system_event(&mut self, platform: &mut impl Platform, event: SystemEvent) {
-        if self.quit {
+    fn on_system_event(&mut self, platform: &mut impl Platform, event: SystemEvent, now: Millis) {
+        if self.quit.is_some() {
             return;
         }
         match event {
@@ -1331,7 +1558,8 @@ impl<G: GameData> App<G> {
             }
             SystemEvent::Resume => {
                 self.suspended = false;
-                self.clock.restart();
+                self.restart_clock(now, AwayCause::Suspended);
+                self.stops.last = None;
                 platform.audio().resume();
                 // A tick stage forgets what it kept from before, and the
                 // input lets go of what was held.
@@ -1356,11 +1584,17 @@ impl<G: GameData> App<G> {
             SystemEvent::FocusGained => {
                 if self.is_paused() {
                     // As after a resume: the time away makes no steps.
-                    self.clock.restart();
+                    let cause = if self.suspended {
+                        AwayCause::Suspended
+                    } else {
+                        AwayCause::Unfocused
+                    };
+                    self.restart_clock(now, cause);
                 }
                 self.focused = true;
+                self.stops.last = None;
             }
-            SystemEvent::QuitRequested => self.quit = true,
+            SystemEvent::QuitRequested => self.quit = Some(QuitCause::Window),
             SystemEvent::ToggleFullscreen => {
                 if let Some(game) = self.game_mut() {
                     game.toggle_fullscreen();
@@ -1376,7 +1610,17 @@ impl<G: GameData> App<G> {
                 }
             }
         }
-        if let (Some(hook), Phase::Running(game)) = (self.on_system, &mut self.phase) {
+        let Phase::Running(game) = &mut self.phase else {
+            return;
+        };
+        // A game that quits itself has told its screens as it did.
+        if matches!(
+            event,
+            SystemEvent::Suspend | SystemEvent::QuitRequested | SystemEvent::LowBattery
+        ) {
+            game.stopping();
+        }
+        if let Some(hook) = self.on_system {
             hook(game, event);
         }
     }
@@ -1388,7 +1632,7 @@ impl<G: GameData> App<G> {
         self.lists.dropped.clear();
         self.ticks = 0;
         self.load_ran.left = false;
-        if self.suspended && !self.quit {
+        if self.suspended && self.quit.is_none() {
             // Suspended: nothing steps and nothing is shown.
             drain(platform, &mut self.lists.input);
             return FrameOutcome::Continue;
@@ -1396,9 +1640,11 @@ impl<G: GameData> App<G> {
         let mut loading = None;
         let paused = self.is_paused();
         let muted = self.is_muted();
+        let background_cap = self.background_cap();
         match &mut self.phase {
             Phase::Loading { card, load, shown } => {
-                if *shown && !self.quit {
+                // A load never rests: its frames count towards none.
+                if *shown && self.quit.is_none() {
                     loading = load.take();
                 } else {
                     *shown = true;
@@ -1415,12 +1661,14 @@ impl<G: GameData> App<G> {
                         .audio()
                         .play(&silent(&[], &[], game.gains()), elapsed.now);
                 }
-                present_tagged(platform, game, self.look);
+                let read = !self.lists.input.is_empty();
+                let cap = rest::lower(game.ctx().settings().frame_cap, background_cap);
+                let rest = self.resting.still(read, elapsed.time, cap);
+                present_tagged(platform, game, self.look, rest, background_cap);
             }
-            Phase::Running(game) if !self.quit => {
+            Phase::Running(game) if self.quit.is_none() => {
                 let recording = self.recorder.as_ref().is_some_and(|r| r.is_on());
-                game.ctx_mut()
-                    .set_session_recording(recording || self.frame_hashes.on);
+                begin_work(platform, game, recording || self.frame_hashes.on);
                 let mut recorder = self.recorder.as_deref_mut();
                 if let Some(pacing) = self.pacing.take() {
                     game.set_pacing(pacing);
@@ -1428,8 +1676,12 @@ impl<G: GameData> App<G> {
                         recorder.handed_pacing(pacing);
                     }
                 }
+                if let Some(manifest) = self.voice_manifest.take() {
+                    hand_voices(game, manifest, recorder.as_deref_mut());
+                }
                 let told = tell_changed(platform, game, &mut self.lists.changed);
                 if told {
+                    self.resting.disturb();
                     // A reloaded font atlas may have new wide glyphs.
                     use_look_widths(game, self.look);
                 }
@@ -1445,27 +1697,36 @@ impl<G: GameData> App<G> {
                 self.ticks = elapsed.ticks;
                 if game.quit_requested() {
                     platform.audio().stop_all();
-                    self.quit = true;
+                    self.quit = Some(QuitCause::Game);
                 }
+                let read = !self.lists.input.is_empty();
+                let rest = self
+                    .resting
+                    .game(game, self.look, read, elapsed.time, background_cap);
                 let painting = self.perf.now(game);
-                present_tagged(platform, game, self.look);
+                present_tagged(platform, game, self.look, rest, background_cap);
                 let painted = self.perf.now(game);
                 self.perf.paint_us = painting.zip(painted).map(|(from, to)| micros(from, to));
             }
             Phase::Running(game) => {
                 // The game has quit: its last frame, in silence.
                 drain(platform, &mut self.lists.input);
-                present_tagged(platform, game, self.look);
+                let read = !self.lists.input.is_empty();
+                let cap = rest::lower(game.ctx().settings().frame_cap, background_cap);
+                let rest = self.resting.still(read, elapsed.time, cap);
+                present_tagged(platform, game, self.look, rest, background_cap);
             }
             Phase::Failed(errors) => {
-                platform.present(&Frame::new(Show::Errors(errors)));
                 drain(platform, &mut self.lists.input);
+                let read = !self.lists.input.is_empty();
+                let rest = self.resting.still(read, elapsed.time, FrameCap::DEFAULT);
+                platform.present(&errors_frame(errors, rest));
             }
         }
         if let Some(load) = loading {
             self.load(platform, load, elapsed.now);
         }
-        if self.quit {
+        if self.quit.is_some() {
             FrameOutcome::Quit
         } else {
             FrameOutcome::Continue
@@ -1511,7 +1772,7 @@ impl<G: GameData> App<G> {
         self.load_ran.steps = self.load_ran.steps.saturating_add(steps.calls);
         self.load_ran.progress = steps.count.or(self.load_ran.progress);
         match ran {
-            Ran::Over(loaded) => self.loaded(platform, loaded),
+            Ran::Over(loaded) => self.loaded(platform, loaded, now),
             Ran::More(step) => {
                 if let Phase::Loading { card, load, .. } = &mut self.phase {
                     *load = Some(Pending::Next(step));
@@ -1545,11 +1806,16 @@ impl<G: GameData> App<G> {
     }
 
     /// The load is over: shows the game it `loaded`, or why it couldn't.
-    fn loaded(&mut self, platform: &mut impl Platform, loaded: Result<Box<Game<G>>, String>) {
+    fn loaded(
+        &mut self,
+        platform: &mut impl Platform,
+        loaded: Result<Box<Game<G>>, String>,
+        now: Millis,
+    ) {
         match loaded {
             Ok(mut game) => {
                 use_look_widths(&mut game, self.look);
-                present_game(platform, &game, self.look);
+                present_game(platform, &game, self.look, None, self.background_cap());
                 self.cues = Cues::new(game.ctx().music_seed);
                 self.phase = Phase::Running(game);
                 self.give_clock();
@@ -1561,8 +1827,10 @@ impl<G: GameData> App<G> {
                 self.phase = Phase::Failed(errors);
             }
         }
-        // The game's time starts now, not before its load.
-        self.clock.restart();
+        // The game's time starts now, not before its load: nor does a sleep
+        // during it count.
+        let _ = self.clock.restart(now);
+        let _ = platform.time_slept();
     }
 
     /// Turns recording on (ADR-0072): `false` once a frame has run, since a
@@ -1686,7 +1954,7 @@ impl<G: GameData> App<G> {
     pub fn is_paused(&self) -> bool {
         !self.focused
             && self.background.pause
-            && !self.quit
+            && self.quit.is_none()
             && matches!(self.phase, Phase::Running(_))
     }
 
@@ -1696,9 +1964,15 @@ impl<G: GameData> App<G> {
         !self.focused && self.background.audio == BackgroundAudio::Mute
     }
 
+    /// The frame cap a backend applies beside the player's while the window
+    /// has no focus ([`Frame::background_cap`]): `None` with the focus.
+    fn background_cap(&self) -> Option<FrameCap> {
+        self.background.frame_cap.filter(|_| !self.focused)
+    }
+
     /// Whether the game has quit.
     pub fn has_quit(&self) -> bool {
-        self.quit
+        self.quit.is_some()
     }
 
     /// The frames run: 0 before the first, then one more for each
@@ -1813,6 +2087,13 @@ fn card_frame(card: &Card, count: Option<(u32, u32)>, scale: ScaleMode) -> Frame
     frame
 }
 
+/// The frame of why the game couldn't start, at the rate it rests at.
+fn errors_frame(errors: &str, rest: Option<u16>) -> Frame<'_> {
+    let mut frame = Frame::new(Show::Errors(errors));
+    frame.rest = rest;
+    frame
+}
+
 /// Reads the input into `input`, where nothing takes it: it stays there
 /// until the next frame, for a session record.
 fn drain(platform: &mut impl Platform, input: &mut Vec<RawInputEvent>) {
@@ -1877,6 +2158,25 @@ struct FrameAudio<'a, V> {
     lists: &'a mut Lists<V>,
     cues: &'a mut Cues,
     muted: bool,
+}
+
+/// Tells `game` whether the run is `kept`, recorded or hashed, and how long
+/// this frame may run work cut in slices: no longer than the first slice in
+/// a kept run, as where the others end depends on the clock, which a
+/// playback doesn't repeat.
+fn begin_work<G: GameData>(platform: &impl Platform, game: &mut Game<G>, kept: bool) {
+    let ctx = game.ctx_mut();
+    ctx.set_session_recording(kept);
+    ctx.set_work_slice(platform.work_slice().filter(|_| !kept));
+}
+
+/// Hands `game` the voice `manifest`, empty for none, and notes it.
+fn hand_voices<G: GameData>(game: &mut Game<G>, manifest: String, recorder: Option<&mut Recorder>) {
+    let source = Some(manifest.as_str()).filter(|text| !text.is_empty());
+    game.ctx_mut().replace_voice_manifest(source);
+    if let Some(recorder) = recorder {
+        recorder.handed_voices(manifest);
+    }
 }
 
 /// One frame of the running game: the input, the system keyboard's
@@ -1959,11 +2259,14 @@ fn step<G: GameData>(
 }
 
 /// Presents `game`'s last frame, on its background, in the window mode,
-/// at the frame cap and the scale its settings ask for.
+/// at the frame cap and the scale its settings ask for, and the rate it
+/// rests at.
 fn present_game<G: GameData>(
     platform: &mut impl Platform,
     game: &Game<G>,
     look: Option<LookOf<G>>,
+    rest: Option<u16>,
+    background_cap: Option<FrameCap>,
 ) {
     let ctx = game.ctx();
     let show = Show::Game {
@@ -1975,6 +2278,8 @@ fn present_game<G: GameData>(
     frame.fullscreen = ctx.settings().fullscreen;
     frame.frame_cap = ctx.settings().frame_cap;
     frame.frame_cap_serial = ctx.frame_cap_serial();
+    frame.rest = rest;
+    frame.background_cap = background_cap;
     frame.reload_errors = ctx.reload_errors();
     frame.scale = ctx.scale_mode();
     frame.typing = ctx.is_taking_text();
@@ -1987,9 +2292,11 @@ fn present_tagged<G: GameData>(
     platform: &mut impl Platform,
     game: &Game<G>,
     look: Option<LookOf<G>>,
+    rest: Option<u16>,
+    background_cap: Option<FrameCap>,
 ) {
     let tagged = enter(game.ctx().memory_scopes(), "paint");
-    present_game(platform, game, look);
+    present_game(platform, game, look, rest, background_cap);
     leave(tagged);
 }
 

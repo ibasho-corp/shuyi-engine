@@ -1,21 +1,28 @@
 //! Chapter 7, saves and settings: a best score kept in the player's storage
 //! with the version of its format, in one call each way, and never written
-//! over when it couldn't be read; a whole garden kept the same way; the
+//! over when it couldn't be read; a whole garden kept the same way, by its
+//! screen as the game stops; a save
+//! of an older version read as this one's; the
 //! player's settings changed and kept; a save handed to the player as a
 //! file they keep, and read back from one they pick; and the saves packed
 //! in a bundle and read back with a verdict each.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use shuyi::assets::ron::{read_save, write_save};
 use shuyi::core::prelude::{Made, SaveError, SaveFormat};
 use shuyi::platform::ChosenFile;
-use shuyi::prelude::{Ctx, GameData, SystemEvent};
+use shuyi::prelude::{
+    Ctx, FrameInput, GameData, GlyphBuffer, Screen, ScreenResult, SystemEvent, Transition, UiAction,
+};
+use shuyi::ui::log::{LogCategory, LogLevel};
 use shuyi::ui::storage::bundle::{
     Applied, BundleError, FormatCheck, ImportPlan, apply, plan_import, write_bundle,
 };
 use shuyi::ui::storage::{KeepError, KeptSave, Storage, StorageError};
 
+use crate::Data;
 use crate::rules::Garden;
+use crate::screens::GardenScreen;
 
 // ANCHOR: best
 /// The player's best score: the most seeds left after a garden was won.
@@ -92,6 +99,100 @@ impl Save {
 pub const SAVE_KEY: &str = "garden";
 // ANCHOR_END: save
 
+// ANCHOR: stopping
+/// Keeps `garden`: its screen calls this in `stopping`.
+pub fn keep_garden(kept: &mut KeptSave<Save>, ctx: &mut Ctx<Data>, garden: &Garden) {
+    if let Err(why) = kept.write(&mut ctx.storage, &Save::new(garden)) {
+        // check-text: not player text, a line of the log
+        let line = format!("the garden was not saved: {why}");
+        ctx.log(LogLevel::Warn, LogCategory::Storage, line);
+    }
+}
+// ANCHOR_END: stopping
+
+/// The garden, played on from where the player left it.
+pub struct KeptGarden {
+    screen: GardenScreen,
+    kept: KeptSave<Save>,
+}
+
+impl KeptGarden {
+    /// The garden in progress, or a new one.
+    pub fn open(ctx: &Ctx<Data>) -> Self {
+        let mut screen = GardenScreen::new(&ctx.game.own);
+        let mut kept = KeptSave::<Save>::new(SAVE_KEY);
+        if let Some(save) = kept.read(&ctx.storage).into_save() {
+            screen.garden = save.garden;
+        }
+        Self { screen, kept }
+    }
+}
+
+impl Screen<Data> for KeptGarden {
+    fn stopping(&mut self, ctx: &mut Ctx<Data>) {
+        keep_garden(&mut self.kept, ctx, &self.screen.garden);
+    }
+
+    // The rest is the garden's own.
+    fn name(&self) -> &'static str {
+        self.screen.name()
+    }
+
+    fn actions(&self) -> Option<Vec<UiAction>> {
+        self.screen.actions()
+    }
+
+    fn update(&mut self, ctx: &mut Ctx<Data>, input: &FrameInput<UiAction>) -> Transition<Data> {
+        self.screen.update(ctx, input)
+    }
+
+    fn uncovered(&mut self, ctx: &mut Ctx<Data>, result: Option<ScreenResult>) -> Transition<Data> {
+        self.screen.uncovered(ctx, result)
+    }
+
+    fn draw(&self, ctx: &Ctx<Data>, buf: &mut GlyphBuffer) {
+        self.screen.draw(ctx, buf);
+    }
+}
+
+// ANCHOR: upgrade
+/// The most plots harvested in one garden.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Harvest {
+    /// The version of the format that wrote it.
+    pub version: u32,
+    /// The plots harvested: `best` in version 1.
+    pub plots: u32,
+}
+
+/// The harvest as version 1 saved it.
+mod v1 {
+    #[derive(serde::Deserialize)]
+    pub struct Harvest {
+        pub best: u32,
+    }
+}
+
+impl From<v1::Harvest> for Harvest {
+    fn from(old: v1::Harvest) -> Self {
+        Self {
+            version: Self::VERSION,
+            plots: old.best,
+        }
+    }
+}
+
+impl SaveFormat for Harvest {
+    const NAME: &'static str = "Harvest";
+    const VERSION: u32 = 2;
+    const OLDEST: u32 = 1;
+
+    fn upgrade<'de, D: Deserializer<'de>>(_version: u32, from: D) -> Result<Self, D::Error> {
+        Ok(v1::Harvest::deserialize(from)?.into())
+    }
+}
+// ANCHOR_END: upgrade
+
 // ANCHOR: files
 /// Hands the player their garden as a file they keep, after this frame: a
 /// download on the web, a file in the game's `exports` folder on a desktop.
@@ -136,8 +237,10 @@ pub fn import_saves(plan: &ImportPlan, storage: &mut dyn Storage) -> Result<Appl
 #[cfg(test)]
 mod tests {
     use shuyi::assets::ron::check_saved_forms;
+    use shuyi::core::prelude::TurnRules;
     use shuyi::prelude::audio::groups::MUSIC;
     use shuyi::prelude::test::{FRAME_DT, Harness};
+    use shuyi::prelude::{Game, GameHooks};
     use shuyi::ui::settings::SETTINGS_KEY;
     use shuyi::ui::storage::Kept;
     use shuyi::ui::storage::bundle::Verdict;
@@ -145,6 +248,7 @@ mod tests {
     use super::*;
     use crate::assets::Plan;
     use crate::game;
+    use crate::rules::Command;
 
     fn garden() -> Garden {
         Garden::new(&Plan::new(6, 9, 75), 3)
@@ -205,6 +309,20 @@ mod tests {
     }
 
     #[test]
+    fn a_harvest_of_version_1_reads_as_this_versions() {
+        let files = [
+            ("v1_five.ron", "(version:1,best:5)"),
+            ("v2_five.ron", "(version:2,plots:5)"),
+        ];
+        let sample = Harvest {
+            version: Harvest::VERSION,
+            plots: 5,
+        };
+        check_saved_forms(files, &sample, write_save);
+        assert_eq!(read_save(files[0].1), Ok(sample));
+    }
+
+    #[test]
     fn a_garden_comes_back_and_one_of_another_version_is_refused_not_read() {
         let mut ctx = game().ctx().unwrap();
         assert_eq!(kept_garden(&ctx.storage), Kept::Nothing);
@@ -219,6 +337,51 @@ mod tests {
         assert_eq!(
             kept_garden(&ctx.storage),
             Kept::OtherVersion(SaveError::Newer { found: 9, reads: 1 })
+        );
+    }
+
+    #[test]
+    fn a_garden_is_kept_as_the_window_closes_and_played_on() {
+        let ctx = game().ctx().unwrap();
+        let screen = Box::new(KeptGarden::open(&ctx));
+        let mut left = screen.screen.garden.clone();
+        let mut h = Harness::new(Game::new(ctx, screen, GameHooks::default()));
+        h.act(UiAction::Right);
+        h.system(SystemEvent::QuitRequested);
+
+        left.apply(&Command::Right).unwrap();
+        assert_eq!(KeptGarden::open(h.ctx()).screen.garden, left);
+    }
+
+    #[test]
+    fn a_kept_garden_plays_and_looks_as_the_garden_does() {
+        let shown = |open: fn(&Ctx<Data>) -> Box<dyn Screen<Data>>| {
+            let ctx = game().ctx().unwrap();
+            let screen = open(&ctx);
+            let actions = screen.actions();
+            let mut h = Harness::new(Game::new(ctx, screen, GameHooks::default()));
+            h.act(UiAction::Right);
+            (actions, h.screens(), h.snapshot())
+        };
+        let garden = shown(|ctx| Box::new(GardenScreen::new(&ctx.game.own)));
+        assert!(garden.0.is_some());
+        assert_eq!(shown(|ctx| Box::new(KeptGarden::open(ctx))), garden);
+    }
+
+    #[test]
+    fn a_garden_that_cant_be_kept_says_so_in_the_log() {
+        let mut ctx = game().ctx().unwrap();
+        let newer = "(version: 9, garden: ())";
+        ctx.storage.write(SAVE_KEY, newer).unwrap();
+        KeptGarden::open(&ctx).stopping(&mut ctx);
+        // The save of the newer build stays.
+        assert_eq!(ctx.storage.read(SAVE_KEY), Ok(Some(newer.into())));
+        let (logged, _) = ctx.take_log();
+        assert!(
+            logged
+                .iter()
+                .any(|line| line.text.contains("the garden was not saved")),
+            "{logged:?}"
         );
     }
 

@@ -338,6 +338,7 @@ fn tints(looks: &Looks, tile: &TileView, ranges: &[RangeName], strength: f32) ->
     if tile.becomes.is_none() {
         let fg = tile
             .terrain
+            .filter(|_| !tile.flashes.is_empty())
             .and_then(|id| looks.terrains.glyphs(id))
             .map(|t| looks.named(t.fg, EngineColor::Text));
         if let Some(fg) = fg {
@@ -405,6 +406,7 @@ mod tests {
     use shuyi_core::{Pos, TerrainId};
 
     use super::*;
+    use crate::frame::color::LOOKUPS;
     use crate::frame::glyph_buffer::Item;
     use crate::grid::layout::px_rect;
     use crate::grid::motion::TilePhase;
@@ -1456,6 +1458,24 @@ mod tests {
             ..off
         };
         assert_eq!(tints(&looks, &unknown, &[], OVERLAY_BLEND), []);
+    }
+
+    #[test]
+    fn a_tile_with_no_flash_has_no_terrain_color_looked_up() {
+        let kit = Kit::new();
+        let looks = kit.looks();
+        let mut tile = TileView {
+            terrain: Some(GRASS),
+            flashes: Vec::new(),
+            becomes: None,
+        };
+        let count = || LOOKUPS.with(core::cell::Cell::get);
+        let before = count();
+        assert_eq!(tints(&looks, &tile, &[], OVERLAY_BLEND), []);
+        assert_eq!(count(), before);
+        tile.flashes.push(1.0);
+        assert_eq!(tints(&looks, &tile, &[], OVERLAY_BLEND).len(), 1);
+        assert_eq!(count(), before + 1);
     }
 
     proptest! {

@@ -13,6 +13,8 @@
 - **Amended by [ADR-0114](0114-a-games-release-from-a-tag-one-plan-one-export-workflow.md):** §5 (no workflow of the template uploads an artifact that embeds the private files; a release's packages may be uploaded)
 - **Amended by [ADR-0130](0130-no-cache-of-a-build-with-the-private-files-and-who-can-read-them.md):** §5 (no artifact **and no cache** embeds the private files; Dependabot's runs get no key; no cache either; Dependabot gets no key; who can read the files)
 - **Amended by [ADR-0133](0133-a-release-publishes-nowhere-by-default-debug-files-in-a-draft-sealed-packages.md):** §5 (through ADR-0114: a public game's packages are uploaded only sealed)
+- **Amended by [ADR-0280](0280-pin-files-per-change-merged-by-private-assets.md):** §2 (`private.rev` is the base pin, beside a folder of pin files); §5 (the action merges them, and a workflow folds them)
+- **Extended by [ADR-0282](0282-gate-output-is-withheld-with-the-private-files.md):** §5 (the gates' log is public)
 <!-- /changed-by -->
 
 ## Context

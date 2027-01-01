@@ -16,6 +16,8 @@ use shuyi_assets::error::codes;
 use shuyi_assets::font::CellWidths;
 use shuyi_assets::keymap::ActionSet;
 use shuyi_assets::lang::text_width;
+pub use shuyi_assets::message::numbers::NumberStyle;
+use shuyi_assets::message::numbers::{ENGLISH, Numbers};
 pub use shuyi_assets::message::{Arg, ToArg};
 use shuyi_assets::message::{ArgRef, Form, Piece};
 use shuyi_assets::palette::line_of_key;
@@ -25,6 +27,9 @@ use shuyi_core::text::{Part, split_tokens};
 
 use crate::frame::color::EngineColor;
 use crate::input::help_keys::{HelpKeys, cursor_keys_name, cursor_keys_styled, key_name};
+
+mod wrap;
+pub use wrap::wrap_styled;
 
 /// The placeholder for the keys that move the cursor (`{Cursor}`).
 pub const CURSOR: &str = "Cursor";
@@ -121,7 +126,9 @@ pub fn fill_values(text: &str, lang: &str, args: &Args<'_>) -> String {
 /// `{name}` replaced by its value in `args`, else by what `lookup` gives
 /// for it, else left as written. What is filled in is not looked at
 /// again, so a value may hold braces. An integer is written in plain
-/// digits.
+/// digits, and one with a style (`{n, number, integer}`, `{t, duration}`)
+/// as English writes it: [`Ctx::fill_text`](crate::Ctx::fill_text) writes it
+/// as the text's language does.
 ///
 /// A text that isn't a message (text from outside the language files,
 /// which never panics) is filled as before messages: each `{name}` is
@@ -200,7 +207,8 @@ pub fn fill_styled_with(
     lookup: impl Fn(&str) -> Option<StyledText>,
 ) -> StyledText {
     let form = Form::of(text);
-    fill_form(&form, lang, |name| value_of(args, name), key_args, lookup)
+    let args = |name: &str| value_of(args, name);
+    fill_form(&form, (lang, &ENGLISH), args, key_args, lookup)
 }
 
 /// The value `values` names `name` by, the first if it names it twice.
@@ -213,14 +221,15 @@ pub(crate) fn value_of<'v>(values: &Args<'v>, name: &str) -> Option<&'v dyn ToAr
 /// values given by `args` for each name rather than in a list: what
 /// [`Ctx`](crate::Ctx) fills with, from the form its language learned when
 /// it loaded (ADR-0131), adding the built-in `device` and `target` after
-/// a screen's values without copying them into a new list each time.
+/// a screen's values without copying them into a new list each time. Its
+/// language's plural rules are `lang`'s, and its numbers are `numbers`.
 ///
 /// Each value is lent ([`ToArg::with_arg_ref`]): a select
 /// and a value written copy nothing, and only the [`StyledText`] it fills
 /// allocates.
 pub(crate) fn fill_form<'v>(
     form: &Form<'_>,
-    lang: &str,
+    (lang, numbers): (&str, &Numbers),
     args: impl Fn(&str) -> Option<&'v dyn ToArg>,
     key_args: &Args<'v>,
     lookup: impl Fn(&str) -> Option<StyledText>,
@@ -267,6 +276,12 @@ pub(crate) fn fill_form<'v>(
             });
         }
         Piece::Arg(name) => arg(&mut out, name),
+        Piece::Styled { name, style } => match args(name) {
+            Some(value) => value.with_arg_ref(&mut |value| {
+                out.push_plain(&numbers.write(value, style));
+            }),
+            None => arg(&mut out, name),
+        },
         _ => {}
     });
     out
@@ -465,6 +480,34 @@ impl StyledText {
         }
         out
     }
+}
+
+/// `text` split at its line breaks, each line's spans in their roles. A
+/// text with no break is one line, and two breaks in a row have an empty
+/// line between them.
+///
+/// ```
+/// use shuyi_ui::text::{StyledText, styled_lines};
+/// let mut text = StyledText::new();
+/// text.push_key("f").push_plain(" yes\n").push_key("d").push_plain(" no");
+/// let lines = styled_lines(&text);
+/// assert_eq!(lines.len(), 2);
+/// assert_eq!(lines[1].plain(), "d no");
+/// assert_eq!(lines[1].spans()[0], text.spans()[2]);
+/// ```
+pub fn styled_lines(text: &StyledText) -> Vec<StyledText> {
+    let mut lines = vec![StyledText::new()];
+    for span in text.spans() {
+        for (i, part) in span.text.split('\n').enumerate() {
+            if i > 0 {
+                lines.push(StyledText::new());
+            }
+            if let Some(line) = lines.last_mut() {
+                line.push(part, span.role);
+            }
+        }
+    }
+    lines
 }
 
 /// Whether `span` is drawn as a key cap with `widths`: a key, or the

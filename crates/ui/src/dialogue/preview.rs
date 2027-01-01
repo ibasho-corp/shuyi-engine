@@ -990,6 +990,8 @@ fn problem_row(problem: &ContentError) -> ProblemRow {
     row
 }
 
+// `stopping` isn't handed to the screen playing the scene: it plays for a
+// writer, and what it holds is no player's run to save.
 impl<G: GameData, P: PreviewGame<G>> Screen<G> for DialoguePreview<G, P> {
     fn name(&self) -> &'static str {
         "dialogue_preview"

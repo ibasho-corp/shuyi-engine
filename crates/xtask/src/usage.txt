@@ -211,8 +211,9 @@ cargo xtask check-context [--write | --game]
     Check the text an agent reads whole before code against its byte
     budget, tools/context-budget.ron: each file's cap, the total, and a new
     `grid` game's AGENTS.md files and largest skill (CRLF read as LF). A
-    cap more than 5 % above its file fails where this branch changed the
-    file or the cap, and warns elsewhere. Also checks that the run-gates
+    text over its cap fails the branch that grew it or moved the cap, and
+    warns elsewhere; a raised cap needs a new comment line saying why; a
+    cap more than 5 % above its file warns (ADR-0291). Also checks that the run-gates
     skill's table of gates is what crates/xtask/src/gates.rs writes;
     --write writes it first. --game checks the new game's rows alone,
     which read only code paths, for CI's checks job. Prints every row's
@@ -299,7 +300,10 @@ cargo xtask check-book
     Check the marks saying who a passage of Learn is for (ADR-0090 §5): an
     audience of the four, a topic, closed, not nested, on lines of their
     own, and no callout left in the old form (`> **Rust:**`); and that each
-    term the book bolds has a row in its glossary.
+    term the book bolds has a row in its glossary. And hold each page to
+    its words in tools/book-budget.ron: one over its cap fails the branch
+    that grew it or moved the cap, and warns elsewhere, and a raised cap
+    needs a new comment line saying why (ADR-0291).
 
 == next-id | you
 cargo xtask next-id ticket <block> [--count <n>] [--dry-run]
@@ -913,13 +917,16 @@ cargo xtask changes --previous <dir> --listings <dir> --out <dir> --base-url <ur
     starts the feed. Needs the whole history (a full clone).
 
 == llms | ci
-cargo xtask llms --public <dir> --base-url <url> --commit <sha>
+cargo xtask llms --public <dir> --base-url <url> --commit <sha> [--base <ref>]
     pages.yml runs this.
     After `zola build` into <dir> at <url>, write the docs for agents there:
     a Markdown twin of each Learn page (its URL + index.md),
-    llms.txt, llms-full.txt and the contract's schemas, and check them: each
-    twin's page built, no shortcode left, every llms.txt link resolving, and
-    llms-full.txt under its budget.
+    llms.txt, llms/<id>.md for each topic of site/data/doc-parts.toml,
+    llms/api.md, llms-full.txt and the contract's schemas, and check them:
+    each twin's page built, no shortcode left, every link of llms.txt, the
+    topics and the lists resolving, and each page of Learn in one topic. A
+    topic or llms.txt over its cap fails a branch that grew it since it left
+    <ref>, and warns elsewhere (ADR-0291, ADR-0292).
 cargo xtask llms --full-only --out <dir> --base-url <url> --commit <sha>
     Write llms-full.txt alone into <dir>, for a release to attach.
 

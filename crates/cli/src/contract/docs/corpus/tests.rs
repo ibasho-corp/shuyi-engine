@@ -244,13 +244,13 @@ fn example_on_disk(path: &str) -> Vec<u8> {
 }
 
 #[test]
-fn an_examples_rust_file_is_embedded_as_its_example_text() {
+fn an_examples_rust_file_is_embedded_whole_and_searched_by_its_example_text() {
     let path = "snake/src/rules.rs";
     let (_, entry) = EXAMPLES.iter().find(|(p, _)| *p == path).unwrap();
+    assert_eq!(*entry, example_on_disk(path).as_slice());
     let source = String::from_utf8(example_on_disk(path)).unwrap();
-    let text = example_text(&source);
+    let text = example_text(&source.replace("\r\n", "\n"));
     assert!(text.len() * 4 < source.len(), "{text}");
-    assert_eq!(std::str::from_utf8(entry).unwrap(), text);
     let chunk = chunks()
         .into_iter()
         .find(|c| c.path == format!("{EXAMPLES_ROOT}/{path}"))
@@ -278,29 +278,122 @@ fn the_examples_tests_are_in_the_corpus() {
 }
 
 #[test]
-fn the_examples_table_is_smaller_than_their_files() {
-    let embedded: usize = EXAMPLES.iter().map(|(_, bytes)| bytes.len()).sum();
-    let whole: usize = EXAMPLES
-        .iter()
-        .map(|(path, _)| example_on_disk(path).len())
-        .sum();
-    println!("examples: {embedded} bytes embedded, {whole} in their files");
-    assert!(embedded * 2 < whole, "{embedded} of {whole}");
-}
-
-#[test]
 fn the_embedded_corpus_stays_small() {
     let sizes = embedded_bytes();
     println!("{sizes:?}");
-    let total: usize = sizes.iter().map(|(_, bytes)| bytes).sum();
-    // The Learn pages, the snippets and the examples, as the ticket
-    // planned them, under 1 MB; the tutorial's files the snippets show,
-    // under 600 KB more.
-    let planned: usize = sizes
+    let size = |table: &str| sizes.iter().find(|(name, _)| *name == table).unwrap().1;
+    // The Learn pages and the snippets, with the examples' searched text,
+    // under 1 MB, as the search's ticket planned them; the tutorial's
+    // files the snippets show, under 600 KB more; and the examples'
+    // files, which `docs --read` opens, under 800 KB.
+    let searched: usize = chunks()
         .iter()
-        .filter(|(name, _)| *name != "tutorial")
-        .map(|(_, bytes)| bytes)
+        .filter(|c| c.kind == super::super::HitKind::Example)
+        .map(|c| c.text.len())
         .sum();
-    assert!(planned < 1_000_000, "{sizes:?}");
-    assert!(total - planned < 600_000, "{sizes:?}");
+    assert!(
+        size("learn") + size("snippets") + searched < 1_000_000,
+        "{sizes:?}"
+    );
+    assert!(size("tutorial") < 600_000, "{sizes:?}");
+    assert!(size("examples") < 800_000, "{sizes:?}");
+}
+
+#[test]
+fn a_table_of_words_is_a_chunk_a_row() {
+    let page = Page {
+        path: "book/glossary.md".to_owned(),
+        title: "Glossary".to_owned(),
+        text: "Every word.\n\n## Games\n\n| Word | Means |\n| ---- | ----- |\n\
+               | Tile, tiles ([2](x.md)) | One square |\n| Bot | A player made of code |\n\n\
+               ## More\n\nText.\n\n| Word | Means |\n| ---- | ----- |\n| Seed | A number |\n"
+            .to_owned(),
+        unknown: Vec::new(),
+    };
+    let chunks = learn_chunks(&page);
+    let read: Vec<(&str, Option<&str>, &str)> = chunks
+        .iter()
+        .map(|c| (c.title.as_str(), c.anchor.as_deref(), c.text.as_str()))
+        .collect();
+    assert_eq!(
+        read,
+        [
+            ("Glossary", None, "Every word."),
+            (
+                "Glossary: Tile, tiles",
+                Some("games"),
+                "| Tile, tiles ([2](x.md)) | One square |"
+            ),
+            (
+                "Glossary: Bot",
+                Some("games"),
+                "| Bot | A player made of code |"
+            ),
+            ("Glossary: More", Some("more"), "Text."),
+            ("Glossary: Seed", Some("more"), "| Seed | A number |"),
+        ]
+    );
+    let positions: Vec<u32> = chunks.iter().map(|c| c.position).collect();
+    assert_eq!(positions, [0, 1, 2, 3, 4]);
+    // The other engines' table is read under its names.
+    let engines = Page {
+        path: "book/from-another-engine.md".to_owned(),
+        ..page.clone()
+    };
+    assert_eq!(
+        learn_chunks(&engines)[2].text,
+        "| Word | Means |\n| ---- | ----- |\n| Bot | A player made of code |"
+    );
+    // Any other page keeps its tables whole.
+    let other = Page {
+        path: "book/actions.md".to_owned(),
+        ..page
+    };
+    assert_eq!(learn_chunks(&other).len(), 3);
+}
+
+#[test]
+fn a_guide_reads_as_it_is_written_and_is_titled_with_its_status() {
+    let guides = guides();
+    assert!(guides.len() > 10, "{}", guides.len());
+    for guide in &guides {
+        let title = guide_title(guide);
+        let status = title.ends_with(" (ready)") || title.ends_with(" (planned)");
+        assert_eq!(status, guide.path != "README.md", "{}: {title}", guide.path);
+    }
+    let isometric = guide("isometric.md").unwrap();
+    assert_eq!(isometric.title, "Isometric");
+    assert!(
+        isometric.text.starts_with("- **Covers:**"),
+        "{}",
+        isometric.text
+    );
+    let chunks = guide_chunks(&isometric);
+    assert_eq!(chunks[1].title, "Isometric (planned): Until then");
+    assert_eq!(chunks[1].path, "docs/guides/isometric.md");
+    assert_eq!(guide("nope.md"), None);
+}
+
+#[test]
+fn a_module_that_is_built_is_a_chunk_that_names_its_command() {
+    let concerns = Concerns::parse(
+        "(concerns: [(id: \"online\", name: \"Online play\", alternatives: true, answers: [\
+         (id: \"none\", name: \"none\", by: \"default\", status: ready, tickets: []),\
+         (id: \"a\", name: \"lockstep\", by: \"shuyi-net\", status: ready, tickets: []),\
+         (id: \"b\", name: \"rooms\", by: \"shuyi-net\", status: building, tickets: []),\
+         (id: \"c\", name: \"rollback\", by: \"shuyi-net\", status: parked, tickets: []),\
+         (id: \"d\", name: \"a referee\", by: \"shuyi-judge\", status: planned, tickets: []),\
+         ])])",
+    )
+    .unwrap();
+    let chunks = module_chunks(&concerns);
+    assert_eq!(chunks.len(), 1, "{chunks:?}");
+    assert_eq!(chunks[0].title, "shuyi-net, a module");
+    assert_eq!(chunks[0].anchor.as_deref(), Some("shuyi-net"));
+    assert_eq!(
+        chunks[0].text,
+        "Online play: lockstep (ready)\nOnline play: rooms (building)\n\nA module of the \
+         engine, off until a game turns it on: `cargo shuyi add net`. `cargo shuyi modules` lists \
+         them all."
+    );
 }

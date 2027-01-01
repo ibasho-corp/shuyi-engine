@@ -10,7 +10,7 @@ a deck builder's collection screens. The player reads pages of cards and
 lists and presses buttons, often with the pointer alone, and the numbers
 grow between presses. The engine hands the time the game was closed to
 the rules as one command, and a kit will hold a large number in integers
-(ticket 2798, parked). A template part will make `cargo shuyi new
+(ticket 2798, parked). A template part will make `shuyi new
 --kind idle` write such a game: a frame with a side menu and a header, a
 page of cards, a number that grows each step, and the gains of the time
 away (ticket 3614). That ticket writes this guide in full.
@@ -24,7 +24,7 @@ game with another: a tactics game can keep its workshop on panels.
 `blank` short name: one screen, the title, ready for the rest.
 
 ```bash
-cargo shuyi new ../my-game --template blank --name "My Game"
+shuyi new my-game --template blank --name "My Game"
 ```
 
 `--kind idle` fails until its part is built, naming these tickets.
@@ -41,36 +41,55 @@ over [`shuyi-core`](../../crates/core/), and keep every number in it:
   `ctx.away_since(written, limit)` gives the seconds since, capped, as an
   `AwayFor` ([the book, *The time
   away*](../../site/content/learn/book/saves-and-settings.md#the-time-away)).
+  The time a running game missed (a laptop asleep, a hidden tab) is
+  `input.away()` in one update: `away.limited_to(limit)` is the same
+  `AwayFor`, for the same command.
   Don't read a clock in the game or its rules, and don't loop one step a
   second for a week away: work the gains out from the count, or spend the
-  hours in slices over several frames (ticket 3613 builds the runner).
+  hours in slices over several frames, as `TimedTurns` does.
+- Move the time with `shuyi::ui::timed_turns::TimedTurns`, in the screen: it sends one
+  advance command a frame, the player's commands between, and steps owed
+  (`owe`) in slices, with the progress for a bar. Its record keeps the
+  advances in a row as one.
 - Keep the numbers integers. Past what `i64` holds, the kit's number
   type is ticket 2798's; until it lands, a game keeps a mantissa and an
   exponent of its own, both integers.
+- Show a number or a time as the player's language writes it, cut and
+  never rounded up: `{gold, number, ::compact-short}` and
+  `{left, duration}` in a text, `ctx.number` and `ctx.duration` where
+  there is none ([`docs/formats.md`](../formats.md), *A language's
+  numbers*).
+- Keep what the game sells, makes and finds as tables of rows, whose rows
+  name each other by id (`shuyi_assets::table`,
+  [ADR-0270](../adr/0270-tables-of-rows-keyed-by-id.md)): a misspelled id
+  is an error at its line, and the rules keep a small number.
 - Don't keep a count in the screen: what the player owns is the rules',
   so a save holds it.
 
 **The panels.** The engine's widgets today are `Menu`, `PopupMenu` (a menu beside an entry
 that flips to stay in the frame), `ListCursor`,
-`Ask`, `NameEntry` and the wrapping and column helpers (the
-`shuyi-screen` skill, *The engine's own screens and widgets*). The rest
+`Ask`, `NameEntry` and the wrapping and column helpers, and a `layout`
+places them in rows and columns (the
+`shuyi-screen` skill, *The engine's own screens and widgets*). The frame
+itself is a `PageHost` (`shuyi::ui::screens::pages`): a side menu and a
+header that stay while the page beside them, an ordinary screen, swaps,
+with a hook run every frame for the rules' time. A buy button and a
+pressable card are `Button` and `Card`, and a menu entry takes a picture
+(`MenuItem::with_picture`). The engine's own screens (options, key
+bindings, profiles) are used and left with the pointer alone. The rest
 of what a panel game needs is ticketed. Until a ticket lands, the screen
 paints that piece itself, as a view its skin draws, and its painter
 records a `Hit` for each area the pointer can press:
 
 | What | Ticket |
 | ---- | ------ |
-| Rows and columns that place every widget | 2329 |
 | Grids of tracks, and nodes anchored to a corner | 3266 |
 | Toggle, slider, choice, scroll panel, tab bar, tooltip | 3234 |
-| Button and pressable card | 4130 |
 | A slot grid for a long list | 4131 |
-| Pages that swap inside a frame whose side menu and header stay | 4132 |
 | A scroll bar | 4135 |
 | Toasts | 4102 |
 | Floating text that rises and fades | 3277 |
-| Numbers and durations in messages: grouped digits, compact suffixes, hours and minutes | 4129 |
-| A game played with the pointer alone, and the engine's screens too | 2432, 4134 |
+| A statement that a game is played with the pointer alone, for `check --target` | 2432 |
 
 A game that paints one of these now keeps it behind a view of its own,
 so the engine's widget replaces the painter and not the screen.

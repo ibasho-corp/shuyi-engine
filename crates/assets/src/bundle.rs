@@ -671,6 +671,36 @@ impl Bundle {
         text_of(self.bytes(path)?)
     }
 
+    /// The file at `path` as a loader reports on it: the name errors show
+    /// ([`Bundle::display_path`]) and its text.
+    ///
+    /// ```
+    /// use shuyi_assets::bundle::{Bundle, Layer};
+    /// use shuyi_assets::error::codes;
+    ///
+    /// static FILES: &[(&str, &[u8])] = &[("data/crops.ron", b"[]")];
+    /// let bundle = Bundle::new(vec![Layer::table("base", FILES)]);
+    /// let (shown, text) = bundle.source("data/crops.ron").unwrap();
+    /// assert_eq!((shown.as_str(), &*text), ("base/data/crops.ron", "[]"));
+    /// let missing = bundle.source("data/songs.ron").unwrap_err();
+    /// assert_eq!(missing.code, Some(codes::MISSING_FILE));
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`ContentError::not_found`] when the file is missing, and
+    /// [`NotText`]'s error when it isn't UTF-8.
+    pub fn source(&self, path: &str) -> Result<(String, Cow<'static, str>), ContentError> {
+        let shown = self.display_path(path);
+        let Some(bytes) = self.bytes(path) else {
+            return Err(ContentError::not_found(shown));
+        };
+        match text_of(bytes) {
+            Some(text) => Ok((shown, text)),
+            None => Err(NotText { path: shown }.into()),
+        }
+    }
+
     /// Returns the raw bytes of the file at `path` (relative to a layer's
     /// root, `/`-separated), e.g. an image, or `None` if it is missing.
     /// A layer read whole lends them, so nothing is copied; a layer that
@@ -1731,6 +1761,18 @@ mod tests {
         let binary = Bundle::new(vec![Layer::table("base", BINARY)]);
         assert_eq!(binary.bytes("x.bin").as_deref(), Some(&[0xff, 0xfe][..]));
         assert_eq!(binary.file("x.bin"), None);
+    }
+
+    #[test]
+    fn a_source_is_its_shown_name_and_text_or_the_coded_error() {
+        let (shown, text) = merged().source("top.txt").unwrap();
+        assert_eq!((shown.as_str(), &*text), ("base/top.txt", "public top"));
+        let missing = merged().source("nope.txt").unwrap_err();
+        assert_eq!(missing, ContentError::not_found("base/nope.txt"));
+        let binary = Bundle::new(vec![Layer::table("base", BINARY)]);
+        let error = binary.source("x.bin").unwrap_err();
+        assert_eq!(error.to_string(), "base/x.bin: file is not valid UTF-8");
+        assert_eq!(error.code, Some(crate::error::codes::NOT_TEXT));
     }
 
     /// A table layer answers every question as the directory of the same

@@ -3,11 +3,14 @@ use proptest::prelude::*;
 use shuyi_core::Pos;
 
 use super::*;
+use crate::frame::color::LOOKUPS;
 use crate::grid::glyph::{GlyphSkin, cursor::CursorInk};
 use crate::grid::scene::ThreatView;
 use crate::grid::skin::{GridSkin, NoUnits};
 use crate::grid::testing::{any_area, any_scene};
 use crate::toy::grid::{COLORS, GLYPH, GRASS, Kit, Letters, ONE_BIT, Piece, WATER};
+use alloc::collections::BTreeSet;
+use shuyi_core::TerrainId;
 
 fn p(x: i32, y: i32) -> Pos {
     Pos::new(x, y)
@@ -80,6 +83,8 @@ fn a_styles_with_methods_build_what_a_literal_did() {
         cursor: CursorLook::Flat,
         threat: ThreatLook::Plain { edge: "text" },
         side_cells: 1,
+        edges: None,
+        outline: None,
     };
     assert_eq!(ONE, literal);
     let built = GlyphStyle::PLAIN
@@ -629,4 +634,89 @@ fn a_fill_waits_for_the_spread() {
     // Without a spread, all at once.
     let buf = shown_at(&ONE_BIT, &mut scene, 101);
     assert!(filled(&buf, 1, 0) && filled(&buf, 3, 1));
+}
+
+/// How many names `paint` looks up in the palette.
+fn lookups(paint: impl FnOnce()) -> usize {
+    let so_far = || LOOKUPS.with(core::cell::Cell::get);
+    let before = so_far();
+    paint();
+    so_far() - before
+}
+
+proptest! {
+    #[test]
+    fn colors_kept_for_a_paint_paint_as_a_lookup_for_each_tile(
+        scene in any_scene(),
+        area in any_area(),
+    ) {
+        let kit = Kit::new();
+        let looks = kit.looks();
+        for style in [GlyphStyle::PLAIN, ONE] {
+            let layout = style.layout(&scene, area);
+            let mut each = console();
+            style.tiles_keeping::<0, _>(RangeShow::TINT, &looks, &COLORS, &mut each, &scene, &layout);
+            let mut kept = console();
+            style.draw_tiles(&looks, &COLORS, &mut kept, &scene, &layout);
+            prop_assert_eq!(&kept, &each);
+            // A table too small for the map's kinds paints the same too.
+            let mut one = console();
+            style.tiles_keeping::<1, _>(RangeShow::TINT, &looks, &COLORS, &mut one, &scene, &layout);
+            prop_assert_eq!(&one, &each);
+        }
+    }
+
+    #[test]
+    fn a_paint_looks_up_at_most_two_names_for_each_kind_of_terrain(
+        mut scene in any_scene(),
+        area in any_area(),
+    ) {
+        // Ranges have their own colors to find.
+        scene.ranges.clear();
+        let kit = Kit::new();
+        let looks = kit.looks();
+        let layout = GlyphStyle::PLAIN.layout(&scene, area);
+        let kinds: BTreeSet<TerrainId> = scene
+            .tiles
+            .iter()
+            .flat_map(|tile| [tile.terrain, tile.becomes])
+            .flatten()
+            .collect();
+        let found = lookups(|| {
+            GlyphStyle::PLAIN.draw_tiles(&looks, &COLORS, &mut console(), &scene, &layout);
+        });
+        prop_assert!(found <= 2 * kinds.len(), "{found} lookups, {} kinds", kinds.len());
+    }
+}
+
+#[test]
+fn each_paint_looks_each_terrain_up_once() {
+    let kit = Kit::new();
+    let looks = kit.looks();
+    let mut scene = MapScene::<Piece>::new(p(0, 0), (8, 4));
+    scene.set_terrain(|at| Some(if at.x < 4 { GRASS } else { WATER }));
+    let layout = GlyphStyle::PLAIN.layout(&scene, Rect::new(0, 0, 16, 4));
+    let paint = || {
+        GlyphStyle::PLAIN.draw_tiles(&looks, &COLORS, &mut console(), &scene, &layout);
+    };
+    assert_eq!(lookups(paint), 4);
+    // The next paint looks again: a changed palette shows at once.
+    assert_eq!(lookups(paint), 4);
+}
+
+#[test]
+fn draw_terrain_draws_one_tile_by_itself() {
+    let kit = Kit::new();
+    let looks = kit.looks();
+    let mut buf = console();
+    crate::grid::glyph::draw_terrain(&looks, &mut buf, GRASS, (2, 1));
+    let fg = looks.named("grass_fg", EngineColor::Text);
+    let bg = looks.named("grass_bg", EngineColor::Background);
+    assert_eq!(buf.get(2, 1), Some(&Cell::new('.', fg, bg)));
+    assert_eq!(buf.get(3, 1), Some(&Cell::new(',', fg, bg)));
+    assert_eq!(buf.get(4, 1), Some(&blank()));
+    // A terrain the game lacks draws nothing.
+    let drawn = buf.clone();
+    crate::grid::glyph::draw_terrain(&looks, &mut buf, TerrainId(99), (2, 1));
+    assert_eq!(buf, drawn);
 }

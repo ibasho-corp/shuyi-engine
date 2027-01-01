@@ -13,6 +13,8 @@ use shuyi::prelude::text::Lang;
 use shuyi::prelude::*;
 use shuyi::ui::ScreenHook;
 use shuyi::ui::debug::{DebugMenuScreen, Gizmos};
+use shuyi::ui::dialogue::auto::{AutoTimes, VoiceClip};
+use shuyi::ui::screens::pages::{PageHost, PageLayout};
 
 use crate::Data;
 use crate::assets::Plan;
@@ -203,6 +205,27 @@ impl Screen<Data> for Leave {
 }
 // ANCHOR_END: leave
 
+// ANCHOR: pages
+/// The garden and the title as the pages of one frame, under a header of
+/// two rows, with `simulate` run every frame for the fixed steps passed.
+pub fn hub(plan: &Plan, mut simulate: impl FnMut(&mut Ctx<Data>, u32) + 'static) -> PageHost<Data> {
+    PageHost::new(
+        // The menu from the cell (0, 2), the page in the rest of the 48 by
+        // 24 cells.
+        |_| PageLayout::new((0, 2), Rect::new(14, 2, 34, 22)),
+        "hub.garden",
+        Box::new(GardenScreen::new(plan)),
+    )
+    .with_page("hub.about", Box::new(Title))
+    .with_header(|ctx, buf| {
+        let c = |color| ctx.palette.engine(color);
+        let (ink, paper) = (c(EngineColor::Highlight), c(EngineColor::Background));
+        print_centered(buf, 0, ctx.text("title.name"), ink, paper);
+    })
+    .every_frame(move |ctx, input| simulate(ctx, input.ticks()))
+}
+// ANCHOR_END: pages
+
 // ANCHOR: music
 /// Leaving the garden: its music fades out over three seconds, slower
 /// than the manifest's default fade. The next screen starts its own
@@ -230,37 +253,19 @@ pub fn ring_a_made_chime(ctx: &mut Ctx<Data>) {
 // ANCHOR_END: chime
 
 // ANCHOR: voice
-/// How long a line's voice may take to start before a screen stops
-/// waiting for it: a clip that hasn't loaded by then is never played.
-pub const VOICE_WAIT_SECS: f32 = 0.5;
-
-/// Waits for a line's voice to end, so the screen can move on by itself.
-/// The platform reports the clip from the frame after `play_voice`, so
-/// `None` means "over" only once the line has been heard, or once it has
-/// had time to start and didn't.
-#[derive(Debug, Default)]
-pub struct VoiceWait {
-    heard: bool,
-    waited: f32,
-}
-
-impl VoiceWait {
-    /// Whether `line`'s voice is over, given the frame's `dt`.
-    pub fn over(&mut self, ctx: &Ctx<Data>, line: &LineId, dt: f32) -> bool {
-        if ctx.voice_playing() == Some(line) {
-            self.heard = true;
-            return false;
-        }
-        self.waited += dt;
-        self.heard || self.waited > VOICE_WAIT_SECS
-    }
+/// Whether `line`'s voice is over, `dt` seconds on: it was heard and has
+/// ended, or it had half a second to start and didn't. `clip` is made
+/// with `VoiceClip::asked()` beside the `play_voice`.
+pub fn voice_over(ctx: &Ctx<Data>, line: &LineId, clip: &mut VoiceClip, dt: f32) -> bool {
+    let sounding = ctx.voice_playing() == Some(line);
+    clip.ended_s(sounding, dt, &AutoTimes::new()).is_some()
 }
 // ANCHOR_END: voice
 
 // ANCHOR: game_data
 /// A game's data written by hand, for a game whose data outgrows
-/// `BasicData`: its own sounds, voices, themes or settings. Each method
-/// hands the engine a part it reads; the rest have defaults.
+/// `BasicData`: voices, say. Each method hands the engine a part it
+/// reads; the rest have defaults.
 #[derive(Debug)]
 pub struct OwnData {
     /// The text by key, in every language the game has.
@@ -316,7 +321,9 @@ pub fn hooks_with_a_debug_menu() -> GameHooks<OwnData> {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
     use std::collections::BTreeMap;
+    use std::rc::Rc;
 
     use shuyi::prelude::text::English;
     use shuyi::ui::input::help_keys::key_name;
@@ -411,6 +418,32 @@ mod tests {
     // ANCHOR_END: harness
 
     #[test]
+    fn the_hubs_pages_swap_while_its_header_stays_and_its_steps_go_on() {
+        let steps = Rc::new(Cell::new(0));
+        let mut h = game().harness();
+        let count = Rc::clone(&steps);
+        let hub = hub(&h.ctx().game.own, move |_, ticks| {
+            count.set(count.get() + ticks);
+        });
+        h.app_mut().game_mut().unwrap().push(Box::new(hub));
+        // Into the garden, and one plot to the right.
+        h.keys("Enter Right");
+        assert_eq!(h.screen::<GardenScreen>().unwrap().garden.at(), 1);
+        // The garden asks before it is left; its pop is then the way back.
+        h.keys("Backspace Enter");
+        assert_eq!(h.screens(), ["title", "page_host"]);
+        h.keys("Down Enter");
+        assert!(h.screen::<GardenScreen>().is_none(), "the title is shown");
+        let frame = h.snapshot();
+        let lines: Vec<&str> = frame.lines().collect();
+        assert_eq!(lines[0].trim(), "Moon Garden", "{frame}");
+        assert!(lines[11].contains("Moon Garden"), "{frame}");
+        let before = steps.get();
+        h.wait(1.0);
+        assert!(steps.get() > before);
+    }
+
+    #[test]
     fn leaving_the_garden_fades_the_music_over_three_seconds() {
         let mut h = game().harness();
         super::fade_out_the_garden(h.ctx_mut());
@@ -443,31 +476,33 @@ mod tests {
         let mut h = game().harness();
         let line = LineId::new("garden_0");
         h.ctx_mut().play_voice(&line);
-        let mut wait = super::VoiceWait::default();
+        let mut clip = VoiceClip::asked();
         let frames = (0..40).take_while(|_| {
             h.wait(0.016);
-            !wait.over(h.ctx(), &line, 0.016)
+            !voice_over(h.ctx(), &line, &mut clip, 0.016)
         });
         assert_eq!(frames.count(), 31, "a game with no voices waits 0.5 s");
-        let mut wait = super::VoiceWait::default();
-        assert!(!wait.over(h.ctx(), &line, 0.25));
-        assert!(!wait.over(h.ctx(), &line, 0.25), "half a second: waiting");
-        assert!(wait.over(h.ctx(), &line, 0.25), "past it: over");
+        let mut clip = VoiceClip::asked();
+        assert!(!voice_over(h.ctx(), &line, &mut clip, 0.25));
+        assert!(voice_over(h.ctx(), &line, &mut clip, 0.25), "half a second");
     }
 
     #[test]
     fn a_voice_heard_is_over_once_it_stops_sounding() {
         let mut h = game().harness();
         let line = LineId::new("garden_0");
-        let mut wait = super::VoiceWait::default();
+        let mut clip = VoiceClip::asked();
         let report = |h: &mut shuyi::prelude::test::Harness<Data>, line| {
             let game = h.app_mut().game_mut().unwrap();
             game.set_voice_playing(line);
         };
         report(&mut h, Some(&line));
-        assert!(!wait.over(h.ctx(), &line, 0.016), "sounding");
+        assert!(!voice_over(h.ctx(), &line, &mut clip, 0.016), "sounding");
         report(&mut h, None);
-        assert!(wait.over(h.ctx(), &line, 0.016), "heard, then over");
+        assert!(
+            voice_over(h.ctx(), &line, &mut clip, 0.016),
+            "heard, then over"
+        );
     }
 
     // ANCHOR: as_target

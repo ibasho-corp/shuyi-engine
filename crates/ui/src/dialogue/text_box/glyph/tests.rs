@@ -29,6 +29,7 @@ fn text(lines: &[&str]) -> TextView {
 fn replies(labels: &[&str], focus: usize) -> MenuView {
     let item = |(i, &label): (usize, &&str)| MenuItemView {
         label: label.into(),
+        picture: None,
         suffix: None,
         note: None,
         enabled: true,
@@ -53,19 +54,17 @@ fn cells(buf: &GlyphBuffer, y: i32, x: i32, len: i32) -> String {
         .collect()
 }
 
-fn row(buf: &GlyphBuffer, y: i32) -> String {
-    (0..i32::from(buf.width()))
-        .map(|x| buf.get(x, y).map_or(' ', |c| c.glyph))
-        .collect()
-}
-
 #[test]
 fn the_box_has_the_speakers_name_on_its_border_and_the_text_inside() {
     let (buf, p) = painted(&text(&["Hello there."]), Some("Mei"));
-    assert_eq!(row(&buf, 9), "x".repeat(40), "above the box");
-    assert!(row(&buf, 10).starts_with("┌── Mei ──"), "{}", row(&buf, 10));
-    assert!(row(&buf, 16).starts_with('└'));
-    assert!(row(&buf, 12).starts_with("│  Hello there."));
+    assert_eq!(buf.row_text(9), "x".repeat(40), "above the box");
+    assert!(
+        buf.row_text(10).starts_with("┌── Mei ──"),
+        "{}",
+        buf.row_text(10)
+    );
+    assert!(buf.row_text(16).starts_with('└'));
+    assert!(buf.row_text(12).starts_with("│  Hello there."));
     let at = |x, y| *buf.get(x, y).unwrap();
     assert_eq!(at(4, 10).fg, p.engine(EngineColor::Highlight));
     assert_eq!(at(0, 10).fg, p.engine(EngineColor::Border));
@@ -73,7 +72,7 @@ fn the_box_has_the_speakers_name_on_its_border_and_the_text_inside() {
     assert_eq!(at(3, 12).bg, p.engine(EngineColor::Panel));
     // No speaker: no name.
     let (buf, _) = painted(&text(&["Hi."]), None);
-    assert!(row(&buf, 10).starts_with("┌───────"));
+    assert!(buf.row_text(10).starts_with("┌───────"));
 }
 
 #[test]
@@ -81,8 +80,8 @@ fn only_the_revealed_text_shows() {
     let mut view = text(&["abc", "defg"]);
     view.shown = 5;
     let (buf, _) = painted(&view, None);
-    assert!(row(&buf, 12).starts_with("│  abc "));
-    assert!(row(&buf, 13).starts_with("│  de "));
+    assert!(buf.row_text(12).starts_with("│  abc "));
+    assert!(buf.row_text(13).starts_with("│  de "));
 }
 
 #[test]
@@ -91,7 +90,7 @@ fn narration_is_dim_and_centred_and_one_line_sits_in_the_middle() {
     view.narration = true;
     let (buf, p) = painted(&view, None);
     // 9 characters in 40 cells: from column 15, on the middle row.
-    assert_eq!(row(&buf, 12).trim_matches(['│', ' ']), "");
+    assert_eq!(buf.row_text(12).trim_matches(['│', ' ']), "");
     assert_eq!(cells(&buf, 13, 15, 9), "It rains.");
     assert_eq!(buf.get(15, 13).unwrap().fg, p.engine(EngineColor::TextDim));
     // Two lines fill from the top.
@@ -109,19 +108,19 @@ fn the_replies_grow_the_box_upward_under_the_line_they_answer() {
     // The line, a blank row and three replies end on the ▼'s row (15).
     assert_eq!(box_rect(PLACE, &view), (Rect::new(0, 9, 40, 8), 11));
     let (buf, p) = painted(&view, Some("Guide"));
-    assert!(row(&buf, 9).starts_with("┌── Guide"));
-    assert!(row(&buf, 11).starts_with("│  Ready?"));
-    let found = row(&buf, 12);
+    assert!(buf.row_text(9).starts_with("┌── Guide"));
+    assert!(buf.row_text(11).starts_with("│  Ready?"));
+    let found = buf.row_text(12);
     assert!(found.trim_matches(['│', ' ']).is_empty(), "{found:?}");
-    assert!(row(&buf, 13).starts_with("│    Yes."));
-    assert!(row(&buf, 14).starts_with("│  > No."));
-    assert!(row(&buf, 15).starts_with("│    Later."));
+    assert!(buf.row_text(13).starts_with("│    Yes."));
+    assert!(buf.row_text(14).starts_with("│  > No."));
+    assert!(buf.row_text(15).starts_with("│    Later."));
     assert_eq!(buf.get(5, 14).unwrap().fg, p.engine(EngineColor::Highlight));
     assert_eq!(buf.get(5, 13).unwrap().fg, p.engine(EngineColor::Text));
     // Narration above replies isn't centred down a row.
     view.narration = true;
     let (buf, _) = painted(&view, None);
-    assert!(row(&buf, 11).contains("Ready?"));
+    assert!(buf.row_text(11).contains("Ready?"));
     // Replies with no line: no blank row; few enough fit the box as it is.
     let mut view = text(&[]);
     view.choices = Some(replies(&["Yes.", "No."], 0));
@@ -141,10 +140,10 @@ fn the_skip_question_shows_instead_of_the_text() {
     });
     view.choices = Some(replies(&["a"], 0));
     let (buf, p) = painted(&view, None);
-    assert!(row(&buf, 12).starts_with("│  Skip scene?"));
-    assert!(row(&buf, 13).starts_with("│  f yes / d no"));
+    assert!(buf.row_text(12).starts_with("│  Skip scene?"));
+    assert!(buf.row_text(13).starts_with("│  f yes / d no"));
     assert_eq!(buf.get(3, 13).unwrap().fg, p.engine(EngineColor::TextDim));
-    assert!(!row(&buf, 12).contains("Hello"));
+    assert!(!buf.row_text(12).contains("Hello"));
 }
 
 #[test]
@@ -157,7 +156,7 @@ fn a_waiting_page_names_the_key_the_log_and_blinks() {
     });
     let (buf, p) = painted(&view, None);
     // On the box's last row inside: the hint, three cells, the key, the ▼.
-    let last = row(&buf, 15);
+    let last = buf.row_text(15);
     assert!(last.ends_with("l log   f ▼  │"), "{last}");
     assert_eq!(
         buf.get(36, 15).unwrap().fg,
@@ -170,7 +169,11 @@ fn a_waiting_page_names_the_key_the_log_and_blinks() {
         marker: false,
     });
     let (buf, _) = painted(&view, None);
-    assert!(row(&buf, 15).ends_with("  f    │"), "{}", row(&buf, 15));
+    assert!(
+        buf.row_text(15).ends_with("  f    │"),
+        "{}",
+        buf.row_text(15)
+    );
 }
 
 /// [`PLACE`] with narration from the left, built in a `const` item as
@@ -210,7 +213,7 @@ fn left_narration_starts_at_text_x_and_a_lone_line_sits_on_the_first_row() {
     let (buf, p) = paint(&["It rains."]);
     assert_eq!(cells(&buf, 12, 3, 9), "It rains.");
     assert_eq!(buf.get(3, 12).unwrap().fg, p.engine(EngineColor::TextDim));
-    assert_eq!(row(&buf, 13).trim_matches(['│', ' ']), "");
+    assert_eq!(buf.row_text(13).trim_matches(['│', ' ']), "");
     let (buf, _) = paint(&["One.", "Two.", "Three."]);
     assert_eq!(cells(&buf, 12, 3, 4), "One.");
     assert_eq!(cells(&buf, 13, 3, 4), "Two.");

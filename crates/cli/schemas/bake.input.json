@@ -5,7 +5,7 @@
   "type": "object",
   "properties": {
     "audio": {
-      "description": "A folder to write the target's sounds and music into, from the\nproject's root: each sound file and music track the game ships on\n`target` (`GameTools::audio`), baked as the target plays them, under\n`audio/` and `music/`. It is emptied first, and not made when the\ngame's tools offer no audio. Needs a target. With `content`, the tool\nprogram built with that folder writes it.",
+      "description": "A folder to write the target's sounds and music into, from the\nproject's root: each sound file and music track the game ships on\n`target`, baked as the target plays them, under\n`audio/` and `music/`. It is emptied first, and not made when the\ngame's tools offer no audio. Needs a target. With `content`, the tool\nprogram built with that folder writes it.",
       "type": [
         "string",
         "null"
@@ -13,7 +13,7 @@
       "default": null
     },
     "check": {
-      "description": "Bake nothing: read the pack at `out` (its default file without one)\nand prove it equal to the sources, as `Bake::check` does. Every\ndifference is an error of the answer, naming its file, and no pack is\nmade. With `content`, the sources are that folder's.",
+      "description": "Bake nothing: read the pack at `out` (its default file without one)\nand prove it equal to the sources. Every\ndifference is an error of the answer, naming its file, and no pack is\nmade. With `content`, the sources are that folder's.",
       "type": "boolean",
       "default": false
     },

@@ -42,6 +42,8 @@
 mod backdrop;
 mod caps;
 mod copy;
+mod lost;
+mod readers;
 #[cfg(test)]
 pub(crate) mod rebuilds;
 mod runs;
@@ -54,6 +56,7 @@ use alloc::rc::Rc;
 use core::ops::Range;
 
 pub use backdrop::{Backdrop, BackdropScale, MAX_ZOOM};
+pub use lost::LostText;
 use runs::Runs;
 pub use runs::{TextRun, TextRunId};
 pub use sort::SortKey;
@@ -136,7 +139,8 @@ pub struct GlyphStyle {
     pub dx: i8,
     /// Console pixels down (negative: up).
     pub dy: i8,
-    /// In bold: from the atlas's bold face, else drawn twice, 1 px apart
+    /// In bold: from the atlas's bold face, else drawn twice, a pixel of
+    /// the font apart
     /// ([`FontAtlasDef::bold_strikes`](shuyi_assets::font::FontAtlasDef::bold_strikes)).
     pub bold: bool,
 }
@@ -842,9 +846,9 @@ pub struct GlyphBuffer {
     /// Boxed, and `None` when there are none: most frames have none, and
     /// every frame is moved about.
     runs: Option<Box<Runs>>,
-    /// The veil and the transition note, if either is set. Boxed: few
-    /// frames have them, and every frame is moved about.
-    whole: Option<Box<veil::WholeFrame>>,
+    /// What few frames have: a veil, a transition note, a shake, a glyph
+    /// scale over 1 and the text that didn't fit while something watches.
+    whole: veil::Whole,
 }
 
 /// A frame's hit areas: never part of what the frame shows, so two
@@ -1007,8 +1011,27 @@ impl GlyphBuffer {
             hits: Hits::default(),
             text_caret: None,
             runs: None,
-            whole: None,
+            whole: veil::Whole::default(),
         }
+    }
+
+    /// The same buffer, whose cells hold the font's glyphs `scale` times
+    /// their size (0 counts as 1): the cells of its spec are that much
+    /// bigger already ([`TextSize::on`](crate::frame::TextSize::on) makes
+    /// both).
+    #[must_use]
+    pub fn with_glyph_scale(mut self, scale: u8) -> Self {
+        self.whole.change(|whole| whole.glyph_scale = scale.max(1));
+        self
+    }
+
+    /// How many console pixels wide and high a pixel of the font is: 1, or
+    /// the player's text size ([`TextSize`](crate::frame::TextSize)). A
+    /// cell's glyph fills its cell; this scales what is measured in the
+    /// font's pixels: the bold strikes' distance, a key cap's margin and
+    /// edge, and a text run ([`add_text`](Self::add_text)).
+    pub fn glyph_scale(&self) -> u8 {
+        self.whole.get().map_or(1, |whole| whole.glyph_scale)
     }
 
     /// The same buffer, printing the characters `widths` has wide in two
@@ -1520,10 +1543,10 @@ impl GlyphBuffer {
         }
     }
 
-    /// After `other` was copied into `target` from column `dest_x`: a wide
-    /// character whose other half was left behind, off this buffer,
-    /// becomes a space.
-    fn mend_edges(&mut self, other: &GlyphBuffer, dest_x: i32, target: Rect) {
+    /// After the cells `src` of `other` were copied into `target`: a wide
+    /// character whose other half was left behind, off this buffer or out
+    /// of `src`, becomes a space.
+    fn mend_edges(&mut self, other: &GlyphBuffer, src: Rect, target: Rect) {
         let Some(copied) = target.intersect(&self.bounds()) else {
             return;
         };
@@ -1534,10 +1557,10 @@ impl GlyphBuffer {
             }
             // The source's cell after the last one copied: in `other`'s
             // `u16` range, so no overflow.
-            let after = i64::from(last) + 1 - i64::from(dest_x);
+            let after = i64::from(last) + 1 - i64::from(target.x) + i64::from(src.x);
             let left_behind = i32::try_from(after)
                 .ok()
-                .and_then(|sx| other.get(sx, y - target.y))
+                .and_then(|sx| other.get(sx, src.y + (y - target.y)))
                 .is_some_and(Cell::is_continuation);
             if left_behind && let Some(c) = self.get_mut(last, y) {
                 c.glyph = ' ';
@@ -1693,6 +1716,9 @@ impl GlyphBuffer {
         text: &StyledText,
         colors: impl Fn(Option<TextRole>) -> (Rgb, Option<Rgb>),
     ) -> u16 {
+        if self.watches_lost_text() {
+            self.note_past_edges((x, y), &text.plain(), text.width(&self.widths));
+        }
         let mut cx = i64::from(x);
         let mut written = 0;
         for span in text.spans() {
@@ -1720,6 +1746,10 @@ impl GlyphBuffer {
     }
 
     fn print_with(&mut self, x: i32, y: i32, text: &str, f: impl FnMut(&mut Cell, char)) -> u16 {
+        if self.watches_lost_text() {
+            let cells = shuyi_assets::lang::text_width(text, &self.widths);
+            self.note_past_edges((x, y), text, cells);
+        }
         self.print_from(&mut i64::from(x), y, text, f)
     }
 
@@ -1797,7 +1827,7 @@ impl GlyphBuffer {
         }
         if !cell.see_through && whole {
             self.backdrop = None;
-            self.whole = None;
+            self.whole.clear();
             self.hits.0.clear();
             self.text_caret = None;
         }
@@ -1902,40 +1932,113 @@ impl GlyphBuffer {
     /// buffer's own, their `rect` moved, and [cut](TextRun::cut) if the
     /// copy clipped any of their sprites.
     pub fn blit(&mut self, other: &GlyphBuffer, dest_x: i32, dest_y: i32) {
-        let target = Rect::new(
-            dest_x,
-            dest_y,
-            i32::from(other.width()),
-            i32::from(other.height()),
+        self.blit_part(other, other.bounds(), dest_x, dest_y);
+    }
+
+    /// Copies the cells `src` of `other` so the top-left of `src` lands at
+    /// `(dest_x, dest_y)`: [`blit`](Self::blit) for a window of a larger
+    /// drawing (a page, a list scrolled), clipped to `src` and to this
+    /// buffer. What is under the pointer and where text is typed come
+    /// along too, moved: `other`'s hit areas, clipped, over those already
+    /// here, and its [`text_caret`](Self::text_caret) if it is in `src`.
+    ///
+    /// ```
+    /// use shuyi_ui::frame::{Cell, GlyphBuffer, Rect, Rgb, WidgetKey};
+    /// let (ink, paper) = (Rgb::new(255, 255, 255), Rgb::new(0, 0, 0));
+    /// let mut list = GlyphBuffer::new(3, 4, Cell::new(' ', ink, paper));
+    /// for (row, name) in ["ash", "elm", "fir", "oak"].into_iter().enumerate() {
+    ///     let row = row as i32;
+    ///     list.print(0, row, name, ink, paper);
+    ///     list.hit_cells(Rect::new(0, row, 3, 1), WidgetKey(0), row as u32);
+    /// }
+    /// // Two of its rows, from the second on, one cell in from the corner.
+    /// let mut frame = GlyphBuffer::new(5, 4, Cell::new('.', ink, paper));
+    /// frame.blit_window(&list, Rect::new(0, 1, 3, 2), 1, 1);
+    /// assert_eq!(frame.get(1, 1).map(|c| c.glyph), Some('e'));
+    /// assert_eq!(frame.get(1, 3).map(|c| c.glyph), Some('.'));
+    /// // The pixel (8, 32) is in the frame's third row: the list's "fir".
+    /// assert_eq!(frame.hit_at(8, 32).and_then(|hit| hit.item()), Some(2));
+    /// ```
+    pub fn blit_window(&mut self, other: &GlyphBuffer, src: Rect, dest_x: i32, dest_y: i32) {
+        let Some(shown) = src.intersect(&other.bounds()) else {
+            return;
+        };
+        // What `src` has left of and above `other` stays empty here.
+        let dest_x = dest_x.saturating_add(shown.x.saturating_sub(src.x));
+        let dest_y = dest_y.saturating_add(shown.y.saturating_sub(src.y));
+        self.blit_part(other, shown, dest_x, dest_y);
+        let (dx, dy) = (
+            i64::from(dest_x) - i64::from(shown.x),
+            i64::from(dest_y) - i64::from(shown.y),
         );
+        let (cw, ch) = (i64::from(self.spec.cell_w), i64::from(self.spec.cell_h));
+        let bounds = self.pixel_bounds();
+        if let Some(window) = other.part_px(shown) {
+            for hit in other.hits() {
+                let rect = (hit.rect.intersect(&window))
+                    .and_then(|r| offset_clipped(r, dx * cw, dy * ch, bounds));
+                if let Some(rect) = rect {
+                    self.add_hit(Hit { rect, ..*hit });
+                }
+            }
+        }
+        if let Some((x, y)) = other.text_caret.filter(|&(x, y)| shown.contains(x, y))
+            && let Some(at) = offset(Rect::new(x, y, 1, 1), dx, dy)
+            && self.bounds().contains(at.x, at.y)
+        {
+            self.text_caret = Some((at.x, at.y));
+        }
+    }
+
+    /// The pixels of its cells `part`.
+    fn part_px(&self, part: Rect) -> Option<PxRect> {
+        let (x, y, w, h) = (part.x, part.y, part.w, part.h);
+        cells_to_px(self.spec, x.into(), y.into(), w.into(), h.into())
+    }
+
+    /// [`blit`](Self::blit) for the cells `src` of `other`, which lie
+    /// inside it.
+    fn blit_part(&mut self, other: &GlyphBuffer, src: Rect, dest_x: i32, dest_y: i32) {
+        let target = Rect::new(dest_x, dest_y, src.w, src.h);
         self.unpair_rect(target);
         self.for_each_in(target, |x, y, c| {
-            // In-bounds of `target`, so the source offsets are in `other`.
-            if let Some(src) = other.get(x - dest_x, y - dest_y) {
-                *c = *src;
+            // In-bounds of `target`, so the source offsets are in `src`.
+            if let Some(from) = other.get(src.x + (x - dest_x), src.y + (y - dest_y)) {
+                *c = *from;
             }
         });
-        self.mend_edges(other, dest_x, target);
+        self.mend_edges(other, src, target);
         self.clear_styles(target);
-        for (x, y, style) in other.glyph_styles() {
+        // From a cell of `other` to its cell here.
+        let (across, down) = (
+            i64::from(dest_x) - i64::from(src.x),
+            i64::from(dest_y) - i64::from(src.y),
+        );
+        let styles = other.glyph_styles();
+        for (x, y, style) in styles.filter(|&(x, y, _)| src.contains(x, y)) {
             // `other`'s cells are in `u16` range, so this fits in `i64`.
-            let at = |v: i32, d: i32| i32::try_from(i64::from(v) + i64::from(d)).ok();
-            if let (Some(x), Some(y)) = (at(x, dest_x), at(y, dest_y)) {
+            let at = |v: i32, d: i64| i32::try_from(i64::from(v) + d).ok();
+            if let (Some(x), Some(y)) = (at(x, across), at(y, down)) {
                 self.set_glyph_style(x, y, style);
             }
         }
         self.cut_items(target);
         let bounds = self.pixel_bounds();
         let (dx, dy) = (
-            i64::from(dest_x) * i64::from(self.spec.cell_w),
-            i64::from(dest_y) * i64::from(self.spec.cell_h),
+            across * i64::from(self.spec.cell_w),
+            down * i64::from(self.spec.cell_h),
         );
+        // The part of `other`'s pixels `r` that shows here, moved.
+        let window = other.part_px(src);
+        let shown = |r: PxRect| {
+            let seen = r.intersect(&window?)?;
+            offset_clipped(seen, dx, dy, bounds)
+        };
         let runs = self.copy_runs(other, (dx, dy), |clip| {
-            offset_clipped(clip, dx, dy, bounds)
-                .map(|visible| visible.w != clip.w || visible.h != clip.h)
+            shown(clip).map(|visible| visible.w != clip.w || visible.h != clip.h)
         });
         for item in other.items() {
-            let Some(visible) = offset_clipped(item.visible(), dx, dy, bounds) else {
+            let Some(visible) = shown(item.visible()) else {
                 continue;
             };
             match *item {
@@ -2002,15 +2105,22 @@ mod cut_tests;
 #[cfg(test)]
 mod gizmo_tests;
 #[cfg(test)]
+mod item_reader_tests;
+#[cfg(test)]
 mod sort_tests;
 #[cfg(test)]
 mod sprite_tests;
 #[cfg(test)]
 mod text_tests;
+#[cfg(test)]
+mod window_tests;
 
 #[cfg(test)]
 mod tests {
+    use alloc::collections::BTreeMap;
+
     use proptest::prelude::*;
+    use shuyi_assets::font::FontAtlasDef;
 
     use super::*;
 
@@ -2034,11 +2144,65 @@ mod tests {
         assert_eq!(a, b);
     }
 
-    /// The glyphs of row `y` as a string.
-    fn row(b: &GlyphBuffer, y: i32) -> String {
-        (0..i32::from(b.width()))
-            .map(|x| b.get(x, y).unwrap().glyph)
-            .collect()
+    #[test]
+    fn the_text_readers_read_the_cells() {
+        let mut b = buf(6, 2);
+        b.print_fg(1, 0, "ab", FG);
+        assert_eq!(b.row_text(0), " ab   ");
+        assert_eq!(b.row_text(1), "      ");
+        assert_eq!(
+            (b.row_text(-1), b.row_text(2)),
+            (String::new(), String::new())
+        );
+        assert_eq!(b.rows(), [" ab   ", "      "]);
+        // A span past an edge reads as spaces, and no width is empty.
+        assert_eq!(b.text_at(-2, 0, 4), "   a");
+        assert_eq!(b.text_at(5, 0, 3), "   ");
+        assert_eq!(b.text_at(0, 9, 2), "  ");
+        assert_eq!(b.text_at(1, 0, 0), "");
+        assert_eq!(b.text_at(1, 0, -3), "");
+        assert!(b.shows("ab"));
+        assert!(!b.shows("abc"));
+    }
+
+    #[test]
+    fn text_cut_by_a_clip_or_wrapped_reads_as_the_cells_hold_it() {
+        let mut b = buf(6, 3);
+        b.print_fg(3, 0, "CLEAR", FG);
+        assert_eq!(b.row_text(0), "   CLE");
+        assert!(!b.shows("CLEAR"));
+        b.print_fg(1, 1, "LEVEL", FG);
+        b.print_fg(0, 2, "CLEAR", FG);
+        assert!(b.shows("LEVEL") && b.shows("CLEAR"));
+        assert!(!b.shows("LEVEL CLEAR"));
+    }
+
+    #[test]
+    fn a_wide_letter_is_read_once_and_a_combining_mark_keeps_its_cell() {
+        let mut b = buf(8, 2);
+        b.set_widths(CellWidths::wide(['直']));
+        b.print_fg(0, 0, "直a", FG);
+        b.print_fg(0, 1, "e\u{301}x", FG);
+        assert_eq!(b.row_text(0), "直a     ");
+        assert_eq!(b.row_text(1), "e\u{301}x     ");
+        assert_eq!(b.text_at(1, 0, 2), "a");
+        assert!(b.shows("直a"));
+    }
+
+    #[test]
+    fn the_glyphs_a_font_lacks_are_listed_once_in_reading_order() {
+        // Narrow: a space, `a`, and `直`; wide: `あ`.
+        let mut font = FontAtlasDef::new(8, 16, [(' ', 0), ('a', 1), ('直', 2)].into(), 8);
+        font.wide.insert('あ', 4);
+        let mut b = buf(8, 2).with_widths(CellWidths::wide(['あ', '直', '漢']));
+        assert_eq!(b.glyphs_missing(&font), Vec::<char>::new());
+        b.print_fg(0, 0, "aあ直漢", FG);
+        b.print_fg(0, 1, "z\u{301}az", FG);
+        // `直` falls back to its narrow glyph, as a renderer does.
+        assert_eq!(b.glyphs_missing(&font), ['漢', 'z', '\u{301}']);
+        // A font with no space lacks the one every bare cell holds.
+        let font = FontAtlasDef::new(8, 16, BTreeMap::new(), 8);
+        assert_eq!(buf(2, 1).glyphs_missing(&font), [' ']);
     }
 
     fn glyph(b: &GlyphBuffer, x: i32, y: i32) -> char {
@@ -2151,18 +2315,18 @@ mod tests {
     fn print_writes_and_counts() {
         let mut b = buf(5, 2);
         assert_eq!(b.print(1, 1, "abc", RED, BLUE), 3);
-        assert_eq!(row(&b, 1), " abc ");
+        assert_eq!(b.row_text(1), " abc ");
         assert_eq!(b.get(1, 1), Some(&Cell::new('a', RED, BLUE)));
-        assert_eq!(row(&b, 0), "     ");
+        assert_eq!(b.row_text(0), "     ");
     }
 
     #[test]
     fn print_clips_right_left_and_rows() {
         let mut b = buf(5, 2);
         assert_eq!(b.print(3, 0, "wxyz", RED, BG), 2);
-        assert_eq!(row(&b, 0), "   wx");
+        assert_eq!(b.row_text(0), "   wx");
         assert_eq!(b.print(-2, 1, "abcd", RED, BG), 2);
-        assert_eq!(row(&b, 1), "cd   ");
+        assert_eq!(b.row_text(1), "cd   ");
         let before = b.clone();
         assert_eq!(b.print(0, 2, "abc", RED, BG), 0);
         assert_eq!(b.print(0, -1, "abc", RED, BG), 0);
@@ -2176,7 +2340,7 @@ mod tests {
     fn a_no_break_space_is_printed_as_a_space() {
         let mut b = buf(5, 1);
         assert_eq!(b.print(0, 0, "a\u{a0}b", RED, BG), 3);
-        assert_eq!(row(&b, 0), "a b  ");
+        assert_eq!(b.row_text(0), "a b  ");
         assert_eq!(glyph(&b, 1, 0), ' ');
     }
 
@@ -2184,7 +2348,7 @@ mod tests {
     fn print_one_char_per_cell() {
         let mut b = buf(4, 1);
         assert_eq!(b.print(0, 0, "é♣≈", RED, BG), 3);
-        assert_eq!(row(&b, 0), "é♣≈ ");
+        assert_eq!(b.row_text(0), "é♣≈ ");
     }
 
     /// A `w × h` buffer where `あ` and `い` are wide.
@@ -2386,44 +2550,44 @@ mod tests {
         let mut b = buf(4, 3);
         let c = Cell::new('#', RED, BLUE);
         b.fill_rect(Rect::new(1, 1, 2, 1), c);
-        assert_eq!(row(&b, 0), "    ");
-        assert_eq!(row(&b, 1), " ## ");
-        assert_eq!(row(&b, 2), "    ");
+        assert_eq!(b.row_text(0), "    ");
+        assert_eq!(b.row_text(1), " ## ");
+        assert_eq!(b.row_text(2), "    ");
         b.fill_rect(Rect::new(-1, -1, 2, 2), c);
-        assert_eq!(row(&b, 0), "#   ");
+        assert_eq!(b.row_text(0), "#   ");
         b.fill_rect(Rect::new(3, 2, 10, 10), c);
-        assert_eq!(row(&b, 2), "   #");
+        assert_eq!(b.row_text(2), "   #");
     }
 
     #[test]
     fn draw_box_single_and_double() {
         let mut b = buf(5, 4);
         b.draw_box(Rect::new(0, 0, 5, 4), BoxStyle::Single, RED, BLUE);
-        assert_eq!(row(&b, 0), "┌───┐");
-        assert_eq!(row(&b, 1), "│   │");
-        assert_eq!(row(&b, 2), "│   │");
-        assert_eq!(row(&b, 3), "└───┘");
+        assert_eq!(b.row_text(0), "┌───┐");
+        assert_eq!(b.row_text(1), "│   │");
+        assert_eq!(b.row_text(2), "│   │");
+        assert_eq!(b.row_text(3), "└───┘");
         assert_eq!(b.get(0, 0), Some(&Cell::new('┌', RED, BLUE)));
         assert_eq!(b.get(1, 1), Some(&BLANK));
         let mut b = buf(4, 3);
         b.draw_box(Rect::new(1, 0, 3, 3), BoxStyle::Double, RED, BLUE);
-        assert_eq!(row(&b, 0), " ╔═╗");
-        assert_eq!(row(&b, 1), " ║ ║");
-        assert_eq!(row(&b, 2), " ╚═╝");
+        assert_eq!(b.row_text(0), " ╔═╗");
+        assert_eq!(b.row_text(1), " ║ ║");
+        assert_eq!(b.row_text(2), " ╚═╝");
     }
 
     #[test]
     fn draw_box_clipped_keeps_corners_of_real_rect() {
         let mut b = buf(3, 3);
         b.draw_box(Rect::new(-1, -1, 3, 3), BoxStyle::Single, RED, BLUE);
-        assert_eq!(row(&b, 0), " │ ");
-        assert_eq!(row(&b, 1), "─┘ ");
-        assert_eq!(row(&b, 2), "   ");
+        assert_eq!(b.row_text(0), " │ ");
+        assert_eq!(b.row_text(1), "─┘ ");
+        assert_eq!(b.row_text(2), "   ");
         let mut b = buf(3, 3);
         b.draw_box(Rect::new(1, 1, 5, 5), BoxStyle::Double, RED, BLUE);
-        assert_eq!(row(&b, 0), "   ");
-        assert_eq!(row(&b, 1), " ╔═");
-        assert_eq!(row(&b, 2), " ║ ");
+        assert_eq!(b.row_text(0), "   ");
+        assert_eq!(b.row_text(1), " ╔═");
+        assert_eq!(b.row_text(2), " ║ ");
     }
 
     #[test]
@@ -2452,7 +2616,7 @@ mod tests {
             ['┌', '│', '└']
         );
         b.draw_box(Rect::new(0, 0, 3, 1), BoxStyle::Single, RED, BLUE);
-        assert_eq!(row(&b, 0), "┌─┐");
+        assert_eq!(b.row_text(0), "┌─┐");
     }
 
     #[test]
@@ -2487,18 +2651,18 @@ mod tests {
         src.print(0, 1, "cd", RED, BLUE);
         let mut b = buf(3, 3);
         b.blit(&src, 1, 1);
-        assert_eq!(row(&b, 0), "   ");
-        assert_eq!(row(&b, 1), " ab");
-        assert_eq!(row(&b, 2), " cd");
+        assert_eq!(b.row_text(0), "   ");
+        assert_eq!(b.row_text(1), " ab");
+        assert_eq!(b.row_text(2), " cd");
         assert_eq!(b.get(1, 1), Some(&Cell::new('a', RED, BLUE)));
         let mut b = buf(3, 3);
         b.blit(&src, -1, -1);
-        assert_eq!(row(&b, 0), "d  ");
-        assert_eq!(row(&b, 1), "   ");
+        assert_eq!(b.row_text(0), "d  ");
+        assert_eq!(b.row_text(1), "   ");
         let mut b = buf(3, 3);
         b.blit(&src, 2, 0);
-        assert_eq!(row(&b, 0), "  a");
-        assert_eq!(row(&b, 1), "  c");
+        assert_eq!(b.row_text(0), "  a");
+        assert_eq!(b.row_text(1), "  c");
         let before = b.clone();
         b.blit(&src, i32::MAX, i32::MIN);
         b.blit(&src, 3, 0);

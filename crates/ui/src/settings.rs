@@ -31,7 +31,7 @@ use shuyi_assets::lang::LangCode;
 
 use crate::audio::groups::{MUSIC, SFX, VOICE};
 use crate::frame::console::ScaleMode;
-use crate::frame_cap::{self, FrameCap};
+use crate::frame_cap::{self, FrameCap, Rest};
 
 /// [`Storage`](crate::storage::Storage) key under which the settings are
 /// saved ([`Settings::to_ron`]).
@@ -240,8 +240,8 @@ pub enum BackgroundAudio {
 }
 
 /// What a game does while its window has no focus
-/// ([`GameSettings::BACKGROUND`]): whether it pauses, and what its sound
-/// does. A game writes it from [`KEEP_RUNNING`](Self::KEEP_RUNNING):
+/// ([`GameSettings::BACKGROUND`]): whether it pauses, what its sound
+/// does, and how many frames it shows. A game writes it from [`KEEP_RUNNING`](Self::KEEP_RUNNING):
 /// `Background::KEEP_RUNNING.paused().muted()`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -251,6 +251,10 @@ pub struct Background {
     pub pause: bool,
     /// What its sound does.
     pub audio: BackgroundAudio,
+    /// The most frames a second it shows, where that is fewer than the
+    /// player's cap ([`Settings::frame_cap`]); `None` shows as many as with
+    /// the focus. The simulation's steps follow the time either way.
+    pub frame_cap: Option<FrameCap>,
 }
 
 impl Background {
@@ -258,6 +262,7 @@ impl Background {
     pub const KEEP_RUNNING: Self = Self {
         pause: false,
         audio: BackgroundAudio::Keep,
+        frame_cap: None,
     };
 
     /// The same, and the game pauses.
@@ -274,6 +279,17 @@ impl Background {
     pub const fn muted(self) -> Self {
         Self {
             audio: BackgroundAudio::Mute,
+            ..self
+        }
+    }
+
+    /// The same, showing at most `cap` frames a second: the player's cap
+    /// still holds where it is lower, and [`FrameCap::Off`] here limits
+    /// nothing.
+    #[must_use]
+    pub const fn with_frame_cap(self, cap: FrameCap) -> Self {
+        Self {
+            frame_cap: Some(cap),
             ..self
         }
     }
@@ -345,9 +361,17 @@ pub trait GameSettings:
     const DEFAULT_SCALE: ScaleMode = ScaleMode::Integer;
 
     /// What the game does while its window has no focus (ADR-0077): it
-    /// keeps running with its sound ([`Background::KEEP_RUNNING`]) unless
-    /// the game says otherwise.
+    /// keeps running with its sound, at the player's frame cap
+    /// ([`Background::KEEP_RUNNING`]), unless the game says otherwise.
+    /// `()`, the settings of a game with none of its own, shows at most 30
+    /// frames a second there.
     const BACKGROUND: Background = Background::KEEP_RUNNING;
+
+    /// When the game rests, and how many frames a second it shows then:
+    /// 20 after about a second with no input and a picture that hardly
+    /// changes ([`Rest::DEFAULT`]), unless the game says otherwise.
+    /// [`Rest::NEVER`] never rests.
+    const REST: Rest = Rest::DEFAULT;
 
     /// Reads the game's own settings from `text`, a record saved before the
     /// engine wrote its own settings: the game's fields lie among the
@@ -370,9 +394,11 @@ pub trait GameSettings:
 }
 
 /// No settings of the game's own, and one palette: the engine's settings
-/// alone.
+/// alone. Without the focus it shows at most 30 frames a second.
 impl GameSettings for () {
     type Theme = ();
+
+    const BACKGROUND: Background = Background::KEEP_RUNNING.with_frame_cap(FrameCap::Fps(30));
 
     fn from_old_ron(_: &str, settings: Settings<Self>) -> Result<Settings<Self>, String> {
         Ok(settings)
@@ -393,6 +419,12 @@ pub struct Settings<S: GameSettings> {
     pub fullscreen: bool,
     /// The color theme: the palette the game draws with.
     pub theme: S::Theme,
+    /// The color theme the player picked by name, one of the game's
+    /// [`named_themes`](crate::GameData::named_themes): `None` until they
+    /// pick, and for the game's own palette. It goes before
+    /// [`theme`](Self::theme), and a name the game no longer has is kept
+    /// and shows as none.
+    pub named_theme: Option<String>,
     /// The volume of each sound group the player set; the others are at
     /// their defaults. Read one with [`Ctx::volume`](crate::Ctx::volume).
     pub volumes: Volumes,
@@ -436,9 +468,15 @@ pub struct Settings<S: GameSettings> {
     pub flashing: bool,
     /// Whether the frame's top-right corner shows the frames a second the
     /// platform measured (`60 fps`), for a player who reports that the game
-    /// runs badly. Off until the player turns it on
+    /// runs badly: at rest, its rest rate ([`Rest`]). Off until the player
+    /// turns it on
     /// ([`OptionRow::show_frame_rate`](crate::screens::options::OptionRow::show_frame_rate)).
     pub show_frame_rate: bool,
+    /// Which of the game's text sizes the player picked: an index into
+    /// [`GameData::text_sizes`](crate::GameData::text_sizes), 0 the first
+    /// ([`OptionRow::text_size`](crate::screens::options::OptionRow::text_size)).
+    /// One past the list shows as the first.
+    pub text_size: u8,
     /// The game's own settings.
     pub game: S,
 }
@@ -449,6 +487,7 @@ impl<S: GameSettings> Default for Settings<S> {
             text_speed: TextSpeed::default(),
             fullscreen: false,
             theme: S::Theme::default(),
+            named_theme: None,
             volumes: Volumes::default(),
             voices: true,
             frame_cap: S::DEFAULT_FRAME_CAP,
@@ -459,6 +498,7 @@ impl<S: GameSettings> Default for Settings<S> {
             shake_strength: MAX_SHAKE_STRENGTH,
             flashing: true,
             show_frame_rate: false,
+            text_size: 0,
             game: S::default(),
         }
     }
@@ -510,7 +550,13 @@ impl<S: GameSettings> Settings<S> {
     /// its default. A record from before the engine wrote its own
     /// settings reads too ([`GameSettings::from_old_ron`]).
     pub fn read(text: &str) -> (Self, Vec<String>) {
-        saved::read(text)
+        saved::read(text, false)
+    }
+
+    /// [`read`](Self::read) for a window that opened filling the screen or
+    /// not: what the Fullscreen setting is where the text holds none.
+    pub(crate) fn read_over(text: &str, fullscreen: bool) -> (Self, Vec<String>) {
+        saved::read(text, fullscreen)
     }
 
     /// Reads the saved form whole ([`read`](Self::read)): `Err` says why
@@ -522,6 +568,12 @@ impl<S: GameSettings> Settings<S> {
             (_, why) => Err(why.join("; ")),
         }
     }
+}
+
+/// Why `text` isn't a record of the engine's settings, if it isn't: the
+/// engine's own fields only, whatever the game's theme and settings hold.
+pub(crate) fn check_record(text: &str) -> Result<(), String> {
+    saved::check(text)
 }
 
 #[cfg(test)]
@@ -712,7 +764,14 @@ mod tests {
         let keep = Background::KEEP_RUNNING;
         assert_eq!((keep.pause, keep.audio), (false, BackgroundAudio::Keep));
         assert_eq!(Background::default(), keep);
-        assert_eq!(<() as GameSettings>::BACKGROUND, keep);
+        assert_eq!(keep.frame_cap, None);
+        let capped = keep.paused().with_frame_cap(FrameCap::Fps(30));
+        assert_eq!(capped.frame_cap, Some(FrameCap::Fps(30)));
+        assert!(capped.pause);
+        assert_eq!(
+            <() as GameSettings>::BACKGROUND,
+            keep.with_frame_cap(FrameCap::Fps(30))
+        );
         assert_eq!(Prefs::BACKGROUND, keep);
         let paused = keep.paused();
         assert_eq!((paused.pause, paused.audio), (true, BackgroundAudio::Keep));

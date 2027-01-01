@@ -42,7 +42,7 @@ use crate::dialogue::text_box::{
 };
 use crate::dialogue::{DialoguePlayer, Plain, Step, TextBox, TextView, WaitView};
 use crate::frame::color::EngineColor;
-use crate::frame::console::{ConsoleSpec, ScaleMode};
+use crate::frame::console::{ConsoleSpec, ScaleMode, TextSize};
 use crate::frame::draw::{FocusRow, PanelFrame, PanelKind, PanelLook, TitlePlate};
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Item, Layer, Rect, Sprite};
 use crate::frame::key_cap::KeyCapStyle;
@@ -184,7 +184,7 @@ pub fn option_rows(ctx: &ToyCtx) -> Vec<OptionRow<Toy>> {
         OptionRow::text_speed(),
         OptionRow::new(
             "toy.speed",
-            RowValue::choice(
+            RowValue::<Toy>::choice(
                 |_| SPEEDS.to_vec(),
                 |ctx| usize::from(ctx.settings().game.speed),
                 |ctx, i| {
@@ -196,9 +196,10 @@ pub fn option_rows(ctx: &ToyCtx) -> Vec<OptionRow<Toy>> {
         OptionRow::fullscreen(),
         OptionRow::frame_cap(),
         OptionRow::show_frame_rate(),
+        OptionRow::text_size(),
         OptionRow::new(
             "options.row.theme",
-            RowValue::choice(
+            RowValue::<Toy>::choice(
                 |_| vec!["toy.theme.day", "toy.theme.night"],
                 |ctx| usize::from(ctx.settings().theme == Theme::Night),
                 |ctx, i| {
@@ -214,30 +215,30 @@ pub fn option_rows(ctx: &ToyCtx) -> Vec<OptionRow<Toy>> {
         OptionRow::flashing(),
         OptionRow::new(
             "options.row.layout",
-            RowValue::Action {
-                value: |ctx| {
+            RowValue::action(
+                |ctx| {
                     let layout = ctx.layout().map(|l| layout_picker::label(ctx, l));
                     Some(layout.unwrap_or_default().to_owned())
                 },
-                confirm: |ctx| RowAction::Open(Box::new(LayoutPickerScreen::change(ctx, &LEGEND))),
-                help: |_| options::HELP_OPEN,
-            },
+                |ctx| RowAction::Open(Box::new(LayoutPickerScreen::change(ctx, &LEGEND))),
+                |_| options::HELP_OPEN,
+            ),
         )
         .starting_group(),
         OptionRow::new(
             "options.row.key_bindings",
-            RowValue::Action {
-                value: |_| None,
-                confirm: |ctx| RowAction::Open(Box::new(KeyBindingsScreen::new(ctx, &KEY_ROWS))),
-                help: |_| options::HELP_OPEN,
-            },
+            RowValue::action(
+                |_| None,
+                |ctx| RowAction::Open(Box::new(KeyBindingsScreen::new(ctx, &KEY_ROWS))),
+                |_| options::HELP_OPEN,
+            ),
         ),
         OptionRow::language(),
     ];
     if ctx.game.level.is_some() {
         let level = OptionRow::<Toy>::new(
             "toy.level",
-            RowValue::choice(
+            RowValue::<Toy>::choice(
                 |_| SPEEDS.to_vec(),
                 |ctx| ctx.game.level.unwrap_or(0),
                 |ctx, i| {
@@ -251,11 +252,11 @@ pub fn option_rows(ctx: &ToyCtx) -> Vec<OptionRow<Toy>> {
     }
     rows.push(OptionRow::new(
         "toy.locked",
-        RowValue::Action {
-            value: |_| Some("-".to_owned()),
-            confirm: |_| RowAction::Refuse(Some("toy.locked.message")),
-            help: |_| "options.help.none",
-        },
+        RowValue::action(
+            |_| Some("-".to_owned()),
+            |_| RowAction::Refuse(Some("toy.locked.message")),
+            |_| "options.help.none",
+        ),
     ));
     rows.push(OptionRow::restore_defaults().starting_group());
     rows
@@ -303,12 +304,14 @@ pub const LEGEND: [(LegendKeys<Action>, &str); 10] = [
 pub const CARD: &str = "card.png";
 
 /// The toy's English text.
-const ENGLISH: [(&str, &str); 21] = [
+const ENGLISH: [(&str, &str); 23] = [
     ("talk.next", "{Confirm}"),
     ("toy.speed", "Speed"),
     ("toy.speed.calm", "Calm"),
     ("toy.speed.brisk", "Brisk"),
     ("toy.speed.wild", "Wild"),
+    ("toy.size.normal", "Normal"),
+    ("toy.size.large", "Large"),
     ("toy.theme.day", "Day"),
     ("toy.theme.night", "Night"),
     ("toy.level", "Level"),
@@ -393,12 +396,16 @@ fn palette(base: u8) -> PaletteDef {
 }
 
 /// The size of [`CARD`].
-const CARD_SIZE: ImageInfo = ImageInfo::new(16, 16);
+const CARD_SIZE: ImageInfo = ImageInfo::new(16, 20);
 
 /// A track of `cue`, looped, 10 s long.
 fn track(cue: &str) -> MusicCue {
     MusicCue::new(format!("{cue}.ogg"), 10_000, CreditRef::Own)
 }
+
+/// The language the voices are wanted in, from the settings and the
+/// language text is shown in ([`Toy::voice_lang`]).
+pub type VoiceLangHook = fn(&Settings<Prefs>, &LangCode) -> Option<LangCode>;
 
 /// The toy's game data and state.
 #[derive(Debug)]
@@ -415,6 +422,9 @@ pub struct Toy {
     pub dialogue: DialogueTable,
     /// Which clip a voiced line plays.
     pub voice: Voice,
+    /// The language it wants its voices in ([`GameData::voice_lang`]): it
+    /// names none, until a test does.
+    pub voice_lang: VoiceLangHook,
     /// What [`GameData::apply_settings`] was told, oldest first: the speed
     /// now, and before (`None` when they were loaded).
     pub applied: Vec<(u8, Option<u8>)>,
@@ -426,6 +436,9 @@ pub struct Toy {
     /// Whether it takes a controller ([`GameData::takes_controller`]): it
     /// does, until a test says otherwise.
     pub controller: bool,
+    /// Whether it takes a pointer ([`GameData::takes_pointer`]): it does,
+    /// until a test says otherwise.
+    pub pointer: bool,
     /// The images: [`CARD`] and the grid map's tiles ([`grid::TILES`]).
     pub images: ImageTable,
     /// The text fonts ([`GameData::fonts`]): none, until a test adds one.
@@ -442,6 +455,11 @@ pub struct Toy {
     /// ([`GameData::first_language`]): the engine's default,
     /// [`FirstLanguage::System`].
     pub first_language: FirstLanguage,
+    /// The console it starts on ([`GameData::console`]): 40 × 20 cells.
+    pub console: ConsoleSpec,
+    /// The text sizes the player picks from ([`GameData::text_sizes`]):
+    /// one, until [`with_two_text_sizes`](Toy::with_two_text_sizes).
+    pub text_sizes: Vec<TextSize>,
     /// Whether it has its day and night palettes as themes.
     themes: bool,
     /// Its key caps' style ([`GameData::key_caps`]): none.
@@ -503,6 +521,7 @@ pub fn marked_rows(buf: &GlyphBuffer) -> Vec<(PanelKind, Rect)> {
         PanelKind::Question,
         PanelKind::NameEntry,
         PanelKind::Menu,
+        PanelKind::Game,
     ];
     buf.items()
         .iter()
@@ -530,6 +549,18 @@ pub fn framed_by_kind(toy: &Toy, kind: PanelKind, look: PanelLook) -> PanelLook 
     }
 }
 
+/// [`framed_by_kind`] while the toy's speed is past its slowest, the
+/// engine's lines otherwise: a look that follows a setting, kept by
+/// [`GameData::apply_settings`] ([`Toy::applied`]). A hook for
+/// [`Toy::with_panel_look`].
+pub fn framed_when_fast(toy: &Toy, kind: PanelKind, look: PanelLook) -> PanelLook {
+    if toy.applied.last().is_some_and(|&(speed, _)| speed > 0) {
+        framed_by_kind(toy, kind, look)
+    } else {
+        look
+    }
+}
+
 /// The sprites of [`CARD`] in `buf` that show over any of the cells
 /// `cells`: none over a framed panel's inside cells, whatever its frame.
 pub fn card_sprites_over(buf: &GlyphBuffer, cells: Rect) -> Vec<Sprite> {
@@ -551,8 +582,8 @@ pub fn card_sprites_over(buf: &GlyphBuffer, cells: Rect) -> Vec<Sprite> {
 }
 
 /// Which tile of [`CARD`] the frame of `kind` is cut from
-/// ([`Toy::card_frame`]): 0 to 7, one a kind. The card is two columns of
-/// four tiles, each 8 by 4 pixels, tile `t` at `(t % 2 × 8, t / 2 × 4)`.
+/// ([`Toy::card_frame`]): 0 to 8, one a kind. The card is two columns of
+/// five tiles, each 8 by 4 pixels, tile `t` at `(t % 2 × 8, t / 2 × 4)`.
 pub const fn kind_tile(kind: PanelKind) -> u32 {
     match kind {
         PanelKind::Options => 0,
@@ -563,6 +594,7 @@ pub const fn kind_tile(kind: PanelKind) -> u32 {
         PanelKind::Question => 5,
         PanelKind::NameEntry => 6,
         PanelKind::Menu => 7,
+        PanelKind::Game => 8,
     }
 }
 
@@ -722,21 +754,39 @@ impl Toy {
             night: palette(20),
             dialogue,
             voice: Voice::Only,
+            voice_lang: |_, _| None,
             applied: Vec::new(),
             old_keys: Vec::new(),
             default_layout: None,
             controller: true,
+            pointer: true,
             images: ImageTable::new([(CARD, CARD_SIZE), (grid::TILES, grid::TILES_SIZE)].into()),
             fonts: FontTable::new(),
             lights: grid::lights(),
             frames: BTreeMap::new(),
             level: None,
             first_language: FirstLanguage::System,
+            console: ConsoleSpec::text(40, 20),
+            text_sizes: vec![TextSize::new("toy.size.normal", 1)],
             themes: true,
             key_caps: None,
             key_text: crate::text::key_text,
             panel_look: engine_look,
             focus_row: |_, _, _| {},
+        }
+    }
+
+    /// The toy game offering two text sizes: 80 × 40 cells, and the font
+    /// twice as big in 40 × 20, the cells its screens are laid out for.
+    #[must_use]
+    pub fn with_two_text_sizes(self) -> Self {
+        Self {
+            console: ConsoleSpec::text(80, 40),
+            text_sizes: vec![
+                TextSize::new("toy.size.normal", 1),
+                TextSize::new("toy.size.large", 2),
+            ],
+            ..self
         }
     }
 
@@ -888,11 +938,19 @@ impl GameData for Toy {
     }
 
     fn console(&self) -> ConsoleSpec {
-        ConsoleSpec::text(40, 20)
+        self.console
+    }
+
+    fn text_sizes(&self) -> Vec<TextSize> {
+        self.text_sizes.clone()
     }
 
     fn takes_controller(&self) -> bool {
         self.controller
+    }
+
+    fn takes_pointer(&self) -> bool {
+        self.pointer
     }
 
     fn fonts(&self) -> &FontTable {
@@ -941,6 +999,10 @@ impl GameData for Toy {
         self.voice
     }
 
+    fn voice_lang(&self, now: &Settings<Prefs>, shown: &LangCode) -> Option<LangCode> {
+        (self.voice_lang)(now, shown)
+    }
+
     fn voices(&self, manifest: &str) -> Result<Playable<Voice>, String> {
         let manifest =
             voice::from_source::<Voice, NoDirective>("voice.ron", manifest, &self.dialogue)
@@ -976,6 +1038,18 @@ pub fn ctx() -> ToyCtx {
     let mut ctx = first_launch();
     ctx.use_layout(RIGHT_HANDED);
     ctx.debug_tools = true;
+    ctx
+}
+
+/// [`ctx`] in English alone, its text without `keys`: a game made before
+/// the engine's screens showed them.
+#[cfg(test)]
+pub(crate) fn ctx_without(keys: &[&str]) -> ToyCtx {
+    let mut ctx = ctx();
+    ctx.game = Toy::default().with_lang(|mut english| {
+        english.retain(|key, _| !keys.contains(&key.as_str()));
+        Lang::new(english, BTreeMap::new())
+    });
     ctx
 }
 

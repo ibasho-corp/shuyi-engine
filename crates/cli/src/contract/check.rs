@@ -20,9 +20,12 @@
 //! or every target its `shuyi.ron` lists with `--target all`
 //! ([`super::target`]). The display and who the game is (`shuyi.ron`'s
 //! `app`) need only the project file; the
-//! controls, and a one-bit target's patterns, need the game's tools too,
+//! controls, the scale the game draws ([`GameTools::scale`]) and a
+//! one-bit target's patterns need the game's tools too,
 //! and without them the answer says they weren't checked. It passes when
 //! no target has an error; warnings don't fail it.
+
+mod screens;
 
 use std::fmt::Write as _;
 use std::path::Path;
@@ -128,6 +131,23 @@ pub fn check(game: &dyn GameTools, input: &CheckInput) -> Answer<CheckOutput> {
     match found {
         Ok((mut errors, warnings, loaded)) => {
             let mut atlas_limit = None;
+            let mut warnings = warnings;
+            let drawn = if loaded {
+                match screens::check(game) {
+                    Ok(drawn) => Some(drawn),
+                    Err((code, e)) => return Answer::failed(Op::Check, code, e),
+                }
+            } else {
+                None
+            };
+            let screen_limit = match drawn {
+                Some(drawn) => {
+                    errors.extend(drawn.errors);
+                    warnings.extend(drawn.warnings);
+                    drawn.limit
+                }
+                None => Some(SCREENS_AFTER_ERRORS),
+            };
             if loaded {
                 match undrawn(game) {
                     Ok(Some(found)) => errors.extend(found),
@@ -144,6 +164,7 @@ pub fn check(game: &dyn GameTools, input: &CheckInput) -> Answer<CheckOutput> {
                 );
             }
             limits.extend(atlas_limit.map(str::to_owned));
+            limits.extend(screen_limit.map(str::to_owned));
             let output = CheckOutput {
                 errors,
                 warnings: warnings.iter().map(Problem::from).collect(),
@@ -203,6 +224,9 @@ fn repeated_keys(game: &dyn GameTools) -> Result<Vec<ContentError>, String> {
 const ATLAS_NOT_OFFERED: &str = "the text isn't checked against the font atlas: the game's tools \
                                  don't offer it (GameTools::font_atlas)";
 
+/// `check`'s limit when its screens aren't drawn for the content's errors.
+const SCREENS_AFTER_ERRORS: &str = "the screens are drawn once the content loads without errors";
+
 /// `check`'s limit when the content has errors.
 const ATLAS_AFTER_ERRORS: &str =
     "the text is checked against the font atlas once the content loads without errors";
@@ -259,9 +283,24 @@ fn controls_of(
     }
 }
 
+/// `check --target`'s limit when no target's scale was compared with the
+/// game's: its tools, `game`, don't offer it, or there are none.
+fn scale_limit(game: Option<&dyn GameTools>) -> Option<String> {
+    const LEFT: &str = "the scale isn't compared with the game's:";
+    match game {
+        Some(game) if game.scale().is_some() => None,
+        Some(_) => Some(format!(
+            "{LEFT} the game's tools don't offer it (GameTools::scale)"
+        )),
+        None => Some(format!(
+            "{LEFT} it needs the game's tools, and {FILE} names no game tool program (`game`)"
+        )),
+    }
+}
+
 /// `check --target`: how the game of `config` (the project at `root`)
-/// fits the targets `input` asks for; its controls and a one-bit target's
-/// patterns too with its tools, `game`.
+/// fits the targets `input` asks for; its controls, its scale and a one-bit
+/// target's patterns too with its tools, `game`.
 pub fn targets(
     config: &Config,
     root: &Path,
@@ -299,6 +338,9 @@ pub fn targets(
             ));
         }
         let mut problems = target::check_target(id, setting, &profile.profile);
+        if let Some(drawn) = game.and_then(GameTools::scale) {
+            problems.extend(target::game_scale(id, setting, drawn, &profile.profile));
+        }
         if let Some(controls) = &controls {
             let found = controls.fit(&profile.profile);
             no_keyboard |= found.iter().any(|p| p.rule == FitRule::NoKeyboard);
@@ -333,12 +375,13 @@ pub fn targets(
             problems,
         });
     }
+    limits.extend(scale_limit(game));
     if app.is_none() {
         limits.push(format!("the identity isn't checked: {FILE} has no `app`"));
     }
     limits.push(
-        "only the frame's fit, the text's size, the controls, one-bit patterns and the identity \
-         are checked yet"
+        "only the frame's fit, the text's size, the controls, the scale, one-bit patterns and \
+         the identity are checked yet"
             .to_owned(),
     );
     let ok = !reports.iter().any(TargetReport::failed);
@@ -448,6 +491,7 @@ mod tests {
     use crate::contract::fake::Fake;
     use crate::contract::target::TargetCheck;
     use crate::game::OneBitSkin;
+    use crate::project::Scale;
 
     #[test]
     fn check_passes_with_no_error_and_lists_each_with_where() {
@@ -472,7 +516,8 @@ mod tests {
             answer.limits,
             [
                 "some errors are about a whole file: their validator gives no line",
-                ATLAS_AFTER_ERRORS
+                ATLAS_AFTER_ERRORS,
+                SCREENS_AFTER_ERRORS
             ]
         );
         assert_eq!(
@@ -485,10 +530,7 @@ mod tests {
             ..Fake::default()
         };
         let got = check(&lined, &CheckInput::default()).limits;
-        assert_eq!(
-            got,
-            ["the text is checked against the font atlas once the content loads without errors"]
-        );
+        assert_eq!(got, [ATLAS_AFTER_ERRORS, SCREENS_AFTER_ERRORS]);
     }
 
     #[test]
@@ -879,9 +921,11 @@ mod tests {
             [
                 "the controls aren't checked: they need the game's tools, and shuyi.ron names no \
                  game tool program (`game`)",
+                "the scale isn't compared with the game's: it needs the game's tools, and \
+                 shuyi.ron names no game tool program (`game`)",
                 "the identity isn't checked: shuyi.ron has no `app`",
-                "only the frame's fit, the text's size, the controls, one-bit patterns and the \
-                 identity are checked yet"
+                "only the frame's fit, the text's size, the controls, the scale, one-bit \
+                 patterns and the identity are checked yet"
             ]
         );
         let all = targets(&config, root, &on("all"), None);
@@ -897,7 +941,7 @@ mod tests {
             "{}",
             text(out)
         );
-        assert_eq!(all.limits.len(), 5, "desktop takes any size");
+        assert_eq!(all.limits.len(), 6, "desktop takes any size");
         assert_eq!(
             all.limits[2],
             "playdate's one-bit patterns aren't checked: they need the game's tools, and \
@@ -1031,6 +1075,168 @@ mod tests {
             answer.error.as_deref(),
             Some("the game's controls don't load: keymap.ron: bad")
         );
+    }
+
+    /// The targets of `ron` checked with the tools of a game that draws
+    /// `scale`.
+    fn drawn_at(ron: &str, scale: Scale) -> Answer<CheckOutput> {
+        let config = crate::project::Config::parse(ron).unwrap();
+        let game = Fake {
+            scale: Some(scale),
+            ..Fake::default()
+        };
+        targets(&config, Path::new("."), &on("all"), Some(&game))
+    }
+
+    #[test]
+    fn a_targets_scale_is_the_one_the_game_draws() {
+        let web = |scale: &str| {
+            format!(r#"(targets: {{"web": (frame: (400, 240), scale: {scale}, text_px: 16)}})"#)
+        };
+        for (scale, drawn) in [("fit", Scale::Fit), ("integer", Scale::Integer)] {
+            let same = drawn_at(&web(scale), drawn);
+            assert!(same.ok, "{:?}", same.result);
+            let found = &same.result.unwrap().targets[0].problems;
+            assert_eq!(found, &[] as &[target::TargetProblem; 0]);
+            assert!(!same.limits.iter().any(|l| l.contains("isn't compared")));
+        }
+        for (here, draws, drawn) in [
+            ("fit", "integer", Scale::Integer),
+            ("integer", "fit", Scale::Fit),
+        ] {
+            let differs = drawn_at(&web(here), drawn);
+            assert!(!differs.ok);
+            let out = differs.result.unwrap();
+            let [problem] = out.targets[0].problems.as_slice() else {
+                panic!("{:?}", out.targets[0].problems);
+            };
+            assert_eq!(
+                (problem.level, problem.check, problem.setting.as_str()),
+                (Level::Error, TargetCheck::Fits, "targets.\"web\".scale")
+            );
+            assert_eq!(
+                problem.message,
+                format!(
+                    "`{here}` here, but the game draws `{draws}` by default \
+                     (`GameSettings::DEFAULT_SCALE`, or `BasicGame::scale`): write `{draws}` \
+                     here in shuyi.ron, or make the game's `{here}`"
+                )
+            );
+        }
+    }
+
+    /// One target of several differs: it alone fails. A game that fills a
+    /// window keeps `integer` for a Playdate, whose whole display its frame
+    /// is, and is refused it for a Steam Deck its frame would fill.
+    #[test]
+    fn a_scale_that_differs_passes_where_the_frame_is_placed_the_same() {
+        let targets_of = |frame: &str| {
+            format!(
+                r#"(targets: {{
+    "playdate": (frame: (400, 240), scale: integer, text_px: 16),
+    "steam-deck": (frame: {frame}, scale: integer, text_px: 16),
+    "web": (frame: (800, 512), scale: fit, text_px: 16),
+}})"#
+            )
+        };
+        let failed = |answer: Answer<CheckOutput>| -> Vec<String> {
+            let out = answer.result.unwrap();
+            (out.targets.iter())
+                .filter(|t| t.failed())
+                .map(|t| t.target.clone())
+                .collect()
+        };
+        // 800 × 512 is 1× by a whole scale on 1280 × 800, and 1.56× filled.
+        assert_eq!(
+            failed(drawn_at(&targets_of("(800, 512)"), Scale::Fit)),
+            ["steam-deck"]
+        );
+        // 640 × 400 is 2× either way.
+        assert_eq!(
+            failed(drawn_at(&targets_of("(640, 400)"), Scale::Fit)),
+            [""; 0]
+        );
+    }
+
+    #[test]
+    fn a_scale_the_tools_dont_offer_is_a_limit() {
+        let config = crate::project::Config::parse(
+            r#"(targets: {"web": (frame: (400, 240), scale: fit, text_px: 16)})"#,
+        )
+        .unwrap();
+        let limit = |game: Option<&dyn GameTools>| {
+            let answer = targets(&config, Path::new("."), &on("web"), game);
+            assert!(answer.ok);
+            answer
+                .limits
+                .into_iter()
+                .find(|l| l.contains("the scale isn't"))
+        };
+        assert_eq!(
+            limit(Some(&Fake::default())).as_deref(),
+            Some(
+                "the scale isn't compared with the game's: the game's tools don't offer it \
+                 (GameTools::scale)"
+            )
+        );
+        assert_eq!(
+            limit(None).as_deref(),
+            Some(
+                "the scale isn't compared with the game's: it needs the game's tools, and \
+                 shuyi.ron names no game tool program (`game`)"
+            )
+        );
+    }
+
+    /// A game that lists no target is told so, whatever its scale.
+    #[test]
+    fn a_game_with_no_target_is_told_so_whatever_its_scale() {
+        let answer = drawn_at("(targets: {})", Scale::Fit);
+        assert_eq!(
+            answer.error.as_deref(),
+            Some("shuyi.ron lists no targets (`targets`)")
+        );
+    }
+
+    /// ADR-0288: a game that takes no pointer is refused a touch screen
+    /// with no keyboard and no table of buttons, about the keymap's table;
+    /// a desktop passes.
+    #[test]
+    fn a_game_that_takes_no_pointer_is_refused_a_touch_screen() {
+        let config = crate::project::Config::parse(
+            r#"(targets: {
+    "android": (frame: (400, 240), scale: integer, text_px: 16),
+    "desktop": (frame: (400, 240), scale: integer, text_px: 16),
+})"#,
+        )
+        .unwrap();
+        let root = Path::new(".");
+        let game = Fake {
+            controls: Some(Ok(())),
+            no_pointer: true,
+            ..Fake::default()
+        };
+        let refused = targets(&config, root, &on("android"), Some(&game));
+        assert!(!refused.ok);
+        let out = refused.result.as_ref().unwrap();
+        assert!(
+            text(out).contains(
+                "  error: android: keymap targets.\"android\": the game takes no pointer, and \
+                 android is a touch screen with no keyboard: nothing there plays it"
+            ),
+            "{}",
+            text(out)
+        );
+        let desktop = targets(&config, root, &on("desktop"), Some(&game));
+        assert!(desktop.ok, "{:?}", desktop.result);
+        // The same game taking a pointer is refused for its missing table.
+        let taking = Fake {
+            controls: Some(Ok(())),
+            ..Fake::default()
+        };
+        let answer = targets(&config, root, &on("android"), Some(&taking));
+        let out = answer.result.as_ref().unwrap();
+        assert!(!text(out).contains("takes no pointer"), "{}", text(out));
     }
 
     /// ADR-0246: a game that takes no controller is refused a target with

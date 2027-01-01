@@ -8,25 +8,29 @@
 //!
 //! It records the pointer's hit areas: each row (the panel's inner width)
 //! as its place in [`ProfilesView::rows`], under the default widget key;
-//! the menu of what can be done as its box ([`Hit::AREA`]), then each
-//! item's row as the item's index, under the menu's key
-//! ([`MenuView::widget`](crate::widgets::MenuView::widget)); the name
-//! grid and the questions under their own keys, as their painters record
-//! them. A game's own painter records the same.
+//! the menu of what can be done as the whole frame ([`Hit::OUTSIDE`]), its
+//! box ([`Hit::AREA`]), then each item's row as the item's index, under the
+//! menu's key ([`MenuView::widget`](crate::widgets::MenuView::widget));
+//! a name box as the whole frame and its box under [`NAME_WIDGET`]; the
+//! name grid and the questions under their own keys, as their painters
+//! record them; the Back mark on the blank row under the title
+//! ([`paint_back_mark`]). A game's own painter records the same.
 
-use super::RowKind;
-use super::view::{ActionsView, ProfilesView, RowView};
+use super::view::{ActionsView, PlaceView, ProfilesView, RowView};
+use super::{NAME_WIDGET, RowKind};
 use crate::ctx::{Ctx, GameData};
 use crate::frame::color::{EngineColor, Rgb};
 use crate::frame::draw::{FocusRow, PanelKind, PanelLook};
 use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
 use crate::frame::hit::{Hit, WidgetKey};
 use crate::prelude::*;
-use crate::screens::{print_centered, print_centered_styled};
+use crate::screens::{paint_back_mark, print_centered, print_centered_styled};
 use crate::widgets::ask;
 use crate::widgets::name_entry::glyph::{
     TYPING_HEIGHT, grid_height, paint_grid_in, paint_typing_in,
 };
+use shuyi_assets::font::CellWidths;
+use shuyi_assets::lang::text_width;
 
 /// The panel's top and width, in cells; it is centred on the buffer's
 /// width (and no wider than it) and as tall as its rows ([`panel`]).
@@ -39,6 +43,32 @@ const LABEL_DX: i32 = 4;
 const MARK_DX: i32 = 24;
 /// Width of the name boxes (no wider than the buffer).
 const NAME_BOX_W: i32 = 46;
+
+/// Cells kept clear beside the place line, both ends together.
+const PLACE_SIDES: usize = 4;
+
+/// The place line on at most `width` cells: the label and the path, the
+/// path losing characters from its start (`…` in their place) if they
+/// don't fit.
+fn place_line(place: &PlaceView, width: usize, widths: &CellWidths) -> String {
+    let PlaceView { label, path } = place;
+    let room = width.saturating_sub(text_width(label, widths) + 1);
+    if text_width(path, widths) <= room {
+        return format!("{label} {path}");
+    }
+    // From the path's end back, each character measured once, in the
+    // cells the `…` leaves (one or two of them).
+    let room = room.saturating_sub(widths.of_char('…'));
+    let (mut start, mut used) = (path.len(), 0);
+    for (i, c) in path.char_indices().rev() {
+        used += widths.of_char(c);
+        if used > room {
+            break;
+        }
+        start = i;
+    }
+    format!("{label} …{}", &path[start..])
+}
 
 /// The panel for `rows` rows on `buf`: the border, a blank row above and
 /// below them, and one between the profiles and the row that adds one.
@@ -90,6 +120,25 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &ProfilesView, buf: &mut GlyphBuff
         y += 1;
     }
 
+    if let Some(back) = &view.back {
+        let on = (PanelKind::Profiles, bg);
+        paint_back_mark(
+            ctx,
+            back,
+            buf,
+            (panel.x + 1, panel.y + 1),
+            on,
+            &ctx.widget_look(),
+        );
+    }
+
+    if let Some(place) = &view.place {
+        // Two rows over the help line, under any box that is open.
+        let width = usize::from(buf.width()).saturating_sub(PLACE_SIDES);
+        let line = place_line(place, width, buf.widths());
+        print_centered(buf, i32::from(buf.height()) - 3, &line, dim, black);
+    }
+
     if let Some(message) = &view.message {
         // One blank row under the panel.
         let y = panel.y + panel.h + 1;
@@ -100,10 +149,12 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &ProfilesView, buf: &mut GlyphBuff
     }
     if let Some(grid) = &view.grid {
         let rect = middle(buf, NAME_BOX_W, grid_height(grid));
+        hit_box(buf, rect, NAME_WIDGET);
         paint_grid_in(ctx, buf, rect, grid);
     }
     if let Some(typing) = &view.typing {
         let rect = middle(buf, NAME_BOX_W, TYPING_HEIGHT);
+        hit_box(buf, rect, NAME_WIDGET);
         paint_typing_in(ctx, buf, rect, typing);
     }
     if let Some(question) = &view.leaving {
@@ -115,6 +166,13 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &ProfilesView, buf: &mut GlyphBuff
     let bottom = i32::from(buf.height()) - 1;
     let colors = ctx.palette.text_colors_on(dim, black);
     print_centered_styled(buf, bottom, &view.help, colors);
+}
+
+/// Records an open box at `rect` under `widget`, over all under it: the
+/// whole frame, then the box.
+fn hit_box(buf: &mut GlyphBuffer, rect: Rect, widget: WidgetKey) {
+    buf.hit(buf.pixel_bounds(), widget, Hit::OUTSIDE);
+    buf.hit_cells(rect, widget, Hit::AREA);
 }
 
 /// Paints `row` on console row `y` of the panel at column `x`: the focused
@@ -167,7 +225,7 @@ fn paint_actions<G: GameData>(ctx: &Ctx<G>, buf: &mut GlyphBuffer, actions: &Act
     // What the box shows prints on the background the game gave it.
     let bg = look.bg;
     let widget = actions.menu.widget;
-    buf.hit_cells(rect, widget, Hit::AREA);
+    hit_box(buf, rect, widget);
     for (i, ((item, label), y)) in (0..).zip(items.iter().zip(&labels).zip(rect.y + 2..)) {
         buf.hit_cells(Rect::new(rect.x + 1, y, rect.w - 2, 1), widget, i);
         if item.focused {
@@ -200,12 +258,6 @@ mod tests {
         buf
     }
 
-    /// Row `y` of `buf`, trimmed.
-    fn row(buf: &GlyphBuffer, y: i32) -> String {
-        let glyphs = (0..i32::from(buf.width())).map(|x| buf.get(x, y).map_or(' ', |c| c.glyph));
-        glyphs.collect::<String>().trim().to_owned()
-    }
-
     fn profile(label: &str, current: bool, focused: bool) -> RowView {
         RowView {
             kind: RowKind::Profile(ProfileId::FIRST),
@@ -218,6 +270,7 @@ mod tests {
 
     fn view(rows: Vec<RowView>) -> ProfilesView {
         ProfilesView {
+            back: None,
             title: "Profile".to_owned(),
             rows,
             current_mark: "in use".to_owned(),
@@ -228,6 +281,7 @@ mod tests {
             deleting: None,
             message: None,
             help: "help".into(),
+            place: None,
         }
     }
 
@@ -247,21 +301,32 @@ mod tests {
             add,
         ]);
         let buf = painted(&c, &v);
-        assert!(row(&buf, PANEL_Y).starts_with("┌─ Profile ─"));
-        let first = row(&buf, PANEL_Y + 2);
+        assert!(buf.row_text(PANEL_Y).trim().starts_with("┌─ Profile ─"));
+        let first = buf.row_text(PANEL_Y + 2);
+        let first = first.trim();
         assert_eq!(first, format!("│   {:<20}in use{:>10}", "Player 1", "│"));
-        assert!(row(&buf, PANEL_Y + 3).starts_with("│   Mei "));
-        assert_eq!(row(&buf, PANEL_Y + 4), row(&buf, PANEL_Y + 1));
-        assert!(row(&buf, PANEL_Y + 5).starts_with("│   Add a profile"));
+        assert!(buf.row_text(PANEL_Y + 3).trim().starts_with("│   Mei "));
+        assert_eq!(
+            buf.row_text(PANEL_Y + 4).trim(),
+            buf.row_text(PANEL_Y + 1).trim()
+        );
+        assert!(
+            buf.row_text(PANEL_Y + 5)
+                .trim()
+                .starts_with("│   Add a profile")
+        );
         // The add row that does nothing is dim; the focused row is lit.
         let label_x = PANEL_X + LABEL_DX;
         let dim = c.palette.engine(EngineColor::TextDim);
         assert_eq!(buf.get(label_x, PANEL_Y + 5).map(|c| c.fg), Some(dim));
         let bar = c.palette.engine(EngineColor::Focus);
         assert_eq!(buf.get(label_x, PANEL_Y + 3).map(|c| c.bg), Some(bar));
-        assert_eq!(row(&buf, PANEL_Y + 6), row(&buf, PANEL_Y + 1));
-        assert!(row(&buf, PANEL_Y + 7).starts_with('└'));
-        assert_eq!(row(&buf, 31), "help");
+        assert_eq!(
+            buf.row_text(PANEL_Y + 6).trim(),
+            buf.row_text(PANEL_Y + 1).trim()
+        );
+        assert!(buf.row_text(PANEL_Y + 7).trim().starts_with('└'));
+        assert_eq!(buf.row_text(31).trim(), "help");
     }
 
     #[test]
@@ -271,9 +336,12 @@ mod tests {
         v.message = Some("There can be at most 8 profiles.".to_owned());
         let buf = painted(&c, &v);
         let bottom = PANEL_Y + 5;
-        assert!(row(&buf, bottom).starts_with('└'));
-        assert_eq!(row(&buf, bottom + 1), "");
-        assert_eq!(row(&buf, bottom + 2), "There can be at most 8 profiles.");
+        assert!(buf.row_text(bottom).trim().starts_with('└'));
+        assert_eq!(buf.row_text(bottom + 1).trim(), "");
+        assert_eq!(
+            buf.row_text(bottom + 2).trim(),
+            "There can be at most 8 profiles."
+        );
     }
 
     #[test]
@@ -296,8 +364,8 @@ mod tests {
         });
         let buf = painted(&c, &v);
         let top = (i32::from(PC.rows) - ask::glyph::HEIGHT) / 2;
-        assert!(row(&buf, top + 2).contains("║ Delete Mei?  ║"));
-        assert!(row(&buf, top + 3).contains("║  Yes     No  ║"));
+        assert!(buf.row_text(top + 2).trim().contains("║ Delete Mei?  ║"));
+        assert!(buf.row_text(top + 3).trim().contains("║  Yes     No  ║"));
     }
 
     #[test]
@@ -314,9 +382,13 @@ mod tests {
         });
         let buf = painted(&c, &v);
         let top = (i32::from(PC.rows) - 6) / 2;
-        assert!(row(&buf, top).contains("╔═ Mei ═"), "{}", row(&buf, top));
-        assert!(row(&buf, top + 2).contains("║  Rename  ║"));
-        assert!(row(&buf, top + 3).contains("║  Delete  ║"));
+        assert!(
+            buf.row_text(top).trim().contains("╔═ Mei ═"),
+            "{}",
+            buf.row_text(top).trim()
+        );
+        assert!(buf.row_text(top + 2).trim().contains("║  Rename  ║"));
+        assert!(buf.row_text(top + 3).trim().contains("║  Delete  ║"));
         let bar = c.palette.engine(EngineColor::Focus);
         let lit: String = (0..i32::from(PC.cols))
             .filter_map(|x| buf.get(x, top + 2))
@@ -330,9 +402,9 @@ mod tests {
         }
         let buf = painted(&c, &v);
         assert!(
-            row(&buf, top).contains("╔═ Abcdefghijkl ═══╗"),
+            buf.row_text(top).trim().contains("╔═ Abcdefghijkl ═══╗"),
             "{}",
-            row(&buf, top)
+            buf.row_text(top).trim()
         );
     }
 
@@ -356,6 +428,51 @@ mod tests {
         assert_eq!(crate::toy::framed_tiles(&buf), [kind].into());
         // Its title is the panel's, as before.
         let top = panel(1, &buf).y;
-        assert!(row(&buf, top).contains("Profile"), "{}", row(&buf, top));
+        assert!(
+            buf.row_text(top).trim().contains("Profile"),
+            "{}",
+            buf.row_text(top).trim()
+        );
+    }
+
+    #[test]
+    fn a_wide_ellipsis_leaves_the_line_in_its_cells() {
+        let widths = CellWidths::wide(['…']);
+        let place = PlaceView::new("Saves:", "abcdefghij".repeat(3));
+        // 20 cells: the label and a space take 7, the `…` 2.
+        let line = place_line(&place, 20, &widths);
+        assert_eq!(line, "Saves: …jabcdefghij");
+        assert_eq!(text_width(&line, &widths), 20);
+    }
+
+    #[test]
+    fn a_box_over_the_folder_line_covers_it() {
+        let c = ctx();
+        let mut v = view(vec![profile("Mei", true, true)]);
+        v.place = Some(PlaceView::new("Saves:", "C:/farm".repeat(20)));
+        let items = (0..26).map(|_| MenuItem::keyed("profile.action.rename"));
+        v.actions = Some(ActionsView {
+            title: "Mei".to_owned(),
+            menu: Menu::new(items.collect::<Vec<MenuItem<()>>>()).view(),
+        });
+        let line = painted(&c, &v).row_text(29);
+        let line = line.trim();
+        assert!(line.contains("║          ║"), "{line}");
+    }
+
+    #[test]
+    fn a_long_folder_is_cut_from_the_left_to_fit() {
+        let c = ctx();
+        let mut v = view(vec![profile("Mei", true, true)]);
+        let path = format!("C:/{}/farm", "deep".repeat(40));
+        v.place = Some(PlaceView::new("Saves:", path));
+        let buf = painted(&c, &v);
+        let line = buf.row_text(29);
+        let line = line.trim();
+        assert!(line.starts_with("Saves: …"), "{line}");
+        assert!(line.ends_with("/farm"), "{line}");
+        assert_eq!(line.chars().count(), 96);
+        v.place = Some(PlaceView::new("Saves:", "C:/farm"));
+        assert_eq!(painted(&c, &v).row_text(29).trim(), "Saves: C:/farm");
     }
 }

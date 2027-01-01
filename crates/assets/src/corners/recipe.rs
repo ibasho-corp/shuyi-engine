@@ -29,7 +29,8 @@
 //! ```
 //!
 //! Paths are relative to the recipe's folder. `wobble` and `rim` may be
-//! left out; `pieces` lists exactly 5.
+//! left out; `pieces` lists exactly 5. A tool with its recipes as data
+//! builds one with [`Recipe::from_make`] instead of writing the file.
 //!
 //! # From a bought kit
 //!
@@ -49,6 +50,10 @@
 //!     out: "tiles/soil-corners.png",
 //! )
 //! ```
+//!
+//! [`Recipe::tiles`] says which tile each mix took, so a tool can give a
+//! picture that tile's animation
+//! ([`Tileset::animations`](crate::tiled_tileset::Tileset::animations)).
 //!
 //! A patch of 3 × 3 tiles from `origin`, a blob of the terrain, and its
 //! four inside corners as a hole of 2 × 2 tiles beside it, its top two rows
@@ -75,13 +80,15 @@
 
 use crate::prelude::*;
 
+use alloc::collections::BTreeMap;
+
 use serde::Deserialize;
 
 use crate::error::ContentError;
 use crate::image::{Image, ImageRect};
 
-use super::tsx;
 use super::{Rim, Wobble};
+use crate::tiled_tileset::{self, Tileset};
 
 /// The end of a recipe's file name.
 pub const EXTENSION: &str = ".corners.ron";
@@ -346,6 +353,19 @@ pub struct Tile {
     pub size: (u32, u32),
 }
 
+impl Tile {
+    /// The tile of `image` (a path from the recipe's folder) whose place
+    /// and size are `rect`.
+    #[must_use]
+    pub fn new(image: impl Into<String>, rect: ImageRect) -> Self {
+        Self {
+            image: image.into(),
+            at: (rect.x, rect.y),
+            size: (rect.w, rect.h),
+        }
+    }
+}
+
 /// The recipe `text`, read from `file` (a path shown in errors, and the
 /// one a tool remakes it from).
 ///
@@ -381,6 +401,17 @@ pub(super) fn line_of(text: &str, key: &str) -> Option<usize> {
         .map(|line| line + 1)
 }
 
+/// The tileset at `path`, read with `text`, its tile a size a sheet takes.
+fn read_tileset(
+    path: &str,
+    text: impl Fn(&str) -> Result<String, String>,
+) -> Result<Tileset, String> {
+    let xml = text(path).map_err(|e| format!("{path}: {e}"))?;
+    let read = tiled_tileset::parse(&xml).map_err(|p| p.in_file(path))?;
+    super::tile_size_of(read.tile).map_err(|e| format!("{path}: {e}"))?;
+    Ok(read)
+}
+
 /// The path `path`, written in the file `file`, from the folder `file`'s
 /// path is from.
 fn beside(file: &str, path: &str) -> String {
@@ -407,45 +438,104 @@ fn sheet_of(
     for m in 1..16u8 {
         let made = picture(m)?;
         let at = super::sheet_rect((0, 0), size, m);
-        copy(&made, (0, 0), &mut sheet, (at.x, at.y), size);
+        sheet.blit(&made, (at.x, at.y));
     }
     Ok(sheet)
 }
 
-/// Copies the `size` pixels of `from` at `at` to `to` at `into`.
-fn copy(from: &Image, at: (u32, u32), to: &mut Image, into: (u32, u32), size: (u32, u32)) {
-    for y in 0..size.1 {
-        for x in 0..size.0 {
-            let pixel = from.pixel(at.0 + x, at.1 + y).unwrap_or([0; 4]);
-            super::put(to, (into.0 + x, into.1 + y), pixel);
-        }
-    }
-}
-
-/// `top` drawn over `under`, of its size: each pixel blended by `top`'s
-/// alpha (source over), in integers.
-fn over(under: &Image, top: &Image) -> Image {
-    let mut out = under.clone();
-    let (pixels, _) = out.rgba.as_chunks_mut::<4>();
-    for (to, from) in pixels.iter_mut().zip(top.rgba.as_chunks::<4>().0) {
-        let (a, b) = (u32::from(from[3]), u32::from(to[3]));
-        // The alpha, times 255: `255a + b(255 − a)`. It is exact without a
-        // case of its own: `top` opaque or `under` clear gives `top`, and
-        // `top` clear gives `under`; both clear stay as they are.
-        let alpha = 255 * a + b * (255 - a);
-        if alpha == 0 {
-            continue;
-        }
-        for (c, &f) in to.iter_mut().zip(from).take(3) {
-            let mixed = u32::from(f) * a * 255 + u32::from(*c) * b * (255 - a);
-            *c = u8::try_from((mixed + alpha / 2) / alpha).unwrap_or(u8::MAX);
-        }
-        to[3] = u8::try_from((alpha + 127) / 255).unwrap_or(u8::MAX);
-    }
-    out
-}
-
 impl Recipe {
+    /// A recipe built in code: `make` as a recipe at `file` would write
+    /// it, its paths from `file`'s folder. Its errors name `file` at line
+    /// 1. Its [`out`](Self::out) is empty: set it if a tool writes there.
+    ///
+    /// ```
+    /// use shuyi_assets::corners::recipe::{Make, Recipe, Tile};
+    /// use shuyi_assets::image::{Image, ImageRect};
+    ///
+    /// let rect = ImageRect::cell((1, 0), (16, 16), (0, 0));
+    /// let make = Make::Generated {
+    ///     tile: Tile::new("terrain.png", rect),
+    ///     wobble: None,
+    ///     rim: None,
+    /// };
+    /// let recipe = Recipe::from_make("tiles/water", make);
+    /// let sheet = recipe.sheet(|_path| Ok(Image::filled(32, 16, [255; 4])))?;
+    /// assert_eq!((sheet.width, sheet.height), (128, 32));
+    /// # Ok::<(), String>(())
+    /// ```
+    #[must_use]
+    pub fn from_make(file: impl Into<String>, make: Make) -> Self {
+        Self {
+            make,
+            out: String::new(),
+            from: Source {
+                file: file.into(),
+                tile: 1,
+                pieces: 1,
+                tsx: 1,
+                terrain: 1,
+                origin: 1,
+                inside: 1,
+            },
+        }
+    }
+
+    /// The tile a [`Make::Tiled`] recipe takes for each mix, 1 to 15: the
+    /// id of the tile whose picture [`sheet_reading`](Self::sheet_reading)
+    /// puts in that mix's place. `text` reads the `.tsx`, as there; no
+    /// picture is read.
+    ///
+    /// # Errors
+    /// The recipe isn't a [`Make::Tiled`] one, `text`'s, and those of
+    /// [`sheet_reading`](Self::sheet_reading) that are the `.tsx`'s: it
+    /// can't be read, it has no such terrain, or a mix no tile of it has.
+    pub fn tiles(
+        &self,
+        text: impl Fn(&str) -> Result<String, String>,
+    ) -> Result<BTreeMap<u8, u32>, String> {
+        let Make::Tiled {
+            tsx,
+            terrain,
+            outside,
+            pick,
+        } = &self.make
+        else {
+            return Err(format!(
+                "{}: only a Tiled recipe takes a tileset's tiles",
+                self.from.file
+            ));
+        };
+        let read = read_tileset(tsx, text)?;
+        let tile = self.chosen((&read, tsx), (terrain, outside.as_deref()), *pick)?;
+        (1..16u8).map(|m| Ok((m, tile(m)?))).collect()
+    }
+
+    /// The tile of `read`, the `.tsx` at `tsx`, each mix takes: the
+    /// `pick`th of those tagged so, in the file's order, or the last.
+    fn chosen<'a>(
+        &'a self,
+        (read, tsx): (&Tileset, &'a str),
+        (terrain, outside): (&'a str, Option<&'a str>),
+        pick: u32,
+    ) -> Result<impl Fn(u8) -> Result<u32, String> + 'a, String> {
+        let (file, line) = (&self.from.file, self.from.terrain);
+        let mixes = read
+            .mixes(terrain, outside)
+            .map_err(|e| format!("{file}:{line}: {tsx}: {e}"))?;
+        let pick = usize::try_from(pick).unwrap_or(usize::MAX);
+        Ok(move |m: u8| {
+            let listed = mixes.get(usize::from(m)).map_or(&[][..], Vec::as_slice);
+            listed.get(pick).or(listed.last()).copied().ok_or_else(|| {
+                let others = outside.map_or(String::new(), |o| format!(", the others \"{o}\""));
+                format!(
+                    "{file}:{line}: {tsx} has no tile of terrain \"{terrain}\" with corners {} \
+                     (mix {m}){others}",
+                    written(m)
+                )
+            })
+        })
+    }
+
     /// The file it was read from, as [`parse`] was given it.
     pub fn file(&self) -> &str {
         &self.from.file
@@ -511,9 +601,7 @@ impl Recipe {
                 outside,
                 pick,
             } => {
-                let xml = text(tsx).map_err(|e| format!("{tsx}: {e}"))?;
-                let read = tsx::parse(&xml).map_err(|p| p.in_file(tsx))?;
-                super::tile_size_of(read.tile).map_err(|e| format!("{tsx}: {e}"))?;
+                let read = read_tileset(tsx, text)?;
                 let path = beside(tsx, &read.image);
                 let image = open(&path)?;
                 let kit = (&read, tsx.as_str());
@@ -553,35 +641,19 @@ impl Recipe {
     /// in its image `image` at `path`.
     fn tiled(
         &self,
-        (read, tsx): (&tsx::Tsx, &str),
+        (read, tsx): (&Tileset, &str),
         (image, path): (&Image, &str),
-        (terrain, outside): (&str, Option<&str>),
+        terrains: (&str, Option<&str>),
         pick: u32,
     ) -> Result<Image, String> {
-        let (file, line) = (&self.from.file, self.from.terrain);
-        let mixes = read
-            .mixes(terrain, outside)
-            .map_err(|e| format!("{file}:{line}: {tsx}: {e}"))?;
-        let pick = usize::try_from(pick).unwrap_or(usize::MAX);
+        let tile = self.chosen((read, tsx), terrains, pick)?;
         sheet_of(read.tile, |m| {
-            let listed = mixes.get(usize::from(m)).map_or(&[][..], Vec::as_slice);
-            let Some(&id) = listed.get(pick).or(listed.last()) else {
-                let others = outside.map_or(String::new(), |o| format!(", the others \"{o}\""));
-                return Err(format!(
-                    "{file}:{line}: {tsx} has no tile of terrain \"{terrain}\" with corners {} \
-                     (mix {m}){others}",
-                    written(m)
-                ));
-            };
-            let at = read.place(id, image.width);
+            let id = tile(m)?;
+            let at = read.tile_place(id, image.width);
             let what = format!("tile {id} of {tsx}");
             let mut cut = self.cut(image, path, (at, read.tile), &what, self.from.tsx)?;
             if let Some(clear) = read.clear {
-                for pixel in cut.rgba.as_chunks_mut::<4>().0 {
-                    if pixel[..3] == clear {
-                        pixel.fill(0);
-                    }
-                }
+                cut.key_out(clear);
             }
             Ok(cut)
         })
@@ -619,7 +691,11 @@ impl Recipe {
         }
         // Two across: `...#` over `#...`, and `..#.` over `.#..`.
         let pair = |under: usize, top: usize| match (&pictures[under], &pictures[top]) {
-            (Some(under), Some(top)) => Some(over(under, top)),
+            (Some(under), Some(top)) => {
+                let mut both = under.clone();
+                both.over(top, (0, 0));
+                Some(both)
+            }
             _ => None,
         };
         let across = [pair(8, 1), pair(4, 2)];
@@ -662,15 +738,17 @@ impl Recipe {
                 let rect = ImageRect::cell(cell, size, origin);
                 let what = format!("the kit's tile {cell:?}");
                 let at = ((rect.x, rect.y), size);
-                let tile = self.cut(image, path, at, &what, self.from.origin)?;
-                copy(&tile, corner(quarter), &mut picture, corner(place), half);
+                let tile = self.inside(image, path, at, &what, self.from.origin)?;
+                let (from, to) = (corner(quarter), corner(place));
+                let part = ImageRect::cell((0, 0), half, (tile.x + from.0, tile.y + from.1));
+                picture.blit_part(image, part, to);
             }
             Ok(picture)
         })
     }
 
     /// The `size` picture at `at` cut out of `image`, the picture at
-    /// `path`: `what`, written on the recipe's line `line`, for its error.
+    /// `path`, as [`inside`](Self::inside) checks it.
     fn cut(
         &self,
         image: &Image,
@@ -679,6 +757,23 @@ impl Recipe {
         what: &str,
         line: usize,
     ) -> Result<Image, String> {
+        let rect = self.inside(image, path, (at, size), what, line)?;
+        image
+            .crop(rect)
+            .ok_or_else(|| format!("{path}: {what} can't be cut"))
+    }
+
+    /// The rectangle of `size` pixels at `at`, if it lies inside `image`,
+    /// the picture at `path`: else the error of `what`, written on the
+    /// recipe's line `line`.
+    fn inside(
+        &self,
+        image: &Image,
+        path: &str,
+        (at, size): ((u32, u32), (u32, u32)),
+        what: &str,
+        line: usize,
+    ) -> Result<ImageRect, String> {
         let rect = ImageRect::cell((0, 0), size, at);
         if !image.info().holds(rect) {
             return Err(format!(
@@ -686,8 +781,6 @@ impl Recipe {
                 self.from.file, size.0, size.1, at.0, at.1, image.width, image.height,
             ));
         }
-        let mut cut = Image::filled(size.0, size.1, [0; 4]);
-        copy(image, (rect.x, rect.y), &mut cut, (0, 0), size);
-        Ok(cut)
+        Ok(rect)
     }
 }

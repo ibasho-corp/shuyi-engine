@@ -19,6 +19,8 @@
 - **Amended by [ADR-0161](0161-domain-preludes-and-an-import-check.md):** §6 (the prelude in `shuyi-platform`: "nothing else"; the domain preludes beside it)
 - **Extended by [ADR-0237](0237-a-games-action-set-written-by-a-macro.md):** §3 (a game's own actions beside the six, written by a macro)
 - **Amended by [ADR-0268](0268-the-engine-saves-its-own-settings.md):** §1 (`()`'s saved form is every game's, with the game's part beside it)
+- **Extended by [ADR-0277](0277-the-profiles-screens-export-import-and-folder-are-uiactions.md):** §3 (three more `UiAction`s out of `ALL`)
+- **Extended by [ADR-0284](0284-settings-themes-and-fonts-on-the-short-path.md):** §4 (`BasicData` takes a settings type, and reads `themes/` and `fonts/`); §5 (so does `BasicGame`)
 <!-- /changed-by -->
 
 ## Context

@@ -7,7 +7,8 @@ repository**, not even a copy for a test: a public repository's history,
 and its workflows' artifacts, are anyone's.
 
 - `cargo shuyi private-assets` checks it out into `private/`
-  (git-ignored) at the commit `private.rev` names. Its `files/` holds
+  (git-ignored) at the commit `private.rev` names, merged with each pin
+  file of `private.d/`. Its `files/` holds
   files at the path they have in `crates/game/files/`
   (`private/files/sprites/hero.png` ↔ `crates/game/files/sprites/hero.png`);
   its `docs/` the story and design documents, which no build reads;
@@ -19,11 +20,12 @@ and its workflows' artifacts, are anyone's.
   before it is caught by `the_private_files_are_the_checkouts` test,
   which says to run `cargo clean -p {{crate_name}}`.
 - A change to them is two pull requests: one in the private repository,
-  then one here moving `private.rev` with `cargo shuyi private-assets
-  --pin` once the first is merged into its `main`. The
+  and one here with the change's own pin file, `private.d/<branch>.rev`,
+  which `cargo shuyi private-assets --add` writes. Never edit
+  `private.rev` for it: `private-fold.yml` moves it after the merges. The
   `shuyi-private-files` skill (`.claude/skills/shuyi-private-files/`)
   has the steps: a branch there made with `--no-track`, never a push to
-  its `main`, and what to do when two pull requests both move the pin.
+  its `main`, and a merge commit there, never a squash.
 - CI checks them out before the gates (`.github/actions/private-files`),
   with the secret `PRIVATE_ASSETS_KEY` (`cargo shuyi repos` makes it, with
   the repositories: it acts on the developer's GitHub account, so ask
@@ -39,6 +41,10 @@ and its workflows' artifacts, are anyone's.
   jobs open them. The release itself is a draft unless the owner asks
   for a public one. A release's dry run builds without uploading, and
   warns and builds on the public files without the key.
+- CI's log is public, so with the private files checked out a failing
+  gate names only what failed (a test, a scenario, a file and line, a
+  problem code): run it on your machine to see why. A `cargo` step added
+  to `ci.yml` runs through `bash scripts/gate.sh`.
 - `cargo shuyi run --watch` watches `private/files/` too.
 - `cargo shuyi check-leaks`, which CI runs, fails on a tracked file that
   quotes a line of the private scripts or a row of the private maps, and

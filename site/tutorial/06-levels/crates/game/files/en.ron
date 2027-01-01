@@ -25,5 +25,6 @@
     "levels.title": "Levels",
     "levels.level": "Level {n}",
     "levels.help": "{Cursor} move · {Confirm} choose · {Cancel} back",
+    "screen.back": "Back",
     // ANCHOR_END: levels
 }

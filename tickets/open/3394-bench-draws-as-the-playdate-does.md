@@ -2,7 +2,7 @@
 id: "3394"
 title: "shuyi bench on the Playdate counts the draw the device does: only what changed, and nothing on a still frame"
 type: bug
-milestone: After MVP
+milestone: "Engine: Playdate"
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
@@ -13,6 +13,8 @@ completed:
 ---
 
 # 3394 — shuyi bench on the Playdate counts the draw the device does
+
+> **After 0.2.0 and 0.3.0** (Nick, 2026-12-30, `docs/decisions.md`, D-2026-12-30.4): the Playdate ships later than the releases lined up so far. No game asks for this ticket; if one does, the request is questioned first (D-2026-12-30.5).
 
 ## Context
 

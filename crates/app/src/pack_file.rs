@@ -13,13 +13,14 @@
 //! rest as it comes, which `shuyi-app` copies into the pack's source between
 //! frames ([`pump`]). A file whose bytes haven't arrived reads as missing for
 //! now, and a game's load waits for the folders it needs with
-//! `Bundle::arrived`.
+//! `Bundle::arrived`. A picture or a sound that arrives after the game has
+//! started is loaded then ([`streaming`]).
 //!
 //! A development build (`cargo run`, `shuyi run`) embeds the files and needs
 //! no pack: only a build with the game's `packed` feature calls this.
 
 #[cfg(any(test, target_arch = "wasm32"))]
-mod stream;
+pub(crate) mod stream;
 
 use std::collections::BTreeSet;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -88,6 +89,13 @@ pub(crate) fn pump() {
     if let Some(stream) = STREAM.get() {
         stream.pump(&Js);
     }
+}
+
+/// Whether the page still streams the game's pack: a file missing now may
+/// arrive.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn streaming() -> bool {
+    STREAM.get().is_some_and(|stream| !stream.over())
 }
 
 /// What the JS loader calls to check the plugin's version.

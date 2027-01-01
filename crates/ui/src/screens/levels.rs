@@ -41,13 +41,16 @@ pub use view::LevelSelectView;
 use serde::{Deserialize, Serialize};
 use shuyi_core::{SaveFormat, SaveHeader};
 
+use crate::audio::MenuSound;
 use crate::ctx::{Ctx, GameData};
 use crate::frame::glyph_buffer::GlyphBuffer;
 use crate::log::{LogCategory, LogLevel};
 use crate::screen::{FrameInput, Screen, ScreenResult, Transition};
-use crate::screens::options::{OptionsScreen, Rows};
+use crate::screens::BackMark;
+use crate::screens::options::{OptionRow, OptionsScreen, Rows};
 use crate::storage::{Storage, StorageError};
 use crate::widgets::{Menu, MenuEvent, MenuItem};
+use alloc::rc::Rc;
 
 /// The text key of the select's title.
 pub const LEVELS_TITLE: &str = "levels.title";
@@ -164,7 +167,7 @@ struct Place {
 /// The level select: every level of the game, those up to the furthest
 /// reached open, and Options if the game gives its rows
 /// ([`with_options`](Self::with_options)). Confirm opens the level in
-/// focus with the game's function, Cancel pops. A level's screen that pops
+/// focus with the game's function, Cancel or the Back mark pops. A level's screen that pops
 /// with a [`LevelWon`] opens the next level: the select moves its focus
 /// there and keeps it in the player's storage ([`LevelProgress`], under
 /// [`PROGRESS_KEY`] unless [`kept_as`](Self::kept_as) says otherwise). A
@@ -178,6 +181,7 @@ pub struct LevelSelect<G: GameData> {
     options: Option<Rows<G>>,
     key: &'static str,
     place: Option<Place>,
+    back: BackMark,
 }
 
 impl<G: GameData> core::fmt::Debug for LevelSelect<G> {
@@ -206,14 +210,15 @@ impl<G: GameData> LevelSelect<G> {
             options: None,
             key: PROGRESS_KEY,
             place: None,
+            back: BackMark::default(),
         }
     }
 
     /// The same select with an Options row under the levels, which opens
     /// the engine's [`OptionsScreen`] with the rows `rows` gives.
     #[must_use]
-    pub fn with_options(mut self, rows: Rows<G>) -> Self {
-        self.options = Some(rows);
+    pub fn with_options(mut self, rows: impl Fn(&Ctx<G>) -> Vec<OptionRow<G>> + 'static) -> Self {
+        self.options = Some(Rc::new(rows));
         self
     }
 
@@ -266,6 +271,7 @@ impl<G: GameData> LevelSelect<G> {
         });
         let options = self
             .options
+            .as_ref()
             .map(|_| MenuItem::keyed(LEVELS_OPTIONS).with_value(Choice::Options));
         Menu::new(levels.chain(options).collect()).focused(place.focus)
     }
@@ -273,11 +279,14 @@ impl<G: GameData> LevelSelect<G> {
     /// The screen as it is now, as plain data for a skin to paint
     /// ([`glyph::paint`]): every level's row, scrolled or not.
     pub fn view(&self, ctx: &Ctx<G>) -> LevelSelectView {
-        LevelSelectView::new(
-            ctx.text(LEVELS_TITLE).to_owned(),
-            self.menu(ctx, self.place(ctx)).view(),
-            ctx.text_styled(LEVELS_HELP, &[]),
-        )
+        LevelSelectView {
+            back: self.back.view(ctx),
+            ..LevelSelectView::new(
+                ctx.text(LEVELS_TITLE).to_owned(),
+                self.menu(ctx, self.place(ctx)).view(),
+                ctx.text_styled(LEVELS_HELP, &[]),
+            )
+        }
     }
 
     /// What `event` from the menu does: the level's screen, the options,
@@ -285,8 +294,12 @@ impl<G: GameData> LevelSelect<G> {
     fn chosen(&self, ctx: &mut Ctx<G>, event: MenuEvent<Choice>) -> Transition<G> {
         match event {
             MenuEvent::Chosen(Choice::Level(n)) => Transition::Push((self.open)(ctx, n)),
-            MenuEvent::Chosen(Choice::Options) => match self.options {
-                Some(rows) => Transition::Push(Box::new(OptionsScreen::new(rows))),
+            MenuEvent::Chosen(Choice::Options) => match &self.options {
+                Some(rows) => {
+                    let rows = Rc::clone(rows);
+                    let screen = OptionsScreen::new(move |ctx| rows(ctx));
+                    Transition::Push(Box::new(screen))
+                }
                 None => Transition::None,
             },
             MenuEvent::Cancelled => Transition::Pop,
@@ -309,7 +322,12 @@ impl<G: GameData> Screen<G> for LevelSelect<G> {
     fn update(&mut self, ctx: &mut Ctx<G>, input: &FrameInput<G::Action>) -> Transition<G> {
         let mut place = self.place(ctx);
         let mut menu = self.menu(ctx, place);
-        let mut event = menu.point_with_sound(input.pointer(), &mut ctx.audio);
+        let mut event = if self.back.clicked(input.pointer()) {
+            ctx.audio.menu(MenuSound::Cancel);
+            Some(MenuEvent::Cancelled)
+        } else {
+            menu.point_with_sound(input.pointer(), &mut ctx.audio)
+        };
         for &action in &input.actions {
             if event.is_some() {
                 break;

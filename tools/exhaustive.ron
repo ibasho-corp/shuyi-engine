@@ -55,6 +55,9 @@
                 "shuyi_core::prelude::ActionId", "shuyi_core::prelude::ContentHash", "shuyi_core::prelude::Pos",
                 "shuyi_core::prelude::StateHash", "shuyi_core::prelude::TerrainId", "shuyi_core::prelude::Unordered",
                 "shuyi_core::prelude::tick::ActionId", "shuyi_core::tick::ActionId",
+                // A hash's error is the message of the `Serialize` that refused, all
+                // a `serde::ser::Error` is given: a game's own sim builds it too.
+                "shuyi_core::prelude::HashError",
                 // A perspective marker is a unit struct with no field: it names a kind of
                 // stage in a type and holds nothing, so it has nothing to grow (ADR-0009 §3).
                 "shuyi_core::perspective::TopDown", "shuyi_core::perspective::TopDownGrid",
@@ -112,6 +115,24 @@
                 "shuyi_core::rng::SimRng", "shuyi_core::save::SaveHeader", "shuyi_core::search::Solver",
                 "shuyi_core::threat::GoalDistance", "shuyi_core::threat::Threats", "shuyi_core::timer::Countdown",
                 "shuyi_core::timer::Every", "shuyi_core::toy::Dot",
+
+                // A bounded history's fields keep rules (how many commands it
+                // holds, where its checkpoint is), so all are private and only
+                // its functions build one: a new field breaks no game.
+                "shuyi_core::BoundedHistory", "shuyi_core::history::BoundedHistory",
+                "shuyi_core::prelude::BoundedHistory",
+
+                // A scaled decimal (3847) is one private `i64` whose unit its
+                // type names: another field would be another type, and games'
+                // saves hold the bare number.
+                "shuyi_core::Dec", "shuyi_core::dec::Dec",
+
+                // The threat queries' types (2152) hold only private fields: a game
+                // makes each with its constructors and reads it with its methods, so a
+                // new field breaks none.
+                "shuyi_core::ThreatAreas", "shuyi_core::ThreatPlanner", "shuyi_core::threat::Moves",
+                "shuyi_core::threat::Standing", "shuyi_core::threat::ThreatAreas",
+                "shuyi_core::threat::ThreatPlanner",
             ],
             open: [
                 "shuyi_core::Balanced", "shuyi_core::Horizon", "shuyi_core::Persona", "shuyi_core::Ranked",
@@ -131,6 +152,9 @@
         ),
         "shuyi-assets": (
             plain: [
+                // 2287: a colour as hue, saturation and value is those three
+                // numbers, its whole meaning.
+                "shuyi_assets::image::edit::Hsv",
                 // 2231: a frame is what it shows and for how long, its whole
                 // meaning; the set's format is a unit struct.
                 "shuyi_assets::anim::AnimationSetRon", "shuyi_assets::anim::ClipFrame",
@@ -159,6 +183,9 @@
                 // 2231: a clip's orders (forward, reverse, ping-pong) and its
                 // repeats (for ever, once, n times), the sets ADR-0004 §3 names.
                 "shuyi_assets::anim::Direction", "shuyi_assets::anim::Repeat",
+                // A row a save names is one of the tables' or it isn't: a
+                // third case can't be (4339).
+                "shuyi_assets::table::SavedRow",
                 // Not argued yet (ADR-0209): 3935 gives each a reason, or moves it.
                 "shuyi_assets::cinematic::Length", "shuyi_assets::dialogue::NoDirective",
                 "shuyi_assets::dialogue::Present", "shuyi_assets::dialogue::Side", "shuyi_assets::grid_map::NoFeature",
@@ -174,6 +201,14 @@
                 // field and built by `new`: nothing to add, and no game
                 // builds it by literal (2178).
                 "shuyi_assets::sequence::SequenceRon",
+                // A format of a game's table, its fields private and built
+                // by `new`, `ods` or `named`: no game builds one by literal
+                // (3852).
+                "shuyi_assets::sheet::Workbook",
+                // A row's number and the kind of its row, both private and
+                // built by `new`: a number is all it may ever hold, as it is
+                // `Copy` and is its number in a binary form (3848).
+                "shuyi_assets::table::RowId",
                 // Not argued yet (ADR-0209): 3935 gives each a reason, or moves it.
                 "shuyi_assets::AssetPath", "shuyi_assets::Bundle", "shuyi_assets::Formats",
                 "shuyi_assets::atlas::Atlas", "shuyi_assets::atlas::AtlasBuilder", "shuyi_assets::atlas::AtlasRon",
@@ -207,6 +242,10 @@
                 // A width and a height, and nothing else (3230).
                 "shuyi_ui::widgets::Size", "shuyi_ui::widgets::contract::Size",
 
+                // The units on a box's four sides, and a node's number: each
+                // the fields' whole meaning (2329).
+                "shuyi_ui::layout::Edges", "shuyi_ui::layout::NodeKey",
+
                 // Not argued yet (ADR-0209): 3936 gives each a reason, or moves it.
                 "shuyi_ui::cinematic::Pan", "shuyi_ui::cinematic::PanFrame", "shuyi_ui::cinematic::ShotAt",
                 "shuyi_ui::dialogue::Plain", "shuyi_ui::dialogue::player::Plain", "shuyi_ui::frame::Cell",
@@ -226,6 +265,10 @@
                 // The four edges of a rectangular screen: a set that can't grow.
                 "shuyi_ui::frame::transition::Edge",
 
+                // A how-many question answers a number or backs out: the two
+                // answers its one job has (ticket 3205).
+                "shuyi_ui::widgets::CountEvent", "shuyi_ui::widgets::count::CountEvent",
+
                 // Not argued yet (ADR-0209): 3936 gives each a reason, or moves it.
                 "shuyi_ui::FileDrops", "shuyi_ui::FilePicker", "shuyi_ui::IdleMotion", "shuyi_ui::KeyPrompt",
                 "shuyi_ui::Keyboard", "shuyi_ui::ctx::IdleMotion", "shuyi_ui::ctx::KeyPrompt",
@@ -242,12 +285,26 @@
                 "shuyi_ui::widgets::name_entry::NameEvent",
             ],
             private: [
+                // Its fields are private, built only by `Count::new` and its
+                // methods (3205).
+                "shuyi_ui::widgets::Count", "shuyi_ui::widgets::count::Count",
+                // Its fields are private, set by `PanelPen::open` and `open_in`:
+                // no game builds one by literal (4651).
+                "shuyi_ui::widgets::PanelPen", "shuyi_ui::widgets::pen::PanelPen",
+                // The log, its box and its history screen: every field is
+                // private, so they are made only by `MessageLog::new` and
+                // `with_cap`, `LogBox::new` and `LogHistory::new` (2766).
+                "shuyi_ui::message_log::MessageLog", "shuyi_ui::screens::log_history::LogHistory",
+                "shuyi_ui::widgets::LogBox", "shuyi_ui::widgets::log_box::LogBox",
                 // 4316: what the last read found is private, so a game builds
                 // one only by `KeptSave::new`.
                 "shuyi_ui::storage::KeptSave",
                 // Its fields are private, set by `LevelSelect::new`, `with_options`
                 // and `kept_as`: no game builds one by literal (4123).
                 "shuyi_ui::screens::levels::LevelSelect",
+                // Its fields are private, set by `PageHost::new` and its `with_`
+                // methods: no game builds one by literal (4132).
+                "shuyi_ui::screens::pages::PageHost",
                 // Its one field is private, set only by the frame that drew the
                 // run: no game builds one by literal (2334).
                 "shuyi_ui::frame::TextRunId", "shuyi_ui::frame::glyph_buffer::TextRunId",
@@ -317,6 +374,14 @@
                 // `ActionBits::of` and `ActionBits::EMPTY`: no game builds it by
                 // literal (ADR-0213).
                 "shuyi_ui::input::ActionBits", "shuyi_ui::input::pointer::ActionBits",
+                // Every field is private: `TimedTurns::new` and its builders
+                // make one, and `WorkTime::none` or `WorkSlice::start` the
+                // other, so no game builds either by literal.
+                "shuyi_ui::TimedTurns", "shuyi_ui::timed_turns::TimedTurns", "shuyi_ui::work::WorkTime",
+                // Every field is private and each is built by its `new` and its
+                // `with_` methods: a field added later breaks no game.
+                "shuyi_ui::widgets::Button", "shuyi_ui::widgets::Card",
+                "shuyi_ui::widgets::button::Button", "shuyi_ui::widgets::card::Card",
             ],
         ),
         "shuyi-platform": (
@@ -521,6 +586,15 @@
             ],
         ),
         "shuyi-procgen": (
+            plain: [
+                // A room is its corner and its size: its fields are its whole meaning.
+                "shuyi_procgen::Room", "shuyi_procgen::carve::Room",
+            ],
+            closed: [
+                // A generated tile is solid or open: the set is closed (a game's
+                // terrains are its own, made from the two with `Grid::map`).
+                "shuyi_procgen::Cell", "shuyi_procgen::carve::Cell",
+            ],
             private: [
                 // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_procgen::Noise", "shuyi_procgen::noise::Noise",
