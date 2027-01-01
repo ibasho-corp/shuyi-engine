@@ -256,7 +256,10 @@ Refuses:
 Whether the game's frame at its scale fits a target's display inside its
 safe area, and its smallest text is as tall as the target asks (ADR-0008
 §1; a `fit` scale placed as the window places it, ADR-0140). With the
-game's tools, that each screen's required actions fit the target's inputs
+game's tools, that its `scale` is the one the game draws until the player
+picks (`GameTools::scale`; a problem of `targets."<id>".scale`), unless
+both give the frame the same scale on every size of a display of fixed
+sizes; that each screen's required actions fit the target's inputs
 (ADR-0025; for a game that takes no controller, only that the target has
 a keyboard,
 [ADR-0246](adr/0246-a-game-may-take-no-controller.md)), and on a one-bit target that every palette role has patterns
@@ -1475,7 +1478,8 @@ Refuses: nothing.
 ### `docs`
 
 ```text
-shuyi docs <words…> [--limit N] [--kind learn|skill|example|code]
+shuyi docs <words…> [--limit N] [--kind learn|skill|example|code|guide|module]
+shuyi docs --read <path>[#anchor]
 ```
 
 Searches the engine's docs as this `shuyi` embeds them
@@ -1484,16 +1488,23 @@ Searches the engine's docs as this `shuyi` embeds them
 Flags:
 
 - `--limit N`: the best N hits (8; at least 1, at most 50).
-- `--kind learn|skill|example|code`: only hits of those kinds.
+- `--kind learn|skill|example|code|guide|module`: only hits of those kinds.
+- `--read <path>[#anchor]` (`read`): instead of a query, the file at a
+  hit's `path`, or with `#anchor` its section, from its heading to the
+  next of its level or higher ([below](#searching-the-docs)).
 
 Answers: each hit with its `kind`, `title`, `path` in the engine's
 repository, `anchor`, the Learn page's twin `url`, an integer `score` and
 an `excerpt`, and the rows of the "how do I" table the query asks
-(`how`). No hit passes, with a limit line.
+(`how`), three at most. With `read`, `text` alone holds the file or
+section; without it `text` is null. No hit passes, with a limit line; so does a weak
+match, with one that names the words it lacks.
 
 Refuses:
 
-- `SH0001`: an empty query, or one of common words alone.
+- `SH0001`: an empty query, or one of common words alone; `read` with a
+  query, `limit` or `kinds`; a `read` of no path or anchor, naming the
+  nearest three.
 
 ### `changes`
 
@@ -2030,7 +2041,8 @@ source uses.
 
 ## Searching the docs
 
-`shuyi docs <query>` ([ADR-0154](adr/0154-the-docs-search-bm25-over-an-embedded-corpus-at-the-pinned-revision.md))
+`shuyi docs <query>` ([ADR-0154](adr/0154-the-docs-search-bm25-over-an-embedded-corpus-at-the-pinned-revision.md),
+[ADR-0293](adr/0293-the-docs-search-answers-a-plain-question.md))
 searches the text this `shuyi` embeds, at the engine's revision it was
 built from, so a game's own `cargo shuyi docs` answers for the engine
 the game pins. Nothing goes over the network. The corpus is cut into
@@ -2040,30 +2052,54 @@ chunks:
   headings, read as its [Markdown twin](../site/content/learn/book/tools-for-agents.md)
   is: a `snippet` is the code it shows, the bodies of `newcomer`,
   `check` and `exercise` are kept, a `shot` is its picture's alt text
-  and caption, `try_it` is left out;
+  and caption, `try_it` is left out. Each row of the glossary's tables
+  and of *Coming from another engine*'s is a chunk of its own;
+- each direction guide (`docs/guides/`), cut the same way, titled with its
+  status: `Isometric (planned)`;
+- each module that is built, from [`docs/modules.ron`](modules.ron): what
+  it answers, and the `cargo shuyi add` that turns it on;
 - each skill's `SKILL.md`, cut the same way, its description at its
   start, and each of its other Markdown files whole;
 - each example's `.rs` file, as its `//!` comment and the names after
-  `pub fn`, `pub struct`, `pub enum` and `impl`, and each `.md` file
-  whole;
+  `pub fn`, `pub struct`, `pub enum` and `impl` (`shuyi` embeds the file
+  whole, for `read`), and each `.md` file whole;
 - each problem code's page (`crates/cli/errors/`).
 
 A query and a chunk are read as words: lowercased, split at anything but
 a letter, a digit or `_`, a `snake_case` or `CamelCase` word kept whole
-and split too (`add_sprite` is `add_sprite`, `add` and `sprite`), and
-`the`, `a`, `of`, `to`, `is`, `and`, `in` and `it` left out. A chunk is
+and split too (`add_sprite` is `add_sprite`, `add` and `sprite`), a
+plural as its singular, and `the`, `a`, `of`, `to`, `is`, `and`, `in` and
+`it` left out, with the words a question is asked with (`how`, `do`, `my`,
+`what`…, `QUESTION` in `contract/docs/index.rs`). A chunk is
 scored by BM25 (k1 = 1.2, b = 0.75), its title's words counted twice; a
 hit's `score` is that in thousandths, and ties go by path, then
-position, so the same query answers the same JSON on every machine. An
+position, so the same query answers the same JSON on every machine. A
+problem code's page comes first when the query names the code, ranks with
+the rest when it quotes the error, and comes after them otherwise. An
 `excerpt` is 400 bytes of the chunk, from the line where it first holds
 the query's rarest word when that is further in, with `…` where it was
 cut.
 
+`read` opens what a hit names, from the embedded text alone, never a
+file on disk: a Learn page or a guide as `# <title>`, then its text as
+it is searched; a skill's or an example's file as it is in the repository
+(LF line ends); a problem code's page; `docs/modules.ron`, or with
+`#<crate>` that module's chunk. Each hit's text for people ends with the
+command that opens it.
+
 `how` lists the rows of the "how do I" table,
 [`site/data/how-do-i.toml`](../site/data/how-do-i.toml), whose task the
 query asks: a row matches when the query holds every word of one of its
-phrases (`play a sound`). Its test fails a row whose place the corpus
-doesn't hold.
+phrases (`play a sound`). The row with the most words asked is first, then
+the table's order, and three are answered at most. A row's `note` says
+what of the job the engine can't do yet. Its test fails a row whose place
+the corpus doesn't hold.
+
+When no row is asked and the best hit lacks more of the query than it
+holds, by the words' rarity, a `limits` line says it is a weak match and
+names what it lacks. The questions the search is held to are
+[`evals/discovery.ron`](../evals/discovery.ron): a test fails one whose
+page isn't in the first three hits, nor a row's.
 
 ## Session records
 
@@ -2367,7 +2403,9 @@ the engine's revision it was built from
 - **Resources**, on both protocols (`initialize` declares
   `resources: {}`): `resources/list` lists each Learn page as
   `shuyi://learn/<path>`, its path under `site/content/learn/` (its
-  `title`, its front matter's), in path order, then each schema as
+  `title`, its front matter's), in path order, then each direction guide
+  as `shuyi://guides/<file>` (its `title` with its status), then each
+  schema as
   `shuyi://schema/<name>`, the names `shuyi schema` lists. On the old
   protocol it lists each skill's `SKILL.md` first, for a client without
   the extension. `resources/read` (`{ uri }`) answers `contents: [{ uri,
@@ -2375,6 +2413,8 @@ the engine's revision it was built from
   digest was taken of (`text/markdown` for `.md`, `text/plain` for the
   rest); a page as `# <title>`, a blank line, then the page as its
   Markdown twin reads it, its shortcodes read (`text/markdown`); a
+  guide as its file is written (`text/markdown`); a page's or a guide's
+  URI with `#<anchor>` as that section, as `docs`'s `read` answers it; a
   schema as `shuyi schema <name>` prints it (`application/json`).
 - **Errors**: a read with no `uri` is `-32602`; an unknown URI is
   `-32602` on 2026-07-28 and `-32002` on the old protocol, with the URI
@@ -2648,7 +2688,7 @@ A game on the short path (a `shuyi_platform::BasicGame`) gives
 `check` (its files' errors), `font_atlas` (its loaded atlas), `session` (`Headless` over its Harness, with
 no scene), `session_edited` (the changed file in a layer laid over its
 files, in place of any layer `BasicGame::over` laid there), `controls` (its keymap and every screen it can show) and `bake`
-(`BasicGame::bake`: its English, palette and font atlas baked, every other
+(`BasicGame::bake`: its English, language packs, palette and font atlas baked, every other
 file as its own bytes, stamped with its id and version). Its `importers`,
 which `import` and `patch` use, are `Importers::standard()`'s kinds and,
 read as the game loads them, its keymap, the English of `en.ron` alone and

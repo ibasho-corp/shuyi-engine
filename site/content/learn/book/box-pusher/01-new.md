@@ -124,8 +124,9 @@ name called its **text key**:
 
 On each line, the left side is the key, and the right side is the text. The code
 never says "Box Pusher" anywhere. It asks for `"title.name"`, so a game can be
-translated by writing one more file like this one, and you can fix a typo without
-touching any code.
+translated by adding a folder, `lang/<tag>/`
+([Add a language](@/learn/book/games-and-screens.md#add-a-language)), and you can fix a
+typo without touching any code.
 
 `{Cancel}` in the text isn't a typo: it means "the key this player presses to
 cancel". On your screen, it came out as `Backspace`. There's more on why in a

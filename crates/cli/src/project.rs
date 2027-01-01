@@ -918,6 +918,12 @@ pub struct PrivateAssets {
     pub checkout: String,
     /// The file in the project's root that names the commit to build with.
     pub pin_file: String,
+    /// The folder in the project's root of the pin files of changes in
+    /// flight, if they have any: each change pins the head of its own
+    /// private branch in `<branch>.rev` (`private-assets --add`), and the
+    /// project builds with the pin file's commit merged with them all.
+    /// `None`, the default: every change edits the one pin file.
+    pub pin_dir: Option<String>,
     /// The folders of the repository a checkout made here holds (the first
     /// is the one a new clone starts with).
     pub folders: Vec<String>,

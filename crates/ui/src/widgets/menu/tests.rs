@@ -220,6 +220,7 @@ fn item_constructors() {
         MenuItem {
             value: (),
             label: Label::Text("a".into()),
+            picture: None,
             enabled: true,
             suffix: None,
             note: None,
@@ -455,5 +456,98 @@ proptest! {
         m.handle(CursorDown);
         m.handle(CursorUp);
         prop_assert_eq!(m.focus(), start);
+    }
+}
+
+/// A menu of pictures: a small one, a tall one (two rows), and none; with
+/// a suffix, a disabled item and a note.
+fn pictured(c: &toy::ToyCtx) -> Menu {
+    use shuyi_assets::image::{ImageRect, Picture};
+    let picture = |h| Picture {
+        image: c.game.images.id(toy::grid::TILES).unwrap(),
+        rect: ImageRect {
+            x: 0,
+            y: 0,
+            w: 16,
+            h,
+        },
+    };
+    Menu::new(vec![
+        MenuItem::new("Pick")
+            .with_picture(picture(16))
+            .with_suffix("(3)", SuffixKind::Aside),
+        MenuItem::disabled("Rod").with_picture(picture(32)),
+        MenuItem::new("Leave").with_note("Back out"),
+    ])
+}
+
+#[test]
+fn a_menu_with_pictures_snapshot() {
+    let c = toy::ctx();
+    let view = pictured(&c).view();
+    assert!(view.items[0].picture.is_some() && view.items[2].picture.is_none());
+    // Three rows of two, the note and its rule, the border.
+    assert_eq!(glyph::size(&c, &view), (15, 10));
+    insta::assert_snapshot!(painted(&c, &view));
+}
+
+#[test]
+fn a_menu_with_pictures_is_clicked_on_either_row_and_scrolls_by_items() {
+    use crate::frame::Rgb;
+    use crate::frame::glyph_buffer::{Cell, GlyphBuffer};
+
+    let c = toy::ctx();
+    let mut menu = pictured(&c).showing(2, Scroll::KeepInView);
+    let mut buf = GlyphBuffer::new(20, 12, Cell::new(' ', Rgb::new(1, 1, 1), Rgb::new(0, 0, 0)));
+    glyph::paint(&c, &menu.view(), &mut buf, 0, 0);
+    // The rows of the second item are the frame's rows 3 and 4.
+    let rows: Vec<_> = buf.hits().iter().filter(|h| h.item == 1).collect();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].rect.h, 32);
+    assert_eq!(buf.sprites().len(), 2);
+    // Fitted into seven rows of a box, the note takes two: two items of
+    // two rows fit.
+    let frame = glyph::MenuFrame::new().fitting(6);
+    assert_eq!(glyph::size_in(&c, &pictured(&c).view(), &frame).1, 8);
+    menu.handle(Action::CursorUp);
+    assert_eq!(menu.view().first_shown, 1);
+}
+
+/// Rows three cells tall: the mark, the label and the suffix are all on the
+/// middle one, the second row of each.
+#[test]
+fn a_row_with_a_tall_picture_writes_on_its_middle_row() {
+    use crate::frame::Rgb;
+    use crate::frame::glyph_buffer::{Cell, GlyphBuffer};
+    use crate::widgets::look::WidgetLook;
+    use shuyi_assets::image::{ImageRect, Picture};
+
+    let c = toy::ctx();
+    let rect = ImageRect {
+        x: 0,
+        y: 0,
+        w: 16,
+        h: 48,
+    };
+    let picture = Picture {
+        image: c.game.images.id(toy::grid::TILES).unwrap(),
+        rect,
+    };
+    let item = |label: &str| {
+        MenuItem::disabled(label)
+            .with_picture(picture)
+            .with_suffix("?", SuffixKind::Aside)
+    };
+    let menu = Menu::new(vec![item("Axe"), item("Rod")]);
+    let blank = Cell::new(' ', Rgb::new(1, 1, 1), Rgb::new(0, 0, 0));
+    let mut buf = GlyphBuffer::new(16, 10, blank);
+    let frame = glyph::MenuFrame::new();
+    let look = WidgetLook::ONE_BIT;
+    glyph::paint_in(&c, &menu.view(), &mut buf, (0, 0), &look, &frame);
+    let at = |x, y| buf.get(x, y).map(|cell| cell.glyph);
+    for (row, first) in [(2, 'A'), (5, 'R')] {
+        assert_eq!(at(1, row), Some('×'), "the mark, row {row}");
+        assert_eq!(at(5, row), Some(first), "the label, row {row}");
+        assert_eq!(at(9, row), Some('?'), "the suffix, row {row}");
     }
 }

@@ -473,6 +473,15 @@ pub trait Platform {
         None
     }
 
+    /// How long the computer slept since the last call, where the clock
+    /// [`App::frame`](crate::App::frame) is given stops during a sleep; zero
+    /// (the default) where that clock goes on, or where nothing tells. `App`
+    /// asks once a frame, and tells the running game that time as missed
+    /// ([`Away`](crate::Away)), in whole milliseconds. It never makes a step.
+    fn time_slept(&mut self) -> Duration {
+        Duration::ZERO
+    }
+
     /// How long one frame may run a game's load in steps for
     /// ([`Start::in_steps`](crate::Start::in_steps)), on a device whose
     /// system ends a game whose frame runs too long (the Playdate's, after
