@@ -164,7 +164,7 @@ painters in a module of their own (a `skin.rs`), each taking a view.
 
 A picture from the game's image files is a **sprite**
 (`buf.add_sprite`): art made before the game runs, as tiles, units and
-portraits are. Use sprites whenever the pixels are in a file.
+portraits are.
 
 Inside its layer (`Under` or `Over` the glyphs) a sprite, a rectangle
 or a painted picture (an atlas sprite too) is drawn by its `SortKey`:
@@ -225,26 +225,9 @@ it draws it; a one-bit picture shows as it is. Tests read the view; the
 snapshot lists the picture as one line with its revision and a hash of
 its pixels, so a test sees that it changed without reading it.
 
-A picture that is costly to make isn't made just to compare it: tag it
-with the bytes it was made from, and ask for the picture of those
-bytes. `buf.pictures_mut().tagged_or_insert_with(MINIMAP, &made_from,
-|| paint(..))` returns the table's picture when its tag is `made_from`
-and runs the closure only otherwise (an empty tag always runs it). The
-tag (`Painted::tag`) is copied with the picture, isn't in the snapshot,
-and holds the inputs themselves, not a hash of them.
-
-### A frame shown small
-
-To show a whole frame the game builds (a picture-in-picture of the
-level, a replay's thumbnail, a live preview) inside a window of the
-screen, make it a backdrop at half size:
-`buf.set_backdrop_scaled(Rc::new(scene), window, (0.0, 0.0),
-BackdropScale::Half)`. Mark the window's cells see-through
-(`Cell::see_through`); a scene twice the window's size then shows
-whole, its cells, glyphs and sprites each at half size, nearest pixel.
-`set_backdrop` takes a whole zoom (1 to 4) instead. A frame has one
-backdrop, and its scene's own backdrop isn't drawn. The one-bit target
-draws a half-size backdrop at 1:1, from the same origin.
+A picture too costly to make each frame, and a whole frame shown small
+in a window (a live preview, a replay's thumbnail):
+[references/pictures.md](references/pictures.md).
 
 ## A screen that answers the one below
 
@@ -300,16 +283,7 @@ the engine's own keys (settings, key bindings, layout, tips seen); chain
 it after the game's own check with `Checks::new().with(...)`.
 
 `ProfilesScreen` does this for a profile, each part opt-in:
-`.exporting("my-game")` (a file `my-game-<name>-<n>.ron`; `.stamped_by`
-for the game's `Made`), `.importing(open)` (pushes the game's own import
-screen, which names the new profile with `storage::export::name_in` and
-`unique_name`) and `.with_place()` (the saves' folder, and opening it).
-Map actions of your `ActionSet` to `UiAction::Export`, `Import` and
-`OpenFolder` (by hand: `action_set!` gives your own actions no `ui`), add
-the `profile.help.export`, `.import`, `.open_folder`, `profile.place` and
-`profile.message.{downloaded,written,export_failed}` texts, and in the
-system hook hand `SystemEvent::FileOffered`'s answer to
-`game.screen_mut::<ProfilesScreen<_>>()`'s `heard`.
+[references/profile-files.md](references/profile-files.md).
 
 ## The engine's own screens and widgets
 
@@ -319,7 +293,9 @@ Before writing one, look for it in the engine:
   settings, one per row), `KeyBindingsScreen` (rebinding),
   `LayoutPickerScreen` (the first-launch layout choice) and
   `ProfilesScreen` (the people who share a computer). Each takes the
-  game's rows or legend. The engine's own settings are ready-made rows:
+  game's rows or legend, and is used and left by the pointer alone: add
+  the text keys `screen.back`, `ask.yes`, `ask.no`, `count.done` and
+  `count.cancel` to `files/en.ron`, or a mark shows in their place. The engine's own settings are ready-made rows:
   `OptionRow::scale()` lets the player pick sharp pixels or a filled
   screen, its text keys `options.row.scale`, `options.value.sharp` and
   `options.value.fill` in `files/en.ron`. Until they pick, the game's own
@@ -364,7 +340,8 @@ Before writing one, look for it in the engine:
   menu of pages, each an ordinary `Screen` drawn in the `PageLayout`'s
   region, sized by its buffer. `.with_header(..)` paints what stays, and
   `.every_frame(..)` runs the simulation whatever page is shown. A page's
-  `Pop` goes back to the page before. Declare each page's `actions`, or
+  `Pop` goes back to the page before. `PageLayout::with_back((x, y))`
+  places a `◄ Back` to click, for a host that isn't the root. Declare each page's `actions`, or
   the host counts as undeclared.
 - **The player's messages** (`MessageLog`): don't keep your
   own list of strings. `MessageLog::push` takes a `LogLine` (a text key,
@@ -397,6 +374,14 @@ Before writing one, look for it in the engine:
   and a skin paints it in `ctx.widget_look()`: another look on a black
   and white screen. `menu::glyph::paint_in` with a `MenuFrame` paints
   your own menu so, with a title, a footer and a most rows.
+- **A panel of your own** (a shop, a unit's details): one painter for a
+  color and a black and white screen, with `PanelPen::open(ctx, buf, rect,
+  Some(&title))` (`shuyi::ui::widgets`). `(0, 0)` is its inside's top left
+  and `size()` its room. `text`, `cut` and `right` (ends at a column)
+  take a `PenRole` (`Text`, `Highlight`, `Hint`, `Warning`, `Off`,
+  `Game(color)`), never a color; `meter`, `rule` and `focus_row(y,
+  enabled, |pen| …)` have theirs. `rect` and `buffer` are the way out,
+  for a picture.
 - **A bar** (health, progress, a timer) is no widget: a skin draws it in
   cells with `buf.meter(rect, filled, of, full, empty)`, `full` and
   `empty` being the two `Cell`s. From two cells
@@ -412,7 +397,9 @@ Before writing one, look for it in the engine:
   `with_gap`, `with_padding`, `Length::Fill` for what is left), and
   `layout_widgets(ctx, &tree, room, &[(KEY, &menu)])` gives each key's
   `Rect` to paint in, in cells (or all in pixels, for `TextLabel`s). A
-  test checks `overflows()` is empty: nothing shrinks to fit.
+  test checks `overflows()` is empty: nothing shrinks to fit. A
+  `TextLabel`'s font takes a letter it lacks from the fonts
+  `FontTable::set_fallbacks` gives it.
 - The engine's screens react to `UiAction`s. A game with its own actions
   declares them for an engine screen with `ui_actions`
   (`shuyi::ui::input`).

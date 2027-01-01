@@ -396,7 +396,7 @@ fn palette(base: u8) -> PaletteDef {
 }
 
 /// The size of [`CARD`].
-const CARD_SIZE: ImageInfo = ImageInfo::new(16, 16);
+const CARD_SIZE: ImageInfo = ImageInfo::new(16, 20);
 
 /// A track of `cue`, looped, 10 s long.
 fn track(cue: &str) -> MusicCue {
@@ -521,6 +521,7 @@ pub fn marked_rows(buf: &GlyphBuffer) -> Vec<(PanelKind, Rect)> {
         PanelKind::Question,
         PanelKind::NameEntry,
         PanelKind::Menu,
+        PanelKind::Game,
     ];
     buf.items()
         .iter()
@@ -581,8 +582,8 @@ pub fn card_sprites_over(buf: &GlyphBuffer, cells: Rect) -> Vec<Sprite> {
 }
 
 /// Which tile of [`CARD`] the frame of `kind` is cut from
-/// ([`Toy::card_frame`]): 0 to 7, one a kind. The card is two columns of
-/// four tiles, each 8 by 4 pixels, tile `t` at `(t % 2 × 8, t / 2 × 4)`.
+/// ([`Toy::card_frame`]): 0 to 8, one a kind. The card is two columns of
+/// five tiles, each 8 by 4 pixels, tile `t` at `(t % 2 × 8, t / 2 × 4)`.
 pub const fn kind_tile(kind: PanelKind) -> u32 {
     match kind {
         PanelKind::Options => 0,
@@ -593,6 +594,7 @@ pub const fn kind_tile(kind: PanelKind) -> u32 {
         PanelKind::Question => 5,
         PanelKind::NameEntry => 6,
         PanelKind::Menu => 7,
+        PanelKind::Game => 8,
     }
 }
 
@@ -1036,6 +1038,18 @@ pub fn ctx() -> ToyCtx {
     let mut ctx = first_launch();
     ctx.use_layout(RIGHT_HANDED);
     ctx.debug_tools = true;
+    ctx
+}
+
+/// [`ctx`] in English alone, its text without `keys`: a game made before
+/// the engine's screens showed them.
+#[cfg(test)]
+pub(crate) fn ctx_without(keys: &[&str]) -> ToyCtx {
+    let mut ctx = ctx();
+    ctx.game = Toy::default().with_lang(|mut english| {
+        english.retain(|key, _| !keys.contains(&key.as_str()));
+        Lang::new(english, BTreeMap::new())
+    });
     ctx
 }
 

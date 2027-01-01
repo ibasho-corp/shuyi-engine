@@ -1,0 +1,13 @@
+---
+source: crates/ui/src/debug/sprite_test/tests.rs
+expression: "items.join(\"\\n\")"
+---
+Over src Rect { x: 0, y: 0, w: 16, h: 16 } dest Rect { x: 16, y: 48, w: 16, h: 16 } clip Rect { x: 16, y: 48, w: 16, h: 16 } flip false opacity 255
+Over src Rect { x: 0, y: 0, w: 16, h: 16 } dest Rect { x: 64, y: 48, w: 48, h: 48 } clip Rect { x: 64, y: 48, w: 48, h: 48 } flip false opacity 255
+Over src Rect { x: 0, y: 0, w: 16, h: 16 } dest Rect { x: 144, y: 48, w: 80, h: 80 } clip Rect { x: 144, y: 48, w: 80, h: 80 } flip false opacity 255
+Over src Rect { x: 0, y: 0, w: 16, h: 16 } dest Rect { x: 256, y: 48, w: 80, h: 80 } clip Rect { x: 256, y: 48, w: 80, h: 80 } flip true opacity 255
+Over src Rect { x: 8, y: 0, w: 8, h: 8 } dest Rect { x: 368, y: 48, w: 80, h: 80 } clip Rect { x: 368, y: 48, w: 80, h: 80 } flip false opacity 255
+Under src Rect { x: 0, y: 0, w: 16, h: 16 } dest Rect { x: 528, y: 48, w: 80, h: 80 } clip Rect { x: 528, y: 48, w: 80, h: 80 } flip false opacity 255
+Over src Rect { x: 0, y: 0, w: 16, h: 16 } dest Rect { x: 32, y: 208, w: 80, h: 80 } clip Rect { x: 32, y: 208, w: 80, h: 80 } flip false opacity 128
+Over src Rect { x: 0, y: 0, w: 16, h: 16 } dest Rect { x: 176, y: 208, w: 80, h: 80 } clip Rect { x: 176, y: 208, w: 80, h: 32 } flip false opacity 255
+Over src Rect { x: 0, y: 0, w: 16, h: 16 } dest Rect { x: 176, y: 208, w: 80, h: 80 } clip Rect { x: 176, y: 240, w: 40, h: 48 } flip false opacity 255

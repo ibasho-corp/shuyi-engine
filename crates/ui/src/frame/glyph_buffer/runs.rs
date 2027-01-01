@@ -8,7 +8,7 @@ use shuyi_assets::font::Face;
 use shuyi_assets::image::ImageId;
 
 use super::{GlyphBuffer, Item, Paint, PxRect, Rect, Sprite};
-use crate::frame::text::{TextStyle, layout_scaled};
+use crate::frame::text::{TextStyle, drawn, layout_scaled};
 
 /// A text run of a frame: its place in [`GlyphBuffer::texts`]. Cutting
 /// a frame may renumber its runs.
@@ -41,6 +41,11 @@ pub struct TextRun {
     /// ([`add_text_in`](GlyphBuffer::add_text_in)), or cut by a later [`fill_rect`](GlyphBuffer::fill_rect)
     /// or [`blit`](GlyphBuffer::blit).
     pub cut: bool,
+    /// The characters of its text that neither its font nor the font's
+    /// fallbacks ([`Face::fallbacks`]) have, each once, in the text's
+    /// order: drawn as the font's `?`, or not at all if it lacks that too.
+    /// A debug build logs them.
+    pub missing: Vec<char>,
 }
 
 /// A frame's text runs, by [`TextRunId`]: never empty where a buffer
@@ -55,15 +60,17 @@ impl Clone for TextRun {
             rect: self.rect,
             style: self.style,
             cut: self.cut,
+            missing: self.missing.clone(),
         }
     }
 
-    /// Keeps its text's memory.
+    /// Keeps its text's memory and its list's.
     fn clone_from(&mut self, source: &Self) {
         self.text.clone_from(&source.text);
         self.rect = source.rect;
         self.style = source.style;
         self.cut = source.cut;
+        self.missing.clone_from(&source.missing);
     }
 }
 
@@ -104,7 +111,9 @@ impl GlyphBuffer {
     /// glyph, or, on a page without one, the glyph at the eight places one
     /// pixel away. At a bigger text size ([`glyph_scale`](Self::glyph_scale))
     /// the run is as many times bigger from the same corner
-    /// ([`layout_scaled`]).
+    /// ([`layout_scaled`]). A character the font lacks is drawn from the
+    /// face's [`fallbacks`](Face::fallbacks), its outline and shadow too,
+    /// and one they all lack is in the run's [`missing`](TextRun::missing).
     ///
     /// Gives the run's id, its [`TextRun`] kept in [`texts`](Self::texts),
     /// or `None` if nothing of it shows (no record is kept).
@@ -191,9 +200,9 @@ impl GlyphBuffer {
             .glyphs
             .iter()
             .filter_map(|(shaped, rect)| {
-                let glyph = face.font.get(shaped.glyph)?;
+                let (of, glyph) = drawn(face, shaped)?;
                 let page = usize::from(glyph.page);
-                let outline = face
+                let outline = of
                     .outlines
                     .get(page)
                     .copied()
@@ -201,7 +210,7 @@ impl GlyphBuffer {
                     .zip(glyph.outline_rect())
                     .map(|(page, src)| (page, Rect::from(src)));
                 Some(Source {
-                    page: *face.pages.get(page)?,
+                    page: *of.pages.get(page)?,
                     src: Rect::from(glyph.rect),
                     rect: *rect,
                     outline,
@@ -264,6 +273,7 @@ impl GlyphBuffer {
             rect: moved(placed.rect, at),
             style: *style,
             cut,
+            missing: placed.missing,
         });
         Some(id)
     }
