@@ -91,6 +91,12 @@ impl Screen<Toy> for Probe {
         self.log.borrow_mut().push(format!("covered {}", self.name));
     }
 
+    fn stopping(&mut self, _: &mut ToyCtx) {
+        self.log
+            .borrow_mut()
+            .push(format!("stopping {}", self.name));
+    }
+
     fn uncovered(&mut self, _: &mut ToyCtx, result: Option<ScreenResult>) -> Transition<Toy> {
         let line = format!("uncovered {} {}", self.name, shown(result.as_ref()));
         self.log.borrow_mut().push(line);
@@ -340,20 +346,43 @@ fn a_lone_screen_has_nobody_to_tell() {
     assert!(got.is_empty(), "{got:?}");
 }
 
-/// Popping the last screen quits, with or without a value, and nobody
-/// hears of it; Quit keeps the stack and tells nobody.
+/// Told to save, every screen hears once, top first, covered or not, and
+/// stays where it was.
 #[test]
-fn quitting_tells_nobody() {
+fn stopping_tells_every_screen_once_top_first() {
     let log = Log::default();
     let mut ctx = ctx();
     let mut stack = ScreenStack::new(Probe::boxed("a", false, &log));
-    assert!(stack.apply_in(&mut ctx, Transition::Quit));
-    assert_eq!(stack.names(), ["a"]);
-    assert!(stack.apply_in(&mut ctx, Transition::pop_with(1u8)));
-    assert!(stack.is_empty());
+    stack.push(Probe::boxed("b", false, &log));
+    stack.push(Probe::boxed("c", true, &log));
+    stack.stopping(&mut ctx);
+    assert_eq!(drain(&log), ["stopping c", "stopping b", "stopping a"]);
+    assert_eq!(stack.names(), ["a", "b", "c"]);
+    ScreenStack::default().stopping(&mut ctx);
+}
+
+/// Quit keeps the stack and tells every screen to save. Popping the last
+/// screen quits too, with or without a value, and it saves before it
+/// leaves; a pop that leaves another stops nothing.
+#[test]
+fn quitting_tells_every_screen_to_save() {
+    let log = Log::default();
+    let mut ctx = ctx();
     let mut stack = ScreenStack::new(Probe::boxed("a", false, &log));
-    assert!(stack.apply_in(&mut ctx, Transition::Pop));
-    assert!(stack.is_empty());
+    stack.push(Probe::boxed("b", false, &log));
+    assert!(stack.apply_in(&mut ctx, Transition::Quit));
+    assert_eq!(drain(&log), ["stopping b", "stopping a"]);
+    assert_eq!(stack.names(), ["a", "b"]);
+    assert!(!stack.apply_in(&mut ctx, Transition::Pop));
+    assert_eq!(drain(&log), ["uncovered a None"]);
+    for pop in [Transition::pop_with(1u8), Transition::Pop] {
+        let mut stack = ScreenStack::new(Probe::boxed("a", false, &log));
+        assert!(stack.apply_in(&mut ctx, pop));
+        assert!(stack.is_empty());
+        assert_eq!(drain(&log), ["stopping a"]);
+    }
+    // The stack alone, with no context, tells nobody.
+    assert!(stack.apply(Transition::Quit));
     let got = drain(&log);
     assert!(got.is_empty(), "{got:?}");
 }

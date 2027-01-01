@@ -17,6 +17,7 @@ mod rest;
 mod session;
 mod sounds;
 mod steps;
+mod stopping;
 mod timed_turns;
 mod waits;
 

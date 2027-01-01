@@ -568,6 +568,16 @@ impl<G: GameData> Game<G> {
         self.resumed = true;
     }
 
+    /// Tells every open screen to save, top first
+    /// ([`Screen::stopping`]): the platform's `App` calls it as the system
+    /// suspends or closes the game, or its battery runs low. After a quit,
+    /// nothing: the screens heard as the game quit.
+    pub fn stopping(&mut self) {
+        if !self.quit {
+            self.stack.stopping(&mut self.ctx);
+        }
+    }
+
     /// Says the game missed `away` before the next [`frame`](Self::frame):
     /// real time no fixed step ran for. The next screen updated reads it as
     /// [`FrameInput::away`], and each screen covered then, in its first

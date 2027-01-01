@@ -263,6 +263,39 @@ fn a_save_on_suspend_is_kept_by_the_frame_that_read_it() {
     assert_eq!(saved(&app), Ok(Some("where it was".into())));
 }
 
+/// A screen that saves as the game stops.
+struct Saver;
+
+impl Screen<Toy> for Saver {
+    fn name(&self) -> &'static str {
+        "saver"
+    }
+
+    fn update(&mut self, _: &mut ToyCtx, _: &FrameInput<Action>) -> Transition<Toy> {
+        Transition::None
+    }
+
+    fn draw(&self, _: &ToyCtx, _: &mut GlyphBuffer) {}
+
+    fn stopping(&mut self, ctx: &mut ToyCtx) {
+        let _ = ctx.storage.write("save", "where it was");
+    }
+}
+
+/// So is a screen's own save, with no hook.
+#[test]
+fn a_screens_save_on_suspend_is_kept_by_the_frame_that_read_it() {
+    let game = Game::new(toy::ctx(), Box::new(Saver), GameHooks::default());
+    let mut app = App::running(game);
+    let mut p = HeadlessPlatform::new();
+    let _ = app.frame(&mut p, Millis(0));
+    let saved = |app: &App<Toy>| running(app).ctx().storage.read("save");
+    assert_eq!(saved(&app), Ok(None));
+    p.push_system(SystemEvent::Suspend);
+    let _ = app.frame(&mut p, Millis(1));
+    assert_eq!(saved(&app), Ok(Some("where it was".into())));
+}
+
 /// A hidden tab loses the focus and is suspended in either order, in one
 /// frame or across two, and so it comes back.
 #[test]

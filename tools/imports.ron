@@ -293,6 +293,11 @@
             why: "the settings' file and its fields, where a game keeps settings of its own, as the saves chapter shows",
         ),
         (
+            path: "shuyi::ui::log",
+            in: ["site/snippets/src/saves.rs"],
+            why: "a line's level and category, where the saves chapter's screen logs a save that failed as the game stops",
+        ),
+        (
             path: "shuyi::ui::storage",
             in: [
                 "examples/hello-grid/tests/it/options.rs",

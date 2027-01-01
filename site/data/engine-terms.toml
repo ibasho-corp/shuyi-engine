@@ -218,6 +218,18 @@ pico8 = "export"
 # The names agents guess that no row above covers.
 
 [[guess]]
+name = "on_quit"
+path = "shuyi_ui::screen::Screen::stopping"
+
+[[guess]]
+name = "on_suspend"
+path = "shuyi_ui::screen::Screen::stopping"
+
+[[guess]]
+name = "autosave"
+path = "shuyi_ui::screen::Screen::stopping"
+
+[[guess]]
 name = "draw_sprite"
 path = "shuyi_ui::frame::glyph_buffer::GlyphBuffer::add_sprite"
 

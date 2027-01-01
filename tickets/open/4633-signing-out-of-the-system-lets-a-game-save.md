@@ -72,9 +72,8 @@ None.
   with `cargo deny`, and writes the size it adds to a game in the notes. It
   isn't a toggle: a game that loses saves is broken.
 
-**Either order with 4160** (a screen's own method for "save now"): if 4160
-is done, a test shows it called for this event; if not, nothing to do
-(4160 calls it for every `QuitRequested`).
+**From 4160 (done):** `Screen::stopping`, a screen's own "save now", is
+called for every `QuitRequested`: a test shows it called for this event.
 
 **From 4632 (done):** add "the system ended the session" as a cause of the
 log's last line: a variant of `shuyi_platform::QuitCause` (or of the app's
