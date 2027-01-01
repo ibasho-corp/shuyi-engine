@@ -1497,7 +1497,7 @@ already. In each table the tickets the audit valued most come first.
 | 4297 | The changelog groups tickets by today's number blocks, and counts only pull requests as pull requests |
 | 4298 | `cargo xtask contract` finds an answer that can now be another type, compares what stands beside a union, and counts from where the branch left main |
 | 4299 | shuyi-cli's public API is what a game's tools name: its internal modules leave it, and a new public module needs a reason |
-| 4701 | Two PRs that change the tool contract no longer always conflict: `schemas/versions.json` goes |
+| 4701 | Two PRs that change the tool contract no longer always conflict: only a raise of its version adds a line to `schemas/versions.json` |
 | 4702 | The sound gate stops comparing one build with itself, and what served quad-snd alone leaves it |
 | 4703 (done) | `cargo xtask set-version 0.1.1` raises the engine's version everywhere at once, and docs/releasing.md says when to run it |
 | 4704 (done) | A GitHub Release opens with what it is and how to install it, the first one lists no ticket titles, and the monthly News posts keep their addresses |

@@ -1780,7 +1780,7 @@ fn schemas_index(facts: &Facts, version: u64, names: &[String]) -> String {
          The JSON Schema of each operation's input and of its answer, for version {version} of the \
          tool contract, as `shuyi schema` prints them. What each operation does is in [the tool \
          contract]({raw}docs/contract.md), and [versions.json]({here}versions.json) lists every \
-         version with its fingerprint.\n\n\
+         version.\n\n\
          | Operation | Input | Output |\n| --------- | ----- | ------ |\n",
         facts.commit
     );

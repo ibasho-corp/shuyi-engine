@@ -2132,11 +2132,12 @@ other operation's schema. Two answers have a schema of their own beside
 them: `export.exposure.json`, the exposure report `export` writes, and
 `new.questions.json`, `new --questions`' answer.
 
-Each set of them has its line in
-[`versions.json`](../crates/cli/schemas/versions.json): its fingerprint
-and the contract's version. A test fails when the checked-in schemas are
-not what the types generate, and when their fingerprint is not the last
-line's.
+[`versions.json`](../crates/cli/schemas/versions.json) has a line for
+each raise of the contract's version, with the fingerprint of the schemas
+that raised it ([ADR-0320](adr/0320-only-a-raise-of-the-contract-adds-a-version-line.md);
+up to 62, one for each set of schemas). A test fails when the checked-in
+schemas are not what the types generate, and when the last line is not the
+contract's version.
 
 ### What the version promises
 
@@ -2176,15 +2177,16 @@ break gathers several.
    in an answer, a field that may now be absent or a type it can now have
    (`null` among them); in an input, a new required field or a type it no
    longer takes;
-4. nothing breaks: keep `contract::VERSION`, and add the line the
-   schemas' test asks for to `versions.json`, with the same version;
+4. nothing breaks: keep `contract::VERSION`, and leave `versions.json`
+   alone;
 5. something breaks: raise `contract::VERSION` by one over `main`'s,
-   after merging `main` last, add the line with the new version, and
-   write the `Breaking:` line.
+   after merging `main` last, add the line the schemas' test asks for to
+   `versions.json`, and write the `Breaking:` line.
 
 CI's `api` job runs the same comparison against its base: it fails a
-break that keeps the version, a raise with no break and a raise of more
-than one (ticket 2052), and asks for the `Breaking:` line naming
+break that keeps the version, a raise with no break, a raise of more
+than one (ticket 2052), a raise without its one line in `versions.json`
+and a line without a raise, and asks for the `Breaking:` line naming
 `shuyi-cli`.
 
 ## The MCP server
