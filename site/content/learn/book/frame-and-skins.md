@@ -217,6 +217,13 @@ the game's units by its own painter. Hello, Grid has both, switched in its optio
 
 </div>
 
+The kit's skins also mark what a map says without a painter of yours. When the map is
+bigger than the view, set the scene's `more` (`MapEdges::of_view`): a `GlyphStyle`
+with `with_edges` puts an arrow on the middle tile of each such side, steady, fading or
+blinking, and a sprite skin's `with_edge_marks` paints your own pictures there. A style
+with `with_outline` draws a line round the ranges you name, so what stands on them stays
+readable; give the style `RangeLook::Fill` and list them in its `skip` to drop the fill.
+
 The sprite skin paints the ground from a tileset's terrain tiles: a picture for each
 terrain, and layers over them (a shore round a pond, a bridge that turns to cross the
 water) picked from the tiles around, so a map names only its terrain. A game writes them
@@ -599,6 +606,19 @@ display is and how small its text may be, and `cargo shuyi check --target` check
 game's frame and scale against it ([chapter 9](@/learn/book/targets-and-export.md)). A
 one-bit display, such as the Playdate's, has only black and white, and takes each
 palette role's pattern from the game's one-bit map.
+
+### A panel of your own
+
+A shop or a crop's details needs one painter for both kinds of screen, when a `PanelPen`
+paints it. You say what each text is (`PenRole::Text`, `Highlight`, `Hint`, `Warning`,
+`Off`), never its color, in cells of the panel's inside:
+
+{{ snippet(file="src/frame.rs", anchor="pen") }}
+
+In black and white the box has double lines, and a seed you have run out of a `×`.
+`PenRole::Game(color)`, a color of your own, is plain text there: say what it means in a
+word too. For a picture, `pen.rect(x, y, w, h)` gives its cells and `pen.buffer()` the
+frame.
 
 ## Check yourself
 

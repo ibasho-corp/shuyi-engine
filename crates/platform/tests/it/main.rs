@@ -18,6 +18,7 @@ mod rest;
 mod session;
 mod sounds;
 mod steps;
+mod timed_turns;
 mod waits;
 
 use shuyi_platform::SystemEvent;

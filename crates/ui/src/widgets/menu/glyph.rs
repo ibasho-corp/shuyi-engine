@@ -14,7 +14,7 @@ use super::view::{MenuItemView, MenuView, SuffixKind};
 use crate::ctx::{Ctx, GameData};
 use crate::frame::color::EngineColor;
 use crate::frame::draw::{FocusRow, PanelKind, PanelLook, TITLE_FRAME};
-use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
+use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
 use crate::frame::hit::Hit;
 use crate::prelude::*;
 use crate::widgets::list::{ListCursor, Scroll};
@@ -335,13 +335,7 @@ fn paint_rows<G: GameData>(
     };
     if has_notes(view) {
         let rule = y + h - 3;
-        let line = color(look.rule);
-        buf.fill_rect(Rect::new(x + 1, rule, w - 2, 1), Cell::new('─', line, bg));
-        if boxed.frame.is_none() && boxed.style == BoxStyle::Single {
-            let border = boxed.border;
-            buf.set(x, rule, Cell::new('├', border, bg));
-            buf.set(x + w - 1, rule, Cell::new('┤', border, bg));
-        }
+        look.rule_on(&ctx.palette, buf, Rect::new(x + 1, rule, w - 2, 1), boxed);
         if let Some(note) = view.focused().and_then(|i| i.note.as_ref()) {
             buf.print(x + 2, rule + 1, note, color(EngineColor::Text), bg);
         }

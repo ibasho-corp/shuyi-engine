@@ -110,7 +110,7 @@ impl GlyphBuffer {
     }
 
     /// Notes `text` if something watches.
-    fn note_lost(&mut self, (x, y): (i32, i32), text: &str) {
+    pub(crate) fn note_lost(&mut self, (x, y): (i32, i32), text: &str) {
         if let Some(lost) = self.whole.lost_mut()
             && has_words(text)
         {
