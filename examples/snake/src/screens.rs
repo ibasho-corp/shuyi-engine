@@ -48,7 +48,7 @@ fn option_rows(_: &Ctx<Data>) -> Vec<OptionRow<Data>> {
         OptionRow::theme(),
         OptionRow::new(
             "options.row.dots",
-            RowValue::toggle(
+            RowValue::<Data>::toggle(
                 |ctx| ctx.settings().game.dots,
                 |ctx, on| ctx.preview_settings(|s| s.game.dots = on),
             ),

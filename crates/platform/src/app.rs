@@ -473,7 +473,7 @@ impl<G: GameData> Start<G> {
 
     /// The same start with `policy` what the game does without focus, in
     /// place of its settings' [`GameSettings::BACKGROUND`]: a game whose
-    /// settings aren't its own (one on the short path, whose settings are
+    /// settings aren't its own (one on the short path with the settings
     /// `()`) says its policy here.
     #[must_use]
     pub fn background(mut self, policy: Background) -> Self {

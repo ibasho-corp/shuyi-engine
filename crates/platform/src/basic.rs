@@ -297,7 +297,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
     /// The formats it reads with: [`BasicData::formats`], then what
     /// [`formats`](Self::formats) adds; or why that couldn't be added.
     pub fn format_set(&self) -> Result<Formats, Vec<ContentError>> {
-        let mut formats = BasicData::<A, T>::formats();
+        let mut formats = BasicData::<A, T, P>::formats();
         if let Some(add) = self.formats {
             add(&mut formats).map_err(|e| {
                 let message = format!("the game's formats (BasicGame::formats): {e}");

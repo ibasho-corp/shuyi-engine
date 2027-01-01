@@ -340,8 +340,7 @@ sound, unless its `impl GameSettings` says to pause or go quiet:
 Paused, the game shows its last frame and makes no
 steps. Muted, its music keeps its place. `.with_frame_cap(FrameCap::Fps(30))` shows
 fewer frames there, if the player's cap isn't lower.
-On the short path, whose settings are `()`, that cap is 30, and the `BasicGame` says
-another policy, cap and all:
+With the settings `()` that cap is 30. A `BasicGame` may say another policy, cap and all:
 `.background(Background::KEEP_RUNNING.paused())`. To open the engine's pause menu when
 the window loses focus during a run, it names its stage: `.pause_on_focus_lost("stage")`
 (`Start::pause_on_focus_lost` off the short path).
