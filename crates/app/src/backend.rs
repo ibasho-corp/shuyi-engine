@@ -131,9 +131,6 @@ pub(crate) struct Macroquad {
     rest: Option<u16>,
     /// Its cap for a window without focus, if it had none.
     background_cap: Option<FrameCap>,
-    /// The input of frames that didn't run the game, for the next that
-    /// does (`hold_input`, on the web).
-    held: Held,
     /// What tells that the computer slept.
     #[cfg(not(target_arch = "wasm32"))]
     asleep: Asleep,
@@ -202,7 +199,6 @@ impl Macroquad {
             frame_cap: (FrameCap::DEFAULT, 0),
             rest: None,
             background_cap: None,
-            held: Held::default(),
             #[cfg(not(target_arch = "wasm32"))]
             asleep: Asleep::default(),
             #[cfg(feature = "link")]
