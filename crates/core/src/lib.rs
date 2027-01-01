@@ -133,8 +133,9 @@ pub use history::{BoundedHistory, History, NoSuchPoint, Replayed};
 pub use made::{ContentHash, Made};
 pub use path::{
     Corners, Diagonals, PathOptions, Reach, StepError, StepErrorKind, TilePath, Topology,
-    find_path, flow_field, flow_field_on, reachable, reachable_on, reachable_with_stops,
-    reachable_with_stops_on, walk_cost, walk_cost_on,
+    find_path, find_path_by, flow_field, flow_field_by, flow_field_on, reachable, reachable_by,
+    reachable_on, reachable_with_stops, reachable_with_stops_by, reachable_with_stops_on,
+    walk_cost, walk_cost_by, walk_cost_on,
 };
 pub use quest::QuestLog;
 pub use rng::{Bag, RandomSource, ScriptedRng, SimRng};
@@ -183,8 +184,9 @@ pub mod prelude {
         SimRng, Solve, SolveError, Solver, StateHash, StepError, StepErrorKind, StoryDecls,
         StoryState, TerrainId, TerrainNames, TickInput, TickRecord, TickSim, TilePath, Topology,
         TurnRules, Tween, WallTime, check_no_dead_ends, check_no_dead_ends_keyed, find_path,
-        flow_field, flow_field_on, reachable, reachable_on, reachable_with_stops,
-        reachable_with_stops_on, solve, solve_keyed, state_hash, walk_cost, walk_cost_on,
+        find_path_by, flow_field, flow_field_by, flow_field_on, reachable, reachable_by,
+        reachable_on, reachable_with_stops, reachable_with_stops_by, reachable_with_stops_on,
+        solve, solve_keyed, state_hash, walk_cost, walk_cost_by, walk_cost_on,
     };
     #[cfg(feature = "bots")]
     pub use crate::{
