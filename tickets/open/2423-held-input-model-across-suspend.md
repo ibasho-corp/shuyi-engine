@@ -98,7 +98,6 @@ None.
   becomes one a player can meet (3043 does it).
 - Hold or toggle per action, and the repeat speed set by the player
   (2404, parked).
-- The frame pacer's held pointer input (2424).
 
 ## Implementation steps
 

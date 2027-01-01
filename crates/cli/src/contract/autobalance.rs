@@ -1,12 +1,13 @@
 //! `autobalance`: the game's knobs change one of its stages until each of
 //! its named bots (its entrants) succeeds as often as its checks' bands
-//! want (`shuyi_core::autobalance_by`). The bots never change, only the
+//! want (`shuyi_core::autobalance_beating`). The bots never change, only the
 //! stage. The game gives the plan ([`GameTools::autobalance_plan`]): its
 //! entrants and checks, as `playtest` has them, and the stage the search
 //! may change, with its knobs ([`Tunable`](crate::game::Tunable)). This
 //! runs the search, each setting's tries played on every core
 //! ([`crate::pool`]) and judged once in seed order, so what it finds
-//! never depends on the thread count. It
+//! never depends on the thread count. A setting is dropped, its costlier
+//! entrants unplayed, once it can't beat the best one. It
 //! stops at the budget of evaluations or the time limit with the best
 //! setting seen, says the changes in the knobs' words and, with `apply`,
 //! has the game write the changed stage. The answer passes when every
@@ -23,12 +24,13 @@ use shuyi_core::{BalanceSettings, Balanced, Stop};
 
 use super::codes::Code;
 use super::playtest::options_text;
-use super::playtest::{
-    DEFAULT_TRIES, Playing, check_tries, checks_of, choose, played, rounded, seconds, threads,
-};
+use super::playtest::{DEFAULT_TRIES, check_tries, checks_of, choose, rounded, seconds, threads};
 use super::{Answer, Op, codes};
 use crate::game::{GameArg, GameOption, GameTools, check_start, code_of, game_arg};
 use crate::progress::{self, Step};
+use cheapest::Runner;
+
+mod cheapest;
 
 /// The evaluations when the input doesn't say.
 pub const DEFAULT_BUDGET: u32 = 100;
@@ -180,24 +182,22 @@ pub fn autobalance(game: &dyn GameTools, input: &AutobalanceInput) -> Answer<Aut
     let limit = input.time.map(Duration::from_secs);
     let mut should_stop = || limit.is_some_and(|limit| started.elapsed() >= limit);
     let mut searching = Searching::new(settings.evaluations);
+    let mut runner = Runner::new(&plan.entrants, &chosen, &checks, threads);
     let mut evaluate = |one: &(dyn Fn(usize, u64, u32) -> Result<PlayedTry, String> + Sync),
-                        tries: &Tries| {
-        let on = Playing {
-            threads,
-            until: None,
-            heard: &mut |_, _| {},
+                        tries: &Tries,
+                        beat: Option<u64>| {
+        let ran = runner.run(tries, one, beat)?;
+        searching.evaluated(&ran.report, ran.tries, ran.took);
+        Ok(ran.report)
+    };
+    let searched =
+        match plan
+            .stage
+            .search_beating(&settings, &mut evaluate, &mut should_stop, input.apply)
+        {
+            Ok(searched) => searched,
+            Err(e) => return failed(codes::GAME_ERROR, e),
         };
-        let stage = played(&plan.entrants, &chosen, &checks, tries, one, on)?;
-        searching.evaluated(&stage.report, tries.count, chosen.len(), stage.took);
-        Ok(stage.report)
-    };
-    let searched = match plan
-        .stage
-        .search(&settings, &mut evaluate, &mut should_stop, input.apply)
-    {
-        Ok(searched) => searched,
-        Err(e) => return failed(codes::GAME_ERROR, e),
-    };
     let took = started.elapsed().as_secs_f64();
     let found = searched.balanced;
     let limits = limits(&found, input.time, settings.tries.turns);
@@ -261,11 +261,9 @@ impl Searching {
         }
     }
 
-    /// One more evaluation, of `count` tries of each of `entrants` that
-    /// `took` so long in all, which found `report`: said as `evaluation
-    /// 14/100, best distance 3`.
-    fn evaluated(&mut self, report: &PlaytestReport, count: u32, entrants: usize, took: Duration) {
-        let tries = u64::from(count) * u64::try_from(entrants).unwrap_or(0);
+    /// One more evaluation, of `tries` tries that `took` so long in all,
+    /// which found `report`: said as `evaluation 14/100, best distance 3`.
+    fn evaluated(&mut self, report: &PlaytestReport, tries: u64, took: Duration) {
         self.evaluations += 1;
         let distance = distance(report);
         let best = self.best.map_or(distance, |best| distance.min(best));

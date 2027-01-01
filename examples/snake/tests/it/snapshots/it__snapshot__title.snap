@@ -1,0 +1,6 @@
+---
+source: examples/snake/tests/it/snapshot.rs
+expression: png(&at_title(1))
+extension: png
+snapshot_kind: binary
+---

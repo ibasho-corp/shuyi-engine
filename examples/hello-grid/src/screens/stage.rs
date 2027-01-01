@@ -194,8 +194,7 @@ impl StageScreen {
         ] {
             let pos = match &self.walk {
                 Some(w) if w.side == side => {
-                    let at = walk::steps(w.path.len(), w.t * map::WALK.normal);
-                    w.path.get(at).copied().unwrap_or(pos)
+                    walk::tile_at(&w.path, w.t * map::WALK.normal).unwrap_or(pos)
                 }
                 _ => pos,
             };
@@ -308,6 +307,10 @@ impl StageScreen {
         let Some(pointer) = pointer else {
             return;
         };
+        // A pointer at rest asks for no tile, so no scene is built for it.
+        if !(pointer.moved || pointer.released) {
+            return;
+        }
         let over = self.tile_at(ctx, pointer.at);
         if pointer.moved
             && let Some(tile) = over
@@ -461,8 +464,7 @@ impl Screen<Hello> for StageScreen {
         self.cursor.tick(dt);
         if let Some(w) = &mut self.walk {
             w.t += dt;
-            let shown = walk::steps(w.path.len(), w.t * map::WALK.normal);
-            if shown + 1 < w.path.len() {
+            if !walk::arrived(w.path.len(), w.t * map::WALK.normal) {
                 return Transition::None;
             }
             self.walk = None;
@@ -475,10 +477,6 @@ impl Screen<Hello> for StageScreen {
                 break;
             }
             match action.ui() {
-                Some(UiAction::Up) => self.step(ctx, Dir::Up),
-                Some(UiAction::Down) => self.step(ctx, Dir::Down),
-                Some(UiAction::Left) => self.step(ctx, Dir::Left),
-                Some(UiAction::Right) => self.step(ctx, Dir::Right),
                 Some(UiAction::Confirm) => self.confirm(ctx),
                 Some(UiAction::Cancel) if self.selected.is_some() => {
                     ctx.audio.menu(MenuSound::Cancel);
@@ -488,8 +486,13 @@ impl Screen<Hello> for StageScreen {
                     self.leaving = true;
                     return Transition::Push(Box::new(Leave));
                 }
-                // Debug, and any action added later: nothing here.
-                _ => {}
+                // A direction; Debug and any action added later do
+                // nothing here.
+                ui => {
+                    if let Some(dir) = ui.and_then(UiAction::dir) {
+                        self.step(ctx, dir);
+                    }
+                }
             }
             if self.walk.is_some() {
                 break;
