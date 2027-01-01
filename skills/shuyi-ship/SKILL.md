@@ -164,14 +164,14 @@ Ship only what `check --target` passes.
    ```
 
    It writes the page, its loaders and `<bin>.wasm` into `dist/web/`
-   (git-ignored), and prints the folder and the
+   (git-ignored), and prints the folder and
    size. With `wasm-opt` on `PATH` (Binaryen's) a release
-   build is made smaller too; without it the build warns, and a release
+   build is smaller; without it the build warns, and a release
    `export web` fails unless `shuyi.ron`'s `export` part says
    `wasm_opt: optional`. `cargo shuyi doctor` tries it: on Windows one that
    `cargo install` built can load the wrong `libstdc++-6.dll`, which the
-   tools handle. Serve the folder over HTTP to play it: a page opened as
-   a file doesn't load the binary. The ship bar builds this with
+   tools handle. Serve the folder over HTTP to play it: opened as a
+   file it doesn't load. The ship bar builds this with
    `ship.web_release: true`.
 
    Beside the page it writes `NOTICES.txt`, which the build owes the
