@@ -1370,12 +1370,11 @@ fn description(op: Op, session: bool) -> &'static str {
         (Op::Crash, _) => CRASH,
         (Op::Verify, _) => VERIFY,
         (Op::Playtest, _) => {
-            "The game's named bots (`entrants`, or its choice) each play `tries` tries of a \
-             `stage` (or `every_stage`); its checks (none: a plain bot run) say \
-             whether each succeeded as often as its band wants. Answers each bot's time per \
-             try, outcomes, spread of turns and measures, the game's own lines, and each \
-             try's commands and any `record` for `replay`. A tick game's bots are pilots, \
-             its turns steps."
+            "The game's bots (`entrants`, or its choice) each play `tries` tries of a `stage` \
+             (or `every_stage`); its checks (none: a plain bot run) say whether each \
+             succeeds within its band. Answers each bot's time per try, outcomes, spread of \
+             turns and measures, the game's own lines, and each try's commands and `record` \
+             for `replay`. A tick game's bots are pilots, its turns steps."
         }
         (Op::Autobalance, _) => {
             "Change a `stage` with the game's knobs, never its bots, until each of its named \
