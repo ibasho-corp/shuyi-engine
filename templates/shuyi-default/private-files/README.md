@@ -4,8 +4,8 @@ The game's writing, art and sounds are in a private repository,
 {{private_url}}, and never in this one. With access to it:
 
 ```
-cargo shuyi private-assets       # check it out into private/, at the commit private.rev names
-cargo shuyi private-assets --pin # after a change there is merged into its main: move private.rev
+cargo shuyi private-assets       # check it out into private/, at the pinned commits
+cargo shuyi private-assets --add # pin the private branch you pushed, in private.d/<branch>.rev
 ```
 
 The build lays `private/files/` over `crates/game/files/` whenever the
