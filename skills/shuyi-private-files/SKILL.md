@@ -1,6 +1,6 @@
 ---
 name: shuyi-private-files
-description: Use when a change edits, adds or removes a file of `private/files/` or `private/docs/`, when the game's CI needs private files not on the private main yet, or when `private.rev` conflicts. Covers the private checkout, its pull request, then the game's moving the pin. Not for the game's public files (`crates/game/files/`) or a release (shuyi-ship).
+description: Use when a change edits, adds or removes a file of `private/files/` or `private/docs/`, when the game's CI needs private files not on the private main yet, or when a pin file (`private.d/`, `private.rev`) conflicts or won't fold. Not for the game's public files (`crates/game/files/`) or a release (shuyi-ship).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"
@@ -12,10 +12,10 @@ A game made with `shuyi new --set private-files=yes --private-url
 <repository>` keeps the files it may not hand out (its writing, its art,
 its sounds) in a second, private repository, the one `shuyi.ron`'s
 `private_assets.url` names. The public repository holds the code and
-public placeholders. The game builds with one commit of the private
-repository, the **pin**, which `private.rev` names. A change there is
-two pull requests: the private repository's first, then the game's,
-which moves the pin.
+public placeholders. The game builds with the commit of the private
+repository that `private.rev` names, the **pin**, merged with each change
+in flight. A change there is two pull requests: the private repository's,
+and the game's, which pins its branch.
 
 ## When to use it
 
@@ -24,7 +24,7 @@ which moves the pin.
   documents).
 - The game's code needs a private file that isn't on the private
   repository's `main` yet.
-- Two pull requests both move `private.rev`.
+- Pin files conflict, or one stays after its merge.
 - The repositories, the keys or the secret aren't there yet, or broke.
 
 ## When not to
@@ -42,7 +42,8 @@ which moves the pin.
 | `private/files/` | Files at the path they have in `crates/game/files/` (`private/files/sprites/hero.png` ↔ `crates/game/files/sprites/hero.png`) | Yes, laid over the game's files |
 | `private/docs/` | The story and design documents | Never |
 | `private/library/` | Bought packs as they came, only with `--library` | Never |
-| `private.rev` | The pin: the private repository's commit the game builds with | |
+| `private.rev` | The base pin: a commit of the private `main` | |
+| `private.d/` | One pin file a change in flight, `<branch>.rev` | |
 
 The build lays `private/files/` over `crates/game/files/` **whenever the
 checkout is there**, with nothing to turn on: a private file replaces
@@ -72,12 +73,12 @@ the command: `cargo clean -p <the game's crate>`.
 ## 3. A branch there
 
 ```bash
-git -C private fetch origin
-git -C private switch --no-track -c <branch> origin/main
+git -C private switch -c <branch> "$(cat private.rev)"
 ```
 
-`--no-track` matters: a branch made from `origin/main` that tracks it
-pushes to `main` on a plain `git push`. Name the branch after the
+From the base pin, never `origin/main`: the private `main` may hold a
+change whose game pull request isn't merged, and your pin would bring it
+into the game. Name the branch after the
 change (the game's ticket, if it has tickets).
 
 **Never push the private repository's `main`**, even where its ruleset
@@ -105,50 +106,67 @@ gh pr create --repo <owner>/<private repository> --base main --head <branch> --t
 Push by the branch's full name, never `HEAD` alone. The `--repo` is
 the private repository's `<owner>/<name>`, from `private_assets.url`.
 
+**If `shuyi.ron` has no `private_assets.pin_dir`**, the game has no pin
+files, and `--add`, `--check` and `--fold` don't exist: once the private
+pull request is merged, move the base by hand (step 5) in the game's.
+
+Else pin that branch in the game, on the game's own branch:
+
+```bash
+cargo shuyi private-assets --add
+```
+
+It writes `private.d/<branch>.rev`, the change's own pin file, naming the
+commit you pushed. It refuses a change not committed or not pushed, and a
+branch named with a `/`. Commit the file, and never edit `private.rev`.
+After each later push to the private branch, run `--add` again and commit.
+
 Open the game's pull request with its code beside it, and link the two:
-each names the other. **While the private one isn't merged, the game's
-CI reads the old pin**, so a game change that needs the new files fails
-there until the pin moves. Once the private pull request is merged:
+each names the other. Its CI builds with the pinned branch, so it needs no
+merge first.
 
-```bash
-git -C private fetch origin
-git -C private switch --detach origin/main
-cargo shuyi private-assets --pin
-```
+Before the push, `cargo shuyi private-assets --check` holds the rules: the
+base only moves forward, on the private `main`, from where this branch
+began (`--base <ref>`; `origin/main` by default), and each pin file names a
+commit of its own branch.
 
-`--pin` writes the checkout's commit into `private.rev`, after checking
-it has no uncommitted change and is on the private `main` (a squash
-merge leaves the branch's own commit on no branch: that is why the
-checkout moves to `origin/main` first). If it refuses with "isn't
-merged into the private repository's main branch yet", the private pull
-request isn't merged: wait for it, then fetch, switch to `origin/main`
-and run `--pin` again, as the refusal says. Commit `private.rev` in the game's pull request, push, and
-merge it once CI is green.
+## 5. Merge, and the fold
 
-Moving the pin brings in every commit on the private `main` since the
-old pin, not only this change's. Before committing it, list them:
+`private.rev` is the **base**, and each file of `private.d/` a change in
+flight. The game builds with the base merged with each pin file, in
+file-name order, so any number of changes are open at once and no two edit
+one line. Once the game's CI is green, merge both pull requests, the
+private one first, **with a merge commit** (`gh pr merge --merge`): a
+squash there leaves the pinned commit on no branch, and the game's `main`
+can't fetch it once the branch is gone.
 
-```bash
-git -C private log --oneline "$(cat private.rev)..origin/main"
-```
+After the game's merge, `private-fold.yml` runs `private-assets --fold`:
+it moves `private.rev` past the pin files that are on the private `main`,
+and deletes them. A pin file not there yet stays, and builds merge it.
 
-Each one that isn't this change's must have its own game pull request
-merged already, or the game's `main` would build with files its code
-doesn't expect. If one hasn't, wait for it, or ask the developer.
+- **"conflicts with the base pin or a pin file before it"**: two changes
+  edit the same lines. On the private branch it names, merge the commit it
+  conflicts with (the other pin file's, or `private.rev`'s), resolve, push,
+  and `--add` again.
+- **"the base stops before <commit>"**: the private `main` has a commit no
+  pin file holds: a squashed change, a merge that changed files itself, or
+  one with no pull request here. Move the base by hand, in a pull request:
 
-## 5. Two pull requests moving the pin
+  ```bash
+  git -C private fetch origin
+  git -C private log --oneline "$(cat private.rev)..origin/main"
+  git -C private switch --detach <commit>
+  cargo shuyi private-assets --pin
+  ```
 
-The second to merge has a conflict on `private.rev`'s one line. On its
-branch, merge the game's `main`, then:
+  `<commit>` is the newest on the private `main` with **every** listed
+  commit up to it ready: its game change is merged, or is this one. Then
+  run `--fold`, which deletes the pin files the new base holds, and delete
+  a squashed change's yourself.
+- **The fold's push is refused**: the game's `main` takes pull requests
+  only. Run `cargo shuyi private-assets --fold` in a branch and merge it.
 
-```bash
-git -C private fetch origin
-git -C private switch --detach origin/main
-cargo shuyi private-assets --pin
-```
-
-List what the pin carries again (step 4), commit, push. The new pin
-holds both changes.
+To give a game pin files, set `pin_dir: "private.d"` and take `private-files/action.yml` and `private-fold.yml` from a new game.
 
 ## 6. Never in public
 
