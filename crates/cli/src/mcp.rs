@@ -1228,20 +1228,17 @@ const CRASH: &str = "Read a crash report (`crash-<when>.ron`, from the server's 
      without it they are offsets into the program.";
 
 /// What `verify`'s tool does.
-const VERIFY: &str = "Play each scenario of `play.ron` in a fresh headless game and judge its \
-     expectations: ok only when all hold; a failure names the expectation, the value found and \
-     the frame. `guide`: the play guide as text; read it first. `complete`: the ship bar too, \
-     each part missing with its code.";
+const VERIFY: &str = "Play each scenario of `play.ron` in a fresh headless game and judge it: \
+     ok only when all hold; a failure names the expectation, the value and the frame. `guide`: \
+     the guide as text; read it first. `complete`: the ship bar too.";
 
 /// What `attach`'s tool does.
-const ATTACH: &str = "Reach a game's debug build already running in its window, over the live link \
-     (`address` and `token`: its log line `shuyi link: listening on ..., token ...`; the \
-     build runs with its `link` feature and SHUYI_LINK set). Play `steps` as a player's \
-     input (keys, pad buttons, an action by name with `act`, waits in its frames), let \
-     `frames` pass, then read its screens, frame as text, log from `log_since`, and, \
-     with `screenshot` (a PNG's path), the window's picture; with `perf_since`, its \
-     frames' records and their summary; with `perf_follow` (a file), each new frame's \
-     record written to the file for `follow_for` seconds, then their summary.";
+const ATTACH: &str = "Reach a game's debug build running in its window, over the live link \
+     (`address` and `token`, from its log line `shuyi link: listening on ..., token ...`; it \
+     runs with its `link` feature and SHUYI_LINK set). Play `steps` as player input, let \
+     `frames` pass, then read its screens, frame as text and log from `log_since`; \
+     `screenshot` (a PNG path) saves the window's picture; `perf_since` adds frames' times; \
+     `perf_follow` (a file) records them there for `follow_for` seconds.";
 
 /// What `frame_png`'s tool does.
 const FRAME_PNG: &str = "A picture of the session's frame now, as the game paints it, as an \
@@ -1275,15 +1272,14 @@ const START: &str = "Build the game's tool program and start it headless, with i
      sounds), `reset` is refused and `stop` leaves it running.";
 
 /// What `export`'s tool does.
-const EXPORT: &str = "Check the game against `target` (`windows`, `linux`, `macos`, `web`), then \
-     build and package it there: a zip, a tar.gz, a signed .app or a web folder and its zip, \
-     each with NOTICES.txt and its reports, in `out` (dist/export/<target> by default). A \
-     package that breaks shuyi.ron's `disclosure` part is removed. With `plan` (and no target), \
-     build nothing: answer what each target of shuyi.ron packages and where CI builds it. \
-     With `release` and `recipient` (an id), also make a closed build's copy for that recipient \
-     in dist/recipients/<id>/<target>, marked with their code and written in the ledger. With \
-     `detect_recipient` (a file), build nothing: say which marks a leaked copy holds and whom the \
-     ledger gave their code. A mark is circumstantial evidence, never proof.";
+const EXPORT: &str = "Check `target` (`windows`, `linux`, `macos`, `web`), then \
+     package the game: a zip, tar.gz, signed .app or web folder and zip, each with NOTICES.txt and \
+     its reports, in `out` (dist/export/<target> by default). One that breaks shuyi.ron's \
+     `disclosure` is removed. With `plan` (no target), only say what each target of \
+     shuyi.ron packages and where CI builds it. With `release` and `recipient` (an id), also \
+     make their closed build's copy in dist/recipients/<id>/<target>, marked with their code \
+     and logged. With `detect_recipient` (a file), only say which marks a \
+     leaked copy holds and whom the ledger gave their code. A mark is evidence, never proof.";
 
 /// `lint`'s description.
 const LINT: &str = "Check the game's code: keys named in code or text (check-keys), screen text as literals \
@@ -1357,10 +1353,10 @@ fn description(op: Op, session: bool) -> &'static str {
              the ones the game has on."
         }
         (Op::Add, _) => {
-            "Turn a module of the game's engine on (`module`: `physics` or `shuyi-physics`): its \
-             feature of `shuyi` in the game's Cargo.toml (it changes the project; a second call \
-             changes nothing), its skill copied into the game's skills, what it is for, an \
-             alternative already on, and any line the game's code still needs."
+            "Turn an engine module on (`module`: `physics` or `shuyi-physics`): its \
+             feature of `shuyi` in Cargo.toml (a second call is a no-op), its skill copied, \
+             what it is for, alternatives on, lines the code still needs. `rules` \
+             writes `crates/rules`."
         }
         (Op::Run, _) => {
             "Start the game headless as its start options say, play a script of keys, pad \
@@ -1374,13 +1370,12 @@ fn description(op: Op, session: bool) -> &'static str {
         (Op::Crash, _) => CRASH,
         (Op::Verify, _) => VERIFY,
         (Op::Playtest, _) => {
-            "Each of the game's named bots (its `entrants`, or the game's choice) plays `tries` \
-             tries of a `stage` (or `every_stage`) on every core; the game's checks say per bot \
-             whether it succeeded as often as its band wants (with no checks, a plain bot run, \
-             nothing is judged), and each bot's time per try, outcomes counted and the spread \
-             of its turns and measures. Each try has its commands and, if the game keeps one, \
-             its `record` for `replay`. A game that steps in time plays pilots, one a seat, \
-             each try's turns and commands its steps."
+            "The game's named bots (its `entrants`, or its choice) each play `tries` tries of a \
+             `stage` (or `every_stage`) on every core; its checks (none: a plain bot run) say \
+             whether each succeeded as often as its band wants. Answers each bot's time per \
+             try, outcomes and spread of turns and measures, and each try's commands and, if \
+             kept, `record` for `replay`. A tick game's bots are pilots, one a seat, its turns \
+             and commands steps."
         }
         (Op::Autobalance, _) => {
             "Change a `stage` with the game's knobs, never its bots, until each of its named \

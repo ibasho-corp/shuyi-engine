@@ -646,6 +646,157 @@ fn complete_plays_every_scenario_and_no_guide() {
     assert!(input.complete);
 }
 
+/// [`PLAY`] with `not_ours` set in its `ship:`, and no `win`, `lose`,
+/// scenarios or levels.
+fn endless(not_ours: &str) -> String {
+    format!(
+        "(about: \"An endless toy.\", ship: (play: [act(\"Confirm\")], \
+         hud: [\"/scene/data/score\"], not_ours: {{ {not_ours} }}))"
+    )
+}
+
+/// The verdict of `output`'s part `item`.
+fn verdict<'a>(output: &'a VerifyOutput, item: &str) -> &'a ShipVerdict {
+    output.ship.iter().find(|v| v.item == item).expect(item)
+}
+
+#[test]
+fn a_waived_part_is_not_checked_and_says_why() {
+    let play = endless(
+        "win: \"endless\", lose: \"nothing is lost\", restart: \"no runs\", levels: \"one board\"",
+    );
+    let output = complete("endless", SHIPPED, &play, &Ok(()));
+    assert_eq!(failed(&output), [], "{output:#?}");
+    for (part, why) in [
+        ("win", "endless"),
+        ("lose", "nothing is lost"),
+        ("restart", "no runs"),
+        ("levels", "one board"),
+    ] {
+        let waived = &verdict(&output, part).waived;
+        assert_eq!(waived.len(), 1, "{part}");
+        assert_eq!(
+            (waived[0].part.as_str(), waived[0].reason.as_str()),
+            (part, why)
+        );
+        assert!(text(&output).contains(&format!("waived  {part}\n      waived {part}: {why}\n")));
+    }
+    assert_eq!(verdict(&output, "title").waived, []);
+    assert!(text(&output).ends_with("13 of 13 part(s) of the bar held\n"));
+}
+
+#[test]
+fn a_waiver_skips_only_the_parts_it_names() {
+    let output = complete("some", SHIPPED, &endless("win: \"endless\""), &Ok(()));
+    assert_eq!(
+        failed(&output),
+        [
+            ("lose", "SH2207"),
+            ("restart", "SH2208"),
+            ("levels", "SH2209")
+        ]
+    );
+}
+
+#[test]
+fn a_game_without_rebinding_needs_only_the_settings_screen() {
+    let pointer = Shape {
+        screens: &["title", "stage", "pause", "options", "credits"],
+        ..SHIPPED
+    };
+    let why = "played with the pointer alone";
+    let play = PLAY.replace(
+        "ship: (",
+        &format!("ship: (not_ours: {{ rebinding: \"{why}\" }},"),
+    );
+    let output = complete("pointer", pointer.clone(), &play, &Ok(()));
+    assert_eq!(failed(&output), [], "{output:#?}");
+    assert_eq!(verdict(&output, "settings").waived[0].reason, why);
+    assert!(text(&output).contains(&format!("pass  settings\n      waived rebinding: {why}\n")));
+    let json = serde_json::to_value(&output).unwrap();
+    let settings = (json["ship"].as_array().unwrap().iter())
+        .find(|v| v["item"] == "settings")
+        .unwrap();
+    assert_eq!(
+        settings["waived"],
+        json!([{ "part": "rebinding", "reason": why }])
+    );
+    let title = json["ship"][0].as_object().unwrap();
+    assert!(!title.contains_key("waived"));
+
+    let no_settings = Shape {
+        screens: &["title", "stage", "pause", "credits"],
+        ..pointer
+    };
+    let output = complete("nosettings", no_settings, &play, &Ok(()));
+    assert_eq!(failed(&output), [("settings", "SH2204")]);
+    let why = verdict(&output, "settings").why.clone().unwrap();
+    assert!(
+        why.starts_with("the game has no screen \"options\" (ship.settings);"),
+        "{why}"
+    );
+}
+
+#[test]
+fn a_waiver_that_cant_be_is_a_problem_of_the_file() {
+    let refused = |ship: &str| {
+        let error = parse(&format!("(about: \"x\", ship: ({ship}))")).unwrap_err();
+        assert_eq!(error.code, Some(codes::SHIP_NOT_OURS), "{ship}");
+        error.message
+    };
+    for part in EVERY_GAMES {
+        let message = refused(&format!("not_ours: {{ {part}: \"none\" }}"));
+        assert!(message.starts_with(&format!("ship.not_ours: every game has {part}:")));
+    }
+    assert_eq!(
+        refused("not_ours: { goal: \"none\" }"),
+        "ship.not_ours: there is no part named \"goal\": only win, lose, restart, levels, \
+         rebinding can be waived"
+    );
+    for empty in ["", "  "] {
+        assert_eq!(
+            refused(&format!("not_ours: {{ lose: \"{empty}\" }}")),
+            "ship.not_ours: lose has no reason: say in a few words why the game has none"
+        );
+    }
+    assert_eq!(
+        refused("rebinding: \"keys\", not_ours: { rebinding: \"pointer\" }"),
+        "ship.not_ours waives rebinding, but ship.rebinding names the game's screen for it, \
+         \"keys\": keep one"
+    );
+    // Its own screen's name stays good without the waiver, and the
+    // default's beside it.
+    assert!(parse("(about: \"x\", ship: (rebinding: \"keys\"))").is_ok());
+    let both = "rebinding: \"key_bindings\", not_ours: { rebinding: \"pointer\" }";
+    assert!(parse(&format!("(about: \"x\", ship: ({both}))")).is_ok());
+}
+
+#[test]
+fn the_guide_prints_each_waived_part_and_its_reason() {
+    let dir = folder(
+        "guide",
+        &endless("win: \"it never ends\", rebinding: \"pointer only\""),
+    );
+    let input = VerifyInput {
+        guide: true,
+        ..VerifyInput::default()
+    };
+    let answer = verify_with(&Game(SHIPPED), &dir, &input, &|_| Ok(()));
+    let _ = fs::remove_dir_all(&dir);
+    let guide = answer.result.unwrap().guide.unwrap();
+    assert!(
+        guide.contains(
+            "waived in the ship bar (ship.not_ours):\n  - rebinding: waived: pointer only\n  \
+             - win: waived: it never ends\n"
+        ),
+        "{guide}"
+    );
+    let dir = folder("guideplain", PLAY);
+    let answer = verify_with(&Game(SHIPPED), &dir, &input, &|_| Ok(()));
+    let _ = fs::remove_dir_all(&dir);
+    assert!(!answer.result.unwrap().guide.unwrap().contains("waived"));
+}
+
 /// [`PLAY`] with `facts` added to its `ship:`.
 fn play_with(facts: &str) -> String {
     PLAY.replace("ship: (", &format!("ship: ({facts},"))

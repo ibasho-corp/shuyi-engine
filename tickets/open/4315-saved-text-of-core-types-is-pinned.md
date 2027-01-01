@@ -58,9 +58,8 @@ None.
   write a `Breaking:` line if an old text can't be read.
 - **Either order with 2191:** if 2191 is done, the texts hold values its
   checks accept; if not, 2191 keeps these texts reading.
-- **Either order with 4319:** if 4319 is done, its new `Countdown`
-  constructor changed no text here; if not, 4319 keeps `Countdown`'s and
-  `Every`'s texts as they are.
+- **From 4319 (done):** `Countdown`'s and `Every`'s texts are as they
+  were; `Countdown::new(0)` now writes a length of 1 (ADR-0296).
 
 **Out (do not do):**
 - Migrating a game's own save (2110) and the helpers for one (4316).

@@ -21,6 +21,7 @@
 - **Extended by [ADR-0084](0084-one-description-of-a-games-types.md):** §5 (schemas of a game's types, with `schemars`)
 - **Amended by [ADR-0150](0150-the-contracts-version-rises-only-on-a-break.md):** §5 (what a change to the schemas raises; the version rises only on a break)
 - **Extended by [ADR-0171](0171-a-game-reads-the-change-feed-with-curl-from-its-pin.md):** (an op that reads the network)
+- **Amended by [ADR-0320](0320-only-a-raise-of-the-contract-adds-a-version-line.md):** §5 (the fingerprint listed is a raise's, not the current schemas')
 <!-- /changed-by -->
 
 ## Context

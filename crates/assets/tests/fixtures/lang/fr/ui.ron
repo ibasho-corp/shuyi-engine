@@ -1,0 +1,9 @@
+[
+    (key: "gold.short", source: "{n, number, ::compact-short} gold", text: "{n, number, ::compact-short} or"),
+    (key: "gold.whole", source: "{n, number, integer} gold", text: "{n, number, integer} or"),
+    (key: "price", source: "{price, number, ::.00} each", text: "{price, number, ::.00} pièce"),
+    (key: "gain", source: "{n, number, ::sign-always} gold", text: "{n, number, ::sign-always} or"),
+    (key: "chance", source: "{chance, number, ::percent} chance", text: "{chance, number, ::percent} de chance"),
+    (key: "left", source: "{t, duration} left", text: "{t, duration} restantes"),
+    (key: "plain", source: "{n, number} gold", text: "{n, number} or"),
+]

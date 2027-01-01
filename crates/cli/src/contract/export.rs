@@ -54,7 +54,7 @@ use crate::export::{
 };
 use crate::game::GameTools;
 use crate::progress;
-use crate::project::{Config, Project};
+use crate::project::{Config, GpuChoice, Project};
 
 /// The report's file, beside the package.
 pub const REPORT: &str = "export-report.json";
@@ -418,6 +418,10 @@ pub struct ExportOutput {
     /// a `.app`'s `Contents/Resources` (ADR-0110).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pack: Option<FileSize>,
+    /// The graphics chip the package asks a laptop with two for
+    /// (`export.gpu`), if it asks: the Windows and Linux packages only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gpu: Option<GpuChoice>,
     /// With `recipient`, the closed build's copy made for them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recipient: Option<RecipientCopy>,
@@ -910,6 +914,9 @@ pub fn text(output: &ExportOutput) -> String {
         Signing::AdHoc => "ad-hoc",
     };
     let _ = writeln!(text, "  signing: {signing}");
+    if output.gpu == Some(GpuChoice::Fast) {
+        let _ = writeln!(text, "  gpu: fast (export.gpu), on a laptop with two");
+    }
     if let Some(edition) = &output.edition {
         let _ = writeln!(text, "  edition: {edition}");
     }

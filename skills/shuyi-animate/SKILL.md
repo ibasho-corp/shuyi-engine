@@ -57,6 +57,14 @@ their steps. Until then, use what is below.
   tiles a moment later.
 - **Text typing out.** The dialogue text box types a page at the
   player's text speed and shows it whole on a press (`shuyi-dialogue`).
+- **Floating text.** `shuyi::ui::floating`: a screen keeps a
+  `FloatingTexts`, pushes a `Floating` (a `Label`, a cell or a pixel, the
+  step, then `.lasting(steps).rising(pixels)`) and in `draw` calls
+  `floating::paint(&ctx.palette, &texts.view(ctx, step), buf)` last. The
+  step is a count of the frames or ticks the screen is given
+  (`drop_finished(step)` as it counts). `Reduced` motion keeps it still;
+  a one-bit screen blinks it instead of fading. Hello, Grid floats one
+  when its foe trips.
 - **The hurry clock.** `HurryClock`: the time of something the player
   can hurry by holding a key and finish with a press (a tally counting
   up, a fight played back). `tick(dt, held)` gives the time passing

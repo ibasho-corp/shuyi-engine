@@ -6,7 +6,10 @@ use crate::prelude::*;
 use alloc::collections::{BTreeMap, BTreeSet};
 
 use super::formats::{PlacedEnglish, PlacedEnglishRon};
-use super::{INFO_FILE, Lang, LangPackRon, NOT_A_LANGUAGE_FILE, UI_FILE, is_copy_file, pack_code};
+use super::{
+    INFO_FILE, Lang, LangPackRon, NOT_A_LANGUAGE_FILE, NUMBERS_FILE, UI_FILE, is_copy_file,
+    numbers, pack_code,
+};
 use crate::bundle::Bundle;
 use crate::error::ContentError;
 use crate::format::{Formats, join};
@@ -44,7 +47,9 @@ pub fn is_text_file(dir: &str, path: &str) -> bool {
 /// in ([`LangPackRon::source_file`]; `<dir>/<code>/ui.ron` without one),
 /// and the dialogue's limits and tokens, if the game has any
 /// ([`LangPackRon::unlimited`]). A bundle with no such folder gives the
-/// source alone.
+/// source alone. How the source writes numbers is
+/// `<dir>/<code>/numbers.ron`, wherever its text is
+/// ([`Lang::numbers_in`]).
 ///
 /// The source is read once, however many packs there are, and `check`, the
 /// game's own check of its text by key, sees it. A file a pack of the files
@@ -86,9 +91,10 @@ pub fn from_bundle(
     let mut errors = Vec::new();
     let source = packs.source.clone();
     let source_path = packs.english_path(dir);
+    let numbers_path = join(&join(dir, source.code.as_str()), NUMBERS_FILE);
     let mut tags = BTreeSet::new();
     for path in bundle.files_under(dir) {
-        if is_settings_file(path) || path == source_path {
+        if is_settings_file(path) || path == source_path || path == numbers_path {
             continue;
         }
         match in_language(dir, path) {
@@ -113,6 +119,17 @@ pub fn from_bundle(
             errors.extend(e);
             return Err(errors);
         }
+    };
+    let own_numbers = if bundle.has(&numbers_path) {
+        match bundle.source(&numbers_path) {
+            Ok((shown, text)) => numbers::read((&shown, &text), &mut errors),
+            Err(e) => {
+                errors.push(e);
+                None
+            }
+        }
+    } else {
+        None
     };
     packs.english = Some(english);
     let mut read = BTreeMap::new();
@@ -139,12 +156,26 @@ pub fn from_bundle(
             Err(e) => errors.extend(e),
         }
     }
+    let english = packs.english.unwrap_or_default();
+    // Each pack's texts were checked as it was read or baked.
+    let tag = source.code.as_str();
+    let of_source = numbers::among(tag, (&source, own_numbers.as_ref()), &read);
+    let shown = bundle.display_path(&source_path);
+    let text = bundle.file(&source_path).unwrap_or_default();
+    numbers::check(
+        (&shown, &text),
+        english.iter(),
+        (tag, of_source),
+        &mut errors,
+    );
     if !errors.is_empty() {
         return Err(errors);
     }
-    let english = packs.english.unwrap_or_default();
     let data = packs.data.unwrap_or_default();
-    Ok(Lang::with_source(english, data, read)
-        .with_places(places)
-        .with_source_lang(source))
+    Ok(Lang {
+        numbers: own_numbers,
+        ..Lang::with_source(english, data, read)
+            .with_places(places)
+            .with_source_lang(source)
+    })
 }

@@ -159,6 +159,7 @@ pub(crate) fn path_fields(op: Op, session: bool) -> &'static [(&'static str, Pat
                 ("history", Writes),
                 // Reports, read.
                 ("merge[]", Reads),
+                ("part", NotAPath),
                 ("stage", NotAPath),
             ],
             start!("start"),

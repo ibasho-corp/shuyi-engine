@@ -1,0 +1,10 @@
+// How French writes numbers, written by us from the SI Brochure's rules
+// (digits in threes with a space between, the comma as the decimal mark)
+// and everyday French units.
+(
+    group: "\u{a0}",
+    decimal: ",",
+    percent: "{n}\u{a0}%",
+    suffixes: [(3, "\u{a0}k"), (6, "\u{a0}M"), (9, "\u{a0}Md")],
+    duration: (day: "\u{a0}j", hour: "\u{a0}h", minute: "\u{a0}min", second: "\u{a0}s"),
+)

@@ -8,6 +8,7 @@ use super::*;
 
 use crate::settings::TextSpeed;
 use crate::storage::MemoryStorage;
+use crate::text::Arg;
 use crate::toy::{DEBUG_LANG, Toy, ToyCtx};
 
 fn code(text: &str) -> LangCode {
@@ -176,4 +177,91 @@ fn a_languages_copy_of_a_file_follows_the_language_in_use() {
     assert_eq!(end(&c), "lang/dbg/files/title/end.png");
     c.debug_tools = false;
     assert_eq!(end(&c), "title/end.png");
+}
+
+/// A French pack with a message of each style, `{n, number, …}`'s and a
+/// duration's, and its own numbers.
+const STYLED: &str = r#"(
+    info: (name: "Français", made_by: Machine),
+    ui: {},
+    data: {},
+    lines: {},
+    numbers: Some((
+        group: " ", decimal: ",", percent: "{n} %", suffixes: [(3, " k"), (6, " M")],
+        duration: Some((day: " j", hour: " h", minute: " min", second: " s")),
+    )),
+)"#;
+
+#[test]
+fn a_number_with_no_message_is_written_as_a_message_writes_it() {
+    let french: shuyi_assets::lang::LangPack = ron::from_str(STYLED).unwrap();
+    let toy = Toy::default().with_lang(|english| Lang::new(english, [(code("fr"), french)].into()));
+    let mut c = start(toy, &[]);
+    let count = Arg::Int(1_234_567);
+    let price = Arg::Scaled {
+        raw: 1_250,
+        digits: 2,
+    };
+    let styles = [
+        ("integer", NumberStyle::Integer),
+        ("::compact-short", NumberStyle::CompactShort),
+        ("::.00", NumberStyle::Decimals(2)),
+        ("::sign-always", NumberStyle::SignAlways),
+        ("::percent", NumberStyle::Percent),
+    ];
+    let mut shown = Vec::new();
+    for tag in ["en", "fr"] {
+        c.lang = code(tag);
+        for value in [&count, &price] {
+            for (written, style) in styles {
+                let text = format!("{{n, number, {written}}}");
+                let number = c.number(value, style);
+                assert_eq!(c.fill_text(&text, tag, &[("n", value)]), number);
+                shown.push(number);
+            }
+            let duration = c.duration(value);
+            let text = c.fill_text("{n, duration}", tag, &[("n", value)]);
+            assert_eq!(text, duration);
+            shown.push(duration);
+        }
+    }
+    assert_eq!(
+        shown,
+        [
+            "1,234,567",
+            "1.2M",
+            "1,234,567.00",
+            "+1,234,567",
+            "1,234,567%",
+            "14d 06h",
+            "12",
+            "12.5",
+            "12.50",
+            "+12.50",
+            "12.50%",
+            "12.5s",
+            "1 234 567",
+            "1,2 M",
+            "1 234 567,00",
+            "+1 234 567",
+            "1 234 567 %",
+            "14 j 06 h",
+            "12",
+            "12,5",
+            "12,50",
+            "+12,50",
+            "12,50 %",
+            "12,5 s",
+        ]
+    );
+    // A text from English's file, shown in French, keeps English's numbers,
+    // as it keeps its plurals; one with no value stays as written.
+    let english = c.fill_text("{n, number, integer}", "en", &[("n", &1_000)]);
+    assert_eq!(english, "1,000");
+    assert_eq!(c.fill_text("{n, number, integer}", "fr", &[]), "{n}");
+    assert_eq!(c.fill_text("{n, number}", "fr", &[("n", &1_000)]), "1000");
+    assert_eq!(
+        crate::text::fill_values("{t, duration}", "fr", &[("t", &61)]),
+        "1m 01s"
+    );
 }

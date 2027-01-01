@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use super::*;
 use crate::story::{StoryDecls, Value};
 use crate::tick::{ActionId, SeatInput, TickInput, TickSim};
-use crate::{StateHash, state_hash};
+use crate::{HashError, StateHash, state_hash};
 
 /// A game's own step.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -698,8 +698,8 @@ impl TickSim for Gate {
         cues
     }
 
-    fn hash(&self) -> u64 {
-        state_hash(self).unwrap().0
+    fn hash(&self) -> Result<StateHash, HashError> {
+        state_hash(self)
     }
 }
 

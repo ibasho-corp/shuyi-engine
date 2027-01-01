@@ -34,7 +34,7 @@ use macroquad::input::{
     MouseButton, is_mouse_button_down, is_mouse_button_pressed, is_mouse_button_released,
     mouse_position, touches,
 };
-use macroquad::window::{screen_dpi_scale, screen_height, screen_width};
+use macroquad::window::screen_dpi_scale;
 use shuyi_ui::RawInputEvent;
 use shuyi_ui::frame::console::{ConsoleSpec, ScaleMode, frame_of};
 use shuyi_ui::input::{Chord, Key};
@@ -551,7 +551,7 @@ impl PointerReader {
 fn read_macroquad() -> Reading {
     Reading {
         at: mouse_position(),
-        window: (screen_width(), screen_height()),
+        window: crate::window::view::size(),
         dpi: screen_dpi_scale(),
         pressed: is_mouse_button_pressed(MouseButton::Left),
         released: is_mouse_button_released(MouseButton::Left),
@@ -620,6 +620,27 @@ mod tests {
             console_px(WIDE, ScaleMode::Integer, &over((1759.0, 1051.0))),
             Some((799, 511))
         );
+    }
+
+    #[test]
+    fn a_click_in_each_corner_of_a_scaled_screen_reaches_the_corners_pixel() {
+        // A screen `WIDE` fills at 2x, whose sides miniquad would round
+        // down at 175 %: full screen hands its exact size over
+        // (`window::view`), divided by the display's scale.
+        let (w, h) = (1600.0, 1024.0);
+        for dpi in [1.0, 1.25, 1.5, 1.75] {
+            let at = |x: f32, y: f32| Reading {
+                at: (x / dpi, y / dpi),
+                window: (w / dpi, h / dpi),
+                dpi,
+                ..Reading::default()
+            };
+            let px = |x, y| console_px(WIDE, ScaleMode::Integer, &at(x, y));
+            assert_eq!(px(0.5, 0.5), Some((0, 0)), "at {dpi}");
+            assert_eq!(px(w - 0.5, 0.5), Some((799, 0)), "at {dpi}");
+            assert_eq!(px(0.5, h - 0.5), Some((0, 511)), "at {dpi}");
+            assert_eq!(px(w - 0.5, h - 0.5), Some((799, 511)), "at {dpi}");
+        }
     }
 
     #[test]

@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use super::disclosure::{FileKind, Shipped};
+use super::gpu;
 use super::identity::{self, Identity};
 use super::launcher;
 use super::{
@@ -22,7 +23,7 @@ use super::{
 use crate::contract::target::{Level, TargetCheck, TargetProblem};
 use crate::game::GameTools;
 use crate::notices;
-use crate::project::Project;
+use crate::project::{GpuChoice, Project};
 
 /// The Windows exporter.
 pub static WINDOWS: Desktop = Desktop {
@@ -114,7 +115,7 @@ impl System {
     }
 
     /// How to install binutils' `objcopy` there.
-    fn objcopy_help(self) -> &'static str {
+    pub(super) fn objcopy_help(self) -> &'static str {
         match self {
             Self::Windows => {
                 "it comes with MSYS2's mingw-w64 GCC: `C:\\msys64\\usr\\bin\\pacman.exe -S \
@@ -202,16 +203,14 @@ impl Exporter for Desktop {
                 pack_macos(cx, &program)
             }
             system => {
-                let resource = if system == System::Windows {
-                    windows_resource(cx)?
-                } else {
-                    None
-                };
-                let program = cx.build(self.triples[0], true, resource.as_deref())?;
+                let objects = windows_objects(cx, system)?;
+                let objects: Vec<&Path> = objects.iter().map(PathBuf::as_path).collect();
+                let program = cx.build_linking(self.triples[0], true, &objects)?;
                 pack(cx, system, self.triples[0], &program)
             }
         }?;
         report.warnings.extend(no_identity(cx));
+        asked_gpu(cx, self.system, &mut report);
         Ok(report)
     }
 
@@ -343,6 +342,39 @@ impl Desktop {
     }
 }
 
+/// The objects the build of `system`'s program links in: on Windows the
+/// identity's resource ([`windows_resource`]) and, with `export.gpu: fast`,
+/// the fast chip's names ([`gpu::windows_object`]), in that order, since
+/// the resource empties the work folder.
+fn windows_objects(cx: &ExportCx, system: System) -> Result<Vec<PathBuf>, ExportError> {
+    if system != System::Windows {
+        return Ok(Vec::new());
+    }
+    let resource = windows_resource(cx)?;
+    Ok(resource
+        .into_iter()
+        .chain(gpu::windows_object(cx)?)
+        .collect())
+}
+
+/// Says in `report` that the package asks for the fast chip, on a system
+/// where it can; and warns that a Linux package without an `app` part has no
+/// desktop entry to ask with.
+pub(super) fn asked_gpu(cx: &ExportCx, system: System, report: &mut ExportReport) {
+    if cx.gpu == GpuChoice::Any || system == System::MacOs {
+        return;
+    }
+    if system == System::Linux && cx.app.is_none() {
+        report.warnings.push(app_warning(
+            "export.gpu: fast asks on Linux by the desktop entry, which only a game with an \
+             `app` part has: this package doesn't ask"
+                .to_owned(),
+        ));
+        return;
+    }
+    report.gpu = Some(cx.gpu);
+}
+
 /// Writes the Windows or Linux package of `program` (built for `triple`):
 /// the folder `<base>/` with the program, its pack if it is packed,
 /// `NOTICES.txt` and on Windows the players' note, then its zip or
@@ -391,7 +423,10 @@ pub fn pack(
         let identity = Identity::of(part, &cx.root, &cx.version);
         let files = identity::linux_files(&identity, &cx.bin)
             .map_err(|e| ExportError::Setup(identity::icon_error(&e)))?;
-        for (path, bytes) in files {
+        for (path, mut bytes) in files {
+            if path.ends_with(".desktop") {
+                bytes.extend_from_slice(gpu::entry_line(cx.gpu).as_bytes());
+            }
             write_bytes(&folder.join(path), &bytes)?;
         }
     }
@@ -523,6 +558,19 @@ fn app_warning(message: String) -> TargetProblem {
     TargetProblem::display(Level::Warning, TargetCheck::App, "app".to_owned(), message)
 }
 
+/// binutils' `as` for the Windows GNU target, by its prefixed name.
+const AS_PREFIXED: &str = "x86_64-w64-mingw32-as";
+
+/// The assembler to run: `x86_64-w64-mingw32-as` if `found` says it runs,
+/// else `as`.
+pub(crate) fn assembler(found: &dyn Fn(&str) -> bool) -> &'static str {
+    if found(AS_PREFIXED) {
+        AS_PREFIXED
+    } else {
+        "as"
+    }
+}
+
 /// binutils' `windres` for the Windows GNU target, by its prefixed name.
 const WINDRES_PREFIXED: &str = "x86_64-w64-mingw32-windres";
 
@@ -537,7 +585,7 @@ pub fn windres(found: &dyn Fn(&str) -> bool) -> &'static str {
 }
 
 /// Whether `program --version` runs here and succeeds.
-fn runs(program: &str) -> bool {
+pub(super) fn runs(program: &str) -> bool {
     Command::new(program)
         .arg("--version")
         .output()

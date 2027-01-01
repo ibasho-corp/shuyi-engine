@@ -24,8 +24,8 @@ use winapi::shared::windef::{HWND, HWND__};
 use winapi::um::processthreadsapi::GetCurrentThreadId;
 use winapi::um::shellapi::{DragFinish, DragQueryFileW, HDROP};
 use winapi::um::winuser::{
-    CallWindowProcW, EnumThreadWindows, GWLP_WNDPROC, GetClassNameW, SetWindowLongPtrW,
-    WM_DROPFILES, WNDPROC,
+    CallWindowProcW, EnumThreadWindows, GWLP_WNDPROC, GetClassNameW, SetWindowLongPtrW, WINDOWPOS,
+    WM_DROPFILES, WM_WINDOWPOSCHANGING, WNDPROC,
 };
 
 use super::Raw;
@@ -73,8 +73,9 @@ pub(crate) fn take() -> Vec<Raw> {
 }
 
 /// Gives miniquad's window this module's procedure, once: the window is
-/// made on this thread, before the first frame.
-fn install() {
+/// made on this thread, before the first frame. [`take`] does it, and the
+/// backend as it starts (`crate::window::win32`).
+pub(crate) fn install() {
     if INSTALLED.load(Ordering::Relaxed) {
         return;
     }
@@ -153,13 +154,19 @@ unsafe extern "system" fn find(hwnd: HWND, found: LPARAM) -> BOOL {
 }
 
 /// The window's procedure: a drop is this module's, every other message
-/// miniquad's.
+/// miniquad's, but where the window goes when it fills the screen is
+/// `crate::window::win32`'s to say first.
 unsafe extern "system" fn procedure(
     hwnd: HWND,
     message: UINT,
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
+    if message == WM_WINDOWPOSCHANGING {
+        // SAFETY: Windows passes this message a `WINDOWPOS` the procedure
+        // may change, and `hwnd` is live.
+        crate::window::win32::moving(hwnd, unsafe { &mut *(lparam as *mut WINDOWPOS) });
+    }
     if message == WM_DROPFILES {
         let hdrop = wparam as HDROP;
         // SAFETY: Windows hands a `WM_DROPFILES` its drop in `wparam`.

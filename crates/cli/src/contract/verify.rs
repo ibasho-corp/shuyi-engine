@@ -61,7 +61,7 @@ use shuyi_assets::ron::parse_ron_implicit_some;
 use shuyi_platform::dropped::{DROPPED_LAYER, DroppedFile};
 use shuyi_ui::input::fit::ScreenKeys;
 
-pub use self::ship::{Levels, Ship, ShipVerdict};
+pub use self::ship::{Levels, Ship, ShipVerdict, Waived};
 use super::export::ExportInput;
 use super::replay::{PanicAt, caught};
 use super::run::{self, check_actions, run_output};
@@ -721,6 +721,12 @@ pub fn guide(game: &dyn GameTools, file: Option<&PlayFile>) -> (String, Vec<Stri
     };
     let _ = writeln!(out, "\nwon when: {}", ends(&file.win, "never (no win)"));
     let _ = writeln!(out, "lost when: {}", ends(&file.lose, "never (no loss)"));
+    if let Some(ship) = file.ship.as_ref().filter(|ship| !ship.not_ours.is_empty()) {
+        let _ = writeln!(out, "\nwaived in the ship bar (ship.not_ours):");
+        for (part, reason) in &ship.not_ours {
+            let _ = writeln!(out, "  - {part}: waived: {reason}");
+        }
+    }
     let _ = writeln!(
         out,
         "\nscenarios (`verify` plays each in a fresh game and judges it):"
@@ -907,12 +913,21 @@ pub fn text(output: &VerifyOutput) -> String {
     }
     let _ = writeln!(out, "\nthe ship bar (play.ron's ship:):");
     for verdict in &output.ship {
-        let mark = if verdict.passed { "pass" } else { "FAIL" };
+        let mark = if verdict.waived.iter().any(|w| w.part == verdict.item) {
+            "waived"
+        } else if verdict.passed {
+            "pass"
+        } else {
+            "FAIL"
+        };
         let _ = write!(out, "{mark}  {}", verdict.item);
         if let Some(code) = &verdict.code {
             let _ = write!(out, " [{code}]");
         }
         out.push('\n');
+        for waived in &verdict.waived {
+            let _ = writeln!(out, "      waived {}: {}", waived.part, waived.reason);
+        }
         if let Some(why) = &verdict.why {
             let _ = writeln!(out, "      {why}");
         }

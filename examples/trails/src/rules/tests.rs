@@ -492,11 +492,11 @@ fn offline_with_no_players_is_all_bots_and_the_same_seed_plays_the_same() {
     let play = |seed| {
         let mut game =
             Offline::new(&arena(ROOM), &tuning(true), seed, 0).unwrap_or_else(|e| panic!("{e}"));
-        let hashes: Vec<u64> = (0..400)
+        let hashes: Vec<_> = (0..400)
             .map(|_| {
                 // A press of seat 0 does nothing: it is a bot.
                 game.step(&seat0(Some(Dir::Up)));
-                game.hash()
+                game.hash().unwrap()
             })
             .collect();
         (hashes, game.players(), game.wins().to_vec())

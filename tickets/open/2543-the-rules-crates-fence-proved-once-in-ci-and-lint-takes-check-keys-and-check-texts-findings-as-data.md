@@ -141,11 +141,12 @@ None.
 - `docs/contract.md`'s `lint` section says what fails it now, and the
   notes have a `Behaviour:` line: a game whose rules crate can't be
   checked, or has no fence, fails `lint` from then on.
-- **Either order with 3746:** if 3746 is done, the finding for a missing
-  fence names its command, `shuyi add rules`, and the grid part's files
-  for a crate that is already there, and the files it adds lose
-  `tests/layers.rs`; if not, the finding names the files alone (3746 adds
-  its command to the message when it lands).
+- **From 3746 (done):** `shuyi add rules` writes the fence into a game,
+  so the finding for a missing fence names it, and the grid part's files
+  for a crate that is already there. The command also writes
+  `crates/rules/tests/layers.rs` from the grid part, and its "already
+  there" check (`wired`, `crates/cli/src/contract/add/rules.rs`) looks
+  for it: take both out with the file.
 - **Either order with 4028:** if 4028 is done, the one CI step also
   breaks the rules with a `sort_unstable_by_key` and counts five SH2103
   findings; if not, it counts four (4028 adds the fifth). The `NEVER`

@@ -158,6 +158,13 @@ configured size.
       size under `winit`, and back.
 - [ ] With every backend ruled out (`WGPU_BACKEND` naming one this
       machine lacks), the log names it and the process exits 1.
+- [ ] On Windows, this backend's window has neither 4647's two columns past
+      the screen nor its layered style (`BEYOND` and `layer` in
+      `crates/app/src/window/win32.rs`, which stay macroquad's alone until
+      3333). 4647's trial, repeated on this renderer without them, shows no
+      display change and no black or old frame of the game: full screen,
+      the snipping tool, a window over it, F11 both ways, on an Intel and an
+      NVIDIA chip.
 - [ ] No public signature of `shuyi-app` changes (`cargo xtask api`).
 - [ ] All gates in the `run-gates` skill pass.
 

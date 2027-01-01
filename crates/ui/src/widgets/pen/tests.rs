@@ -49,8 +49,8 @@ fn painted(c: &ToyCtx, paint: impl FnOnce(&mut Pen<'_>)) -> GlyphBuffer {
 }
 
 /// The panel's row `y`, from border to border.
-fn row(buf: &GlyphBuffer, y: i32) -> String {
-    (1..13).map(|x| buf.get(x, y + 2).unwrap().glyph).collect()
+fn panel_row(buf: &GlyphBuffer, y: i32) -> String {
+    buf.text_at(1, y + 2, 12)
 }
 
 /// The cell at column `x` of the panel's row `y`.
@@ -227,7 +227,7 @@ fn text_is_printed_in_its_role_and_returns_the_column_after() {
             ];
         });
         assert_eq!(after, [4, 6, 0]);
-        assert_eq!(row(&buf, 0)[3..].trim_matches(['│', '║', ' ']), "Hoe");
+        assert_eq!(panel_row(&buf, 0)[3..].trim_matches(['│', '║', ' ']), "Hoe");
         let hoe = cell(&buf, 1, 0);
         let look = c.widget_look();
         assert_eq!(hoe.glyph, 'H');
@@ -248,7 +248,7 @@ fn text_stops_at_the_free_columns() {
         let rect = Rect::new(1, 1, 12, 5);
         let after = PanelPen::open(&c, &mut buf, rect, None).text(x, y, PenRole::Text, text);
         let lost: Vec<_> = buf.lost_text().iter().map(|l| (l.x, l.y)).collect();
-        (row(&buf, 0), after, lost)
+        (panel_row(&buf, 0), after, lost)
     };
     let line = |s: &str| format!("│ {s} │");
     assert_eq!(shown(0, 0, "12345678"), (line("12345678"), 8, vec![]));
@@ -281,9 +281,9 @@ fn a_cut_text_ends_in_an_ellipsis_within_its_cells_and_the_panel() {
         after.push(pen.cut(1, 2, 7, PenRole::Warning, "Melon"));
     });
     assert_eq!(after, [5, 8, 8, 6]);
-    assert_eq!(row(&buf, 0), "║ Pump… P… ║");
-    assert_eq!(row(&buf, 1), "║  Pumpki… ║");
-    assert_eq!(row(&buf, 2), "║  Melon   ║");
+    assert_eq!(panel_row(&buf, 0), "║ Pump… P… ║");
+    assert_eq!(panel_row(&buf, 1), "║  Pumpki… ║");
+    assert_eq!(panel_row(&buf, 2), "║  Melon   ║");
     let none = painted(&c, |pen| {
         pen.cut(0, 0, 0, PenRole::Text, "Pie");
         pen.cut(0, 1, -4, PenRole::Text, "Pie");
@@ -303,12 +303,12 @@ fn a_text_on_the_right_ends_before_its_column() {
         starts.push(pen.right(4, 2, PenRole::Text, "12345"));
     });
     assert_eq!(starts, [5, 3, 5, 0]);
-    assert_eq!(row(&buf, 0), "│    7 120 │");
+    assert_eq!(panel_row(&buf, 0), "│    7 120 │");
     assert_eq!(
         (cell(&buf, 5, 1).glyph, cell(&buf, 6, 1).glyph),
         ('x', WIDE)
     );
-    assert_eq!(row(&buf, 2), "│ 123…     │");
+    assert_eq!(panel_row(&buf, 2), "│ 123…     │");
     let none = painted(&c, |pen| {
         pen.right(0, 0, PenRole::Text, "120");
         pen.right(-3, 1, PenRole::Text, "120");
@@ -330,7 +330,7 @@ fn text_that_is_off_has_the_looks_mark() {
             pen.text(9, 2, PenRole::Off, "Hoe");
         });
         assert_eq!(cell(&buf, 0, 0).fg, c.palette.engine(EngineColor::TextDim));
-        [0, 1, 2].map(|y| row(&buf, y))
+        [0, 1, 2].map(|y| panel_row(&buf, y))
     };
     let glyph = ["│ Hoe    3 │", "│ oe       │", "│          │"];
     assert_eq!(rows(ScreenColor::Color), glyph);
@@ -351,7 +351,13 @@ fn a_meter_is_in_two_roles_and_stays_inside() {
             pen.meter(0, 3, 8, 5, 10);
             pen.meter(0, -1, 8, 5, 10);
         });
-        let inside = |y| row(&buf, y).chars().skip(2).take(8).collect::<String>();
+        let inside = |y| {
+            panel_row(&buf, y)
+                .chars()
+                .skip(2)
+                .take(8)
+                .collect::<String>()
+        };
         assert_eq!([0, 1, 2].map(inside), [" █░░░   ", "█░      ", "    ██░░"]);
         let look = c.widget_look();
         let fg = |x, y| cell(&buf, x, y).fg;
@@ -370,13 +376,16 @@ fn a_rule_crosses_the_panel_and_joins_single_lines() {
     let c = on(ScreenColor::Color);
     let ruled = |c: &ToyCtx| painted(c, |pen| pen.rule(1));
     let buf = ruled(&c);
-    assert_eq!(row(&buf, 1), "├──────────┤");
-    assert_eq!(row(&buf, 0), "│          │");
+    assert_eq!(panel_row(&buf, 1), "├──────────┤");
+    assert_eq!(panel_row(&buf, 0), "│          │");
     let line = c.palette.engine(c.widget_look().rule);
     assert_eq!(cell(&buf, 0, 1).fg, line);
-    assert_eq!(row(&ruled(&on(ScreenColor::OneBit)), 1), "║──────────║");
+    assert_eq!(
+        panel_row(&ruled(&on(ScreenColor::OneBit)), 1),
+        "║──────────║"
+    );
     let framed = ruled(&crate::toy::framed());
-    assert_eq!(row(&framed, 1), " ────────── ");
+    assert_eq!(panel_row(&framed, 1), " ────────── ");
     for y in [-1, 3] {
         assert_eq!(painted(&c, |pen| pen.rule(y)), painted(&c, |_| {}));
     }
@@ -443,7 +452,7 @@ fn a_focused_row_that_cant_be_chosen_says_so_in_both_looks() {
             });
         });
         let name = c.palette.name_of(cell(&buf, 5, 0).bg).unwrap().to_owned();
-        (row(&buf, 0), name)
+        (panel_row(&buf, 0), name)
     };
     let said = |line: &str, bar: &str| (line.to_owned(), bar.to_owned());
     assert_eq!(

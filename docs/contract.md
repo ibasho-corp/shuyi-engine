@@ -25,7 +25,7 @@ answers JSON ([The answer](#the-answer)).
 | `check` | Validates the game's content, or its fit to a target ([more](#check)). | the game; with `--target`, the project file, and the game for the controls and the patterns |
 | `lint` | Finds what is wrong with the shape of the game's code ([more](#lint)). | the project file and cargo |
 | `modules` | The engine's catalog, and the modules the game has on ([more](#modules)). | the game's `Cargo.toml` and its engine |
-| `add` | Turns a module of the engine on ([more](#add)). | the game's `Cargo.toml` and its engine |
+| `add` | Turns a module of the engine on, or writes the rules crate ([more](#add)). | the game's `Cargo.toml` and its engine |
 | `run` | Plays the game headless and answers what happened ([more](#run)). | the game |
 | `scene` | Plays the game headless and answers its scene ([more](#scene)). | the game |
 | `replay` | Re-runs a record, or a crash report's ([more](#replay)). | the game |
@@ -248,6 +248,19 @@ wrong type or a syntax error in a file neither `check` nor a scenario of
 as one shape and, when that fails, well as another is fine, and so is one
 asked for that isn't there.
 
+Once the content loads, each screen the game lists
+(`GameTools::draw_screens`; on the short path,
+`BasicGame::every_screen`) is drawn once, headless. A key the source
+text lacks (`SH2014`), a `{name}` nothing fills (`SH2015`) and a plural
+or selectordinal given no number, or a number as text (`SH2016`), are
+errors, each listed once with the screens that drew it. A character that
+a text run's font and its fallbacks can't draw (`SH2017`) is a warning. A
+screen that panics is a warning too: it may need state it wasn't given. A game that
+lists no screen gets a line in `limits`. Not seen: a key asked for only
+after some play, such as a card's name not in the first hand, and a text
+filled with no `Ctx` (`text::fill`, `fill_values`, `fill_styled`) or
+shown raw from `Ctx::text`.
+
 Flags:
 
 - `--baked`: bakes the game's pack too, and every asset read from it
@@ -350,11 +363,20 @@ Refuses: nothing.
 
 ```text
 shuyi add <module>
+shuyi add rules
 ```
 
 Turns a module of the engine on (`physics` or `shuyi-physics`): its
 feature of `shuyi` in the game's `Cargo.toml`, its layout kept; its skill
 copied into `.claude/skills/` if the game keeps one.
+
+`shuyi add rules` is no module: it writes the fenced rules crate,
+`crates/rules`, into a game without one, adds it to the workspace, makes
+`crates/game` depend on it (a `use` line in its `lib.rs`, too) and names
+it in `shuyi.ron`'s `rules`. The
+fence's files are the grid template's, and `lib.rs` is a small
+`TurnRules` state with a test. The answer lists what it wrote
+(`written`). A second run changes nothing (`changed: false`).
 
 Flags: none.
 
@@ -367,6 +389,9 @@ game's code never installs `shuyi::enabled_modules`, and the line for its
 Refuses:
 
 - `SH0003`: a name that isn't built, with the names that are.
+- `rules`, with nothing written: `SH3004` for a `crates/rules` it didn't
+  wire, or uncommitted changes in a git checkout; `SH1002` for a game not
+  laid out as `shuyi new` makes one.
 
 ### `run`
 
@@ -684,6 +709,7 @@ ship: (
     restart: [act("Confirm")],       // once a scenario has ended a run, these start one
     levels: (at: "/scene/data/levels", min: 3),
     credits: "credits",              // the credits' screen
+    not_ours: { win: "endless" },    // parts the game has none of, and why
     audio_file: "audio.ron",         // the audio manifest, in the game's files
     web_release: false,              // true: the web part is `export web --release`
 ),
@@ -700,6 +726,13 @@ cue and a sound cue), `credits` (`SH2211`), `placeholder` (`SH2212`: no
 text of the game's languages, nor `about`, holds `{{` or `TODO`) and
 `web` (`SH2213`: `export web` into `target/shuyi/verify/web` builds, a
 release build with `web_release`, which needs `wasm-opt`).
+
+`not_ours` waives what a game has none of: `win`, `lose`, `restart`,
+`levels` or `rebinding`, as bare names, each with a reason. A waived part
+isn't checked: it has `passed: true` and `waived: [{part, reason}]`.
+`rebinding` waives only that screen of `settings`, which still needs
+`ship.settings`. `verify --guide` prints them.
+
 Ok only when every scenario passed and every part held. A part that plays
 the game fails for a refused file too, as a scenario does. A failed part is
 no error of the answer: its code is the part's, and `shuyi explain`
@@ -718,6 +751,9 @@ Refuses:
   instead, and `check` doesn't look.
 - `SH0001`: a `--scenario` that names none of the file's;
   `--complete` with `--scenario` or `--guide`.
+- `SH2214`: a `ship.not_ours` naming any other part, one with an empty
+  reason, or `rebinding` while `ship.rebinding` names another screen.
+  `check` fails on it too.
 - `SH2001` too for a `ship:` whose steps don't check, or whose `hud` or
   `levels.at` isn't a JSON pointer.
 - `SH3001`: a game whose tools don't offer a game to play
@@ -726,7 +762,7 @@ Refuses:
 ### `playtest`
 
 ```text
-shuyi playtest [--stage <id> | --every-stage] [--entrant <name>]... [--tries N] [--seed N] [--turns N] [--threads N] [--time <seconds>] [--report <file>] [--history <dir> | --no-history] [--brief] [options]
+shuyi playtest [--stage <id> | --every-stage] [--entrant <name>]... [--tries N] [--seed N] [--turns N] [--threads N] [--time <seconds>] [--part <i>/<n>] [--report <file>] [--history <dir> | --no-history] [--brief] [options]
 shuyi playtest --merge <report>... [--report <file>] [--history <dir> | --no-history] [--brief]
 ```
 
@@ -770,14 +806,21 @@ to turn 200, unless it says):
 - `--history <dir>`: the history's folder.
 - `--no-history`: keeps none.
 - `--brief`: leaves out the line per try.
+- `--part <i>/<n>` (`part`: `"2/3"`): plays the `i`-th of
+  `n` equal parts of each stage's tries, for `--merge` to judge
+  ([ADR-0299](adr/0299-a-playtests-part-leaves-its-job-as-a-report.md)).
+  It passes when it played them, a floor missed or not, keeps no history,
+  and its report has no try's `record`; `asked` has its own seed and
+  tries, and `part`.
 - `--merge <report>...`: plays nothing. It reads the `--report` files of
-  one stage's run split into seed ranges (`--seed 0 --tries 50`, then
-  `--seed 50 --tries 50`) and judges their tries once, in seed order, by
+  one run's parts (`--part 1/3`, `2/3` and `3/3`, or seed ranges:
+  `--seed 0 --tries 50`, then `--seed 50 --tries 50`), of one stage or
+  `--every-stage`, and judges each stage's tries once, in seed order, by
   the first file's checks, so the checks, counts and `blocked` are those
   of one run. The summary items come from the game's plan, a try's time
   is weighted by each part's tries, `seconds` is summed, and `asked`
   has the first seed, all the tries and the first file's date and
-  commit. It is one history record, its `--report` merges again, and
+  commit. It is one history record a stage, its `--report` merges again, and
   only the last part may be one `--time` cut: a limit says what it lacks.
   Give it no flag that says how to play.
 
@@ -810,10 +853,14 @@ Refuses:
 
 - `SH0001`, for `--merge`, naming the part (its number and file): a file
   that isn't a playtest report, has no result, no `asked` (an older
-  `shuyi`: run it again), several stages (`--every-stage`) or tries other
-  than it says it ran; parts that differ in the contract's version, the
+  `shuyi`: run it again), no stage or one twice, or tries other than it
+  says it ran; parts that differ in the contract's version, the
   stage, the entrants, the turn cap, the start options, the checks or the
-  commit; a seed in two parts; seeds no part has.
+  commit; a stage one part has and another lacks; a seed in two parts;
+  seeds no part has; a `--part` missing, which it names. Reports that all
+  failed with one code fail the merge with it.
+- `SH0001`, for `--part`: no such part, more parts than tries, or `--time`
+  beside it.
 - `SH3004`: a history folder that can't be written, or a report `--merge`
   can't read.
 
@@ -1080,7 +1127,9 @@ replaces the package and the features for one target, and is all the
 
 Every package carries `NOTICES.txt`, the `windows` and `macos` ones
 `HOW-TO-OPEN.txt` for players, and each but `playdate`'s what
-`export.beside` names. The desktop packages say who the game is, from
+`export.beside` names. A folder it ships under `web.music`'s or
+`web.voice`'s path is where `web` copies those files from, once. The
+desktop packages say who the game is, from
 `shuyi.ron`'s `app` part: `windows` links the icon and a version resource
 into the program (compiled by `windres` in `target/shuyi-export/`, never
 shipped), the `.app` of `macos` is named after `app.name` and holds an
@@ -1090,6 +1139,13 @@ shipped), the `.app` of `macos` is named after `app.name` and holds an
 `share/icons/hicolor/<n>x<n>/apps/<id>.png`. Without an `app` part they
 carry none of it, and the report warns "no identity: shuyi.ron has no
 `app`".
+
+With `export.gpu: fast` (`any` by default), the `windows` program exports
+the names NVIDIA's and AMD's drivers read and `linux`'s desktop entry says
+`PrefersNonDefaultGPU=true`, so a laptop with two graphics chips runs the
+game on the fast one
+([what that costs](targets/desktop.md#which-graphics-chip)). The result's
+`gpu` says `fast` where the package asks, and is absent where it doesn't.
 
 Flags:
 
@@ -1165,7 +1221,8 @@ Refuses:
   list lacks; an export folder inside `web.dist`; a version number or
   build over 65535 on `windows`, naming `app.version` or `app.build`; an
   icon that can't be read, naming its file; a missing `export.beside`
-  file, by its path, unless `optional`; a line of `disclosure` that can't
+  file, by its path, unless `optional`; on `web`, two files that would ship
+  under one name of the music or voice folder, or names differing by case; a line of `disclosure` that can't
   match, before any build; with `--edition`, an edition it doesn't have,
   a content root that isn't a folder of the project, a `bin` the package
   lacks, a feature it both turns on and lists in `never_features`, or a
@@ -2799,7 +2856,9 @@ jobs:
 | `build` | none | A command run before the playtest, to build what it runs (a release build of the tool program) |
 | `command` | `cargo shuyi playtest --every-stage --brief` | The playtest; the workflow adds `--report <file>` and reads the file to say why it failed |
 | `allow-no-plan` | `false` | Pass, with a notice, while the game gives no playtest plan (`SH3001`): for a game whose tools don't give one yet. Drop it once they do, so a plan that stops working fails. The grid template's game has a plan, its bot run, so it doesn't set it |
-| `timeout-minutes` | 120 | The playtest job's timeout |
+| `timeout-minutes` | 120 | The playtest job's timeout, and each `play` job's |
+| `jobs` | 1 | How many jobs play at once, up to 256 ([below](#a-playtest-over-several-jobs)) |
+| `merge-command` | `cargo shuyi playtest --brief` | With `jobs` past 1, what judges the parts: the program `command` runs, without the flags that say how to play. The workflow adds `--merge <files>` and `--report <file>` |
 
 A game with private files (ADR-0111) passes their key by name, as the
 grid template's game does, never with `secrets: inherit`:
@@ -2811,7 +2870,7 @@ grid template's game does, never with `secrets: inherit`:
 
 | Secret | Means |
 | ------ | ----- |
-| `PRIVATE_ASSETS_KEY` | Optional. The private repository's read-only deploy key. When the game has its action `.github/actions/private-files` (the template's part `private-files`), the `playtest` job runs it after its checkout and before it builds, so the bots play the real game: as in the game's `ci.yml`, a run on the game's own repository without the key fails, and a fork's pull request warns and plays the public files. The action works at the repository's root, so a `working-directory` other than `.` with its own action is refused. Such a game's job caches no build (`target/`), which a fork's pull request could restore, and no job uploads an artifact |
+| `PRIVATE_ASSETS_KEY` | Optional. The private repository's read-only deploy key. When the game has its action `.github/actions/private-files` (the template's part `private-files`), the `playtest` job runs it after its checkout and before it builds, so the bots play the real game: as in the game's `ci.yml`, a run on the game's own repository without the key fails, and a fork's pull request warns and plays the public files. The action works at the repository's root, so a `working-directory` other than `.` with its own action is refused. Such a game's job caches no build (`target/`), which a fork's pull request could restore, and no job uploads an artifact but a part's report |
 
 The changed files are a pull request's (its merge commit against the
 base) or a push's (`before..HEAD`, every commit pushed). A push with no
@@ -2825,6 +2884,25 @@ above cancels a pull request's earlier runs, and never a push's, whose
 levers would otherwise go unplayed when the next push lands. The
 history `playtest` keeps is per checkout: CI starts each run without
 one.
+
+### A playtest over several jobs
+
+A run too long for one job is split with `jobs: 8`: eight `play` jobs each
+build the game and play an eighth of every stage's tries (the workflow
+adds `--part <i>/8` to `command`), and `playtest` joins their reports with
+`merge-command` and says what the one job would: the same checks, summary
+and errors. It costs a build a job, so it pays when playing takes longer
+than building. `command` can't have `--time`, and the tries must be at
+least `jobs`.
+
+- A `play` job fails only when the playtest breaks, never on a floor.
+- `playtest` fails before it builds when a part gave no report, naming its
+  number: its job failed or ran out of time. *Re-run failed jobs* plays
+  only those again.
+- Each part's report is an artifact kept for a day
+  (`playtest-<key>-part-<i>`), from a job with the private files too
+  ([ADR-0299](adr/0299-a-playtests-part-leaves-its-job-as-a-report.md)):
+  it holds what the job's log prints, and no try's record.
 
 ## Mutation testing in CI
 

@@ -14,7 +14,7 @@ use shuyi_cli::contract::replay::{Record, ReplayRun, turns};
 use shuyi_cli::contract::session::{Headless, Scene, Session};
 use shuyi_cli::frame_png::{Script, Shot};
 use shuyi_cli::serde_json::json;
-use shuyi_cli::{BasicTools, GameArg, GameLang, GameOption, GameTools, PlaytestPlan};
+use shuyi_cli::{BasicTools, DrawnScreen, GameArg, GameLang, GameOption, GameTools, PlaytestPlan};
 
 use crate::action::Action;
 use crate::board::{Board, TERRAINS};
@@ -217,5 +217,9 @@ impl GameTools for Tools {
     /// Its keymap and every screen it can show.
     fn controls(&self) -> Option<Result<Box<dyn Controls>, String>> {
         self.basic().controls()
+    }
+
+    fn draw_screens(&self, each: &mut dyn FnMut(DrawnScreen<'_>)) -> Option<Result<(), String>> {
+        self.basic().draw_screens(each)
     }
 }

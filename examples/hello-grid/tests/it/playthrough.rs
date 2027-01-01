@@ -5,7 +5,10 @@
 use hello_grid::Hello;
 use hello_grid::map::MOVE;
 use hello_grid::rules::{Outcome, Side, TRIP_PERCENT};
+use hello_grid::screens::stage::TRIP_FRAMES;
 use hello_grid::screens::{End, Leave, StageScreen, Talk, Title};
+use hello_grid::settings::MapLook;
+use hello_grid::tools::Start;
 use shuyi::assets::dialogue::{DialogueTable, NoDirective, parse_dlg};
 use shuyi::core::prelude::{Pos, Sides, SimRng};
 use shuyi::platform::script::{Script, Step};

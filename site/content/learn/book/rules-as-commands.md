@@ -196,16 +196,17 @@ luck from the `rand` crate, whose values may change in a minor release.
 
 Rules have no clock, so they count turns or, in a real-time game, steps.
 `shuyi_core::timer` has the two timers a game sets and forgets: a `Countdown` fires once
-(and is the cooldown too), an `Every` repeats. They live in the state, so they save, hash
+(and is the cooldown too), an `Every` repeats. A length of 0 counts as 1. They live in
+the state, so they save, hash
 and replay with it:
 
 {{ snippet(file="src/rules.rs", anchor="time") }}
 
 A turn game advances them by one where its turn ends, in `apply`. A real-time game
-advances them in each step, one for each of `input.ticks()`, so a timer fires on the
-same step at 30 and 60 frames a second. `input.dt()`, the seconds since the last frame,
-is for what only looks, such as a glide: a rule timed by it would change with the frame
-rate.
+advances them by one in each step, stepping its rules once for each of `input.ticks()`,
+so a timer fires on the same step at 30 and 60 frames a second. `input.dt()`, the seconds
+since the last frame, is for what only looks, such as a glide: a rule timed by it would
+change with the frame rate.
 
 ### A turn game driven by time
 
@@ -247,7 +248,7 @@ driver keeps what each frame read until a step takes it:
   release in turn.
 
 A screen whose rules step calls `driver.clear()` from its `covered`, so a press made
-just before a pause menu opens doesn't fire after it closes.
+before a pause menu opens doesn't fire after it closes.
 
 A **record** of a real-time run is its seed and each step's input, a `TickRecord`, with
 the stamp of the build that made it. `TickDriver::recording` keeps one as the game

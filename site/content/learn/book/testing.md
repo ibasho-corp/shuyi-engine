@@ -75,6 +75,8 @@ in frames of 1/60 of a second. A test drives it and reads it:
   for, `quit_requested()` whether the game asked to quit, and `snapshot()` the frame as
   text.
 
+For a look, `shows(text)` reads the frame; a wrapper implements `Scripts`.
+
 [Chapter 6](@/learn/book/games-and-screens.md#a-test-of-it) has a test of the flow, and
 [chapter 2](@/learn/book/frame-and-skins.md#why-tests-read-the-view) one that reads a view.
 
@@ -99,7 +101,7 @@ picture:
 cargo shuyi frame-png garden.png --keys "Enter Right Enter" --scale 2
 ```
 
-That command makes this:
+It makes this:
 
 {{ try_it(name="book-frame-png") }}
 
@@ -204,8 +206,8 @@ only when the whole interval misses the band, and `~ maybe` when the share misse
 interval still reaches it. Every report also gives a measure's p10, p50 and p90 over the
 tries (nearest rank), and a `Quantile` check holds one inside a band ("the slow tenth
 reach the mark by turn 80"), which a game tuned by pacing keeps in CI. A `grid` game
-starts with one bot and no checks. `playtest --merge` joins the `--report` files of runs
-split by seed.
+starts with one bot and no checks. `playtest --merge` joins the reports of a run split
+by `--part`.
 
 A game that steps in time has no commands to pick, so its bots are **pilots**, each giving
 its seat's input every step. `RandomPilot` taps random actions; `LookaheadPilot` tries a few
@@ -472,7 +474,8 @@ ship: (
 (`pause`, `options`, `key_bindings`) among them. A game that pauses without a screen of
 its own (a menu over the map) says so in its scene and names that value as
 `pause_at: "/scene/data/paused"`. Each missing part has a problem code, `SH2201` to
-`SH2213`, which `cargo shuyi explain` turns into how to fix it. A new game's `play.ron`
+`SH2213`, which `cargo shuyi explain` turns into how to fix it. A game with no win, loss,
+restart, levels or key bindings says why: `not_ours: { win: "it never ends" }`. A new game's `play.ron`
 has the bar written out, with comments, and fails it at first: no pause, settings, credits or music,
 and a placeholder `about`. The bar says nothing of looks or fun.
 

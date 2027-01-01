@@ -225,6 +225,18 @@ fn its_modules_are_installed_in_its_game_and_its_harness() {
     assert_eq!(game.harness().ctx().module_state::<u8>(), Some(&7));
 }
 
+#[test]
+fn a_game_at_another_screen_has_its_modules_and_no_reload() {
+    let game = demo(GOOD).modules(one_marker);
+    let ctx = game.ctx().unwrap_or_else(|e| panic!("{e}"));
+    let started = game
+        .game_at(ctx, Box::new(Hello))
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(started.screens(), ["hello"]);
+    let names: Vec<&str> = started.modules().iter().map(|m| m.name).collect();
+    assert_eq!(names, ["marker"]);
+}
+
 /// A game whose own part is a greeting it reads from its files.
 type Greeted = BasicData<UiAction, String>;
 
