@@ -1081,6 +1081,13 @@ shipped), the `.app` of `macos` is named after `app.name` and holds an
 carry none of it, and the report warns "no identity: shuyi.ron has no
 `app`".
 
+With `export.gpu: fast` (`any` by default), the `windows` program exports
+the names NVIDIA's and AMD's drivers read and `linux`'s desktop entry says
+`PrefersNonDefaultGPU=true`, so a laptop with two graphics chips runs the
+game on the fast one
+([what that costs](targets/desktop.md#which-graphics-chip)). The result's
+`gpu` says `fast` where the package asks, and is absent where it doesn't.
+
 Flags:
 
 - `--out <dir>`: from the game's folder; `dist/export/<target>` by

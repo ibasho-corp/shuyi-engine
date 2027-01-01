@@ -728,6 +728,7 @@ fn playdate_cx(project: &Project, edition: &str) -> ExportCx {
         turned_on: Vec::new(),
         beside: Vec::new(),
         wasm_opt: crate::project::WasmOptRule::Required,
+        gpu: crate::project::GpuChoice::default(),
         edition: Some(EditionBuild {
             content,
             ..EditionBuild::new(edition, false)

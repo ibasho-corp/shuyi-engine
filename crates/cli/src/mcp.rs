@@ -1275,15 +1275,14 @@ const START: &str = "Build the game's tool program and start it headless, with i
      sounds), `reset` is refused and `stop` leaves it running.";
 
 /// What `export`'s tool does.
-const EXPORT: &str = "Check the game against `target` (`windows`, `linux`, `macos`, `web`), then \
-     build and package it there: a zip, a tar.gz, a signed .app or a web folder and its zip, \
-     each with NOTICES.txt and its reports, in `out` (dist/export/<target> by default). A \
-     package that breaks shuyi.ron's `disclosure` part is removed. With `plan` (and no target), \
-     build nothing: answer what each target of shuyi.ron packages and where CI builds it. \
-     With `release` and `recipient` (an id), also make a closed build's copy for that recipient \
-     in dist/recipients/<id>/<target>, marked with their code and written in the ledger. With \
-     `detect_recipient` (a file), build nothing: say which marks a leaked copy holds and whom the \
-     ledger gave their code. A mark is circumstantial evidence, never proof.";
+const EXPORT: &str = "Check `target` (`windows`, `linux`, `macos`, `web`), then \
+     package the game: a zip, tar.gz, signed .app or web folder and zip, each with NOTICES.txt and \
+     its reports, in `out` (dist/export/<target> by default). One that breaks shuyi.ron's \
+     `disclosure` is removed. With `plan` (no target), only say what each target of \
+     shuyi.ron packages and where CI builds it. With `release` and `recipient` (an id), also \
+     make their closed build's copy in dist/recipients/<id>/<target>, marked with their code \
+     and logged. With `detect_recipient` (a file), only say which marks a \
+     leaked copy holds and whom the ledger gave their code. A mark is evidence, never proof.";
 
 /// `lint`'s description.
 const LINT: &str = "Check the game's code: keys named in code or text (check-keys), screen text as literals \

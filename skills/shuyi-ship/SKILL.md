@@ -62,13 +62,13 @@ Ship only what `check --target` passes.
    check the `desktop` profile) and builds nothing on an error. Then it
    writes the package into `dist/export/<target>/`: `windows` a zip,
    `linux` a `tar.gz`, `macos` a folder with one `.app` for Apple
-   silicon on macOS 14.2 and later (no Intel Macs), signed ad hoc, `web` the web build's
+   silicon on macOS 14.2 and later, signed ad hoc, `web` the web build's
    folder and its zip (step 3 first), and `playdate` a `.pdx` and its zip
    (`docs/targets/playdate.md`). Each desktop target builds on its
    own system, and a missing Rust target says its `rustup target add`.
    - Every package carries `NOTICES.txt` (step 3), and the `windows`
-     and `macos` ones `HOW-TO-OPEN.txt`: the packages aren't signed by a
-     developer, so players open them once by hand.
+     and `macos` ones `HOW-TO-OPEN.txt`: unsigned by a developer, they
+     are opened once by hand.
    - `--release` remaps the build's paths and refuses a program that
      still holds one of this machine's. On `windows` and `linux` it
      keeps `<package>.debug` beside the package: keep it for crash
@@ -93,14 +93,15 @@ Ship only what `check --target` passes.
      report; exit code 0 is a pass. `--saves <folder>` gives it an old save
      to read, and `--script <file.ron>` the steps to reach it
      (`(steps: [act("Confirm")])`). It sees no picture and hears no sound.
+   - `export: (gpu: fast)` asks a two-chip laptop for the fast one (Windows,
+     Linux).
    - `exposure-report.json` beside it lists what the final package holds:
      each file with its source and SHA-256, each file of each pack, the
      debug file and the features. Before a public demo, add a `disclosure`
      part to `shuyi.ron` (`allowed_files`, `allowed_pack_entries`,
      `forbidden_paths`, `canaries`; each path whole, no patterns): what it
      doesn't allow refuses the export and removes the package. It finds what
-     is written plainly, so leave out of the build what mustn't be seen; a
-     menu that hides a level doesn't hide its file.
+     is written plainly, so leave out of the build what mustn't be seen.
    - A public demo is an edition: `shuyi.ron`'s `editions` (`public-demo`,
      `full`), built with `--edition <name>` on any target. Each names its
      `content` folder (the files its program embeds, handed to the build as
@@ -185,8 +186,7 @@ Ship only what `check --target` passes.
    notices: (texts: ["crates/game/files/font/Terminus-LICENSE.txt"]),
    ```
 
-   A crate whose license text can't be found is still listed, and the
-   build prints a warning naming it.
+   A crate with no license text found is still listed, with a warning.
 
 4. **Another target.** Add it to `shuyi.ron`'s `targets`, with its frame
    in pixels, its scale (`integer` or `fit`) and the height of its

@@ -325,6 +325,43 @@ own files.
 A game with a `disclosure` part names these files in its `allowed_files` too:
 the part is the list a package is held to, and `beside` doesn't widen it.
 
+## Which graphics chip
+
+A laptop with two graphics chips picks one when a program starts, and
+often the slower one, which saves the battery. `export.gpu` in `shuyi.ron`
+says whether the game asks for the fast one:
+
+```ron
+export: (gpu: fast),
+```
+
+`any`, the default, asks nothing: the package is as it was before the
+setting. `fast` suits a game with heavy graphics, and costs battery and
+fan noise, so a light game keeps `any`. It holds for debug and release
+exports.
+
+- **Windows:** the program exports `NvOptimusEnablement`
+  ([NVIDIA's page](https://archive.docs.nvidia.com/gameworks/content/technologies/desktop/optimus.htm))
+  and `AmdPowerXpressRequestHighPerformance`
+  ([AMD's](https://gpuopen.com/learn/amdpowerxpressrequesthighperformance/)),
+  each a 32-bit 1. The export writes `gpu.s` in
+  `target/shuyi-export/<package>/`, assembles it with binutils' `as`
+  (`x86_64-w64-mingw32-as` if found, else `as`; `shuyi doctor` checks it
+  for a project that says `fast`) and links the object into the game's
+  program alone.
+- **Linux:** the desktop entry says `PrefersNonDefaultGPU=true`. The
+  desktop reads it when the game is started from its menu, so it needs an
+  `app` part and the entry copied into `~/.local/share` (below); a player
+  who runs the program from its folder isn't asked. Without an `app` part
+  the export warns.
+- **Elsewhere nothing is asked:** macOS's floor is Apple silicon, which
+  has one chip, a browser picks for the web, and `cargo run` follows the
+  system's settings.
+
+It is a request. A player's own choice for the program in Windows'
+Settings (System > Display > Graphics), or in the driver's control panel,
+wins. `export-report.json`'s `gpu` says `fast` where the package asks.
+
 ## The Linux package by hand
 
 The Linux package is built inside Valve's sniper SDK image, so the
