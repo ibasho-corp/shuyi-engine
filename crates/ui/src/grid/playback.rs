@@ -155,6 +155,7 @@ fn positive(x: f32) -> bool {
 /// [`entered`](Self::entered)) for its step sounds, then
 /// [`tick`](Self::tick)s with the same arguments, and draws.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct MovePlayback {
     path: Vec<Pos>,
     /// The camera's origin when the move starts, and once panned.
