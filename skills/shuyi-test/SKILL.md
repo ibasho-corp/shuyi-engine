@@ -53,7 +53,8 @@ colours or the frame's text.
 
 ## Steps
 
-1. **The rules first.** In `crates/rules`, a test builds a state (its
+1. **The rules first.** In `crates/rules` (`shuyi add rules` writes it
+   into a game without one), a test builds a state (its
    map from a string, its luck from a seed), applies commands with
    `TurnRules::apply`, and checks the events, the state and the
    `outcome`. Check a refused command too: `check` refuses it and

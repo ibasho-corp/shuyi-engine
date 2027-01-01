@@ -90,11 +90,11 @@
           ]
         },
         "changed": {
-          "description": "Whether the game's `Cargo.toml` changed; `false` when the module\nwas on already.",
+          "description": "Whether the game's `Cargo.toml` changed; `false` when the module\nwas on already, or the rules crate there already.",
           "type": "boolean"
         },
         "feature": {
-          "description": "Its feature of the `shuyi` crate (`physics`).",
+          "description": "Its feature of the `shuyi` crate (`physics`); empty for `rules`.",
           "type": "string"
         },
         "formats": {
@@ -112,7 +112,7 @@
           ]
         },
         "module": {
-          "description": "The module's crate (`shuyi-physics`).",
+          "description": "The module's crate (`shuyi-physics`), or `rules`.",
           "type": "string"
         },
         "skill": {
@@ -121,6 +121,14 @@
             "string",
             "null"
           ]
+        },
+        "written": {
+          "description": "The files `rules` wrote or edited, from the game's folder.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
         }
       },
       "additionalProperties": false,

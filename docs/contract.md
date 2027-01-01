@@ -25,7 +25,7 @@ answers JSON ([The answer](#the-answer)).
 | `check` | Validates the game's content, or its fit to a target ([more](#check)). | the game; with `--target`, the project file, and the game for the controls and the patterns |
 | `lint` | Finds what is wrong with the shape of the game's code ([more](#lint)). | the project file and cargo |
 | `modules` | The engine's catalog, and the modules the game has on ([more](#modules)). | the game's `Cargo.toml` and its engine |
-| `add` | Turns a module of the engine on ([more](#add)). | the game's `Cargo.toml` and its engine |
+| `add` | Turns a module of the engine on, or writes the rules crate ([more](#add)). | the game's `Cargo.toml` and its engine |
 | `run` | Plays the game headless and answers what happened ([more](#run)). | the game |
 | `scene` | Plays the game headless and answers its scene ([more](#scene)). | the game |
 | `replay` | Re-runs a record, or a crash report's ([more](#replay)). | the game |
@@ -342,11 +342,20 @@ Refuses: nothing.
 
 ```text
 shuyi add <module>
+shuyi add rules
 ```
 
 Turns a module of the engine on (`physics` or `shuyi-physics`): its
 feature of `shuyi` in the game's `Cargo.toml`, its layout kept; its skill
 copied into `.claude/skills/` if the game keeps one.
+
+`shuyi add rules` is no module: it writes the fenced rules crate,
+`crates/rules`, into a game without one, adds it to the workspace, makes
+`crates/game` depend on it (a `use` line in its `lib.rs`, too) and names
+it in `shuyi.ron`'s `rules`. The
+fence's files are the grid template's, and `lib.rs` is a small
+`TurnRules` state with a test. The answer lists what it wrote
+(`written`). A second run changes nothing (`changed: false`).
 
 Flags: none.
 
@@ -359,6 +368,9 @@ game's code never installs `shuyi::enabled_modules`, and the line for its
 Refuses:
 
 - `SH0003`: a name that isn't built, with the names that are.
+- `rules`, with nothing written: `SH3004` for a `crates/rules` it didn't
+  wire, or uncommitted changes in a git checkout; `SH1002` for a game not
+  laid out as `shuyi new` makes one.
 
 ### `run`
 
