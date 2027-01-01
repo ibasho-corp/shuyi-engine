@@ -24,8 +24,8 @@ pub const SYSTEM: &str = "system alone";
 /// What an allocator may add to a call, as shares of what the call takes
 /// with [`SYSTEM`].
 pub struct Budget {
-    /// On one thread: 1.75 times the most seen on CI's runners, 0.91 on
-    /// Linux and 0.43 on Windows, as one Linux job read 1.36 and nobody
+    /// On one thread: at least 1.6 times the most seen on CI's runners, 0.91
+    /// on Linux and 0.47 on Windows, as one Linux job read 1.36 and nobody
     /// knows why. What the design before ADR-0263 costs is past it wherever
     /// atomic changes are dear.
     alone: f64,

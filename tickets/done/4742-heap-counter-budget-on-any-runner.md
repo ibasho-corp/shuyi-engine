@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-01
 ---
 
 # 4742 — The heap counter's budget on any runner
@@ -135,23 +135,23 @@ or high 1-thread run can't move (a floor, or a bound in nanoseconds).
 
 ## Acceptance criteria
 
-- [ ] A test feeds the rules the failed job's table (in Context) and it
+- [x] A test feeds the rules the failed job's table (in Context) and it
       passes.
-- [ ] The test passes a table of each kind of runner, and one whose 1-thread
+- [x] The test passes a table of each kind of runner, and one whose 1-thread
       number is the lowest seen (5.2 ns) with 4 threads at the highest
       (22.5 ns).
-- [ ] The test fails the table of one shared word on 4 threads, on a runner
+- [x] The test fails the table of one shared word on 4 threads, on a runner
       with cheap and with dear atomics, with 1 thread as high as 16.9 ns.
-- [ ] The test fails a 1-thread cost that rule 1 is there to catch, and the
+- [x] The test fails a 1-thread cost that rule 1 is there to catch, and the
       notes say what that bound now is and why.
-- [ ] On a runner, on both systems, the deliberately slow counter fails the
+- [x] On a runner, on both systems, the deliberately slow counter fails the
       check (the run linked).
-- [ ] 20 runs of the step on each system pass, with their numbers and
+- [x] 20 runs of the step on each system pass, with their numbers and
       processors in the notes.
-- [ ] The completion notes have a `Guard:` line.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The completion notes have a `Guard:` line.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -161,14 +161,64 @@ or high 1-thread run can't move (a floor, or a bound in nanoseconds).
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, a `Guard:` line, and always a `Follow-ups:` line
-naming the tickets it leaves or saying `Follow-ups: none`.)*
+**Both rules are now a share of what the system's allocator takes** in the
+same run on as many threads (ADR-0325): on several threads 0.55, on one 1.6
+on Linux and 0.75 on Windows. They are in
+`crates/alloc-count/benches/threads/budget.rs`, and
+`crates/alloc-count/tests/budget.rs` tests them on the runners' tables. The
+benchmark prints the processor's name.
 
-## Progress
+**What rule 1 catches:** a counter that costs on one thread what the old
+design costs where atomic changes are dear (shares of 2.04 and up on Linux,
+0.95 and up on Windows). The bound is at least 1.6 times the most an
+unchanged counter read (0.91 and 0.47), because the failed job of Context
+read 1.36. A counter that counts each call twice reads 1.1 to 1.63 on Linux
+and 0.62 to 0.82 on Windows, so most such runs pass.
 
-- Steps 1 to 4's code is done: the budget is a share of the system's
-  allocator's cost (`benches/threads/budget.rs`), tested in
-  `tests/budget.rs`. Left: 20 runs of the final check with `calibrate.yml`,
-  ADR-0325, the step's comment, taking `heap-counter` out of
-  `calibrate.yml`, the notes.
+**The 16.9 ns is not explained.** None of 1,240 processes on 13 pairs of
+system and processor came near it, 217 of them on the Linux processor whose
+numbers match the failed job's (EPYC 7763), where the counter added 9.9 to
+11.2. No profile shows a cost of the code, so no ticket is filed for it.
+
+**The numbers to choose by:**
+[run 53194223919](https://github.com/ibasho-corp/shuyi-engine/actions/runs/53194223919),
+20 jobs on each system, with two more allocators that are not in the pull
+request (the old design with plain loads and stores, and each call counted
+twice). Under the old rules one of its 40 jobs failed: 11.0 ns over 10.9.
+
+**20 runs of the final check on each system, all passed, and in each the
+slow counter (`--check --slow`) failed:**
+[run 53196438613](https://github.com/ibasho-corp/shuyi-engine/actions/runs/53196438613).
+Its `summary` job failed, as it knows only jobs that are reusable workflows.
+Nanoseconds added to a call, and the share of the system's:
+
+| System | Processor | Runs | 1 thread, ns | Share | 4 threads, ns | Share | Slow counter's share, 4 threads | Old design's |
+| ------ | --------- | ---- | ------------ | ----- | ------------- | ----- | ------------------------------- | ------------ |
+| Linux | AMD EPYC 7763 64-Core Processor | 6 | 9.4 to 9.9 | 0.71 to 0.77 | 15.8 to 16.1 | 0.37 to 0.38 | 0.94 to 1.06 | 5.2 to 5.8 |
+| Linux | AMD EPYC 9V45 96-Core Processor | 4 | 5.0 to 6.5 | 0.57 to 0.61 | 7.9 to 9.9 | 0.30 to 0.31 | 1.08 to 1.17 | 6.0 to 6.4 |
+| Linux | AMD EPYC 9V74 80-Core Processor | 2 | 7.4 to 7.8 | 0.67 to 0.74 | 13.4 to 13.8 | 0.35 to 0.37 | 0.67 to 0.86 | 5.3 to 5.5 |
+| Linux | INTEL(R) XEON(R) PLATINUM 8573C | 4 | 7.0 to 8.4 | 0.60 to 0.62 | 17.0 to 20.3 | 0.35 to 0.36 | 1.26 to 1.61 | 7.5 to 8.3 |
+| Linux | Intel(R) Xeon(R) 6973P-C | 1 | 6.3 | 0.63 | 15.4 | 0.37 | 2.53 | 14.2 |
+| Linux | Intel(R) Xeon(R) 6975P-C | 3 | 6.4 to 6.5 | 0.62 to 0.63 | 12.8 to 13.3 | 0.29 to 0.30 | 1.98 to 2.25 | 12.3 to 13.2 |
+| Windows | AMD EPYC 7763 64-Core Processor | 9 | 9.1 to 9.7 | 0.37 to 0.38 | 17.4 to 19.7 | 0.34 to 0.38 | 0.69 to 0.82 | 3.0 to 3.5 |
+| Windows | AMD EPYC 9V45 96-Core Processor | 3 | 6.0 to 6.4 | 0.38 to 0.39 | 11.0 to 11.6 | 0.35 to 0.37 | 0.70 to 0.75 | 3.6 to 3.7 |
+| Windows | AMD EPYC 9V74 80-Core Processor | 3 | 7.2 to 7.6 | 0.35 to 0.37 | 14.5 to 14.7 | 0.33 to 0.34 | 0.62 to 0.68 | 2.9 to 3.2 |
+| Windows | INTEL(R) XEON(R) PLATINUM 8573C | 4 | 7.3 to 8.5 | 0.32 to 0.33 | 14.6 to 20.5 | 0.27 to 0.34 | 1.22 to 1.38 | 5.5 to 5.9 |
+| Windows | Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz | 1 | 9.9 | 0.36 | 25.9 | 0.39 | 1.03 | 3.5 |
+
+Deviations:
+- `--check` itself also fails when the old design, measured in the same run,
+  is not over on several threads, so each run of the step proves the budget
+  still tells. The slow counter isn't run in the step: its least share, 0.62,
+  is too near 0.55 to hold on every run. A test holds its tables instead.
+- `calibrate.yml` had a `heap-counter` job on this branch for the two runs
+  above, taken out before the pull request.
+- 4750 came to `main` meanwhile, for three more misses of rule 1. Their
+  tables are in the test and pass. 4750 says so now, and that it is needed
+  only if the step fails again.
+
+Guard: `crates/alloc-count/tests/budget.rs` fails a budget that refuses a recorded table of an unchanged counter or passes one with a shared word; on a runner, `--check` fails when the old design is no longer over.
+Book: none, the benchmark and its budget are the engine's own, and nothing a game uses changes.
+Skills: none, no schema, template, format or problem code changes.
+Coordinated: no peers told (the conductor's instruction)
+Follow-ups: none

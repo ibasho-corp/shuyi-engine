@@ -41,8 +41,12 @@ fn over(budget: &Budget, one: Cost, four: Cost) -> Vec<usize> {
 
 #[test]
 fn an_unchanged_counter_passes_on_each_kind_of_runner() {
-    // The job that failed the budget before, with nothing changed.
+    // The jobs that failed the budget before, with nothing changed: of the
+    // pull requests 1184, 1228, 1279 and 1282.
     assert_eq!(over(&LINUX, (12.4, 16.9), (42.7, 16.2)), NONE);
+    assert_eq!(over(&LINUX, (12.7, 11.3), (42.6, 15.5)), NONE);
+    assert_eq!(over(&WINDOWS, (24.1, 11.4), (51.4, 20.4)), NONE);
+    assert_eq!(over(&WINDOWS, (23.2, 8.8), (43.2, 14.0)), NONE);
     // Atomic changes cheap (EPYC 7763, 9V74), then dear (EPYC 9V45, Xeon
     // 8573C, and the 8370C, whose share on 4 threads is the highest).
     for (one, four) in [
@@ -71,7 +75,7 @@ fn an_unchanged_counter_passes_on_each_kind_of_runner() {
 fn one_word_that_threads_share_is_over_however_dear_one_thread_is() {
     // `--slow`'s rows on 4 threads, where atomic changes are cheap (the
     // least share seen on each system first) and dear.
-    let linux = [(40.1, 29.5), (42.4, 39.2), (26.1, 29.8), (44.4, 117.9)];
+    let linux = [(37.8, 25.5), (42.4, 39.2), (26.1, 29.8), (44.4, 117.9)];
     let windows = [(42.9, 26.6), (52.4, 35.6), (32.5, 23.3), (59.8, 73.2)];
     for one in [5.2, 16.9] {
         for four in linux {
