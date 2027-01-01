@@ -12,9 +12,15 @@
 //! ([`Ctx::module_state`]), put there by its
 //! [`install`](crate::module::Module::install) and listed.
 
+mod faults;
+
+pub use faults::{TextFault, TextSource};
+
+use self::faults::Filled;
 use crate::prelude::*;
 use alloc::collections::{BTreeMap, BTreeSet};
 use core::any::Any;
+use core::cell::RefCell;
 use core::fmt::Debug;
 
 use shuyi_assets::audio::AudioManifest;
@@ -24,6 +30,7 @@ use shuyi_assets::hot::Reload;
 use shuyi_assets::keymap::{ActionSet, KeymapDef, Layout};
 use shuyi_assets::lang::{GridPage, Lang, LangCode, best_match};
 use shuyi_assets::message;
+use shuyi_assets::message::numbers::{NumberStyle, Style};
 use shuyi_assets::palette::PaletteDef;
 use shuyi_assets::voice::{ClipVariant, Playable};
 use shuyi_core::{AwayFor, WallTime};
@@ -749,6 +756,10 @@ pub struct Ctx<G: GameData> {
     /// The flash asked for since `Game` last took one
     /// ([`flash`](Self::flash)).
     flash: Option<Flash>,
+    /// The faults of the text asked for, while a tool collects them
+    /// ([`collect_text_faults`](Self::collect_text_faults)). A cell, as
+    /// [`text`](Self::text) takes `&self`.
+    faults: RefCell<Option<Vec<TextFault>>>,
 }
 
 /// Where the layout in use came from ([`Ctx::layout`]).
@@ -830,6 +841,7 @@ impl<G: GameData> Ctx<G> {
             transition_look: None,
             shakes: Vec::new(),
             flash: None,
+            faults: RefCell::new(None),
         };
         if ctx.default_layout().is_some() {
             ctx.resolve_layout();
@@ -1302,10 +1314,12 @@ impl<G: GameData> Ctx<G> {
     /// ([`Lang::chain`]) made from today's source text, else the source's.
     ///
     /// A key the source lacks is a bug in the screen: it panics in debug
-    /// builds, and shows as the key itself in release builds.
+    /// builds, and shows as the key itself in release builds, and while
+    /// faults are collected
+    /// ([`collect_text_faults`](Self::collect_text_faults)).
     pub fn text<'a>(&'a self, key: &'a str) -> &'a str {
         let lang = self.game.lang();
-        debug_assert!(lang.has(key), "text key not in the source text: {key:?}");
+        self.check_key(lang, key);
         lang.text(self.effective_lang(), key)
     }
 
@@ -1347,8 +1361,43 @@ impl<G: GameData> Ctx<G> {
     /// rules, with `device`, `target` and the player's keys.
     pub fn fill_text(&self, text: &str, lang: &str, args: &Args<'_>) -> String {
         let form = message::Form::of(text);
-        self.fill_styled(&form, lang, self.help_keys(), args, &[], &[])
+        let (of, keys) = (Filled::Text(text), self.help_keys());
+        self.fill_styled(of, &form, lang, keys, args, &[], &[])
             .plain()
+    }
+
+    /// `value` as a number in the language text is shown in
+    /// ([`effective_lang`](Self::effective_lang)), for one with no message
+    /// around it: a table's cell, a stack's count. It is what
+    /// `{n, number, …}` of the same style writes in a message, cut toward
+    /// zero and never rounded ([`Numbers::write`]).
+    ///
+    /// ```text
+    /// let gold = ctx.number(1_234_567, NumberStyle::CompactShort); // 1.2M
+    /// let price = Arg::Scaled { raw: 1_250, digits: 2 };
+    /// let price = ctx.number(price, NumberStyle::Decimals(2)); // 12.50
+    /// ```
+    ///
+    /// [`Numbers::write`]: shuyi_assets::message::numbers::Numbers::write
+    pub fn number(&self, value: impl ToArg, style: NumberStyle) -> String {
+        self.styled(&value, style.into())
+    }
+
+    /// `seconds` as a duration in the language text is shown in, in its two
+    /// largest units (`1h 05m`): what `{t, duration}` writes in a message.
+    /// Seconds with decimals ([`Arg::Scaled`](message::Arg::Scaled)) show a
+    /// tenth under a minute (`4.2s`), cut.
+    pub fn duration(&self, seconds: impl ToArg) -> String {
+        self.styled(&seconds, Style::Duration)
+    }
+
+    /// `value` in `style`, in the language text is shown in.
+    fn styled(&self, value: &dyn ToArg, style: Style) -> String {
+        let lang = self.effective_lang().as_str();
+        let numbers = self.game.lang().numbers_in(lang);
+        let mut text = String::new();
+        value.with_arg_ref(&mut |value| text = numbers.write(value, style));
+        text
     }
 
     /// What `label` says to the player: a key's text filled in by
@@ -1402,9 +1451,9 @@ impl<G: GameData> Ctx<G> {
         key_args: &Args<'_>,
     ) -> StyledText {
         let lang = self.game.lang();
-        debug_assert!(lang.has(key), "text key not in the source text: {key:?}");
+        self.check_key(lang, key);
         let (form, code) = lang.form_in(self.effective_lang(), key);
-        self.fill_styled(&form, code, keys, args, key_args, &[])
+        self.fill_styled(Filled::Key(key), &form, code, keys, args, key_args, &[])
     }
 
     /// [`text_styled`](Self::text_styled), with each value of `key_spans`
@@ -1419,17 +1468,20 @@ impl<G: GameData> Ctx<G> {
         key_spans: &[(&str, &StyledText)],
     ) -> StyledText {
         let lang = self.game.lang();
-        debug_assert!(lang.has(key), "text key not in the source text: {key:?}");
+        self.check_key(lang, key);
         let (form, code) = lang.form_in(self.effective_lang(), key);
-        self.fill_styled(&form, code, self.help_keys(), &[], &[], key_spans)
+        let keys = self.help_keys();
+        self.fill_styled(Filled::Key(key), &form, code, keys, &[], &[], key_spans)
     }
 
     /// `form`, a text in language `lang`, filled as
     /// [`text_styled_with_keys`](Self::text_styled_with_keys) fills a
     /// key's: `args`, then the built-in `device` and `target`, then
     /// `key_args`, `key_spans` and the names `keys` has.
+    #[allow(clippy::too_many_arguments)]
     fn fill_styled(
         &self,
+        of: Filled<'_>,
         form: &message::Form<'_>,
         lang: &str,
         keys: HelpKeys<'_, G::Action>,
@@ -1447,12 +1499,34 @@ impl<G: GameData> Ctx<G> {
                 _ => None,
             })
         };
+        // The names the screen passed, and the plurals with no number:
+        // read only while faults are collected.
+        let mut passed: Vec<&str> = Vec::new();
+        let mut uncounted = Vec::new();
+        if self.collects_faults() {
+            passed.extend(args.iter().chain(key_args).map(|&(name, _)| name));
+            passed.extend(key_spans.iter().map(|&(name, _)| name));
+            let chosen_by =
+                |name: &str| value(name).or_else(|| crate::text::value_of(key_args, name));
+            uncounted = self.plurals_with_no_number(form, of, chosen_by, &passed);
+        }
+        // Asked for a name no argument fills: one it can't name either is
+        // left as written.
         let lookup = |name: &str| {
             let given = key_spans.iter().find(|(arg, _)| *arg == name);
-            given
+            let found = given
                 .map(|&(_, spans)| spans.clone())
-                .or_else(|| self.game.key_text_styled(name, keys))
+                .or_else(|| self.game.key_text_styled(name, keys));
+            if found.is_none() && self.collects_faults() && !uncounted.contains(&name) {
+                self.fault(TextFault::Unfilled {
+                    source: of.source(),
+                    placeholder: name.to_owned(),
+                    given: passed.iter().map(|&name| name.to_owned()).collect(),
+                });
+            }
+            found
         };
+        let lang = (lang, self.game.lang().numbers_in(lang));
         crate::text::fill_form(form, lang, value, key_args, lookup)
     }
 
@@ -1503,7 +1577,7 @@ impl<G: GameData> Ctx<G> {
     }
 
     /// Whether `code` is the game's debug language ([`GameData::debug_lang`]).
-    fn is_debug_lang(&self, code: &LangCode) -> bool {
+    pub(crate) fn is_debug_lang(&self, code: &LangCode) -> bool {
         self.game.debug_lang() == Some(code.as_str())
     }
 
@@ -1511,9 +1585,7 @@ impl<G: GameData> Ctx<G> {
     /// source ([`SourceLang::name`](shuyi_assets::lang::SourceLang::name)),
     /// then every pack in tag order
     /// ([`LangInfo::name`](shuyi_assets::lang::LangInfo::name)). The
-    /// debug language only with [`debug_tools`](Self::debug_tools). A game
-    /// that labels a machine translation builds its own row on it
-    /// ([`RowValue::names`](crate::screens::options::RowValue::names)).
+    /// debug language only with [`debug_tools`](Self::debug_tools).
     pub fn languages_offered(&self) -> Vec<(LangCode, String)> {
         let lang = self.game.lang();
         let source = lang.source_lang();

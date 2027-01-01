@@ -71,9 +71,9 @@ fn the_dots_record_replays_to_its_golden_hashes() {
     golden.check("record", text);
     let mut dot = Dot::default();
     let hashes = tick::replay(&mut dot, &record, &made).unwrap_or_else(|e| panic!("{e}"));
-    golden.check("step 000", format_args!("{:016x}", Dot::default().hash()));
+    golden.check("step 000", Dot::default().hash().unwrap());
     for (i, hash) in hashes.iter().enumerate() {
-        golden.check(format!("step {:03}", i + 1), format_args!("{hash:016x}"));
+        golden.check(format!("step {:03}", i + 1), hash);
     }
     golden.check("end", &dot);
     golden.assert();

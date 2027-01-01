@@ -113,13 +113,17 @@ and becomes a `Garden` only if they fit:
 
 Else the save is `Damaged`.
 
-Save the rest in `.on_system(hook)`, at `SystemEvent::QuitRequested` (window closes) and
-`SystemEvent::Suspend` (web tab hides or closes).
-
 {% newcomer(to="rust", topic="`TryFrom`") %}
 `TryFrom` is Rust's trait for making one type from another when that can fail. `try_from`
 gives an `Ok` with the garden, or an `Err` that says why not.
 {% end %}
+
+### Saving as the game stops
+
+Save in a screen's `stopping(&mut self, ctx)`, called on every open screen when the
+window closes, a web tab hides or closes, the device sleeps or runs low, or one quits:
+
+{{ snippet(file="src/saves.rs", anchor="stopping") }}
 
 Numbered slots and an autosave: `SaveSlots` (`shuyi::ui::saves`) and `SaveSlotsScreen`.
 
@@ -201,16 +205,16 @@ version, the game's word for its build, and a fingerprint of the files it ships.
 
 ### How far the player got
 
-A game with levels needn't write that save. The engine's level select,
+The engine's level select,
 `LevelSelect` in `shuyi::ui::screens::levels`, keeps the furthest level reached as a
-`LevelProgress`, a save of the shape above (its `version` and its `furthest`, counted
+`LevelProgress`, a save of the shape above (its `version` and `furthest`, counted
 from 0), under the key `progress` in the player's profile. `.kept_as("bonus")` keeps a
-second list of levels under a key of its own.
+second list.
 
 It writes when a level is won, and only a further one. A save of another version, or one
-that doesn't parse, reads as no progress. After a failed read it writes nothing, as the
-save may hold a further level; a failed write is a warning in the log's `storage`
-category. A title reads it with `LevelProgress::furthest(&ctx.storage, "progress")`.
+that doesn't parse, reads as no progress. After a failed read it writes nothing;
+a failed write is a warning in the log's `storage` category. A title reads it with
+`LevelProgress::furthest(&ctx.storage, "progress")`.
 
 ## Settings
 

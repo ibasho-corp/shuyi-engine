@@ -21,6 +21,7 @@ use shuyi_ui::basic::BasicData;
 use shuyi_ui::frame::EngineColor;
 use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
 use shuyi_ui::screens::options::{OptionRow, OptionsScreen};
+use shuyi_ui::text::NumberStyle;
 use shuyi_ui::{Ctx, FrameInput, Screen, Transition};
 
 use crate::scratch;
@@ -159,6 +160,20 @@ fn a_new_games_title_is_in_the_language_its_folder_adds() {
     h.wait(FRAME_DT);
     assert_eq!(h.ctx().text("title.name"), "満月");
     assert!(h.snapshot().contains('満'), "{}", h.snapshot());
+}
+
+#[test]
+fn a_language_its_folder_adds_writes_numbers_by_its_own_file() {
+    let mut files = with_japanese(new_game("languages-numbers"));
+    let numbers = "(group: \"_\", decimal: \".\", percent: \"{n}%\", suffixes: [(4, \"万\")])";
+    files.insert("lang/ja/numbers.ron".to_owned(), numbers.into());
+    let files = layer(files);
+    let shown = |tag| {
+        let h = started(files, tag);
+        [NumberStyle::CompactShort, NumberStyle::Integer].map(|s| h.ctx().number(1_234_567, s))
+    };
+    assert_eq!(shown("ja"), ["123万", "1_234_567"]);
+    assert_eq!(shown("en"), ["1.2M", "1,234,567"]);
 }
 
 #[test]

@@ -44,7 +44,7 @@ fn both(text: &str, lang: &str, args: &Args<'_>, as_keys: bool) -> (StyledText, 
     let fast = fill_styled_with(text, lang, values, key_args, keys);
     let by = |name: &str| value_of(values, name);
     let form = Message::parse(text).map_or(Form::NotAMessage(text), Form::Message);
-    let parsed = fill_form(&form, lang, by, key_args, keys);
+    let parsed = fill_form(&form, (lang, &ENGLISH), by, key_args, keys);
     (fast, parsed)
 }
 
@@ -182,7 +182,7 @@ fn from_form(key: &str, lang: &Lang, args: &Args<'_>, as_keys: bool) -> (StyledT
     let source = lang.source_lang().code.clone();
     let (form, code) = lang.form_in(&source, key);
     let by = |name: &str| value_of(values, name);
-    let kept = fill_form(&form, code, by, key_args, keys);
+    let kept = fill_form(&form, (code, &ENGLISH), by, key_args, keys);
     let text = fill_styled_with(lang.text(&source, key), code, values, key_args, keys);
     (kept, text)
 }
@@ -321,7 +321,7 @@ fn every_text_of_the_toy_and_hello_grid_fills_with_lent_values_as_it_did_with_co
                 for key in english.keys() {
                     let (form, code) = lang.form_in(&source, key);
                     let by = |name: &str| value_of(values, name);
-                    let now = fill_form(&form, code, by, key_args, keys);
+                    let now = fill_form(&form, (code, &ENGLISH), by, key_args, keys);
                     let before = filled_before(&form, code, values, key_args);
                     assert_eq!(now, before, "{key}, n = {n}, keys {as_keys}");
                 }
@@ -341,7 +341,7 @@ proptest! {
         let (values, key_args) = if as_keys { (&[][..], &args[..]) } else { (&args[..], &[][..]) };
         let form = Form::of(&text);
         let by = |name: &str| value_of(values, name);
-        let now = fill_form(&form, "en", by, key_args, keys);
+        let now = fill_form(&form, ("en", &ENGLISH), by, key_args, keys);
         prop_assert_eq!(now, filled_before(&form, "en", values, key_args));
     }
 }

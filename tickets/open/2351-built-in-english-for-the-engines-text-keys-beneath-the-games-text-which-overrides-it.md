@@ -282,10 +282,9 @@ None.
     (`keys.not_mapped`, …) must be in the game's file: change that line,
     and the book's `site/snippets/files/en.ron` if it no longer needs
     them.
-  - **Either order with 4073** (`check` draws every screen and names each
-    missing text key): if 4073 is done, its test also shows that an
-    engine key the game's file lacks is no error; if not, nothing to do
-    (4073 reads the merged English when it lands).
+  - **From 4073 (done):** `check` draws every screen and names each
+    missing text key, the engine's `keys.*` too: this ticket's test also
+    shows that an engine key the game's file lacks is no error.
   - **2227** (parked, PO files): if it is done, `write_po` writes a
     key whose English is the engine's (`Lang::is_engine`) with
     `#: engine` in place of the game's `ui.ron`; if not, nothing to do

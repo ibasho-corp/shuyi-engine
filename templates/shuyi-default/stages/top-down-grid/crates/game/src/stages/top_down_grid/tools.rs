@@ -21,8 +21,8 @@ use shuyi::prelude::*;
 use shuyi::ui::frame::console::ScaleMode;
 use shuyi::ui::input::fit::Controls;
 use shuyi_cli::prelude::{
-    BasicTools, GameArg, GameBake, GameLang, GameOption, GameTools, Headless, Importers,
-    PlaytestInput, PlaytestPlan, Record, ReplayRun, Scene, Script, Session, Shot, turns,
+    BasicTools, DrawnScreen, GameArg, GameBake, GameLang, GameOption, GameTools, Headless,
+    Importers, PlaytestInput, PlaytestPlan, Record, ReplayRun, Scene, Script, Session, Shot, turns,
 };
 
 use super::{MAP, StageRecord, StageScreen, TERRAINS};
@@ -309,6 +309,10 @@ impl GameTools for Tools {
 
     fn controls(&self) -> Option<Result<Box<dyn Controls>, String>> {
         self.basic().controls()
+    }
+
+    fn draw_screens(&self, each: &mut dyn FnMut(DrawnScreen<'_>)) -> Option<Result<(), String>> {
+        self.basic().draw_screens(each)
     }
 
     fn scale(&self) -> Option<ScaleMode> {

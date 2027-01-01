@@ -40,6 +40,7 @@
 //! - [`ease`]: `shuyi_core`'s integer ease curves for a skin that works in
 //!   floats.
 //!
+//! - [`floating`] text: a number or a word that rises and fades;
 //! - [`widgets`] screens are built from (that module lists them);
 //! - a [`layout`] of rows and columns that places them, in whole cells or
 //!   pixels;
@@ -97,6 +98,7 @@ pub mod debug;
 pub mod dialogue;
 pub mod ease;
 pub mod float;
+pub mod floating;
 pub mod frame;
 pub mod frame_cap;
 pub mod game;
@@ -128,7 +130,7 @@ pub mod widgets;
 pub mod work;
 
 pub use basic::BasicData;
-pub use ctx::{Ctx, GameData, IdleMotion, KeyPrompt, Keyboard};
+pub use ctx::{Ctx, GameData, IdleMotion, KeyPrompt, Keyboard, TextFault, TextSource};
 pub use game::{FrameOutput, Game, GameHooks, RawInputEvent, STEP_DT, ScreenHook};
 pub use hurry::HurryClock;
 pub use platform_facts::{

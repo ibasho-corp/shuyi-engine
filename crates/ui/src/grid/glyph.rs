@@ -15,7 +15,7 @@ use super::ranges::RangeShow;
 use super::scene::MapScene;
 use super::skin::{GridSkin, Looks, MapColors, UnitPainter, WalkSpeeds};
 use super::threat;
-use crate::frame::color::EngineColor;
+use crate::frame::color::{EngineColor, Rgb};
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
 
 pub(crate) use marks::draw_edges;
@@ -249,14 +249,50 @@ pub fn cell_of(grid: &Grid, tile: Pos) -> Option<(i32, i32)> {
 
 /// Draws terrain `id` on the tile whose left cell is `(x, y)`: its two
 /// glyphs in its colors. Nothing for a terrain the game lacks.
-pub fn draw_terrain(looks: &Looks, buf: &mut GlyphBuffer, id: TerrainId, (x, y): (i32, i32)) {
-    let Some(t) = looks.terrains.glyphs(id) else {
-        return;
-    };
-    let fg = looks.named(t.fg, EngineColor::Text);
-    let bg = looks.named(t.bg, EngineColor::Background);
-    for (i, glyph) in (0..).zip(t.glyphs) {
-        buf.set(x + i, y, Cell::new(glyph, fg, bg));
+pub fn draw_terrain(looks: &Looks, buf: &mut GlyphBuffer, id: TerrainId, at: (i32, i32)) {
+    TerrainColors::<0>::new().draw(looks, buf, id, at);
+}
+
+/// How many kinds of terrain one paint keeps the colors of.
+const TERRAINS_KEPT: usize = 64;
+
+/// The colors of the terrains one paint has met, so a palette's names are
+/// found once for each kind and not once for each tile. It holds `N` kinds
+/// (on the stack); any past them are looked up at each tile.
+struct TerrainColors<const N: usize> {
+    met: [(TerrainId, Rgb, Rgb); N],
+    len: usize,
+}
+
+impl<const N: usize> TerrainColors<N> {
+    const fn new() -> Self {
+        let none = (TerrainId(0), Rgb::new(0, 0, 0), Rgb::new(0, 0, 0));
+        Self {
+            met: [none; N],
+            len: 0,
+        }
+    }
+
+    /// [`draw_terrain`], keeping the colors it looks up.
+    fn draw(&mut self, looks: &Looks, buf: &mut GlyphBuffer, id: TerrainId, (x, y): (i32, i32)) {
+        let Some(t) = looks.terrains.glyphs(id) else {
+            return;
+        };
+        let kept = self.met.iter().take(self.len).find(|met| met.0 == id);
+        let (fg, bg) = if let Some(&(_, fg, bg)) = kept {
+            (fg, bg)
+        } else {
+            let fg = looks.named(t.fg, EngineColor::Text);
+            let bg = looks.named(t.bg, EngineColor::Background);
+            if let Some(slot) = self.met.get_mut(self.len) {
+                *slot = (id, fg, bg);
+                self.len += 1;
+            }
+            (fg, bg)
+        };
+        for (i, glyph) in (0..).zip(t.glyphs) {
+            buf.set(x + i, y, Cell::new(glyph, fg, bg));
+        }
     }
 }
 
@@ -277,7 +313,6 @@ pub(crate) mod tests {
     use proptest::prelude::*;
 
     use super::*;
-    use crate::frame::color::Rgb;
     use crate::frame::glyph_buffer::{Layer, Overlay};
     use crate::grid::layout::px_rect;
     use crate::grid::scene::{CursorStyle, CursorView, RangeName, ThreatView};

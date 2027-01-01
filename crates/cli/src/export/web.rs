@@ -7,13 +7,14 @@
 use std::fs;
 
 use super::disclosure::{FileKind, Shipped};
+use super::web_folders::Folders;
 use super::{
     ExportCx, ExportError, ExportReport, Exporter, Host, InCi, Signing, archive, fresh, paths,
 };
 use crate::game::GameTools;
 use crate::project::{Project, WasmOptRule, Web};
 use crate::wasm_opt::{self, Fault, RealWasmOpt, WasmOpt};
-use crate::web::{self as build, Options};
+use crate::web::{self as build, Options, Part};
 
 /// The web exporter.
 pub static WEB: WebExporter = WebExporter;
@@ -35,6 +36,7 @@ impl WebExporter {
             no_default_features: !cx.default_features(),
             content: cx.content(),
             pack: cx.packs().then(|| cx.baked_pack()),
+            folders: cx.web_folders.clone(),
         }
     }
 }
@@ -148,14 +150,11 @@ impl Exporter for WebExporter {
             return shipped;
         };
         shipped.public.push(cx.root.join(&rules.dist));
-        let game = build::game_files(rules, &cx.root).unwrap_or_default();
-        for file in build::current_files(rules, &cx.root).unwrap_or_default() {
+        let folders = &cx.web_folders;
+        let game = build::game_files(rules, &cx.root, folders).unwrap_or_default();
+        for file in build::current_files(rules, &cx.root, folders).unwrap_or_default() {
             if game.contains(&file) {
-                let music = rules.music.as_deref().is_some_and(|music| {
-                    file.starts_with(&format!("{}/", build::package_path(music)))
-                });
-                let part = if music { "music" } else { "voice" };
-                let source = format!("web.{part}: {file}");
+                let source = source_of(&file, rules, folders);
                 shipped.source(file, FileKind::LooseAsset, source);
             } else if file == format!("{}.wasm", rules.bin) {
                 shipped.source(file, FileKind::Program, "the built program");
@@ -166,6 +165,25 @@ impl Exporter for WebExporter {
         cx.mark_beside(report, &mut shipped);
         cx.mark_pack(report, &mut shipped);
         shipped
+    }
+}
+
+/// What the exposure report says the game's own `file` came from: the folder
+/// of `export.beside` it was copied from, else its key of the `web` part.
+fn source_of(file: &str, rules: &Web, folders: &Folders) -> String {
+    let under = |part: Part| {
+        let folder = build::package_path(part.folder(rules)?);
+        Some((part, file.strip_prefix(&format!("{folder}/"))?))
+    };
+    let (part, rest) = under(Part::Music)
+        .or_else(|| under(Part::Voice))
+        .unwrap_or((Part::Voice, file));
+    match folders.given(part) {
+        Some(from) => format!(
+            "export.beside: {}/{rest}",
+            from.trim_end_matches(['/', '\\'])
+        ),
+        None => format!("web.{}: {file}", part.key()),
     }
 }
 
@@ -200,7 +218,8 @@ pub fn pack(
     fresh(&folder)?;
     build::copy_tree(dist, &folder, &|_| true).map_err(ExportError::Build)?;
     let entries = archive::entries(&folder, "", &|_| false).map_err(ExportError::Build)?;
-    let mut current = build::current_files(rules, &cx.root).map_err(ExportError::Build)?;
+    let mut current =
+        build::current_files(rules, &cx.root, &cx.web_folders).map_err(ExportError::Build)?;
     let pack = cx.packs().then(|| build::pack_file(rules));
     current.extend(pack.clone());
     let unexpected: Vec<&str> = entries

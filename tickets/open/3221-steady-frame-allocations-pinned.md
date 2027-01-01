@@ -418,7 +418,7 @@ music and text runs.**
     list, so `continue` when `self.tints.at(dx, dy)` and `tile.flashes` are
     both empty: 880 `own` calls in place of 1,760 on a 40 x 22 view.
   - The terrain's colour that `tints` looks up for every tile, even with no
-    flash: 4636 does it.
+    flash: 4636 did it.
   - `Shown::of` (`grid/corners.rs`, about lines 46-60) evaluates `raw` for
     each place twice: fill the list first, and work out the bounds only if
     an entry is `None` (1,008 reads in place of 2,016 on the same view).
@@ -427,11 +427,9 @@ music and text runs.**
     each clip's cycle from `insert`. Keep the position hash, which the test
     constant `BY_TILE_AT_0` pins.
   - The glyph skin's two palette lookups by name for each tile
-    (`draw_terrain`): 4636 does it, since a game measured them at 16% of
+    (`draw_terrain`): 4636 did it, since a game measured them at 16% of
     its one-bit idle map.
-  - **Either order with 4636:** if 4636 is done, take the counts here with
-    its table in place; if not, nothing to do (4636 changes those two
-    lookups).
+  - **After 4636:** take the counts here with its table in place.
   - **Either order with 4639:** if 4639 is done, a tile with nothing to
     tint may still have a picture its `paint_ground` put there, which stays
     as painted; if not, keep the ground's pictures and their tint two

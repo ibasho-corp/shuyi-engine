@@ -7,6 +7,8 @@ use shuyi_core::bots::playtest::{Check, Found, Tried};
 use super::*;
 use crate::contract::fake::{Fake, FakePlaytest, fake_checks, stamp};
 
+mod workflow;
+
 fn args(items: &[&str]) -> Vec<String> {
     items.iter().map(|s| (*s).into()).collect()
 }
@@ -88,6 +90,7 @@ fn the_arguments_name_the_stage_the_entrants_the_tries_and_the_threads() {
         history: Some("kept".to_owned()),
         no_history: false,
         merge: Vec::new(),
+        part: None,
     };
     assert_eq!(parsed.input, want);
     assert_eq!(parsed.report, Some(PathBuf::from("out.json")));

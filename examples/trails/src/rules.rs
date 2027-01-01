@@ -20,7 +20,8 @@ use serde::{Deserialize, Serialize};
 use shuyi::assets::format::AssetKind;
 use shuyi::core::STEPS_PER_SECOND;
 use shuyi::core::prelude::{
-    Dir, Grid, Pos, SeatInput, SimRng, TerrainId, TickInput, TickSim, tick,
+    Dir, Grid, HashError, Pos, SeatInput, SimRng, StateHash, TerrainId, TickInput, TickSim,
+    state_hash, tick,
 };
 use shuyi::prelude::UiAction;
 use shuyi::prelude::grid::{GridMap, MapFeature, MapFormat, grid_map};
@@ -461,8 +462,8 @@ impl TickSim for Round {
         events
     }
 
-    fn hash(&self) -> u64 {
-        shuyi::core::prelude::state_hash(self).map_or(0, |hash| hash.0)
+    fn hash(&self) -> Result<StateHash, HashError> {
+        state_hash(self)
     }
 }
 
@@ -638,8 +639,8 @@ impl TickSim for Offline {
         events
     }
 
-    fn hash(&self) -> u64 {
-        shuyi::core::prelude::state_hash(self).map_or(0, |hash| hash.0)
+    fn hash(&self) -> Result<StateHash, HashError> {
+        state_hash(self)
     }
 }
 

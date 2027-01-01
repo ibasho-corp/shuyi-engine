@@ -17,6 +17,15 @@
 //!    [`with_names`], where a `RowId` is its row's text id: the save still
 //!    loads after rows are added or put in another order.
 //!
+//! **Renaming and removing a row.** Players' saves name rows for years. A
+//! row that gets another id lists the one it had in [`Row::was`], and each
+//! save that names the old id reads as the row. Its old id is never given
+//! to another row: a save can't tell the two apart. A save whose type holds
+//! a [`SavedRow`] keeps the id of a row that was removed and writes it back,
+//! where a bare `RowId` fails the whole save. Neither raises the save's
+//! version, as the text is the same. [`with_changes`] says what a save named
+//! that has changed.
+//!
 //! **What a number means.** A [`RowId`] counts the rows in the order they
 //! were read, so it holds for one build of the tables. In a binary format
 //! (a state's hash and lockstep's messages included) it is that number: a
@@ -78,14 +87,19 @@ use crate::format::AssetKind;
 use crate::lines::Lines;
 use crate::ron_template::in_copy;
 
+mod changes;
 mod names;
 mod places;
+mod saved;
 mod set;
 mod walk;
 
-pub use names::with_names;
+pub use changes::{LostRow, RenamedRow, RowChanges};
+pub use names::{with_changes, with_names};
+pub use saved::SavedRow;
 pub use set::{TableLoader, TableSet};
 
+use names::Scope;
 use set::Found;
 
 /// One row of a [`Table`]: a type of the game's, with a text id no other
@@ -103,6 +117,22 @@ pub trait Row: Serialize + Send + Sync + 'static {
 
     /// Its id, as its file writes it.
     fn id(&self) -> &str;
+
+    /// The ids it had before, oldest or newest first: a save that names one
+    /// reads as this row ([module docs](self)). A field of the row holds
+    /// them, `#[serde(default)] was: Vec<String>`, and a row renamed twice
+    /// lists both.
+    ///
+    /// A load refuses an old id that a row has now, and one that two rows
+    /// list. A [`RowRef`] never reads by an old id: the game's own files
+    /// name the row as it is now.
+    ///
+    /// Two rows may become one, which lists the other's id. A save may then
+    /// name the row twice, so a map keyed by it would keep one entry of the
+    /// two: read such a save's entries one by one, and add them up.
+    fn was(&self) -> &[String] {
+        &[]
+    }
 }
 
 /// The number of a row of kind `T` in its [`Table`], counted from 0: what
@@ -184,10 +214,10 @@ impl<T: Row> Serialize for RowId<T> {
         if !serializer.is_human_readable() {
             return serializer.serialize_u32(self.0);
         }
-        let Some(tables) = names::current() else {
+        let Some(scope) = names::current() else {
             return Err(S::Error::custom(NO_NAMES));
         };
-        match tables.name(*self) {
+        match scope.tables.name(*self) {
             Some(name) => serializer.serialize_str(name),
             None => Err(S::Error::custom(format!(
                 "no {} number {}",
@@ -200,35 +230,45 @@ impl<T: Row> Serialize for RowId<T> {
 
 impl<'de, T: Row> Deserialize<'de> for RowId<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        /// Reads a row's id as its number.
-        struct Named<T>(PhantomData<fn() -> T>);
-
-        impl<T: Row> Visitor<'_> for Named<T> {
-            type Value = RowId<T>;
-
-            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                write!(f, "the id of a row ({})", T::NAME)
-            }
-
-            fn visit_str<E: de::Error>(self, id: &str) -> Result<RowId<T>, E> {
-                let tables = names::current().ok_or_else(|| E::custom(NO_NAMES))?;
-                tables
-                    .find(id)
-                    .ok_or_else(|| E::custom(no_row(T::NAME, id)))
-            }
+        if !deserializer.is_human_readable() {
+            return u32::deserialize(deserializer).map(Self::new);
         }
+        deserializer.deserialize_str(Named {
+            kind: T::NAME,
+            read: |scope, id| scope.find(id).ok_or_else(|| scope.tables.unknown::<T>(id)),
+        })
+    }
+}
 
-        if deserializer.is_human_readable() {
-            deserializer.deserialize_str(Named(PhantomData))
-        } else {
-            u32::deserialize(deserializer).map(Self::new)
-        }
+/// Reads the id of a row of the kind called `kind`, by the tables current.
+struct Named<V> {
+    kind: &'static str,
+    read: fn(&Scope, &str) -> Result<V, String>,
+}
+
+impl<V> Visitor<'_> for Named<V> {
+    type Value = V;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "the id of a row ({})", self.kind)
+    }
+
+    fn visit_str<E: de::Error>(self, id: &str) -> Result<V, E> {
+        let scope = names::current().ok_or_else(|| E::custom(NO_NAMES))?;
+        (self.read)(&scope, id).map_err(E::custom)
     }
 }
 
 /// The message that no row of the kind called `kind` has the id `id`.
 fn no_row(kind: &str, id: &str) -> String {
     format!("no {kind} \"{}\"", excerpt(id))
+}
+
+/// The message that `id` names a row of the kind called `kind`, of which
+/// there is no table.
+fn no_table(kind: &str, id: &str) -> String {
+    let id = excerpt(id);
+    format!("\"{id}\" names a row of a table that isn't loaded ({kind})")
 }
 
 /// The [`RowRef::row`] of a reference not resolved yet: no row's number.
@@ -329,8 +369,9 @@ impl<T: Row> Serialize for RowRef<T> {
                     serializer.serialize_unit()
                 }
                 Found::Unsure => serializer.serialize_unit(),
-                Found::NoRow => walk::tell(serializer, T::NAME, true, &self.id),
-                Found::NoTable => walk::tell(serializer, T::NAME, false, &self.id),
+                Found::Renamed(now) => walk::tell(serializer, T::NAME, true, &[&self.id, &now]),
+                Found::NoRow => walk::tell(serializer, T::NAME, true, &[&self.id]),
+                Found::NoTable => walk::tell(serializer, T::NAME, false, &[&self.id]),
                 Found::Kept if self.row().is_some() => serializer.serialize_unit(),
                 Found::Kept => Err(S::Error::custom(format!(
                     "it writes a copy of the reference to \"{}\", so the row's own finds no row: \
@@ -416,6 +457,9 @@ pub struct Table<T> {
     /// then by number: a search compares numbers, and reads a row's id
     /// only at its hash.
     by_id: Vec<(u64, u32)>,
+    /// The hash of each id a row had before ([`Row::was`]) and the row's
+    /// number, sorted.
+    was: Vec<(u64, u32)>,
     written: Lines<Written>,
 }
 
@@ -472,6 +516,20 @@ impl<T: Row> Table<T> {
         (self.id_of(row) == id).then(|| RowId::new(row))
     }
 
+    /// The number of the row that had the id `old` before.
+    fn renamed(&self, old: &str) -> Option<RowId<T>> {
+        let hash = hash_of(old);
+        let from = self.was.partition_point(|&(other, _)| other < hash);
+        let alike = self.was.iter().skip(from);
+        alike
+            .take_while(|&&(other, _)| other == hash)
+            .map(|&(_, row)| RowId::new(row))
+            .find(|&row| {
+                let row = self.get(row);
+                row.is_some_and(|row| row.was().iter().any(|id| id == old))
+            })
+    }
+
     /// The id of the row numbered `row`.
     fn id_of(&self, row: u32) -> &str {
         self.get(RowId::new(row)).map_or("", Row::id)
@@ -494,7 +552,7 @@ impl<T: Row> Table<T> {
             .rows
             .extend(more.rows.iter().zip(lines).map(|(_, line)| (at, line)));
         if self.rows.is_empty() {
-            (self.rows, self.by_id) = (more.rows, more.by_id);
+            (self.rows, self.by_id, self.was) = (more.rows, more.by_id, more.was);
         } else {
             self.rows.extend(more.rows);
         }
@@ -513,6 +571,11 @@ impl<T: Row> Table<T> {
                 .then_with(|| self.id_of(one).cmp(self.id_of(other)))
         });
         self.by_id = by_id;
+        let old = (0..).zip(&self.rows);
+        self.was = old
+            .flat_map(|(at, row)| row.was().iter().map(move |id| (hash_of(id), at)))
+            .collect();
+        self.was.sort_unstable();
     }
 }
 
@@ -528,6 +591,7 @@ impl<T: Row> From<Vec<T>> for Table<T> {
         let mut table = Self {
             rows,
             by_id: Vec::new(),
+            was: Vec::new(),
             written: Lines::default(),
         };
         table.sort();
@@ -552,6 +616,7 @@ impl<T: Clone> Clone for Table<T> {
         Self {
             rows: self.rows.clone(),
             by_id: self.by_id.clone(),
+            was: self.was.clone(),
             written: self.written.clone(),
         }
     }

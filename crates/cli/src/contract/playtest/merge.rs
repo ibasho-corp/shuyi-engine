@@ -1,5 +1,5 @@
-//! `playtest --merge`: the `--report` files of parts of one stage's run,
-//! split into seed ranges, joined and judged as one run.
+//! `playtest --merge`: the `--report` files of parts of one run, split into
+//! seed ranges, each stage's joined and judged as one run.
 
 use std::fmt::Write as _;
 use std::fs;
@@ -20,7 +20,8 @@ use crate::game::{GameTools, check_start, code_of};
 /// A refusal: its problem code and what is wrong.
 type Refused = (Code, String);
 
-/// One part: what it says, and how to name it in a refusal.
+/// One stage of a part: what it says, and how to name the part in a
+/// refusal.
 struct Part {
     label: String,
     output: PlaytestOutput,
@@ -67,9 +68,9 @@ pub(super) fn merged(
     input: &PlaytestInput,
 ) -> Answer<Vec<PlaytestOutput>> {
     match merge(game, root, input) {
-        Ok((output, limits)) => {
-            let ok = !output.report.blocked;
-            Answer::new(Op::Playtest, ok, vec![output], limits)
+        Ok((outputs, limits)) => {
+            let ok = outputs.iter().all(|o| !o.report.blocked);
+            Answer::new(Op::Playtest, ok, outputs, limits)
         }
         Err((code, e)) => Answer::failed(Op::Playtest, code, e),
     }
@@ -79,12 +80,109 @@ fn merge(
     game: &dyn GameTools,
     root: &Path,
     input: &PlaytestInput,
-) -> Result<(PlaytestOutput, Vec<String>), Refused> {
+) -> Result<(Vec<PlaytestOutput>, Vec<String>), Refused> {
     alone(input)?;
-    let parts = read(root, &input.merge)?;
-    agree(&parts)?;
-    let joined = join(&parts)?;
-    joined_run(game, &parts, &joined)
+    let files = read(root, &input.merge)?;
+    let several = files.iter().any(|stages| stages.len() > 1);
+    let mut outputs = Vec::new();
+    let mut limits = Vec::new();
+    for parts in by_stage(files)? {
+        agree(&parts)?;
+        every_part(&parts)?;
+        let joined = join(&parts)?;
+        let (output, cut) = joined_run(game, &parts, &joined)?;
+        outputs.push(output);
+        limits.extend(cut);
+    }
+    if several {
+        limits.extend(unplayed(&game.playtest_stages(), &outputs));
+    }
+    Ok((outputs, limits))
+}
+
+/// The parts of each stage, in the first file's order: `files` holds each
+/// file's stages. Refuses a stage that one file has and another lacks.
+fn by_stage(files: Vec<Vec<Part>>) -> Result<Vec<Vec<Part>>, Refused> {
+    // Files of one stage each are parts of it, or `agree` says they differ.
+    if files.iter().all(|stages| stages.len() == 1) {
+        return Ok(vec![files.into_iter().flatten().collect()]);
+    }
+    let mut names: Vec<Option<String>> = Vec::new();
+    for part in files.iter().flatten() {
+        if !names.contains(&part.output.stage) {
+            names.push(part.output.stage.clone());
+        }
+    }
+    let mut stages: Vec<Vec<Part>> = names.iter().map(|_| Vec::new()).collect();
+    for file in files {
+        let label = file.first().map_or_else(String::new, |p| p.label.clone());
+        let mut held = vec![false; names.len()];
+        for part in file {
+            let at = names.iter().position(|n| *n == part.output.stage);
+            let at = at.unwrap_or_default();
+            if std::mem::replace(&mut held[at], true) {
+                let why = format!("{label}: it holds {} twice", named(names[at].as_ref()));
+                return Err((codes::WRONG_ARGUMENTS, why));
+            }
+            stages[at].push(part);
+        }
+        if let Some(at) = held.iter().position(|held| !held) {
+            let why = format!(
+                "{label}: {} wasn't played, as in others",
+                named(names[at].as_ref())
+            );
+            return Err((codes::WRONG_ARGUMENTS, why));
+        }
+    }
+    Ok(stages)
+}
+
+/// How a refusal names a stage.
+fn named(stage: Option<&String>) -> String {
+    stage.map_or_else(|| "its stage".to_owned(), |s| format!("the stage {s}"))
+}
+
+/// The limit of the game's `stages` that no part played, if there are any.
+fn unplayed(stages: &[String], outputs: &[PlaytestOutput]) -> Option<String> {
+    let left: Vec<&str> = stages
+        .iter()
+        .map(String::as_str)
+        .filter(|s| !outputs.iter().any(|o| o.stage.as_deref() == Some(s)))
+        .collect();
+    (!left.is_empty()).then(|| format!("no part played the stages {}", left.join(", ")))
+}
+
+/// Refuses `--part` reports that aren't all the parts of one run, naming
+/// those that are missing: the seeds alone don't show that the last one
+/// is.
+fn every_part(parts: &[Part]) -> Result<(), Refused> {
+    let Some((first, others)) = parts.split_first() else {
+        return Ok(());
+    };
+    let wrong = |why: String| Err((codes::WRONG_ARGUMENTS, why));
+    let of = |part: &Part| part.asked.part.map(|p| p.of);
+    if let Some(other) = others.iter().find(|p| of(p) != of(first)) {
+        return wrong(format!(
+            "{}: it isn't cut into the parts that part 1 is: they aren't one run",
+            other.label
+        ));
+    }
+    let Some(count) = of(first) else {
+        return Ok(());
+    };
+    let missing: Vec<String> = (1..=count)
+        .filter(|&nth| {
+            !parts
+                .iter()
+                .any(|p| p.asked.part.is_some_and(|p| p.nth == nth))
+        })
+        .map(|nth| format!("{nth}/{count}"))
+        .collect();
+    if missing.is_empty() {
+        Ok(())
+    } else {
+        wrong(format!("no report is of --part {}", missing.join(", ")))
+    }
 }
 
 /// Refuses what says how to play: a merge plays nothing.
@@ -98,6 +196,7 @@ fn alone(input: &PlaytestInput) -> Result<(), Refused> {
         ("turns", input.turns.is_some()),
         ("threads", input.threads.is_some()),
         ("time", input.time.is_some()),
+        ("part", input.part.is_some()),
         ("the game's options", !input.start.is_empty()),
     ];
     let given: Vec<&str> = given
@@ -116,38 +215,63 @@ fn alone(input: &PlaytestInput) -> Result<(), Refused> {
     ))
 }
 
-/// Each file of `files` as a part, or why one can't be.
-fn read(root: &Path, files: &[String]) -> Result<Vec<Part>, Refused> {
+/// Each file of `files` as its stages' parts, or why one can't be.
+fn read(root: &Path, files: &[String]) -> Result<Vec<Vec<Part>>, Refused> {
     let mut contract = None;
-    files
-        .iter()
-        .enumerate()
-        .map(|(at, file)| {
-            let label = format!("part {} ({file})", at + 1);
-            let text = fs::read_to_string(root.join(file))
-                .map_err(|e| (codes::FILE, format!("{label}: {e}")))?;
-            let refused = |why: String| (codes::WRONG_ARGUMENTS, format!("{label}: {why}"));
-            let value: Value = serde_json::from_str(&text)
-                .map_err(|e| refused(format!("not a playtest report: {e}")))?;
-            let its = value.get("contract").cloned();
-            if *contract.get_or_insert_with(|| its.clone()) != its {
-                return Err(refused(
-                    "its contract version differs from part 1's".to_owned(),
-                ));
-            }
-            let answer: Answer<Vec<PlaytestOutput>> = serde_json::from_value(value)
-                .map_err(|e| refused(format!("not a playtest report: {e}")))?;
-            let Some(mut outputs) = answer.result else {
-                let why = answer.error.unwrap_or_default();
-                return Err(refused(format!("it has no result: {why}")));
-            };
-            if outputs.len() != 1 {
-                return Err(refused(format!(
-                    "it holds {} stages (--every-stage): merge one stage's parts",
-                    outputs.len()
-                )));
-            }
-            let output = outputs.remove(0);
+    let mut answers: Vec<(String, Answer<Vec<PlaytestOutput>>)> = Vec::new();
+    for (at, file) in files.iter().enumerate() {
+        let label = format!("part {} ({file})", at + 1);
+        let text = fs::read_to_string(root.join(file))
+            .map_err(|e| (codes::FILE, format!("{label}: {e}")))?;
+        let refused = |why: String| (codes::WRONG_ARGUMENTS, format!("{label}: {why}"));
+        let value: Value = serde_json::from_str(&text)
+            .map_err(|e| refused(format!("not a playtest report: {e}")))?;
+        let its = value.get("contract").cloned();
+        if *contract.get_or_insert_with(|| its.clone()) != its {
+            return Err(refused(
+                "its contract version differs from part 1's".to_owned(),
+            ));
+        }
+        let answer = serde_json::from_value(value)
+            .map_err(|e| refused(format!("not a playtest report: {e}")))?;
+        answers.push((label, answer));
+    }
+    let failed = failed_alike(&answers).unwrap_or(codes::WRONG_ARGUMENTS);
+    answers
+        .into_iter()
+        .map(|(label, answer)| stages_of(&label, answer, failed))
+        .collect()
+}
+
+/// The problem code of every one of `answers`, if they all failed with the
+/// same: the run's own, as when the game gives no plan.
+fn failed_alike(answers: &[(String, Answer<Vec<PlaytestOutput>>)]) -> Option<Code> {
+    let (_, first) = answers.first()?;
+    let alike = |a: &Answer<_>| a.result.is_none() && a.code == first.code;
+    if !answers.iter().all(|(_, answer)| alike(answer)) {
+        return None;
+    }
+    codes::entry(first.code.as_deref()?).map(|entry| entry.code)
+}
+
+/// The stages `answer`, the part `label`'s, holds; one without a result is
+/// refused with the code `failed`.
+fn stages_of(
+    label: &str,
+    answer: Answer<Vec<PlaytestOutput>>,
+    failed: Code,
+) -> Result<Vec<Part>, Refused> {
+    let refused = |why: String| (codes::WRONG_ARGUMENTS, format!("{label}: {why}"));
+    let Some(outputs) = answer.result else {
+        let why = answer.error.unwrap_or_default();
+        return Err((failed, format!("{label}: it has no result: {why}")));
+    };
+    if outputs.is_empty() {
+        return Err(refused("it holds no stage".to_owned()));
+    }
+    outputs
+        .into_iter()
+        .map(|output| {
             let Some(asked) = output.asked.clone() else {
                 return Err(refused(
                     "it doesn't say how it was run (an older shuyi wrote it): run it again"
@@ -155,7 +279,7 @@ fn read(root: &Path, files: &[String]) -> Result<Vec<Part>, Refused> {
                 ));
             };
             let part = Part {
-                label: label.clone(),
+                label: label.to_owned(),
                 output,
                 asked,
             };
@@ -281,6 +405,7 @@ fn joined_run(
     let asked = PlaytestAsked {
         seed,
         tries: count(asked_end),
+        part: None,
         ..first.asked.clone()
     };
     let played = count(end);

@@ -188,8 +188,51 @@ impl Screen<Data> for Flow {
         self.stage.covered(ctx);
     }
 
+    fn stopping(&mut self, ctx: &mut Ctx<Data>) {
+        self.stage.stopping(ctx);
+    }
+
     fn uncovered(&mut self, ctx: &mut Ctx<Data>, result: Option<ScreenResult>) -> Transition<Data> {
         let transition = self.stage.uncovered(ctx, result);
         self.hold(transition)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    use super::*;
+
+    /// A stage that counts how often it is told to save.
+    struct Keeper(Rc<Cell<u32>>);
+
+    impl Screen<Data> for Keeper {
+        fn name(&self) -> &'static str {
+            "keeper"
+        }
+
+        fn update(&mut self, _: &mut Ctx<Data>, _: &FrameInput<Action>) -> Transition<Data> {
+            Transition::None
+        }
+
+        fn draw(&self, _: &Ctx<Data>, _: &mut GlyphBuffer) {}
+
+        fn stopping(&mut self, _: &mut Ctx<Data>) {
+            self.0.set(self.0.get() + 1);
+        }
+    }
+
+    #[test]
+    fn the_stage_held_saves_as_the_game_stops() {
+        let saves = Rc::new(Cell::new(0));
+        let mut flow = Flow {
+            at: StageId(0),
+            carry: None,
+            stage: Box::new(Keeper(Rc::clone(&saves))),
+        };
+        flow.stopping(&mut crate::game().ctx().unwrap());
+        assert_eq!(saves.get(), 1);
     }
 }

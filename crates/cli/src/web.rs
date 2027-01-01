@@ -37,6 +37,7 @@ use std::process::Command;
 
 use crate::contract::paths::{emptiable, kept_below};
 use crate::export::paths;
+use crate::export::web_folders::Folders;
 use crate::notices::{self, EngineFile, Section, Work};
 use crate::project::Web;
 use crate::sha256;
@@ -159,6 +160,8 @@ pub struct Options {
     /// by the page before the game starts; none for a build that embeds its
     /// files.
     pub pack: Option<PathBuf>,
+    /// The folders `export.beside` gives `web.music` and `web.voice`.
+    pub(crate) folders: Folders,
 }
 
 /// The name of the pack beside the page of the web build `rules`:
@@ -360,7 +363,7 @@ pub(crate) fn package(
 ) -> Result<String, String> {
     let dist = resolved(&root.join(&rules.dist));
     let wasm_src = wasm_artifact_path(rules, target, options);
-    refuse_dist(rules, root, &dist, &wasm_src)?;
+    refuse_dist(rules, root, &options.folders, &dist, &wasm_src)?;
     let name = dist.file_name().unwrap_or_default().to_string_lossy();
     let staging = dist.with_file_name(format!("{name}.staging"));
     if staging.exists() {
@@ -407,11 +410,18 @@ pub(crate) fn is_under(path: &Path, folder: &Path) -> bool {
 /// Refuses a dist folder that replacing would destroy something in: the
 /// project, a source of the build, or a folder that is a repository or a
 /// package rather than a build's output.
-fn refuse_dist(rules: &Web, root: &Path, dist: &Path, wasm: &Path) -> Result<(), String> {
+fn refuse_dist(
+    rules: &Web,
+    root: &Path,
+    folders: &Folders,
+    dist: &Path,
+    wasm: &Path,
+) -> Result<(), String> {
     let configured = &rules.dist;
     let sources = [Some(root.to_path_buf()), Some(wasm.to_path_buf())]
         .into_iter()
-        .chain([&rules.music, &rules.voice].map(|folder| folder.as_ref().map(|f| root.join(f))));
+        .chain([&rules.music, &rules.voice].map(|folder| folder.as_ref().map(|f| root.join(f))))
+        .chain(Part::ALL.map(|part| folders.given(part).map(|f| root.join(f))));
     for source in sources.flatten() {
         if is_under(&source, dist) {
             return Err(format!(
@@ -522,11 +532,12 @@ fn fill(
     }
     notices::write(dist, &rules.title, works)?;
 
-    if let Some(music) = &rules.music {
-        copy_music(&root.join(music), &dist.join(music))?;
+    let from = |part| options.folders.from(rules, part);
+    if let (Some(to), Some(music)) = (&rules.music, from(Part::Music)) {
+        copy_music(&root.join(music), &dist.join(to))?;
     }
-    if let Some(voice) = &rules.voice {
-        copy_voice(&root.join(voice), &dist.join(voice))?;
+    if let (Some(to), Some(voice)) = (&rules.voice, from(Part::Voice)) {
+        copy_voice(&root.join(voice), &dist.join(to))?;
     }
 
     Ok(wasm.len() as u64)
@@ -551,6 +562,61 @@ fn build_name(wasm: &[u8], pack: &[u8]) -> String {
     sha256::hex(&digests)[..12].to_owned()
 }
 
+/// A folder of `shuyi.ron`'s `web` part whose files the build copies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Part {
+    /// `web.music`: the folder's own `.ogg` files.
+    Music,
+    /// `web.voice`: the `.ogg` and `.ron` files under it, folders and all.
+    Voice,
+}
+
+impl Part {
+    /// Both parts.
+    pub const ALL: [Self; 2] = [Self::Music, Self::Voice];
+
+    /// Its key in the `web` part.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Music => "music",
+            Self::Voice => "voice",
+        }
+    }
+
+    /// The folder `rules` name for it, if they name one.
+    pub fn folder(self, rules: &Web) -> Option<&str> {
+        match self {
+            Self::Music => rules.music.as_deref(),
+            Self::Voice => rules.voice.as_deref(),
+        }
+    }
+}
+
+/// The files of `dir` that a build ships for `part`, by their paths in it
+/// with `/` between folders; none if `dir` is no folder.
+pub(crate) fn folder_files(part: Part, dir: &Path) -> Result<BTreeSet<String>, String> {
+    let mut files = BTreeSet::new();
+    match part {
+        Part::Music => {
+            for entry in fs::read_dir(dir).into_iter().flatten() {
+                let path = entry
+                    .map_err(|e| format!("read {}: {e}", dir.display()))?
+                    .path();
+                if is_track(&path) {
+                    let name = path.file_name().unwrap_or_default().to_string_lossy();
+                    files.insert(name.into_owned());
+                }
+            }
+        }
+        Part::Voice => {
+            if dir.is_dir() {
+                list_voice(dir, "", &mut files)?;
+            }
+        }
+    }
+    Ok(files)
+}
+
 /// Whether `path` is a music track the web build ships.
 fn is_track(path: &Path) -> bool {
     path.is_file() && path.extension().is_some_and(|ext| ext == "ogg")
@@ -565,33 +631,33 @@ fn is_voice_file(path: &Path) -> bool {
 /// The files a build of the project at `root` makes, by their paths in the
 /// package with `/` between folders: the shell, the binary, the notices,
 /// and the music and voice files in their folders now.
-pub(crate) fn current_files(rules: &Web, root: &Path) -> Result<BTreeSet<String>, String> {
+pub(crate) fn current_files(
+    rules: &Web,
+    root: &Path,
+    folders: &Folders,
+) -> Result<BTreeSet<String>, String> {
     let mut files: BTreeSet<String> = SHELL.iter().map(|(name, _)| (*name).to_owned()).collect();
     files.insert(format!("{}.wasm", rules.bin));
     files.insert(notices::FILE.to_owned());
-    files.extend(game_files(rules, root)?);
+    files.extend(game_files(rules, root, folders)?);
     Ok(files)
 }
 
 /// The files of [`current_files`] that are the game's own: the music and
-/// voice files in their folders now.
-pub(crate) fn game_files(rules: &Web, root: &Path) -> Result<BTreeSet<String>, String> {
+/// voice files in the folders they come from now.
+pub(crate) fn game_files(
+    rules: &Web,
+    root: &Path,
+    folders: &Folders,
+) -> Result<BTreeSet<String>, String> {
     let mut files = BTreeSet::new();
-    if let Some(music) = &rules.music {
-        // A missing folder is an empty one, as `copy_music` has it.
-        for entry in fs::read_dir(root.join(music)).into_iter().flatten() {
-            let path = entry.map_err(|e| format!("read {music}: {e}"))?.path();
-            if is_track(&path) {
-                let name = path.file_name().unwrap_or_default().to_string_lossy();
-                files.insert(format!("{}/{name}", package_path(music)));
-            }
-        }
-    }
-    if let Some(voice) = &rules.voice {
-        let src = root.join(voice);
-        if src.is_dir() {
-            list_voice(&src, &package_path(voice), &mut files)?;
-        }
+    for part in Part::ALL {
+        let (Some(to), Some(from)) = (part.folder(rules), folders.from(rules, part)) else {
+            continue;
+        };
+        let to = package_path(to);
+        let found = folder_files(part, &root.join(from))?;
+        files.extend(found.into_iter().map(|name| format!("{to}/{name}")));
     }
     Ok(files)
 }
@@ -603,7 +669,11 @@ fn list_voice(dir: &Path, prefix: &str, files: &mut BTreeSet<String>) -> Result<
             .map_err(|e| format!("read {}: {e}", dir.display()))?
             .path();
         let name = path.file_name().unwrap_or_default().to_string_lossy();
-        let inner = format!("{prefix}/{name}");
+        let inner = if prefix.is_empty() {
+            name.into_owned()
+        } else {
+            format!("{prefix}/{name}")
+        };
         if path.is_dir() {
             list_voice(&path, &inner, files)?;
         } else if is_voice_file(&path) {
@@ -1709,7 +1779,7 @@ mod tests {
         fs::create_dir_all(root.join("dist/web.staging")).unwrap();
         fs::write(root.join("dist/web.staging/canary.txt"), "old").unwrap();
         package(&opt, &rules(), &root, &root.join("target"), &debug(), &[]).unwrap();
-        let mut files: Vec<String> = current_files(&rules(), &root)
+        let mut files: Vec<String> = current_files(&rules(), &root, &Folders::default())
             .unwrap()
             .into_iter()
             .collect();
@@ -1813,7 +1883,7 @@ mod tests {
         fs::write(root.join("voice/en/take.wav"), "source").unwrap();
         let opt = FakeWasmOpt(|_: &Path, _: &Path| Ok(false));
         package(&opt, &rules, &root, &root.join("target"), &debug(), &[]).unwrap();
-        let files = current_files(&rules, &root).unwrap();
+        let files = current_files(&rules, &root, &Folders::default()).unwrap();
         assert!(files.contains("audio/music/a.ogg"), "{files:?}");
         assert!(files.contains("voice/en/voice.ron"), "{files:?}");
         assert_eq!(

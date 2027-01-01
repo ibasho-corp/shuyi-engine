@@ -49,11 +49,9 @@ pub(super) fn binomial<R>(rng: &mut R, n: u64, num: u32, den: u32) -> u64
 where
     R: RandomSource + ?Sized,
 {
-    assert!(den > 0, "binomial odds {num}/{den}: the denominator is 0");
-    assert!(
-        num <= den,
-        "binomial odds {num}/{den}: the numerator is above the denominator"
-    );
+    if den == 0 {
+        return 0;
+    }
     if n <= EXACT_TRIES {
         return (0..n).fold(0, |hits, _| hits + u64::from(rng.chance(num, den)));
     }
@@ -64,7 +62,7 @@ where
     if num == 0 {
         return 0;
     }
-    if num == den {
+    if num >= den {
         return n;
     }
     let odds = Odds { n, num, den };

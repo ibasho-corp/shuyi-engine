@@ -4,6 +4,7 @@
 use crate::prelude::*;
 
 use super::{Lang, LangCode};
+use crate::message::numbers::Numbers;
 
 /// Which part of a language a text is from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -24,6 +25,10 @@ pub enum TextPart {
     /// [`GridPage::rows`](super::GridPage::rows)), each listed under the
     /// key `name_grid`.
     NameGrid,
+    /// A piece of how a language writes numbers (its `numbers.ron`: a
+    /// separator, a suffix, a unit of time), each listed under the key
+    /// `numbers`. English's own aren't listed: they are ASCII.
+    Numbers,
 }
 
 /// Where a text of [`Lang::texts`] is from.
@@ -35,8 +40,8 @@ pub struct TextAt<'a> {
     /// The part of the language.
     pub part: TextPart,
     /// Its key: a screen or data text's key, a line id or caption key, and
-    /// `name` for a [`TextPart::LangName`] and `name_grid` for a
-    /// [`TextPart::NameGrid`].
+    /// `name` for a [`TextPart::LangName`], `name_grid` for a
+    /// [`TextPart::NameGrid`] and `numbers` for a [`TextPart::Numbers`].
     pub key: &'a str,
     /// For a dialogue line, the stem of its source line's `.dlg` file
     /// ([`SourceLine::file`](super::SourceLine::file)); empty otherwise,
@@ -50,6 +55,8 @@ pub struct TextAt<'a> {
 const NAME_KEY: &str = "name";
 /// The key a [`TextPart::NameGrid`] text is listed under.
 const NAME_GRID_KEY: &str = "name_grid";
+/// The key a [`TextPart::Numbers`] text is listed under.
+const NUMBERS_KEY: &str = "numbers";
 
 impl TextAt<'_> {
     /// The file the text is from, as messages name it. A pack's is its file
@@ -58,20 +65,21 @@ impl TextAt<'_> {
     /// and for a line `ru/dialogue/` and its English line's `.dlg` stem
     /// (`ru/dialogue/ch01.ron`; just `ru/dialogue/` for a line the source
     /// no longer has). The source's is a line's `.dlg` file (`ch01.dlg`),
-    /// and its folder for the rest (`en`, or the tag of the source the game
+    /// its `numbers.ron`, and its folder for the rest (`en`, or the tag of the source the game
     /// declares): a [`Lang`] doesn't keep which file the game read them
     /// from.
     pub fn path(&self) -> String {
         let Some(code) = self.lang else {
-            return if self.part == TextPart::Dialogue && !self.file.is_empty() {
-                format!("{}.dlg", self.file)
-            } else {
-                self.source.to_string()
+            return match self.part {
+                TextPart::Dialogue if !self.file.is_empty() => format!("{}.dlg", self.file),
+                TextPart::Numbers => format!("{}/{}", self.source, super::NUMBERS_FILE),
+                _ => self.source.to_string(),
             };
         };
         match self.part {
             TextPart::Screen => format!("{code}/{}", super::UI_FILE),
             TextPart::Data => format!("{code}/{}", super::DATA_FILE),
+            TextPart::Numbers => format!("{code}/{}", super::NUMBERS_FILE),
             TextPart::LangName | TextPart::NameGrid => format!("{code}/{}", super::INFO_FILE),
             TextPart::Dialogue if self.file.is_empty() => format!("{code}/{}", super::DIALOGUE_DIR),
             TextPart::Dialogue => format!(
@@ -88,10 +96,11 @@ impl Lang {
     /// Every text the languages hold, with where each is from. First the
     /// source: its screen text, its data text (names included, as
     /// `names.<id>`), then its dialogue lines and captions, each in key
-    /// order. Then each pack in tag order: its name, its name grid's rows,
+    /// order, and how it writes numbers. Then each pack in tag order: its name, its name grid's rows,
     /// its screen text, its
-    /// data text and its dialogue lines, every variant of a line with
-    /// variants ([`LineText::all`](super::LineText::all)).
+    /// data text, its dialogue lines, every variant of a line with
+    /// variants ([`LineText::all`](super::LineText::all)), and how it
+    /// writes numbers.
     pub fn texts(&self) -> Vec<(TextAt<'_>, &str)> {
         let source = &self.written_in.code;
         let at = |lang, part, key, file| TextAt {
@@ -111,6 +120,9 @@ impl Lang {
         for (key, line) in &self.source.lines {
             let file = line.file.as_str();
             texts.push((at(None, TextPart::Dialogue, key, file), line.text.as_str()));
+        }
+        for piece in self.numbers.iter().flat_map(Numbers::pieces) {
+            texts.push((at(None, TextPart::Numbers, NUMBERS_KEY, ""), piece));
         }
         for (code, pack) in &self.packs {
             let lang = Some(code);
@@ -132,6 +144,9 @@ impl Lang {
                 for text in entry.text.all() {
                     texts.push((at(lang, TextPart::Dialogue, key, file), text));
                 }
+            }
+            for piece in pack.numbers.iter().flat_map(Numbers::pieces) {
+                texts.push((at(lang, TextPart::Numbers, NUMBERS_KEY, ""), piece));
             }
         }
         texts
@@ -202,6 +217,7 @@ mod tests {
                 line("gate.old", LineText::One("Был.".to_owned())),
             ]
             .into(),
+            numbers: None,
         };
         let code = LangCode::new("ru").unwrap();
         Lang::with_source(

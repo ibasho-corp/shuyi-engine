@@ -6,6 +6,9 @@ use image::ImageEncoder as _;
 use image::codecs::png::PngEncoder;
 use macroquad::prelude::get_screen_data;
 
+use crate::render::screen_data;
+use crate::window::view;
+
 /// The window as drawn so far this frame, as a PNG, with its width and
 /// height in pixels. Called after the frame is drawn and before
 /// `next_frame` shows it.
@@ -20,7 +23,7 @@ pub(crate) fn window_png() -> Result<(Vec<u8>, u32, u32), String> {
 /// bottom row first, with its width and height in pixels. The one read of
 /// the window, the link's and the capture mode's.
 pub(crate) fn window() -> (Vec<u8>, u32, u32) {
-    let image = get_screen_data();
+    let image = view::filled().map_or_else(get_screen_data, screen_data);
     (image.bytes, u32::from(image.width), u32::from(image.height))
 }
 
