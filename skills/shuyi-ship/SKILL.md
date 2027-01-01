@@ -62,13 +62,13 @@ Ship only what `check --target` passes.
    check the `desktop` profile) and builds nothing on an error. Then it
    writes the package into `dist/export/<target>/`: `windows` a zip,
    `linux` a `tar.gz`, `macos` a folder with one `.app` for Apple
-   silicon on macOS 14.2 and later (no Intel Macs), signed ad hoc, `web` the web build's
+   silicon on macOS 14.2 and later, signed ad hoc, `web` the web build's
    folder and its zip (step 3 first), and `playdate` a `.pdx` and its zip
    (`docs/targets/playdate.md`). Each desktop target builds on its
    own system, and a missing Rust target says its `rustup target add`.
    - Every package carries `NOTICES.txt` (step 3), and the `windows`
-     and `macos` ones `HOW-TO-OPEN.txt`: the packages aren't signed by a
-     developer, so players open them once by hand.
+     and `macos` ones `HOW-TO-OPEN.txt`: unsigned by a developer, they
+     are opened once by hand.
    - `--release` remaps the build's paths and refuses a program that
      still holds one of this machine's. On `windows` and `linux` it
      keeps `<package>.debug` beside the package: keep it for crash
@@ -101,8 +101,7 @@ Ship only what `check --target` passes.
      part to `shuyi.ron` (`allowed_files`, `allowed_pack_entries`,
      `forbidden_paths`, `canaries`; each path whole, no patterns): what it
      doesn't allow refuses the export and removes the package. It finds what
-     is written plainly, so leave out of the build what mustn't be seen; a
-     menu that hides a level doesn't hide its file.
+     is written plainly, so leave out of the build what mustn't be seen.
    - A public demo is an edition: `shuyi.ron`'s `editions` (`public-demo`,
      `full`), built with `--edition <name>` on any target. Each names its
      `content` folder (the files its program embeds, handed to the build as

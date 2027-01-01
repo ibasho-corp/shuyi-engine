@@ -1281,7 +1281,7 @@ const EXPORT: &str = "Check `target` (`windows`, `linux`, `macos`, `web`), then 
      `disclosure` is removed. With `plan` (no target), only say what each target of \
      shuyi.ron packages and where CI builds it. With `release` and `recipient` (an id), also \
      make their closed build's copy in dist/recipients/<id>/<target>, marked with their code \
-     and in the ledger. With `detect_recipient` (a file), only say which marks a \
+     and logged. With `detect_recipient` (a file), only say which marks a \
      leaked copy holds and whom the ledger gave their code. A mark is evidence, never proof.";
 
 /// `lint`'s description.
