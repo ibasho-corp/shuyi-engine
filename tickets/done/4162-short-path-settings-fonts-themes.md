@@ -166,6 +166,8 @@ find: ["run_game::<UiAction, Own>"]
 
 Behaviour: shuyi-ui: a short-path game that has palettes in `themes/` or proportional fonts in `fonts/` has them read as it starts, and a broken one stops it and fails `check`
 
+Backends: none, `crates/platform/src/app.rs` changes one doc comment
+
 Searched the game's repository for `BasicData` and `BasicGame`: Visions of
 Shuyi is on neither. `Settings` has a field of the crate's own (`layout`),
 so no game builds or matches one whole, and `named_theme` breaks none.

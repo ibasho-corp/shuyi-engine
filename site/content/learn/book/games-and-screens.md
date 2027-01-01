@@ -611,7 +611,7 @@ A capitalized name in braces is a key, and lowercase is a value the screen passe
 
 ## When a game outgrows the short path
 
-The short path's parts grow one at a time, and the game's start stays as it is:
+The short path grows a part at a time, and the game's start stays as it is:
 
 - *actions of its own*: an action set of the game's in place of `UiAction`
   ([chapter 4](@/learn/book/actions.md#actions-of-a-game-s-own));
@@ -640,11 +640,10 @@ Such a game makes its context with `Ctx::new(data)`, its game with `Game::new(ct
 first_screen, GameHooks::default())`, and its binary's plain `main` calls
 `shuyi::app::run_app` with its own `AppConfig`, the window and its files, and how it
 starts, a `Start`. `Window::console("My Game", CONSOLE, 2, 16)` sizes the window to the
-console drawn twice, with a margin, as `run_game` does. A desktop window then opens as the
-player left it: its last size and whether it filled the screen. `.with_fullscreen(true)`
+console drawn twice, with a margin, as `run_game` does. A desktop window then opens at its
+last size, filling the screen if it did. `.with_fullscreen(true)`
 fills the screen the first time (not on Linux). The mouse's arrow hides after 2 idle
-seconds, at once in fullscreen, and returns as it moves or clicks. More: the API docs
-of `shuyi_ui` and `shuyi_app`.
+seconds, at once in fullscreen, and returns as it moves or clicks.
 
 A game with a debug menu of its own sets its hook on the default hooks, field by field:
 
