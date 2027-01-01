@@ -60,6 +60,8 @@ fn main() {
             write(game.ctx_mut(), "hook", "saved");
         }
     });
+    // The web keeps no folder of saves.
+    #[cfg(not(target_arch = "wasm32"))]
     if let Some(folder) = shuyi_app::storage::data_dir(game.storage_name()) {
         eprintln!("its saves are in {}", folder.display());
     }
