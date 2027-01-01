@@ -474,7 +474,8 @@ ship: (
 (`pause`, `options`, `key_bindings`) among them. A game that pauses without a screen of
 its own (a menu over the map) says so in its scene and names that value as
 `pause_at: "/scene/data/paused"`. Each missing part has a problem code, `SH2201` to
-`SH2213`, which `cargo shuyi explain` turns into how to fix it. A new game's `play.ron`
+`SH2213`, which `cargo shuyi explain` turns into how to fix it. A game with no win, loss,
+restart, levels or key bindings says why: `not_ours: { win: "it never ends" }`. A new game's `play.ron`
 has the bar written out, with comments, and fails it at first: no pause, settings, credits or music,
 and a placeholder `about`. The bar says nothing of looks or fun.
 
