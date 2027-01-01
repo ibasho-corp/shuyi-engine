@@ -318,7 +318,6 @@ Before writing one, look for it here:
   lets the player pick bigger text once `GameData::text_sizes` offers two
   `TextSize`s: a bigger one leaves fewer cells, so lay every screen out
   from `buf.width()` and `buf.height()`, never from a constant.
-  A `BasicGame` offers one size.
   A game's own setting with a few values is
   `OptionRow::<MyGame>::choice(key, &[(value, "text.key")], get, set)`.
 - **One question, full screen** (`shuyi::ui::screens::question`):
@@ -332,8 +331,7 @@ Before writing one, look for it here:
   `Label` in `shuyi::prelude::text`): `PauseMenu` (Resume, back
   to the title; Cancel resumes) and `RunOver` (a title and the game's
   lines, as `Label`s, then play again or the title; Cancel for the
-  title). Don't write a pause menu or a game-over screen by hand: push
-  one, and read its `RunChoice` in the stage's `uncovered`
+  title). Push one, never one by hand, and read its `RunChoice` in the stage's `uncovered`
   (`result.and_then(ScreenResult::take::<RunChoice>)`). Their text keys
   go in `files/en.ron`: `pause.title`, `pause.resume`, `pause.quit`,
   `pause.help`, `over.again`, `over.title`, `over.help` (the help lines
@@ -347,10 +345,8 @@ Before writing one, look for it here:
   adds an Options row. A level's screen pops with `LevelWon(n)` when
   won, and the select opens the next level and keeps the furthest in
   the player's storage (`LevelProgress`, key `progress`, or
-  `.kept_as("key")`). Don't write a level menu or a progress save by
-  hand. Its text keys go in `files/en.ron`: `levels.title`,
-  `levels.level` (`{n}`, from 1), `levels.options`, `levels.help` (the
-  help names the keys by action, `{Cursor}`, `{Confirm}`, `{Cancel}`).
+  `.kept_as("key")`). Its text keys go in `files/en.ron`: `levels.title`,
+  `levels.level` (`{n}`, from 1), `levels.options`, `levels.help`.
 - **Save slots** (`shuyi::ui::screens::save_slots`), never a load menu
   by hand: `SaveSlotsScreen::load(3)` pops with a `SlotLoaded<F>`,
   `::save(3, save, SlotHeader::new(label, steps))` with a `SlotSaved`.
