@@ -291,7 +291,7 @@ chip, a desktop NVIDIA card, Windows 10.
   procedure and a creation hook, as setting it back afterwards still let the
   driver take the window while the game loaded.
 
-Size: SIZELINE
+Size: 797 counted lines, under the limit since the hold for the snipping tool is out
 Guard: `a_window_that_fills_the_screen_is_never_exactly_the_screen` and
 `a_real_window_opens_and_stays_wider_than_the_screen_and_cut_to_it` (the
 rectangle, at its creation, at each move and after a switch);
