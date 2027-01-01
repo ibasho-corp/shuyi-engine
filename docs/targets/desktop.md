@@ -261,15 +261,10 @@ package on each desktop system (`tools/export-check/ci.sh`).
 
 A game that fills the screen is shown through the desktop's composition, as
 a window is, so an overlay, a notification or Alt+Tab changes nothing in how
-its frames are shown (ticket 4647). There is no setting. While the snipping
-tool opens (Win+Shift+S or Print Screen), the game stands on its last picture,
-in a window too, until the tool has shown its still, so the still isn't older
-than what was on the screen. That takes as long as the tool does and a second
-more: 2 to 3 seconds as measured, 5 on a busy computer, and 13 at most if the
-tool hangs. Its clock leaves the time out. A game over a network stands too: a
-tick game's room gives a player silent for 5 seconds the bot, so a slow tool can
-cost the seat. The
-cost of being composed: a frame
+its frames are shown (ticket 4647). There is no setting. The snipping
+tool (Win+Shift+S or Print Screen) still shows a picture about 0.1 s old as it
+opens: that is its own screenshot, over any program, and the engine leaves it
+alone. The cost of being composed: a frame
 may reach the screen a little later than in a window the graphics driver
 owns alone, and on one laptop's Intel chip a bare test window at 2560 × 1600
 drew 120 to 240 frames a second where the driver's own mode kept 240. What

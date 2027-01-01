@@ -176,10 +176,12 @@ mend, if it can't reproduce the problem itself, and after it.
 - [x] If it held: the same trial on the mend shows one mode throughout, a
       composed one, both for a full-screen start and after a switch while
       playing.
-- [ ] If it held: a person saw no old frame, no flicker and no line at an
-      edge with Win+Shift+S, a notification and Alt+Tab. (not done: it
-      waits for the third sign-off of 4647 itself, which Nick gives before
-      its pull request merges; the first two found old frames left)
+- [ ] ~~If it held: a person saw no old frame, no flicker and no line at an
+      edge with Win+Shift+S, a notification and Alt+Tab.~~ (not done: dropped
+      by Nick on 2027-01-01. Nick tried two builds, both still jumped back
+      with the snipping tool, and then accepted the full-screen fix without
+      the hold for that tool, until the new renderer. Nobody has looked at
+      the last build)
 - [x] If it held: a full-screen picture is the screen's size to the pixel,
       and a click in each corner reaches the cell drawn there.
 - [x] **Guard:** a test fails if the window's rectangle or style in full
@@ -233,9 +235,8 @@ On the Intel chip, OpenGL's default there:
   screen (still taken), one or two rows below or columns on the right
   (composed on both chips). Two columns on the right were kept: neither
   OpenGL's rows nor the mouse move.
-- **One old picture stayed after that mend:** the snipping overlay's still of
-  the screen, about 0.1 s old, over a plain window too. These notes first said
-  no program can change that. That was wrong: the next part does.
+- **One old picture stays:** the snipping tool's own screenshot, about 0.1 s
+  old as it shows, over a plain window and any other program too.
 - **Found on the way and mended here,** as the picture had to be the
   screen's size: miniquad rounds the size down on a scaled display, so the
   screen's top row was never drawn at 175 % in full screen. In a window that
@@ -253,56 +254,28 @@ read back from it (a bare window at 240 Hz, the real shortcut and Esc):
 | first mend, NVIDIA | back 28 and 28 | back 1 or 2 frames, 16 times in 3 runs |
 | a plain window, Intel | back 32 and 26 | not measured |
 | a plain window, NVIDIA | not measured | back 1 or 2 frames, 12 times in 2 runs |
-| layered, NVIDIA | not measured without the hold | never back, 5 runs |
-| the picture held from the keys on, Intel | never back | |
-| layered and held, NVIDIA | never back, two runs | |
+| layered, NVIDIA | not measured | never back, 5 runs |
 
-**In the real game** (Hello, Grid in full screen, frame numbers on), the
-shortcut and Esc twice, a dim sheet, a window over the whole screen that takes
-the focus, F11 out and in, Alt+Tab away and back five times: 1008 numbers read
-back on NVIDIA and 952 on Intel, none lower than the one before, no display
-change.
-
-- **The big step was the tool's still,** not the game's buffers: the tool takes
-  it, and shows it about 0.1 s later over newer frames. The game now stands on
-  its last picture from the keys on (`window/still.rs`), in every window.
 - **The small steps were the game's own buffers** (NVIDIA): Windows changes
   between showing them itself and composing them. Every window is now layered,
   which Windows always composes. Waiting for the compositor after each swap
   gave no step either and costs a frame; a copying pixel format didn't help.
-- **That hold was not enough:** see the second sign-off.
+- **The big step is the snipping tool's screenshot,** not the game's buffers.
+  The second build held the game's picture while the tool opened. On a busy
+  computer the tool outlasted the hold, and **the second sign-off (2026-12-31)
+  didn't pass either**, with the snipping tool only. A third hold, which
+  followed the tool's process and its overlay, was built and measured.
+- **Nick's decision (2027-01-01):** "fine this is good enough for until we get
+  new renderer", and "cut the win+shift hack". The hold is out, with the frame
+  numbers that only it needed (the branch's history has both). The engine
+  leaves the tool's screenshot alone.
 
-**The second sign-off (2026-12-31) didn't pass either,** with the snipping tool
-only, on a computer at 100 % of its processor. The player's log has seven
-openings: the game lost the focus 1.8 to 4.2 s after the keys. In the three slow
-ones the hold had ended at its fixed 2 s, and hundreds of frames ran before the
-still was taken over. Measured then, with every core busy, three openings:
-
-| After S | What the tool does |
-|---|---|
-| 0.06 to 0.09 s | its process starts |
-| 1.37 to 1.43 s | it makes its overlay, hidden |
-| 1.44 to 1.50 s | **it takes the still** |
-| 1.50 to 1.56 s | the game loses the focus |
-| 1.59 to 1.66 s | the still shows, 32 to 36 frames back at 240 Hz |
-
-- So the still is taken neither at the keys nor after the focus goes, but just
-  before. The hold now goes by the tool's process and its overlay window, not by
-  a time (`window/still.rs`): while it is coming, and a second once it is up.
-- **In the real game,** with the real tool, its own process paused to make it
-  slow, and the processor 72 to 99 % busy: the build of the second sign-off went
-  back 6 and 7 numbers as a tool opened 4.7 s after the keys; the new one never,
-  at 4.7 s (twice on each chip) and at 8.7 s (Intel). Without the pause it never
-  did either, in nine openings of 1.6 to 2.2 s.
-- **Cost:** the game stands while the tool opens and a second more: 2 to 3 s
-  here, about 5 s for the slowest seen, 13 s at most if the tool hangs, 1 s for
-  keys that open nothing. Its clock leaves that out. In a networked tick game 5 s
-  of silence give the seat to the bot, so a slow tool can cost it.
-- **Two clocks, found by CI:** Windows stamps a process's start with its precise
-  clock, and the code read the coarse one, up to a tick behind: 46 of 200 starts
-  seemed later than a reading taken after them. The hold was not misled, as it
-  allows a second before the keys. Both are the precise clock now. The third
-  sign-off's build is from before this change.
+**The last build** (without the hold, `main` merged in) had one short run of
+Hello, Grid in full screen on the Intel chip: the real shortcut and Esc twice,
+a dim sheet and a black one over the screen, the focus away and back, F11 both
+ways. No display change, and no black picture: of 7200 points read in the
+game's middle, 390 or more were lit at every step (the tool and the sheet dim
+them), and none under the black sheet, the control. Not repeated on NVIDIA.
 
 **Not tried by anybody:** a second screen (this machine has one), scales of
 100, 125 and 150 % on a real screen (a test covers the arithmetic), an AMD
@@ -318,19 +291,14 @@ chip, a desktop NVIDIA card, Windows 10.
   procedure and a creation hook, as setting it back afterwards still let the
   driver take the window while the game loaded.
 
-Size: 1,720 counted lines, not split: each part alone leaves old frames, as the first two sign-offs showed, so they are tried and merged as one; about a third is tests and notes
+Size: SIZELINE
 Guard: `a_window_that_fills_the_screen_is_never_exactly_the_screen` and
 `a_real_window_opens_and_stays_wider_than_the_screen_and_cut_to_it` (the
 rectangle, at its creation, at each move and after a switch);
 `only_this_module_asks_macroquad_for_the_windows_size_and_camera` (every
-reader of the size); the second also holds the window layered, in each mode;
-`the_snipping_tools_still_is_never_older_than_the_screen` (every rate, and a
-tool that takes up to 11 s);
-`a_process_starts_between_the_times_read_around_it` (one clock for both)
-Behaviour: shuyi-app: on Windows, a game in full screen stays in the desktop's composition: no flicker and no old frame of the game as an overlay opens, and perhaps a little more latency
-Behaviour: shuyi-app: on Windows, while the snipping tool opens (Win+Shift+S, Print Screen), the game stands on its last picture until the tool has shown its still, and its clock leaves that time out
+reader of the size); the second also holds the window layered, in each mode
+Behaviour: shuyi-app: on Windows, a game in full screen stays in the desktop's composition: no flicker and no old frame of the game as an overlay opens (the snipping tool's own screenshot is still about 0.1 s old), and perhaps a little more latency
 Behaviour: shuyi-app: on Windows, the game's window is a layered one, fully opaque, so Windows always composes it
-Behaviour: shuyi-app: in a build with debug tools, `SHUYI_FRAMES=<file>` draws the frame's number and logs each picture shown
 Behaviour: shuyi-app: on Windows on a scaled display, the game is told the screen's exact size in full screen (2560 × 1600, where it was 2558 × 1599 at 175 %)
 Book: none, no public item changed
 Skills: none, no schema, template, format or problem code changed

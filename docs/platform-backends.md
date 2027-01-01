@@ -845,43 +845,20 @@ creation on, and cuts them off with a window region
 (`crates/app/src/window/win32.rs`). The game never sees them: the
 display's size, the camera, the read-back and the pointer take the screen's
 size from `window/view.rs`. Not measured: how a DX12 or Vulkan window
-presents, which 3326 tries again.
+presents. 3326 tries that, and its window does without both measures here.
 
-Whatever the window's mode, no picture older than the last may reach the
-screen on Windows. The ways one could, each measured with a frame number
-read back from the screen:
+Whatever the window's mode, the game's own frames never go back on Windows.
+The ways an older picture could show, each measured with a frame number read
+back from the screen:
 
 | What happens | What the screen would show | What the backend does |
 |---|---|---|
 | Windows goes from showing the window's buffer itself to composing it, or back, as it may at any time, with or without an overlay | on NVIDIA, one or two frames older than the last (4 to 8 ms), in full screen and in a window; on Intel none was seen | the window is layered (`WS_EX_LAYERED`) and fully opaque, so it is always composed (`win32.rs`) |
 | the driver takes a window of exactly the screen | a black or an old picture | two columns more, as above |
-| the snipping tool opens (Win+Shift+S, Print Screen) | the tool's own still, taken a moment before it shows: 25 to 36 frames back at 240 Hz, over any window | from the keys on, the last picture is shown again and the game stands, for as long as the tool is coming and 1 second once it is up (`window/still.rs`, below) |
+| the snipping tool opens (Win+Shift+S, Print Screen) | the tool's own screenshot, taken about 0.1 s before it shows, over any program's window | nothing: the picture is the tool's, not the game's |
 | the tool closes; the focus goes and comes back; another window covers the game and goes; F11 | the newest frame | nothing: the game draws every frame whole, covered or without the focus |
 | the window is minimized and restored | Windows' own animation, from the picture it had | nothing |
 | a frame is late, or the game rests | the last picture, longer | nothing: a buffer is swapped only after it is drawn whole |
-
-When the snipping tool takes its still, measured on Windows 11 with every core
-busy, in time after S: its process starts at 0.06 to 0.09 s; it makes its
-overlay, hidden, at 1.37 to 1.43 s; it takes the still 14 to 70 ms after that;
-it takes the focus 55 to 70 ms after the still; it shows the overlay, and the
-still 20 to 30 ms later. A player's log shows openings of 4 s. So neither the
-focus nor a fixed time tells when to hold, and the backend goes by the tool:
-
-- asked for by its keys and no process of `SnippingTool.exe` since: 1 second,
-  then the keys were for something else (Win and Shift alone: while they are
-  down, 2 seconds at most);
-- its process has started, or its overlay (`SnipOverlayRootWindow`) is there
-  and hidden: until the overlay shows, or both are gone, 12 seconds at most;
-- the overlay is up: 1 second more, or until it closes.
-
-An overlay that comes with no keys (the tool opened from the Start menu) starts
-a hold too, a frame after it is made. The names are Windows 11's: with another
-tool of another name the picture is held for the 1 second after the keys only.
-
-The time the game stands is not passed on to its clock, and the input is kept
-for its next frame. `SHUYI_FRAMES=<file>` in a build with debug tools draws
-the frame's number over the game and writes a line for each picture shown
-(`frame_numbers.rs`): a number that falls is an old picture.
 
 A new desktop backend (the winit one, 3326) keeps the same record under
 the same key, so a player's window survives the move.
