@@ -101,8 +101,8 @@ None.
   autosave as operations in its `power_cut_sequences`; if not, nothing
   to do (4110 adds them when it lands).
 - New public types are `#[non_exhaustive]` with constructors (ADR-0039).
-- **Either order with 4652:** if 4652 is done, the slots screen paints its rows
-  with its `TextColumns`; if not, 4652 moves them when it lands.
+- **Columns (4652, done):** 4656 moves the slots screen's rows onto
+  `TextColumns`.
 
 **Out (do not do):**
 - Continue and Load on a title, the template's or the engine's (3611 does

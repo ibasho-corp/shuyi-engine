@@ -72,8 +72,14 @@ fn an_empty_list_has_its_headings_alone() {
     assert_eq!(got, [at(0, 4), at(5, 0)]);
     assert_eq!(TextColumns::default().measure::<()>(&[], 10, NARROW), []);
     let (buf, _) = painted(&TextColumnsView::new(list, vec![]), ScreenColor::Color);
-    assert_eq!(buf.row_text(1).split_whitespace().collect::<Vec<_>>(), ["│", "Name", "│"]);
-    assert_eq!(buf.row_text(2).split_whitespace().collect::<Vec<_>>(), ["│", "│"]);
+    assert_eq!(
+        buf.row_text(1).split_whitespace().collect::<Vec<_>>(),
+        ["│", "Name", "│"]
+    );
+    assert_eq!(
+        buf.row_text(2).split_whitespace().collect::<Vec<_>>(),
+        ["│", "│"]
+    );
 }
 
 fn any_width() -> impl Strategy<Value = ColumnWidth> {
@@ -128,10 +134,7 @@ fn results() -> TextColumnsView<EngineColor> {
 
 /// `view`, five rows of it at most, in a 28 by 8 panel that fills its
 /// buffer, on a `screen`.
-fn painted(
-    view: &TextColumnsView<EngineColor>,
-    screen: ScreenColor,
-) -> (GlyphBuffer, ToyCtx) {
+fn painted(view: &TextColumnsView<EngineColor>, screen: ScreenColor) -> (GlyphBuffer, ToyCtx) {
     painted_rows(view, screen, 5)
 }
 
@@ -209,26 +212,36 @@ fn rows_left_out_are_marked_and_the_heading_stays() {
     assert_eq!(mark(&buf, 6), '▼');
 }
 
+fn clicked(clicked: Option<Hit>) -> PointerInput {
+    PointerInput {
+        clicked,
+        ..PointerInput::default()
+    }
+}
+
 #[test]
 fn a_click_on_a_row_gives_the_index_the_focus_moves_to() {
     let mut view = results();
     view.first_shown = 1;
-    let items = view.rows.iter().map(|row| MenuItem::<()>::new("").with_enabled(row.enabled));
+    let items = view
+        .rows
+        .iter()
+        .map(|row| MenuItem::<()>::new("").with_enabled(row.enabled));
     let mut menu = Menu::new(items.collect()).keyed(WidgetKey(7));
     view.widget = menu.widget();
     let (buf, _) = painted(&view, ScreenColor::Color);
     let (cw, ch) = buf.spec().cell_px();
     let at = |y: i32| buf.hit_at(3 * cw, y * ch);
     // The heading is the list's, no row's.
-    assert_eq!(at(1).map(|h| (h.widget, h.item())), Some((menu.widget(), None)));
+    assert_eq!(
+        at(1).map(|h| (h.widget, h.item())),
+        Some((menu.widget(), None))
+    );
     for (y, index) in [(2, 1), (3, 2), (5, 4)] {
-        let mut pointer = PointerInput::default();
-        pointer.clicked = at(y);
+        let pointer = clicked(at(y));
         assert_eq!(menu.point(Some(&pointer)), Some(MenuEvent::Chosen(())));
         assert_eq!(menu.focus(), index);
     }
     // A disabled row chooses nothing.
-    let mut pointer = PointerInput::default();
-    pointer.clicked = at(4);
-    assert_eq!(menu.point(Some(&pointer)), None);
+    assert_eq!(menu.point(Some(&clicked(at(4)))), None);
 }

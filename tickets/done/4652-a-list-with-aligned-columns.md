@@ -6,11 +6,11 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: todo
+status: done
 blocked_by: ["4651"]
 nick_input: none
-completed:
-touches: ["crates/ui/src/widgets.rs"]
+completed: 2027-01-01
+touches: ["crates/ui/src/widgets.rs", "crates/ui/src/widgets/pen.rs", "crates/ui/src/widgets/text_columns.rs", "crates/ui/src/widgets/text_columns/", "skills/shuyi-screen/SKILL.md", "site/content/learn/book/frame-and-skins.md"]
 ---
 
 # 4652 — A list of rows with aligned columns and a heading, measured in cells
@@ -88,14 +88,14 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A list with wide characters lines up in cells.
-- [ ] One painter call gives the list in both looks.
-- [ ] A row that spans the columns, a disabled row and a focused row each have a snapshot.
-- [ ] Clicking a row gives the same index as moving the focus to it.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A list with wide characters lines up in cells.
+- [x] One painter call gives the list in both looks.
+- [x] A row that spans the columns, a disabled row and a focused row each have a snapshot.
+- [x] Clicking a row gives the same index as moving the focus to it.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -106,10 +106,16 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+`shuyi::ui::widgets` has `TextColumns`, `TextColumn`, `ColumnWidth`, `ColumnSide`, `ColumnPlace`, `ColumnRow`, `ColumnCell`, `TextColumnsView` and `PanelPen::columns`. No ADR: it is one more widget on ADR-0319's pen.
+
+- `measure` takes the rows and the room. `Cells` columns, which the Scope's order didn't cover, give way last, from the last, so no column ever leaves the room.
+- The scroll marks are in the free column right of the inside, `▲` on the heading row if there is one. With no heading and one row shown, `▼` covers `▲`.
+- A `Menu` of one item for each row moves the focus; `Menu::point` takes the rows' hits.
+- A cell of role `Off` in an enabled row has the look's mark before it, as the pen's `text` does. A disabled row has one mark, in the first column.
+- `pen.rs` got crate-private helpers (`unmarked`, `mark_off_row`, `margin_mark`, `row`); its painting is unchanged and its tests and snapshots pass.
+- 3276 was not on `main`: 4656 moves its slots screen's rows.
+- Guides: none, no new direction, game module or move.
+
+No break.
+Follow-ups: 4656
+Coordinated: no peers told (the conductor's instruction)
