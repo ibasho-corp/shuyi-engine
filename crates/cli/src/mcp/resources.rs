@@ -9,6 +9,8 @@
 //! | `shuyi://guides/<file>` | the direction guide `<file>` of `docs/guides`, as it is written | `resources/list` |
 //! | `shuyi://schema/<name>` | the schema `shuyi schema <name>` prints | `resources/list` |
 //!
+//! A page's or a guide's URI with `#<anchor>` answers that section.
+//!
 //! The skills are MCP's **skills extension** (`io.modelcontextprotocol/
 //! skills`, SEP-2640): `skills/list` answers each with its `SKILL.md`'s
 //! URI, its front matter as it is written, and the manifest of its files,
@@ -178,11 +180,12 @@ fn text(uri: &str) -> Option<(String, &'static str)> {
             .find(|file| file.name == format!("{name}.json"))?;
         return Some((file.text, JSON));
     }
-    let page = match uri.strip_prefix(GUIDES) {
-        Some(guide) => corpus::guide(guide)?,
-        None => corpus::learn_page(uri.strip_prefix(LEARN)?)?,
+    // `#<anchor>` answers that section, as `docs --read` does.
+    let place = match uri.strip_prefix(GUIDES) {
+        Some(guide) => format!("{}/{guide}", corpus::GUIDES_ROOT),
+        None => format!("{}/{}", corpus::LEARN_ROOT, uri.strip_prefix(LEARN)?),
     };
-    Some((format!("# {}\n\n{}", page.title, page.text), MARKDOWN))
+    Some((corpus::read(&place).ok()?, MARKDOWN))
 }
 
 /// The result of `resources/read` of `uri`, none if there is no such

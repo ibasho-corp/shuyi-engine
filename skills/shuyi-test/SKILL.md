@@ -144,6 +144,9 @@ colours or the frame's text.
    Harness has no time until a test sets it with
    `h.set_wall_time(WallTime(ms))`: set one, write the save, set a later
    one, then load. Test the limit and a clock set back (0 seconds) too.
+   While the game runs, the time it missed (a sleep, a hidden tab) comes
+   once as `input.away()`: hand `away.limited_to(limit)` to the same command.
+   `h.away(Duration::from_secs(3600))` fakes a sleep.
 
 5. **The game's scenarios: `play.ron`.** Read `cargo shuyi verify
    --guide` first: what the game is, its controls by screen from its

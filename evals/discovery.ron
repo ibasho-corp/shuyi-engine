@@ -60,7 +60,7 @@
         (words: "game over screen", expect: "skills/shuyi-screen/SKILL.md#the-engine-s-own-screens-and-widgets", seen: "how-do-i"),
         (words: "main menu", expect: "site/content/learn/book/box-pusher/01-new.md#a-screen-title-rs", seen: "how-do-i"),
         (words: "use my own font", expect: "site/content/learn/book/frame-and-skins.md#text-off-the-grid", seen: "how-do-i"),
-        (words: "translate my game", expect: "site/content/learn/book/games-and-screens.md#text-by-key", seen: "how-do-i"),
+        (words: "translate my game", expect: "site/content/learn/book/games-and-screens.md#add-a-language", seen: "how-do-i"),
         (words: "quests", expect: "site/content/learn/book/rules-as-commands.md#quests-over-the-story", seen: "how-do-i"),
         (words: "how do I write a unit test", expect: "skills/shuyi-test/SKILL.md", seen: "how-do-i"),
         (words: "walk animations", expect: "skills/shuyi-animate/SKILL.md#animation-clips", seen: "how-do-i"),

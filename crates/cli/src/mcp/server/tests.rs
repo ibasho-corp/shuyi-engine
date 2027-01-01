@@ -152,6 +152,21 @@ fn docs_is_a_tool_that_answers_as_the_cli_does() {
     let input = crate::contract::docs::DocsInput::new("play a sound");
     let cli: Value = serde_json::from_str(&crate::contract::docs::docs(&input).to_json()).unwrap();
     assert_eq!(result["structuredContent"], cli);
+    let place = "examples/snake/src/rules.rs";
+    let result = called(&mut server, "docs", &json!({ "read": place }));
+    let input = crate::contract::docs::DocsInput {
+        read: Some(place.to_owned()),
+        ..Default::default()
+    };
+    let cli: Value = serde_json::from_str(&crate::contract::docs::docs(&input).to_json()).unwrap();
+    assert_eq!(result["structuredContent"], cli);
+    assert!(cli["result"]["text"].as_str().unwrap().contains("pub fn"));
+    let uri = "shuyi://learn/book/actions.md#nope";
+    let missed = handled(
+        &mut server,
+        &json!({ "jsonrpc": "2.0", "id": 3, "method": "resources/read", "params": { "uri": uri } }),
+    );
+    assert_eq!(missed["error"]["data"]["uri"], uri, "{missed}");
     let empty = called(&mut server, "docs", &json!({ "query": "" }));
     assert_eq!(empty["isError"], true);
     assert_eq!(empty["structuredContent"]["code"], "SH0001");

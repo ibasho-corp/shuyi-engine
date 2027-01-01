@@ -27,13 +27,19 @@
     },
     "query": {
       "description": "What to find, in words or names.",
-      "type": "string"
+      "type": "string",
+      "default": ""
+    },
+    "read": {
+      "description": "Instead of `query`: a hit's `path[#anchor]`, to read.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
     }
   },
   "additionalProperties": false,
-  "required": [
-    "query"
-  ],
   "$defs": {
     "HitKind": {
       "description": "What a hit is from.",
