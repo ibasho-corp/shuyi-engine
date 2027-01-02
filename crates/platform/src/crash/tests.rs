@@ -321,7 +321,7 @@ proptest! {
                 continue;
             }
             let new = reports.iter().filter(|(when, _)| Some(**when) > newest);
-            let last = new.filter(|(_, fatal)| **fatal).map(|(when, _)| *when).last();
+            let last = new.filter(|(_, fatal)| **fatal).map(|(when, _)| *when).next_back();
             let told = offer_last_crash(&mut storage).map(|l| l.when);
             prop_assert_eq!(told, last);
             prop_assert!(told.is_none_or(|when| !offered.contains(&when)), "offered twice");

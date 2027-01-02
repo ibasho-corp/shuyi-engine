@@ -89,6 +89,10 @@ player chooses to start over, or go on from the recovered one, call `allow_overw
 
 {{ snippet(file="src/saves.rs", anchor="test_kept") }}
 
+The engine keeps the same rule for what it saves itself. Settings, keys, seen tips or a
+list of profiles that couldn't be read stay as they are: a change applies until the game
+closes, and a new or renamed profile is refused.
+
 A write can fail too: `KeepError::Storage` on a full disk, or `KeepError::Save` for a save
 your own build couldn't read back.
 
