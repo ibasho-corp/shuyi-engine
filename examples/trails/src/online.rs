@@ -203,7 +203,7 @@ impl Link {
             Err(Insecure) => Step::Insecure,
             Ok(url) => match (host.connect)(&url) {
                 Ok(transport) => {
-                    self.log.push((LogLevel::Info, format!("riding on {url}")));
+                    self.log.push((LogLevel::Info, format!("the server is {url}")));
                     let session = RoomSession::new((**trails).clone());
                     Step::Open(transport, Box::new(session))
                 }
@@ -229,7 +229,11 @@ impl Link {
             if !was_over && session.state().is_over() {
                 // check-text: not player text, a line of the log
                 let line = format!("the room is over: {:?}", session.state());
-                self.log.push((LogLevel::Info, line));
+                let level = match session.state() {
+                    SessionState::Lost(_) => LogLevel::Warn,
+                    _ => LogLevel::Info,
+                };
+                self.log.push((level, line));
             }
         }
     }

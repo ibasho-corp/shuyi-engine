@@ -138,6 +138,12 @@ fn run(h: &mut Harness<Data>, server: &Rc<RefCell<Server>>, seconds: u32) -> Vec
     lines
 }
 
+/// The frame as a PNG.
+fn picture(h: &Harness<Data>) -> Vec<u8> {
+    let image = BasicTools::<UiAction, Own>::picture(h, 1).unwrap_or_else(|e| panic!("{e}"));
+    encode_png(image.width, image.height, &image.rgba).unwrap_or_else(|e| panic!("{e}"))
+}
+
 fn serving() -> Rc<RefCell<Server>> {
     Server::new(DirectorConfig::new(), trails::made())
 }
@@ -247,6 +253,10 @@ fn a_crashed_player_watches_and_then_sees_who_won() {
         let shown = room(&h);
         let shot = h.snapshot();
         if shown.watching {
+            if !watched {
+                // Its line reads over the arena.
+                insta::assert_binary_snapshot!("watching.png", picture(&h));
+            }
             watched = true;
             assert!(shot.contains("Watching until the next round"), "{shot}");
         }
@@ -351,7 +361,5 @@ fn the_room_as_a_picture() {
     let mut h = on(Server::host(&server));
     play_online(&mut h);
     run(&mut h, &server, 1);
-    let image = BasicTools::<UiAction, Own>::picture(&h, 1).unwrap_or_else(|e| panic!("{e}"));
-    let png = encode_png(image.width, image.height, &image.rgba).unwrap_or_else(|e| panic!("{e}"));
-    insta::assert_binary_snapshot!("online.png", png);
+    insta::assert_binary_snapshot!("online.png", picture(&h));
 }

@@ -316,8 +316,13 @@ fn draw_room(ctx: &Ctx<Data>, room: &RoomView, leaving: bool, buf: &mut GlyphBuf
     } else if room.watching {
         let (fg, bg) = (EngineColor::Text, EngineColor::Panel);
         let last = i32::from(buf.height()) - 1;
+        let (fg, bg) = (palette.engine(fg), palette.engine(bg));
         let text = ctx.text("online.watching");
-        print_centered(buf, last, text, palette.engine(fg), palette.engine(bg));
+        let width = i32::try_from(text.chars().count()).unwrap_or(0) + 2;
+        let strip = Rect::new((i32::from(buf.width()) - width) / 2, last, width, 1);
+        // The fill cuts the arena's pictures under the line.
+        buf.fill_rect(strip, Cell::new(' ', bg, bg));
+        print_centered(buf, last, text, fg, bg);
     }
 }
 
