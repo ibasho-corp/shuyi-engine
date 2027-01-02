@@ -14,6 +14,8 @@ completed:
 
 # 3827 — Tune presets for new games
 
+> **For 0.3.0** (Nick, 2027-01-01, `docs/decisions.md`, D-2027-01-01.2). Two presets, `title` and `level`, moved to 3802, which also has no `tune` command: a preset is written by `cargo shuyi sfx level:theme`. The other five stay here.
+
 ## Context
 
 Part of the sprint of 2026-12-15 (`docs/ROADMAP.md`, *The sprint of 2026-12-15*; [decision of 2026-12-14](../../docs/decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished)).

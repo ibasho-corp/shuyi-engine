@@ -13,6 +13,8 @@ completed:
 
 # 2272 — Sounds at 22.05, 24, 32 and 48 kHz load and play
 
+> **For 0.3.0** (Nick, 2027-01-02, `docs/decisions.md`, D-2027-01-02.1). Sound generators write 24 and 48 kHz files, and a new game refuses them today. Nothing else changes.
+
 ## Context
 
 The engine refuses every sound file that isn't at 44.1 kHz.

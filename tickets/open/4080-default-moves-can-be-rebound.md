@@ -15,6 +15,8 @@ touches: ["crates/assets/src/keymap/action_set.rs", "crates/ui/src/screens/key_b
 
 # 4080 — The six default moves can be rebound
 
+> **For 0.3.0** (Nick, 2027-01-02, `docs/decisions.md`, D-2027-01-02.1). 4083 waits for it. Nothing else changes.
+
 ## Context
 
 Found by the audit of 2026-12-21. A game made with

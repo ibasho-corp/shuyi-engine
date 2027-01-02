@@ -6,14 +6,14 @@ milestone: "Parked: export targets"
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2405", "3527"]
-nick_input: decision
+blocked_by: ["2405"]
+nick_input: none
 completed:
 ---
 
 # 2407 — Phones' browsers play a web build
 
-> **Unparked, for 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.8): this release's demo plays with touch controls on a phone (3627). It still waits for Nick's answer below, whether a phone's browser is a way to play: decision ticket 3527 asks it (question 3). The PR that closes this ticket puts the ids of the on-screen controls and of the `web-touch` target it writes in 3627's `blocked_by`.
+> **Unparked, for 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.8): this release's demo plays with touch controls on a phone (3627). Nick said yes to touch controls in phones' browsers on 2027-01-02 (D-2027-01-02.2), which answers question 3 of decision ticket 3527: take the *On yes* way below. The PR that closes this ticket puts the ids of the on-screen controls and of the `web-touch` target it writes in 3627's `blocked_by`.
 
 ## Context
 

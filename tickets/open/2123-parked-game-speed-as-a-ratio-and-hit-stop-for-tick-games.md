@@ -14,6 +14,8 @@ completed:
 
 # 2123 — Game speed and hit-stop for tick games
 
+> **For 0.3.0** (Nick, 2027-01-01, `docs/decisions.md`, D-2027-01-01.2). `Freeze`, the short stop on a hit, moved to 4104: leave it out here, and use 4104's. Speed as a ratio stays.
+
 > **Unparked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.3): real-time work starts once 0.1.0 is out. It no longer waits for Shuyi Crew and Shuyi Studio. 2005 in `blocked_by` holds it until then.
 
 > **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): **Either order with 4104:** if 4104 is done, its impacts may name a hit-stop; if not, 4104 adds it.

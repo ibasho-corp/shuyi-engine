@@ -13,6 +13,8 @@ completed:
 
 # 3354 — The game's identity on the web
 
+> **For 0.3.0** (Nick, 2027-01-02, `docs/decisions.md`, D-2027-01-02.1). It comes before 3357. Add to *In*: `app.tagline`, written as the page's description; `card.png`, 1200 by 630, made by `frame-png` from a moment the game names, with its `og:` lines, whose full address 3357 fills in; and for a game without an icon, one drawn from its name and its look's `accent` colour. Check: a new game's web build has all five, title included.
+
 ## Context
 
 Split from 3049 by its own size rule: past about 600 changed lines, the

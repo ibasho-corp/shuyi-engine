@@ -26,7 +26,7 @@ Answers [12:50] and [19:26]. 3628 is the start for open ground and comes first. 
 - "a mover in a tile room" becomes "a mover that walks or drives through a field of rooms at least two screens wide, with walls". The fallback that cuts to the next room at the screen's edge is struck: without 1120 the camera is 2899's offset.
 - `files/tuning.ron` holds speed, friction, turn rate and grip, as 3628's does, and one controller walks or drives.
 - The skill's worked example stays 2899's. This ticket moves it onto the controller.
-- Twin-stick aim is struck: 1121 adds it.
+- Aim with the mouse comes from 4912. Aim with the right stick is struck: 1121 adds it.
 
 ## Context
 

@@ -4953,3 +4953,36 @@ What follows is the session's reading, not Nick's words. The tickets, their
 order and their numbers to reach are in [`ROADMAP.md`](ROADMAP.md), *What
 0.3.0 and 0.4.0 hold*, and 2935 measures whether it worked. Five of them ask
 Nick something first, each in its own *Nick input* or in its first section.
+
+## 2027-01-02: what 0.3.0 holds, feature by feature
+
+Source: Nick, in chat, going through a list of 33 features with a proposed
+release for each: of the renderer, "I really want renderer to be a 0.3.0
+thing"; of the phone apps, the visual novel, three held kinds of game, most
+tool tickets and three small ones, "all ok" to 0.4.0. Nick agreed to the rows
+not named.
+
+**Rule:** `D-2027-01-02.1` (releases, scope) 0.3.0 holds the first hour of a
+game made with an agent, the renderer, moving games with the mouse, online
+rooms for up to eight in a new game, touch controls in phones' browsers and
+the side-view demo. Phone apps, the visual novel, 3D, rooms for more than
+eight and most tool tickets come in 0.4.0. Physics, rollback, lobbies,
+leaderboards and matchmaking come after 0.4.0.
+
+What follows is the session's reading, not Nick's words. This revises
+D-2026-12-30.8 for the phone apps and D-2026-12-31.4 to .8 for the visual
+novel. Publishing and links run on the developer's own computer and accounts,
+so they cost Nick nothing. The order is in [`ROADMAP.md`](ROADMAP.md).
+
+## 2027-01-02: Steam in 0.3.0, and phones' browsers
+
+Source: Nick, in chat, on the same list: "steam probably joins 0.3.0"; and no
+objection to touch controls in phones' browsers in 0.3.0.
+
+**Rule:** `D-2027-01-02.2` (releases, platforms) Steam's achievements, stats
+and cloud saves (3036, 3037) and a release that publishes to Steam (3321) are
+planned for 0.3.0. A phone's browser is a way to play a web build (2407).
+
+What follows is the session's reading, not Nick's words. These answer
+questions 2 and 3 of 3527. Nick said "probably": if 0.3.0 grows too long,
+Steam is the first part to ask about again.

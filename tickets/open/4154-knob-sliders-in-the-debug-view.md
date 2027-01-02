@@ -15,6 +15,8 @@ touches: ["crates/ui/src/debug", "crates/ui/Cargo.toml", "crates/shuyi/Cargo.tom
 
 # 4154 — Knob sliders in the debug menu
 
+> **For after 0.3.0's 4922** (Nick, 2027-01-02, `docs/decisions.md`, D-2027-01-02.1). 4922 puts sliders in the page while a game is made, over `files/tuning.ron`. This ticket's page in a game's own window takes its numbers and their ranges from that file too, where there is one.
+
 ## Context
 
 The research of 2026-12-21 (ticket 2934,

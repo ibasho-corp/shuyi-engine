@@ -14,6 +14,8 @@ completed:
 
 # 4311 — Things scattered by rules
 
+> **For 0.3.0** (Nick, 2027-01-02, `docs/decisions.md`, D-2027-01-02.1). Its first use is the arena start (3628), whose bigger map must not look empty: a criterion more is that trees and stones cover the arena from one `ScatterDef`, never on a start place. The 3D parts wait for 0.4.0.
+
 ## Context
 
 From the game-vocabulary list of 2026-12-13 (`docs/ROADMAP.md`, *A

@@ -2483,54 +2483,80 @@ an outside review found, at the back. Their rows moved out of the tables
 above. The order between the two releases and the Playdate is the session's
 reading: the Playdate comes after both.
 
-**0.3.0, in order.** First the first hour (Nick, 2027-01-01, D-2027-01-01.2;
-what a one-prompt game shows is in
-[`research/first-hour.md`](research/first-hour.md)). None of these needs the
-new renderer. That they come before it is the session's proposal:
+**0.3.0, in order.** On 2027-01-02 Nick went through both releases feature by
+feature ([`decisions.md`](decisions.md), D-2027-01-02.1). First the first hour
+(D-2027-01-01.2; what a one-prompt game shows is in
+[`research/first-hour.md`](research/first-hour.md)), with the renderer started
+at the same time beside it: none of these needs it.
 
 | Ticket | What |
 | ------ | ---- |
 | 2899 | An agent is no longer told that a moving game can't be built |
+| 4918 | A vague prompt, or one that asks for everything, still ends in a first play |
 | 2528 | `shuyi web --serve`: the page shows each change by itself |
 | 4906 | A new game's first picture is its web page, after one compile, not three |
 | 2384 | Music plays, a `.wav` too, and a missing track fails the build |
+| 4580 | Every sound in one call, at one loudness |
+| 2299 | Sprites from a few lines of text, with stages and colours |
 | 4907 | A new game starts light, and `shuyi add ship` brings the strict checks (Nick answers first) |
+| 3488 | The agent's loop on a new game: what was asked, and a bounded repair |
 | 3439 | `docs` answers with a type's signature |
 | 3745 | A new game's agent searches the docs, and reads no source |
 | 4658 | A painter for glows, soft discs and turned shapes |
 | 4155 | A small shake moves the frame |
 | 4104 | One call for a hit: sound, shake, flash and a short stop |
+| 4912 | A moving game is aimed or steered with the mouse, recorded and replayed |
 | 3628 | `shuyi new --template arena`: a start that is already a moving game |
 | 4908 | A picture of any moment: a bot plays until it happens |
-| 4752 | CI times the edits agents make |
 
-Then what makes the second hour look and sound better, and lets others in:
-
-| Ticket | What |
-| ------ | ---- |
-| 4580 | Every sound in one call, at one loudness |
-| 4103 | A bright look, a title font and a wide frame (Nick answers first) |
-| 2299 | Sprites from a few lines of text, with stages and colours |
-| 2300 | Twenty starter pictures, nine of them in a new grid game |
-| 4102 | A counter, a bar, a key prompt and a feed |
-| 3802 | Tunes from text |
-| 4347 | A playtest names dull and unfair stretches |
-| 4909 | An open page says a new version is out |
-| 4910 | A link for a friend, while the game runs (Nick answers first) |
-| 3357 | `shuyi publish`: one link that stays, and a way back (Nick answers first) |
-| 3491 | Two agents' additions to one file both survive |
-| 3492 | Several agents on one game: one file a feature |
-| 4515 | A new worktree starts with its build |
-| 4266 | The tools build without the window (after 4906 and 4752) |
-| 4911 | The page on the local network, and the exporter's run step |
-
-The proof comes as soon as the first table is done:
+The proof comes as soon as that table is done:
 
 | Ticket | What |
 | ------ | ---- |
 | 2935 | The proof: three runs with Shuyi and three with three.js, seven requests each, faults counted (Nick answers first) |
 
-The renderer, in order:
+Then what makes the second hour look, sound and feel better (4347 also needs
+4042, of 0.2.0's Snake tickets):
+
+| Ticket | What |
+| ------ | ---- |
+| 4103 | A bright look, a title font and a wide frame (Nick answers first) |
+| 2300 | Twenty starter pictures, nine of them in a new grid game |
+| 4102 | A counter, a bar, a key prompt and a feed |
+| 4922 | Sliders in the page for a game's numbers |
+| 3285 | The debug menu in every new game |
+| 4921 | Jump to any moment: the game's scenarios in the debug menu and in the page's address |
+| 4347 | A playtest names dull and unfair stretches |
+| 4915 | A page to choose sounds from, and several takes of one |
+| 4914 | A sound effect in layers: click, body and tail |
+| 2272 | Sounds at 22.05, 24, 32 and 48 kHz play as they are |
+| 3870 | `check --sounds` names the silent, clipped, late and unbalanced cues |
+| 3802 | Tunes from text |
+| 4080 | The Key bindings screen works in a new game |
+| 3201 | The credits screen |
+| 4083 | A new game's title is a menu, with pause, options, keys and credits wired |
+| 4311 | Props scattered over a map by rules |
+| 4913 | The arena start with shots, levels and a choice |
+| 4916 | The cells that a closed line cuts off, in one call |
+| 4917 | A jump, a fall and a shadow seen from above |
+
+Then what lets others in, and several agents work:
+
+| Ticket | What |
+| ------ | ---- |
+| 3354 | The page's icon, title, tagline and card |
+| 3357 | `shuyi publish`: one link that stays, and a way back (Nick answers first) |
+| 4910 | A link for a friend, while the game runs (Nick answers first) |
+| 4909 | An open page says a new version is out |
+| 4920 | Player names that are safe to show |
+| 4919 | A new moving game comes with online rooms for up to eight (after 2790) |
+| 2407 | On-screen controls and phones' browsers (Nick answers first) |
+| 3491 | Two agents' additions to one file both survive |
+| 3492 | Several agents on one game: one file a feature |
+| 4752 | CI times the edits agents make |
+| 4923 | A bare cloud machine gets to a playable page |
+
+The renderer, in order, from the release's first day:
 
 | Ticket | What |
 | ------ | ---- |
@@ -2538,18 +2564,26 @@ The renderer, in order:
 | 3326 | The window on winit, painted through the new renderer |
 | 3327 | Keys, mouse and touch over winit |
 | 3328 | The window facts the old backend lacks, on winit |
-| 3329 | Typing Chinese, Japanese and Korean on the new backend |
 | 3330 | The web build on the new backend: WebGPU, then WebGL 2 |
 | 3331 | The web plugins moved to the new web build |
+| 3329 | Typing Chinese, Japanese and Korean on the new backend |
 | 3332 | The new backend is the default |
 | 3333 | macroquad is removed |
 
-Then the phones, 4817 to 4823, in the table of Wurmvor Idle's requests
-above. Then movement, collision and the camera:
+Steam, in order:
+
+| Ticket | What |
+| ------ | ---- |
+| 3036 | Achievements and stats as data, for any store |
+| 3037 | Steam achievements, stats and cloud saves (Nick sets up) |
+| 3321 | A game's tag release publishes to Steam (Nick sets up) |
+
+Then movement, collision and the camera:
 
 | Ticket | What |
 | ------ | ---- |
 | 1122 | Tile collision, boxes, movers and triggers |
+| 3610 | The top-down controller, for rooms and walls |
 | 1120 | World layers: cameras that follow, and parallax |
 | 2124 | Collision queries: casts, overlaps and probes |
 | 2362 | The camera's feel: look-ahead, rooms and blends |
@@ -2593,44 +2627,7 @@ as soon as what it needs is in:
 | 3624 | cavern: its pictures and sounds |
 | 3625 | cavern: light and particles |
 | 3626 | cavern: finished, on the website's Examples page |
-| 2407 | On-screen controls and phones' browsers (Nick answers first) |
 | 3627 | cavern: on a phone |
-
-Then the visual novel, and beside it the kinds of game that are placed here
-and still held until Nick says yes (2736, 2737 and 2738):
-
-| Ticket | What |
-| ------ | ---- |
-| 4335 | One cursor plays a dialogue scene, for the screen and for tools |
-| 3874 | A story that branches |
-| 2721 | The visual novel module: a story as turn rules |
-| 2722 | Its scene and skin |
-| 2723 | Text speed, auto, skip, the backlog and going back |
-| 2724 | Saves at any line, the gallery and story checks (after 3276) |
-| 2725 | Voices and living characters |
-| 2726 | A short visual novel with three endings, and its template |
-| 2736 | Held: a match-3 |
-| 2737 | Held: a card battle |
-| 2738 | Held: a brick-breaker, and the ticket for a vertical shooter |
-
-Last, what an outside review found in the tools (3763, 4071, 4072, 4413 and
-4414, which help an agent find them, keep their places above):
-
-| Ticket | What |
-| ------ | ---- |
-| 3383 | A new game compiles the engine once, not twice |
-| 3384 | What a game's dev build should optimize, measured on two cores too |
-| 3789 | The MCP tool list's budgets count what a model reads |
-| 3788 | A session's answers carry only what is new |
-| 4068 | Each group of tools has a published cost |
-| 3581 | The prebuilt `shuyi` as the MCP server of a game on a release |
-| 4064 | `patch` answers with the errors it brought to the game's other files |
-| 3479 | `shuyi monkey`: random actions through every screen |
-| 4065 | `shuyi monkey` reports dead actions and silent cues |
-| 3481 | A playtest judged against a baseline |
-| 3482 | What no playtest try reached, and where tries stalled |
-| 3485 | The playtest agent skill |
-| 2936 | Research: what agents get from other engines today, and the gaps |
 
 **0.4.0, in order.** First 3D, up to a small 3D game on the website's
 Examples page:
@@ -2662,24 +2659,72 @@ Then more kinds of game, placed here and still held until Nick says yes
 | 2776 | A maze chase |
 | 2796 | Held: a tower defense |
 
-Then the rest. Matchmaking is last: 1148, 3036 and 3054 are still parked, and
-it waits for Nick's answers in 3527.
+Then the phones, 4817 to 4823, in the table of Wurmvor Idle's requests above.
+Then the visual novel, and beside it three kinds of game that are held until
+Nick says yes (2736, 2737 and 2738):
 
 | Ticket | What |
 | ------ | ---- |
+| 4335 | One cursor plays a dialogue scene, for the screen and for tools |
+| 3874 | A story that branches |
+| 2721 | The visual novel module: a story as turn rules |
+| 2722 | Its scene and skin |
+| 2723 | Text speed, auto, skip, the backlog and going back |
+| 2724 | Saves at any line, the gallery and story checks (after 3276) |
+| 2725 | Voices and living characters |
+| 2726 | A short visual novel with three endings, and its template |
+| 2736 | Held: a match-3 |
+| 2737 | Held: a card battle |
+| 2738 | Held: a brick-breaker, and the ticket for a vertical shooter |
+
+Then things to carry, to make and to wear, and advanced effects:
+
+| Ticket | What |
+| ------ | ---- |
+| 4924 | Choose a look before you play |
+| 3888 | One file fills several tables of rows |
+| 2142 | Stats with modifiers, timed effects, and items in bags |
 | 4308 | Particles that bounce, are pulled, and make others |
 | 4141 | Particles on the graphics chip |
 | 4137 | 2D shadows and more lights |
 | 2326 | 3237's effects on the new renderer |
 | 2327 | A game's own shaders |
+
+Then what an outside review found in the tools (3763, 4071, 4072, 4413 and
+4414, which help an agent find them, keep their places above), and the rest
+of the first hour:
+
+| Ticket | What |
+| ------ | ---- |
+| 3383 | A new game compiles the engine once, not twice |
+| 3384 | What a game's dev build should optimize, measured on two cores too |
+| 3789 | The MCP tool list's budgets count what a model reads |
+| 3788 | A session's answers carry only what is new |
+| 4068 | Each group of tools has a published cost |
+| 3581 | The prebuilt `shuyi` as the MCP server of a game on a release |
+| 4064 | `patch` answers with the errors it brought to the game's other files |
+| 3479 | `shuyi monkey`: random actions through every screen |
+| 4065 | `shuyi monkey` reports dead actions and silent cues |
+| 3481 | A playtest judged against a baseline |
+| 3482 | What no playtest try reached, and where tries stalled |
+| 3485 | The playtest agent skill |
+| 2936 | Research: what agents get from other engines today, and the gaps |
+| 4266 | The tools build without the window (after 4906 and 4752) |
+| 4515 | A new worktree starts with its build |
+| 4911 | The page on the local network, and the exporter's run step |
+| 3527 | Nick decides platform and service scope |
+
+**After 0.4.0,** in no order yet. Day and night (2369), Steam's lobbies (1144)
+and presence (3055), leaderboards and accounts stay parked:
+
+| Ticket | What |
+| ------ | ---- |
 | 1128 | Rigid-body physics, optional |
 | 2604 | Rollback shown to be cheap before any socket |
 | 1147 | Rollback and snapshots online |
 | 1141 | Friend rooms by an invite code |
 | 1145 | Sessions and lobbies |
 | 1146 | A referee server for hidden information |
-| 3527 | Nick decides platform and service scope |
-| 3036 | Parked: achievements and stats |
 | 3054 | Parked: leaderboards |
 | 1148 | Parked: accounts, matchmaking and ratings |
 
@@ -2693,9 +2738,7 @@ and even then the request is questioned. Those releases are:
   the large number for idle games (2798), what a game's own rule needs of a
   cut list (4905), the ECS (2108) and
   translation (4598, 4599 and 4641);
-- **0.3.0:** the new renderer (3325 to 3333), then phones (4817 to 4823)
-  ([`decisions.md`](decisions.md), D-2026-12-30.8), and after them what
-  *What 0.3.0 and 0.4.0 hold* lists, above.
+- **0.3.0 and 0.4.0:** what *What 0.3.0 and 0.4.0 hold* lists, above.
 
 These Playdate and one-bit tickets, which no game asked for, moved out of
 the tables above to the milestone `Engine: Playdate`. In order:

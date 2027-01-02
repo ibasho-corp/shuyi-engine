@@ -1,19 +1,19 @@
 ---
 id: "3036"
-title: "Parked: Achievements and stats as data, and the one shape of every store service: a StoreServices set the platform hands in, a local backend saved with the profile and a test backend"
+title: "Achievements and stats as data, and the one shape of every store service: a StoreServices set the platform hands in, a local backend saved with the profile and a test backend"
 type: feature
 milestone: "Engine: store services"
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: blocked
-blocked_by: ["3040", "3527"]
+blocked_by: ["3040"]
 nick_input: decision
 completed:
 ---
 
 # 3036 — Achievements and stats as data
 
-> **Parked** (Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets for networking, styles for later"; and 2026-10-20: "make sure steam achievements and cloud saves are covered by some ticket so it's not lost"): the game doesn't need it before parity, so this waits until after the MVP in `docs/ROADMAP.md`. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title. Decision ticket 3527 asks Nick whether to unpark it with 3037 for the first Steam release (question 2), and if he says yes, asks this ticket's question on stores beyond Steam in the same session.
+> **Unparked, for 0.3.0** (Nick, 2027-01-02, `docs/decisions.md`, D-2027-01-02.2): Steam "probably joins 0.3.0". This answers question 2 of decision ticket 3527.
 
 ## Context
 

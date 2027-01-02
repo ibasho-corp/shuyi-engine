@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2899", "4658", "4104"]
+blocked_by: ["2899", "4658", "4104", "2384", "4912"]
 nick_input: none
 completed:
 ---
@@ -44,6 +44,8 @@ fixed point, inside the game's own crate, as Snake does.
   several screens wide. Cars gather motes and grow, the bigger eats the
   smaller, bigger is slower, and there is a dash on a cooldown and one
   power-up kept until it is used.
+- It steers with the mouse or the keys (4912).
+- Music from the first drive (2384): the start never ships silent.
 - 12 rivals stepped by the same function as the player. They are things in
   the rules, not seats: a `TickInput` holds eight.
 - `files/tuning.ron` with every number, and looks as a list of (size, look).
@@ -60,7 +62,7 @@ fixed point, inside the game's own crate, as Snake does.
 **Out (do not do):**
 - Anything of the video's game: its name, its cars, its art, its songs.
 - Walls inside the arena, rooms, a controller type (3610, 1122).
-- Online play. A rules crate: `shuyi add rules` makes one later.
+- Online play: 4919. Shots: 4913. A rules crate: `shuyi add rules` makes one later.
 
 **Estimated size:** about 1,400 lines (code 900, tests 300, docs 200).
 

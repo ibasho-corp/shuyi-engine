@@ -13,6 +13,8 @@ completed:
 
 # 3415 — Build failures come back as a list of the compiler's diagnostics, and the compile-time gate times edits to the game's library and rules crate
 
+> **For 0.3.0** (Nick, 2027-01-01, `docs/decisions.md`, D-2027-01-01.2). Timing the edits an agent makes moved to 4752: leave the gate's part out here. The list of diagnostics stays.
+
 ## Context
 
 Most of an agent's turns on a Rust game go to compile errors. Two things

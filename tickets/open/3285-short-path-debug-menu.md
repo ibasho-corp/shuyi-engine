@@ -13,6 +13,8 @@ completed:
 
 # 3285 — A game on the short path with a Debug action opens the debug menu
 
+> **For 0.3.0** (Nick, 2027-01-02, `docs/decisions.md`, D-2027-01-02.1). 4921 puts a game's scenarios in this menu. Nothing else changes.
+
 ## Context
 
 Found by 3518's outside module (`tools/outside-module/`). A module adds
