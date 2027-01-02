@@ -193,8 +193,9 @@ can't hold three passes at any rate the device may run at, and the probe's
 gate's `perf:underruns` names a dry callback) say how near any cell came.
 
 Behaviour: shuyi-sound-out: on Windows a sound takes about 7 ms more from its play
-to being heard (the stream keeps a buffer of 32 ms, from the system's least, about 22); the
-game's music clock (game ADR-0037, "within an audio buffer, some tens of
+to being heard (the stream keeps a buffer of 32 ms, from the system's least, about 22).
+
+The game's music clock (game ADR-0037, "within an audio buffer, some tens of
 milliseconds at most") holds as it is: searched the game for `dry_callbacks`,
 `BufferSize` and `latency`.
 

@@ -762,11 +762,7 @@ pub fn facts(repo: &Path, base: &str, head: &str) -> Result<Facts, String> {
         {
             let text = git(repo, &["show", &format!("{head}:{path}")])?;
             facts.completes.push(id.to_owned());
-            facts.breaking.extend(
-                crate::tickets::breaking_lines(&text)
-                    .into_iter()
-                    .map(str::to_owned),
-            );
+            facts.breaking.extend(crate::tickets::breaking_lines(&text));
         }
         facts.changed.push(path.to_owned());
     }

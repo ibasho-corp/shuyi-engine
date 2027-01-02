@@ -237,7 +237,9 @@ to do (2503 links the guides).
 
 Behaviour: shuyi-cli: `shuyi new` with `--engine-rev` or
 `--engine-path` writes a line more in the game's `AGENTS.md`, its
-engine's guides (`docs/guides/`). Searched the game: `gh search code
+engine's guides (`docs/guides/`).
+
+Searched the game: `gh search code
 --repo Zafnok/visions-of-shuyi 'its book, in Markdown'` and
 `'engine_docs'`, no hits.
 

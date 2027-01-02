@@ -1607,7 +1607,7 @@ const NO_FOLLOW_UPS: &str = "none";
 /// `Follow-ups: none` (ticket 3549, `work-ticket` §5.2). The line is there
 /// even when nothing follows, so its absence is never read as "none".
 fn check_follow_ups_line(ticket: &Ticket, known: &HashSet<&str>) -> Option<String> {
-    let lists = |line: &str| {
+    let lists = |line: String| {
         let rest = line[FOLLOW_UPS.len()..].trim();
         let none = rest.get(..NO_FOLLOW_UPS.len()).is_some_and(|word| {
             word.eq_ignore_ascii_case(NO_FOLLOW_UPS)
@@ -1638,7 +1638,7 @@ fn check_game_adopter(ticket: &Ticket) -> Option<String> {
     if !names_prefixed(body, GAME_PREFIX) {
         return None;
     }
-    let adopts = |line: &str| {
+    let adopts = |line: String| {
         let rest = line["Game:".len()..].trim();
         let reason = rest.strip_prefix(NOTHING_TO_ADOPT).map(|why| {
             why.trim_start_matches([',', ':', ';', '—', '-', ' '])
@@ -1856,7 +1856,7 @@ pub(crate) fn says_none(line: &str, mark: &str) -> bool {
 }
 
 /// The lines of `mark` that say something.
-fn said_lines<'a>(body: &'a str, mark: &str) -> Vec<&'a str> {
+fn said_lines(body: &str, mark: &str) -> Vec<String> {
     let mut lines = notes_lines(body, mark);
     lines.retain(|line| !says_none(line, mark));
     lines
@@ -1864,48 +1864,103 @@ fn said_lines<'a>(body: &'a str, mark: &str) -> Vec<&'a str> {
 
 /// The `Breaking:` lines of a ticket (ADR-0038): each line under `## Completion
 /// notes` that starts with `Breaking:`, after an optional `- ` list marker,
-/// returned from `Breaking:` on. Lines in any other section don't count, and
+/// returned whole from `Breaking:` on ([`notes_lines`]). Lines in any other section don't count, and
 /// neither does one that [says there is none](says_none).
-pub(crate) fn breaking_lines(body: &str) -> Vec<&str> {
+pub(crate) fn breaking_lines(body: &str) -> Vec<String> {
     said_lines(body, "Breaking:")
 }
 
 /// The `Behaviour:` lines of a ticket (ticket 2066), read as [`breaking_lines`]
 /// reads the `Breaking:` lines: a change a game sees with no break of the
 /// public API (a validation, a default, an error's text, a label, an order).
-pub(crate) fn behaviour_lines(body: &str) -> Vec<&str> {
+pub(crate) fn behaviour_lines(body: &str) -> Vec<String> {
     said_lines(body, "Behaviour:")
 }
 
 /// The `Security:` lines of a ticket (ticket 3512, ADR-0244 §6), read as
 /// [`breaking_lines`] reads the `Breaking:` lines: a hole the ticket fixed,
 /// with its crates and its advisory's id.
-pub(crate) fn security_lines(body: &str) -> Vec<&str> {
+pub(crate) fn security_lines(body: &str) -> Vec<String> {
     said_lines(body, "Security:")
 }
 
 /// Each line under `## Completion notes` that starts with `mark`, after an
 /// optional `- ` list marker, returned from `mark` on. The marks of the
 /// docs' rules are read with it (`crate::docs_rules::waived`, ticket 3534).
-pub(crate) fn notes_lines<'a>(body: &'a str, mark: &str) -> Vec<&'a str> {
+///
+/// Each is read to its end, its wrapped lines joined by a space (ticket
+/// 4084): a blank line, a list marker, a fence, a heading or the next mark
+/// ends it ([`ends_a_line`]).
+pub(crate) fn notes_lines(body: &str, mark: &str) -> Vec<String> {
+    wrapped_notes_lines(body, mark)
+        .into_iter()
+        .map(|lines| lines.join(" "))
+        .collect()
+}
+
+/// [`notes_lines`], each as the lines it is wrapped over, trimmed.
+pub(crate) fn wrapped_notes_lines<'a>(body: &'a str, mark: &str) -> Vec<Vec<&'a str>> {
     let mut in_notes = false;
-    let mut found = Vec::new();
+    // Whether the last line of `found` may go on.
+    let mut open = false;
+    let mut found: Vec<Vec<&str>> = Vec::new();
     // `lines` drops a CR before each LF too.
     for line in body.lines() {
         if line.starts_with("# ") || line.starts_with("## ") {
             in_notes = line.trim_end() == COMPLETION_NOTES;
+            open = false;
             continue;
         }
         if !in_notes {
             continue;
         }
-        let text = line.trim_start();
-        let text = text.strip_prefix("- ").unwrap_or(text);
+        let line = line.trim();
+        let text = line.strip_prefix("- ").unwrap_or(line);
         if text.starts_with(mark) {
-            found.push(text);
+            found.push(vec![text]);
+            open = true;
+        } else if ends_a_line(line) {
+            open = false;
+        } else if open && let Some(last) = found.last_mut() {
+            last.push(line);
         }
     }
     found
+}
+
+/// Whether `line`, trimmed, ends the marked line above it: it is blank, or
+/// starts a list item, a fence, a heading, another mark or the "No break."
+/// that notes say in place of one. As in Markdown,
+/// a number starts a list after text only when it is 1, so a wrapped
+/// "in 2026. Then" goes on.
+fn ends_a_line(line: &str) -> bool {
+    let heading = line.trim_start_matches('#');
+    line.is_empty()
+        || ["- ", "* ", "+ ", "1. ", "1) ", "```", "~~~"]
+            .iter()
+            .any(|start| line.starts_with(start))
+        || matches!(line, "-" | "*" | "+")
+        || (heading.len() < line.len() && heading.starts_with(' '))
+        || line.starts_with("No break")
+        || starts_a_mark(line)
+}
+
+/// Whether `line` starts with a mark (`Book:`, `No break:`, `**Tests:**`):
+/// one to three words, the first with a capital, then a `:` and a space or
+/// the line's end. Any such word counts, not only the marks a check reads:
+/// the notes have more of them than a list would keep up with.
+fn starts_a_mark(line: &str) -> bool {
+    let line = line.trim_start_matches('*');
+    let Some((mark, rest)) = line.split_once(':') else {
+        return false;
+    };
+    let rest = rest.trim_start_matches('*');
+    (rest.is_empty() || rest.starts_with(' '))
+        && mark.starts_with(|c: char| c.is_ascii_uppercase())
+        && mark
+            .chars()
+            .all(|c| c.is_ascii_alphabetic() || matches!(c, ' ' | '-'))
+        && mark.split(' ').count() <= 3
 }
 
 #[cfg(test)]
@@ -3010,6 +3065,65 @@ README.md
     }
 
     #[test]
+    fn a_marked_line_is_read_to_its_end() {
+        let whole = "Behaviour: shuyi-ui: the label reads `Paused`, in 2026. Then it is gone.";
+        let wrapped =
+            "- Behaviour: shuyi-ui: the label reads\n  `Paused`, in\n  2026. Then\n  it is gone.";
+        for after in [
+            "",
+            "\n",
+            "\n\nMore of the notes.",
+            "\n- An item.",
+            "\n  * An item in it.",
+            "\n+ An item.",
+            "\n1. An item.",
+            "\n```migration\nsince: 0.2.0\n```",
+            "\n~~~\ncode\n~~~",
+            "\n### A heading\nMore.",
+            "\n## Later\nMore.",
+            "\nBook: none, a label.",
+            "\n- Book: none, a label.",
+            "\nNo break: nothing public.",
+            "\nNo break.",
+            "\n**Tests:** two.",
+            "\nSound parity:\nnone.",
+        ] {
+            let body = format!("## Completion notes\n\nDone.\n\n{wrapped}{after}");
+            assert_eq!(behaviour_lines(&body), [whole], "{after:?}");
+            let crlf = body.replace('\n', "\r\n");
+            assert_eq!(behaviour_lines(&crlf), [whole], "{after:?}");
+        }
+        // What only looks like an end goes on.
+        for on in [
+            "*Options* reads it.",
+            "#123 did it.",
+            "-1 is refused.",
+            "`a`: a name.",
+            "says: no.",
+            "The four words here: none.",
+            "Path::new is called.",
+        ] {
+            let body = format!("## Completion notes\n\nBreaking: shuyi-ui: `f`:\n{on}\n");
+            assert_eq!(
+                breaking_lines(&body),
+                [format!("Breaking: shuyi-ui: `f`: {on}")]
+            );
+        }
+    }
+
+    #[test]
+    fn a_done_tickets_wrapped_line_is_read_to_its_full_stop() {
+        let notes = include_str!("../../../tickets/done/2429-games-that-take-no-controller.md");
+        assert_eq!(
+            behaviour_lines(notes),
+            [
+                "Behaviour: shuyi: `action_set!`'s compile error for a word that is no flag of an \
+                 action now lists `optional` and `optional repeat` beside `repeat`."
+            ]
+        );
+    }
+
+    #[test]
     fn breaking_lines_are_none_without_completion_notes() {
         assert_eq!(
             breaking_lines("## Scope\n\nBreaking: shuyi-core: `f`: call `g`.\n"),
@@ -3064,7 +3178,7 @@ README.md
 
     #[test]
     fn a_none_line_is_no_line_of_any_of_the_three_marks() {
-        type Reader = fn(&str) -> Vec<&str>;
+        type Reader = fn(&str) -> Vec<String>;
         let readers: [(&str, Reader); 3] = [
             ("Breaking:", breaking_lines),
             ("Behaviour:", behaviour_lines),

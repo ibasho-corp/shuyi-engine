@@ -338,7 +338,9 @@ differ from before in their last bits: the cursor within 4/65536, a pan's
 centre within 3/65536 of the distance it pans, a fade's gain within half
 a millisecond of the fade plus 1/65536. Where that falls on a rounding
 edge, one channel of a colour or a tenth of a pixel in a snapshot can
-change, rarely. `Stop` comes on the same frame as before. Searched the
+change, rarely. `Stop` comes on the same frame as before.
+
+Searched the
 game (`gh search code --repo Zafnok/visions-of-shuyi 'brightness'` and
 `'Pan'`): its `cinematic.rs` builds `Pan`s, so its pin move runs its
 snapshots and says if one moved.

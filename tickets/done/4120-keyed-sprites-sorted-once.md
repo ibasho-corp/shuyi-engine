@@ -168,7 +168,9 @@ keyed items added out of key order must be `seal`ed before `items()`,
 `sprites()`, `overlays()`, `painted_sprites()` or `gizmos()` read it,
 or before it is the source of a `blit` or `copy_from`: a debug build
 panics there, a release build reads them in the order added. Frames a
-game draws are sealed by `Game::redraw`. The game's code keys no sprite
+game draws are sealed by `Game::redraw`.
+
+The game's code keys no sprite
 yet (`gh search code --repo ibasho-corp/visions-of-shuyi` for
 `with_sort`, `sorted_by_foot` and `SortKey`: only its copy of the
 `shuyi-screen` skill and its ticket 1411).

@@ -23,7 +23,7 @@ pub(super) fn check_guard_line(ticket: &Ticket) -> Option<String> {
     if ticket.fields.kind.as_deref() != Some("bug") {
         return None;
     }
-    let names = |line: &str| {
+    let names = |line: String| {
         let rest = line[GUARD.len()..].trim();
         let Some(word) = rest.get(..NO_GUARD.len()) else {
             return !rest.is_empty();

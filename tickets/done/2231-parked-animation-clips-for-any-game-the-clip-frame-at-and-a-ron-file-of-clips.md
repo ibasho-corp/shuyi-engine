@@ -438,7 +438,9 @@ Behaviour: shuyi-assets: `Formats::standard()` has an `animation-set`
 
 Behaviour: shuyi-assets: an `ImageRect` read from a file (a terrain
   tileset, a part set, a corner recipe) with a field other than `x`, `y`,
-  `w` and `h` is an error naming it; it was ignored. The game's own file
+  `w` and `h` is an error naming it; it was ignored.
+
+The game's own file
   types hold no `ImageRect` (searched `gh search code --repo
   ibasho-corp/visions-of-shuyi ImageRect`: its flipbook, effect, frames
   and tileset build rectangles in code).

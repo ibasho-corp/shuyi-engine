@@ -178,7 +178,9 @@ gains `engine_pack`, both `#[non_exhaustive]`; `SHORT_DESCRIPTION` and
 Behaviour: shuyi-cli: `check-skills` warns (never fails) on a skill
 description that doesn't open with `Use when` or is over 350 characters,
 printing `<file>:1: warning: …` and `check-skills: N warning(s) in <dir>`
-on stderr. The game gates its `.claude/skills` with it (`gh search code
+on stderr.
+
+The game gates its `.claude/skills` with it (`gh search code
 --repo ibasho-corp/visions-of-shuyi 'check-skills'`: game ticket 1194),
 so its own skills may print warnings; its gate still passes.
 

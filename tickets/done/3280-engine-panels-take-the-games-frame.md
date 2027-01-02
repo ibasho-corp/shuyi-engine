@@ -248,7 +248,9 @@ and the rest is new items.
 Behaviour: shuyi-ui: the profiles screen's and the name boxes' titles
 are cut to their box (`GlyphBuffer::panel`'s rule, the border keeping a
 line and its corner each side); before, a title too long for its box
-ran over the border. A title that fits draws as before. Searched the
+ran over the border. A title that fits draws as before.
+
+Searched the
 game (`gh search code --repo Zafnok/visions-of-shuyi`) for `panel_look`
 (no hit), `paint_typing`, `paint_grid` and `ask::glyph::paint`: its own
 screens call the palette painters, which keep the engine's look.

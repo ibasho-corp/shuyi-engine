@@ -250,6 +250,7 @@ Behaviour: shuyi-ui: the profiles screen and the key bindings screen
 take the mouse and taps (hover moves the focus, a click does what
 Confirm does), where their painter records the hit areas: the engine's
 glyph painters do; a game's own painter records none until it does.
+
 Searched the game (`gh search code --repo Zafnok/visions-of-shuyi
 'ProfilesScreen'`, `'KeyBindingsScreen'`): it uses `ProfilesScreen` as
 is, and `KeyBindingsScreen` with a painter of its own.

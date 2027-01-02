@@ -221,7 +221,9 @@ description out of `AGENTS.md`; the seed's detail went in
 
 Behaviour: shuyi-cli: `seed-target` refuses a donor whose `target/debug/`
 holds no third-party unit (`SH1011`, `nothing to seed: …`), where it passed
-having seeded nothing. Searched the game: `gh search code --repo
+having seeded nothing.
+
+Searched the game: `gh search code --repo
 ibasho-corp/visions-of-shuyi 'seed-target'` finds only its copies of the
 `shuyi-worktrees` skill, a pins page and ticket 1274's text; nothing tests
 the empty case.

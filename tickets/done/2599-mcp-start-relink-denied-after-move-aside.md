@@ -140,7 +140,9 @@ one file under both names.
 Behaviour: shuyi-cli: on Windows, the copy `mcp` and `mcp-host` leave in
 their program's place is one file under the program's name and its
 twin's, and the server waits up to two seconds at start for it to be
-free to delete. Searched the game for `shuyi-running` and `move_aside`
+free to delete.
+
+Searched the game for `shuyi-running` and `move_aside`
 (`gh search code`): no hit.
 
 Book: none, no public item changed and the book doesn't describe the

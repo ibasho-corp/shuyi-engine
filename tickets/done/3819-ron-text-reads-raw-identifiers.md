@@ -127,6 +127,7 @@ Behaviour: shuyi-assets: `ron_text::parse` (and `set_field`,
 identifiers that it refused; a sequence file's `r#steps` keeps its lines.
 Behaviour: shuyi-cli: a template part's `r#name` field, `r#Name(…)`
 struct or `r#k` map key merges with the base's `name`, `Name(…)` or `k`.
+
 The game's RON files hold no raw identifier (`gh search code --repo
 ibasho-corp/visions-of-shuyi 'r#' --extension ron`: no hit).
 

@@ -458,7 +458,9 @@ item changed.
 
 Behaviour: shuyi-cli: every web build's folder, and `shuyi export
   web`'s package, holds `net.js`, which `index.html` loads and
-  `NOTICES.txt` lists: the game's `scripts/check-release-package.sh`
+  `NOTICES.txt` lists.
+
+  The game's `scripts/check-release-package.sh`
   names each shell script, so it adds `net.js` at its next pin bump.
 
 Behaviour: shuyi-app: a web build with the `link` feature and debug

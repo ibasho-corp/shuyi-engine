@@ -218,6 +218,9 @@ there, in the PR that breaks:
    Breaking: <crate>[, <crate>…]: <item>: <what a game changes>
    ```
 
+   It may wrap: a blank line, a list item, a fence, a heading or the next
+   mark ends it.
+
 2. Under it, a fenced block whose info string is `migration`, in YAML. It
    becomes the release's *Migration guide*, and a game's agent reads it.
 

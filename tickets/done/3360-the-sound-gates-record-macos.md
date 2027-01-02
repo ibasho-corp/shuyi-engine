@@ -221,7 +221,9 @@ Behaviour: shuyi-sound-out: `raise_worker` raises the calling thread on macOS (a
 time-constraint policy, or the user-interactive class) and says `true`, where it said
 `false`.
 Behaviour: shuyi-app: on macOS the in-house backend's `sound-feed` thread runs with that
-time constraint. Searched the game for `raise_worker` (no hit) and `in-house-sound`
+time constraint.
+
+Searched the game for `raise_worker` (no hit) and `in-house-sound`
 (tickets 1241 and 1348 only, which plan to use it).
 
 Book: none, no public API changed: `raise_worker`'s signature is the same.
