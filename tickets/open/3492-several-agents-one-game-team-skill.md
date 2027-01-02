@@ -18,15 +18,15 @@ completed:
 
 Nick, 2027-01-01 (`docs/decisions.md`, D-2027-01-01.2). Times in brackets are the video's of [`docs/research/first-hour.md`](../../docs/research/first-hour.md). **Where this section and the text below differ, this section holds.**
 
-Answers [19:40], [26:43], [35:28], [40:40] and [50:07–56:13]. About 50 minutes in, his board still said one agent was working. The many came later, on work in separate files: five agents, two cars each.
+Answers [19:40], [26:43], [35:28], [40:40] and [50:07–56:13]. His car game's first version was made by 18 agents in 10 parts, one of which only joined the others' work, and he stopped adding agents when two would have edited one file. Staying with one agent until the game plays is our own choice, for our compiler's sake. It has an exception: his island game, with crops, shops, fishing and more named in the prompt, was split within a minute.
 
 Struck from the text below: the territory file, its command and its hook, the merge order, the reviewer, steps 1 and 2, the first two criteria and both tests. In 3488, its "Either order with 3492" bullet.
 
 Steps, in their place:
 
-1. `skills/shuyi-team/SKILL.md`, at most 120 lines: *Don't split yet* (one agent until the game plays and `verify` passes); *Make the seam* (`crates/game/src/parts.rs` and one file a feature); *Give each agent one feature*; *Land it yourself* (`git merge main`, `cargo check`, `verify`, then `git -C <main checkout> merge --ff-only <branch>`, a removal first and alone); *What the person sees* (for each thing asked: being made, or in the game); *Going back*.
+1. `skills/shuyi-team/SKILL.md`, at most 120 lines: *Don't split yet* (one agent until the game plays and `verify` passes; a change of looks, of feel or of a menu is one agent's job; but a prompt that names five or more systems is split once one agent has written the shared tables' row types and first ids and `check` passes); *Make the seam* (`crates/game/src/parts.rs` and one file a feature; one agent joins the parts; stop adding agents when two would edit one file); *Give each agent one feature* (on one PC, at most one building agent for every four cores and two builds at once; agents test without a window; pause them before judging how fast the game runs); *Land it yourself* (`git merge main`, `cargo check`, `verify`, then `git -C <main checkout> merge --ff-only <branch>`, a removal first and alone); *What the person sees* (a table kept in the chat, a row for each thing asked, named as it was asked and never by agent: waiting for you, being made, made but not in yet, in the game since build N; between the last two lay 11 to 16 minutes on the stream); *Going back*.
 2. `skills/shuyi-team/example/parts.rs`: four lists, one line a feature in each, four or more lines of comment between two lists, since git's union merge glues closer ones without a word. Beside it two features.
-3. `skills/shuyi-team/example.ron`: lays the example over a grid game, makes two branches, lands both and runs `verify`.
+3. `skills/shuyi-team/example.ron`: lays the example over a grid game, makes two branches, lands both and runs `verify`. Both features use one item of a shared table, and `check` finds its id defined once.
 4. `crates/cli/tests/it/ten_features.rs`: ten branches merged one after another with 3491's driver.
 
 **Done when:** ten features, ten branches, 0 conflicts (today 8 of 9 merges), and no feature changes more than one shared Rust file. **Guard:** step 4's test, under 30 s with no compile.

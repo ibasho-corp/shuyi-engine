@@ -18,8 +18,10 @@ completed:
 
 ## Context
 
-In the video a private link was there at most 6 minutes after he asked to
-play with others [10:24], [12:42]. Here no command shares a game: the book
+On the stream a private link was there 2½ minutes after he asked for one,
+43 seconds of it uploading ([`docs/research/first-hour.md`](../../docs/research/first-hour.md)).
+Another finished game of that evening reached nobody: it waited for a paid
+server, though it was played against the computer. Here no command shares a game: the book
 names a host and gives no steps.
 
 Cloudflare's Quick Tunnels give a temporary address to a program on this
@@ -55,12 +57,13 @@ the person asks for it.
 3. Start `cloudflared tunnel --url http://127.0.0.1:<port>`, read the address it prints, and take only that `Host`; any other gets 403.
 4. Print the address and "Anyone with this link can play while this command runs." With `--json`, one `shared` event.
 5. Without `cloudflared`, serve locally and say how to get it. Stop it when the command stops.
-6. `site/content/learn/book/box-pusher/10-ship.md`: *Send a friend the link* first, then the id, the checks and the release build under *Before you ship*.
+6. `site/content/learn/book/box-pusher/10-ship.md`: *Send a friend the link* first, then the id, the checks and the release build under *Before you ship*. There and in `skills/shuyi-ship/SKILL.md`: "A game with computer players is shared as it is, with no server. Share it first; ask about online play after."
 
 ## Acceptance criteria
 
 - [ ] With a fake program that prints an address, the event holds it, another `Host` gets 403, and `/__shuyi/log` gets 404.
 - [ ] Stopping the command stops the tunnel, on Windows too.
+- [ ] The arena start, opened through the link, plays a whole life with no server.
 - [ ] One real run, opened on a phone, with its seconds from `building` to `shared` in the completion notes. Aim: 60 s.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

@@ -18,10 +18,11 @@ completed:
 
 ## Context
 
-In the video a new version went out about every ten minutes
-(`docs/research/first-hour.md`). He saw none of it in his open page [40:40],
-players were told to refresh [51:13], and some saves were thought lost to old
-tabs [56:10]. Our web page never learns that its files changed.
+In the video a new version went out about every ten minutes, and players
+were told to refresh [51:13] (`docs/research/first-hour.md`). His most
+polished game looks for a new version once a minute by itself. Our web page
+never learns that its files changed. This comes after 3357, which makes the
+page that stays.
 
 ## Nick input
 
@@ -34,7 +35,7 @@ tabs [56:10]. Our web page never learns that its files changed.
   a button, "New version. Reload".
 
 **Out (do not do):**
-- Reloading by itself, which would end a player's run.
+- Reloading by itself during a run, which would end it.
 - Keeping the run itself across a reload (3724, 3725).
 
 **Estimated size:** about 300 lines (code 120, tests 130, docs 50).
@@ -44,7 +45,7 @@ tabs [56:10]. Our web page never learns that its files changed.
 1. `crates/cli/src/web.rs`: `fill` writes `build.txt` with the 12 characters of `build_name`, and `current_files` lists it.
 2. `crates/cli/web/shell.js`: fetch `build.txt`, uncached, when the tab is shown again and once a minute. A failed fetch is silent and tried again.
 3. `crates/cli/web/index.html`: the button, shown when the names differ. Its words come from the game's language file, with English as the fallback.
-4. On a click, reload. Leaving the page already makes the game save (`lifecycle.js`).
+4. On a click, reload. On the title screen, where there is no run to lose, the page reloads by itself, once. Leaving the page already makes the game save (`lifecycle.js`).
 5. 2790's line for a refused old build points at this button.
 
 ## Acceptance criteria
