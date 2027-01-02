@@ -14,6 +14,10 @@
 //! **The look is a skin**: [`TextFieldView`] says what the field shows, and
 //! [`glyph::paint`] paints it in a row of cells.
 //!
+//! **The pointer** works beside the keys ([`TextField::point`]): a press
+//! places the caret, a drag selects, a double click takes a word, and a
+//! press elsewhere is the screen's sign to leave the field.
+//!
 //! ```
 //! use shuyi_assets::keymap::{Chord, Key, UiAction};
 //! use shuyi_ui::screen::FrameInput;
@@ -36,6 +40,9 @@
 
 mod contract;
 pub mod glyph;
+mod pointer;
+
+pub use pointer::FieldPress;
 
 use alloc::collections::VecDeque;
 use core::{fmt, mem, ops::Range};
@@ -46,6 +53,7 @@ use shuyi_assets::lang::text_width;
 
 use crate::audio::MenuSound;
 use crate::ctx::{Ctx, GameData};
+use crate::frame::hit::WidgetKey;
 use crate::input::fixed::{EditKey, TextKey, edit_key, text_key};
 use crate::prelude::*;
 use crate::screen::FrameInput;
@@ -188,6 +196,13 @@ pub struct TextField {
     redo: Vec<Line>,
     /// The run the last edit was part of, which the next may go on with.
     run: Option<Run>,
+    /// The key its skin records its hit areas under.
+    widget: WidgetKey,
+    /// The character a press held began on, which a drag selects from.
+    press: Option<usize>,
+    /// The first character shown when the pointer last pressed the field:
+    /// kept while the caret shows, so the text stays under the pointer.
+    pointed: Option<usize>,
 }
 
 impl TextField {
@@ -207,7 +222,24 @@ impl TextField {
             undo: VecDeque::new(),
             redo: Vec::new(),
             run: None,
+            widget: WidgetKey(0),
+            press: None,
+            pointed: None,
         }
+    }
+
+    /// The same field with the widget key `widget` (0 by default): its skin
+    /// records its hit areas under it, which tells the pointer's hits on it
+    /// from those on the screen's other widgets.
+    #[must_use]
+    pub const fn keyed(mut self, widget: WidgetKey) -> Self {
+        self.widget = widget;
+        self
+    }
+
+    /// Its widget key ([`keyed`](Self::keyed)).
+    pub const fn widget(&self) -> WidgetKey {
+        self.widget
     }
 
     /// The same field with its caret kept at the end, and no selection: for
@@ -348,13 +380,16 @@ impl TextField {
     }
 
     /// What the field shows in `cells` cells, for a skin to paint: when the
-    /// text and its caret are wider, the part that ends at the caret.
+    /// text and its caret are wider, the part that ends at the caret, or,
+    /// after a press of the pointer, the part shown then while the caret is
+    /// in it.
     pub fn view<G: GameData>(&self, ctx: &Ctx<G>, cells: usize) -> TextFieldView {
         TextFieldView {
             text: self.now.text.clone(),
             caret: self.now.caret,
             selection: self.selection(),
-            first: first_shown(&self.now, cells, ctx.widths()),
+            first: self.first(cells, ctx.widths()),
+            widget: self.widget,
         }
     }
 
@@ -480,6 +515,9 @@ pub struct TextFieldView {
     /// The first character shown, past 0 when the text is wider than its
     /// box.
     pub first: usize,
+    /// The key the skin records the field's hit areas under: the field's
+    /// own ([`TextField::keyed`]).
+    pub widget: WidgetKey,
 }
 
 impl TextFieldView {
@@ -491,9 +529,13 @@ impl TextFieldView {
             text,
             selection: None,
             first: 0,
+            widget: WidgetKey(0),
         }
     }
 }
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod pointer_tests;

@@ -3,9 +3,10 @@
 use shuyi_assets::keymap::{ActionSet, Chord, UiAction};
 use shuyi_core::Dir;
 
-use super::{FieldEvent, TextField, glyph};
+use super::{FieldEvent, FieldPress, TextField, glyph};
 use crate::ctx::{Ctx, GameData};
 use crate::frame::glyph_buffer::GlyphBuffer;
+use crate::frame::hit::WidgetKey;
 use crate::input::FrameInput;
 use crate::input::fixed::{edit_key, text_key};
 use crate::prelude::*;
@@ -15,11 +16,16 @@ use crate::widgets::contract::{Handled, PaintCtx, Size, Widget, WidgetEvent, Wid
 /// [`WidgetEvent::Done`] and its Cancel key [`WidgetEvent::Cancelled`]. It
 /// keeps Left and Right, which move its caret, and gives every other action
 /// away, but for those of a frame in which the player typed or pressed one
-/// of its keys: a letter bound to an action is a letter here. It takes no
-/// pointer and records no hit area.
+/// of its keys: a letter bound to an action is a letter here. It takes the
+/// pointer ([`TextField::point`]): a press on it is used, and one elsewhere
+/// is the screen's, whose sign to move the focus there.
 impl<G: GameData> Widget<G> for TextField {
     fn kind(&self) -> &'static str {
         "text_field"
+    }
+
+    fn key(&self) -> WidgetKey {
+        self.widget
     }
 
     /// One row, with the most cells its text takes and one for the caret
@@ -31,6 +37,9 @@ impl<G: GameData> Widget<G> for TextField {
     }
 
     fn handle(&mut self, ctx: &mut Ctx<G>, input: &WidgetInput<'_, G::Action>) -> Handled {
+        let at = (self.caret(), self.selection());
+        let pressed = self.point(input.pointer, ctx) == Some(FieldPress::Inside);
+        let pointed = pressed || at != (self.caret(), self.selection());
         let before = self.text().to_owned();
         let event = match self.typed(input.text, input.chords, ctx) {
             FieldEvent::Done => Some(WidgetEvent::Done),
@@ -44,7 +53,7 @@ impl<G: GameData> Widget<G> for TextField {
         }
         let dir = input.action.and_then(ActionSet::ui).and_then(UiAction::dir);
         let kept = dir.is_some_and(|dir| Widget::<G>::keeps(self).contains(&dir));
-        Handled::used_if(kept || types(input.text, input.chords))
+        Handled::used_if(pointed || kept || types(input.text, input.chords))
     }
 
     fn update(&mut self, ctx: &mut Ctx<G>, input: &FrameInput<G::Action>) -> Handled {

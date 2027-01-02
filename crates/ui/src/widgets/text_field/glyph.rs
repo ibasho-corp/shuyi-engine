@@ -1,10 +1,16 @@
 //! The glyph look of a text field: its text in one row, the selection and
 //! the character the caret is before in a focused item's colours, and a `_`
 //! for the caret after the last one. Nothing here decides what it shows.
+//!
+//! Its row records the pointer's hit areas under the view's key
+//! ([`TextFieldView::widget`]), as [`TextField::point`] reads them.
+//!
+//! [`TextField::point`]: super::TextField::point
 
 use super::TextFieldView;
 use crate::frame::color::{EngineColor, Palette, Rgb};
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
+use crate::frame::hit::grid_item;
 
 /// Paints `view` in the first row of `rect`, from its first character shown
 /// to the last that fits whole, on the palette's panel colour. The caret's
@@ -34,6 +40,9 @@ pub(in crate::widgets) fn paint_on(
     // The `_` after the text is never lit.
     let chars = view.text.chars().map(Some).chain([None]);
     let mut x = rect.x;
+    // The character the cells left over stand for: the first that doesn't
+    // fit, or past the end.
+    let mut rest = view.text.chars().count();
     for (at, c) in chars.enumerate().skip(view.first) {
         let mut one = [0; 4];
         let shown: &str = match c {
@@ -43,6 +52,7 @@ pub(in crate::widgets) fn paint_on(
         };
         let w = buf.text_cells(shown);
         if x + w > rect.x + rect.w {
+            rest = at;
             break;
         }
         let (fg, under) = if c.is_some() && lit.contains(&at) {
@@ -54,6 +64,12 @@ pub(in crate::widgets) fn paint_on(
         if at == view.caret {
             buf.set_text_caret(x, rect.y);
         }
+        let cells = Rect::new(x, rect.y, w, 1);
+        buf.hit_cells(cells, view.widget, grid_item(view.first, at));
         x += w;
+    }
+    let left = Rect::new(x, rect.y, rect.x + rect.w - x, 1);
+    if left.w > 0 {
+        buf.hit_cells(left, view.widget, grid_item(view.first, rest));
     }
 }

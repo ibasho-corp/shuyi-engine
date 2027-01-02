@@ -40,7 +40,8 @@
 //! widget key: the menu of what can be done ([`Menu::point_with_sound`]),
 //! the name grid ([`NameEntry::point`]) and the two questions
 //! ([`Ask::point`]); a click outside it does what Cancel does there, and
-//! never reaches a row under it. The typing box takes that click alone.
+//! never reaches a row under it. In the typing box the pointer places the
+//! caret and selects ([`NameBox::point`]).
 //! The Back mark leaves, as Cancel does. [`glyph::paint`] records
 //! the hit areas (its module says which), and a game's own painter records
 //! the same.
@@ -709,7 +710,7 @@ impl<G: GameData> ProfilesScreen<G> {
             let grid = NameEntry::new(name, NAME_RULES).with_pages(ctx.name_grid().to_vec());
             NameInput::Grid(grid.keyed(GRID_WIDGET))
         } else {
-            NameInput::Typing(NameBox::new(name, NAME_RULES))
+            NameInput::Typing(NameBox::new(name, NAME_RULES).keyed(NAME_WIDGET))
         };
         self.naming = Some(Naming {
             purpose,
@@ -862,7 +863,10 @@ impl<G: GameData> ProfilesScreen<G> {
             return Transition::None;
         };
         let event = match &mut naming.input {
-            NameInput::Typing(b) => b.handle(input, ctx),
+            NameInput::Typing(b) => {
+                b.point(input.pointer(), ctx);
+                b.handle(input, ctx)
+            }
             NameInput::Grid(e) => {
                 let mut event = e.point(input.pointer(), ctx);
                 for &action in &input.actions {

@@ -55,11 +55,11 @@ fn title() -> Label {
 }
 
 fn name_box(name: &str) -> Titled<NameBox> {
-    NameBox::new(name, RULES).titled(title())
+    NameBox::new(name, RULES).keyed(KEY).titled(title())
 }
 
 fn text_field(text: &str) -> TextField {
-    TextField::new(text, Filter::new(8))
+    TextField::new(text, Filter::new(8)).keyed(KEY)
 }
 
 fn name_entry(name: &str) -> Titled<NameEntry> {
@@ -230,7 +230,7 @@ fn a_question_is_painted_where_it_is_told() {
 #[test]
 fn the_name_boxes_paint_as_their_glyph_looks() {
     let c = ctx();
-    let typing = NameBox::new("Ana", RULES).view(&c, "Name");
+    let typing = NameBox::new("Ana", RULES).keyed(KEY).view(&c, "Name");
     same_as(&name_box("Ana"), (2, 3), |buf, rect| {
         name_entry::glyph::paint_typing_in(&c, buf, rect, &typing);
     });
@@ -519,11 +519,7 @@ fn every_widget_records_its_hits_in_its_rectangle_under_its_key() {
     for widget in all() {
         let (rect, buf) = painted(widget.as_ref(), &c, (0, 1));
         let kind = widget.kind();
-        if matches!(kind, "name_box" | "text_field") {
-            assert_eq!(buf.hits(), [], "a typing box takes no pointer");
-            continue;
-        }
-        let middle = ((rect.x + rect.w / 2) * 8, (rect.y + 1) * 16);
+        let middle = ((rect.x + rect.w / 2) * 8, (rect.y + 1.min(rect.h - 1)) * 16);
         let hit = buf.hit_at(middle.0, middle.1).unwrap();
         assert_eq!(hit.widget, widget.key(), "{kind}");
         assert_eq!(widget.key(), KEY, "{kind}");
