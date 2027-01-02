@@ -82,6 +82,10 @@ None.
 
 **Estimated size:** about 800 lines (code 380, tests 320, docs 100).
 
+**Either order with 2507** (the editor's inspector): if 2507 is done, its
+text boxes are `TextField`s and take these shortcuts with no change there;
+if not, nothing to do.
+
 ## Implementation steps
 
 1. Read ADR-0337, `text_field.rs`, `input/frame.rs`, `game.rs` (the

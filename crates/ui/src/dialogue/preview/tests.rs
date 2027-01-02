@@ -790,6 +790,29 @@ fn a_switch_that_takes_the_text_box_away_plays_from_the_start() {
     assert_eq!(p.view(ctx).playing.unwrap().text_box, 0);
 }
 
+/// A game may put an action on a digit or on a key the line box edits with:
+/// the box has it first.
+#[test]
+fn the_line_box_has_a_key_before_an_action_does() {
+    let (mut game, _, _, mut p) = preview(&[("gate.dlg", GATE)]);
+    let ctx = game.ctx_mut();
+    press(&mut p, ctx, &[Action::Confirm]);
+    line_box(&mut p, ctx);
+    let mut frame = |action, keys: &[Key], text: &str| {
+        let chords = keys.iter().map(|&key| Chord::plain(key)).collect();
+        let input =
+            FrameInput::new(vec![action], 0.0, vec![]).with_typing(chords, text.chars().collect());
+        let _ = p.update(ctx, &input);
+        let go_to = p.view(ctx).go_to;
+        (go_to.typing, go_to.digits)
+    };
+    let open = |digits: &str| (true, digits.to_owned());
+    assert_eq!(frame(Action::CursorUp, &[], "5"), open("5"));
+    assert_eq!(frame(Action::CursorDown, &[], "7"), open("57"));
+    assert_eq!(frame(Action::Cancel, &[Key::Backspace], ""), open("5"));
+    assert_eq!(frame(Action::Confirm, &[Key::Backspace], ""), open(""));
+}
+
 #[test]
 fn the_line_box_takes_digits_only_six_at_most_and_deletes_the_last() {
     let (mut game, _, _, mut p) = preview(&[("gate.dlg", GATE)]);

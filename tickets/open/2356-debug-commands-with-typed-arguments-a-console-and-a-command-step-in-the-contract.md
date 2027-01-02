@@ -264,8 +264,8 @@ None.
     - Its input line takes the typed characters (`FrameInput::text`,
       printable ASCII only, at most 120). The text-box keys from
       `input::fixed::text_key` work as in `NameBox::handle`: Done runs
-      the line, Delete deletes the last character, Cancel closes the
-      console. Actions are ignored while it types, as `NameBox::handle`
+      the line, Delete deletes the character before the caret, or the
+      selection, and Cancel closes the console. Actions are ignored while it types, as `NameBox::handle`
       ignores them, so a letter bound to an action types the letter.
       **From 3232 (done):** the input line is a
       `shuyi_ui::widgets::text_field::TextField` (printable ASCII, at

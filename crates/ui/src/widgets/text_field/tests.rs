@@ -107,6 +107,18 @@ fn a_selection_is_typed_over_and_an_arrow_goes_to_its_end() {
 }
 
 #[test]
+fn a_field_made_end_only_goes_to_its_end_and_forgets_where_it_was() {
+    let mut c = ctx();
+    let mut f = free("ab");
+    edits(&mut f, &mut c, &[EditKey::Home { select: true }]);
+    let mut f = f.end_only();
+    assert_eq!((f.caret(), f.selection()), (2, None));
+    edits(&mut f, &mut c, &[EditKey::Undo]);
+    assert_eq!(f.insert("X", &mut c), FieldEvent::Open);
+    assert_eq!(f.text(), "abX");
+}
+
+#[test]
 fn words_part_at_anything_but_a_letter_or_a_digit() {
     let mut c = ctx();
     let mut f = free("go to O'Neil-7b, ok");
@@ -169,6 +181,13 @@ fn what_the_filter_refuses_changes_nothing_and_sounds_denied() {
     edits(&mut f, &mut c, &[LEFT, LEFT]);
     assert_eq!(f.edit(EditKey::DeleteWordBack, &mut c), Refused);
     assert_eq!(shown(&f), "A b| C");
+    // A key refused is told though the next one is taken.
+    assert_eq!(
+        frame(&mut f, &mut c, "", &[Key::Backspace, Key::Left]),
+        Refused
+    );
+    assert_eq!(shown(&f), "A |b C");
+    f.edit(RIGHT, &mut c);
     // A letter refused is no reason to drop the next.
     assert_eq!(frame(&mut f, &mut c, "!e", &[]), Refused);
     assert_eq!(shown(&f), "A be| C");

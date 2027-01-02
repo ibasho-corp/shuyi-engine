@@ -55,6 +55,7 @@ use shuyi_assets::lang::{GridPage, text_width};
 use crate::audio::MenuSound;
 use crate::ctx::{Ctx, GameData};
 use crate::frame::hit::{Hit, WidgetKey, grid_cell};
+use crate::input::fixed::{TextKey, text_key};
 use crate::input::pointer::PointerInput;
 use crate::screen::FrameInput;
 use crate::widgets::grid_cursor::GridCursor;
@@ -224,8 +225,13 @@ impl NameBox {
             FieldEvent::Done => {
                 let Some(name) = finished(self.name()) else {
                     ctx.audio.menu(MenuSound::Denied);
-                    ctx.takes_text();
-                    return NameEvent::Open;
+                    // The keys pressed after the refused one still count.
+                    let done = |&chord: &Chord| text_key(chord) == Some(TextKey::Done);
+                    let after = chords
+                        .iter()
+                        .position(done)
+                        .map_or(chords.len(), |at| at + 1);
+                    return self.typed(&[], &chords[after..], ctx);
                 };
                 let widget = self.field.widget();
                 self.field = TextField::new(name, Filter::name(self.rules)).keyed(widget);

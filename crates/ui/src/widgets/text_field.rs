@@ -242,12 +242,14 @@ impl TextField {
         self.widget
     }
 
-    /// The same field with its caret kept at the end, and no selection: for
-    /// a box that shows no caret.
+    /// The same text with the caret at its end, kept there, and no
+    /// selection: for a box that shows no caret. It starts a new history.
     #[must_use]
-    pub const fn end_only(mut self) -> Self {
-        self.end_only = true;
-        self
+    pub fn end_only(self) -> Self {
+        Self {
+            end_only: true,
+            ..Self::new(self.now.text, self.filter)
+        }
     }
 
     /// An [`end_only`](Self::end_only) field of up to `most` digits.

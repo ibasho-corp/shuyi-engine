@@ -6,7 +6,7 @@ milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
-blocked_by: ["2766", "2618", "2790", "3232"]
+blocked_by: ["2766", "2618", "2790", "3232", "2441"]
 nick_input: none
 completed:
 ---
@@ -67,8 +67,9 @@ None.
   (3232), which does the editing and the painting, and adds only:
   - what it takes: any printable character the font draws, spaces and
     punctuation, up to a cap in characters set by the screen (delve: 200,
-    2635's): `Filter::new(cap)`, which asks the font itself and counts
-    cells;
+    2635's). `Filter::new(cap)` asks the font itself but counts cells, a
+    wide letter two, and a check is a plain `fn` that can't hold a cap: so
+    `Filter` gains a cap in characters beside the one in cells;
   - `Submit(String)` when the field is done, `Cancelled` when it is
     cancelled; done on an empty line is `Cancelled`, never an empty
     `Submit`. While it takes typed text, no action is read;
