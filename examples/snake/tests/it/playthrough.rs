@@ -101,7 +101,7 @@ fn cancel_pauses_the_run_and_the_menu_resumes_it_or_goes_back_to_the_title() {
     assert!(stage(&h).snake.steps() > steps);
     // Down to "Back to the title".
     h.act(UiAction::Cancel);
-    h.act(UiAction::Down);
+    h.act(UiAction::Down).act(UiAction::Down);
     h.act(UiAction::Confirm);
     assert_eq!(h.screens(), ["title"]);
 }

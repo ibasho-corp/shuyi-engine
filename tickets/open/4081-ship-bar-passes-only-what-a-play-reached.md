@@ -83,9 +83,9 @@ None.
 **Out (do not do):**
 - Judging whether the HUD's values can be seen or the sound is loud
   enough.
-- A row in the pause menu for the options (`PauseMenu`,
-  `crates/ui/src/screens/run.rs:135`, has no way to add one): 4159.
-  Until then, a route may start from the title.
+- A row in the pause menu for the options: a game adds its own
+  (`PauseMenu::with_row`, from 4159, done). A route may start from the
+  title.
 - A new game's options and credits screens: 4083.
 
 **Estimated size:** about 900 lines (code 330, tests 430, docs 140).

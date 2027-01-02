@@ -107,9 +107,9 @@ None.
   fails until you do); the template's `flow.rs` then needs no change
   for it. If not, the template's `Flow` forwards it as step 3 says, and
   3294 carries the forwarding over to its holder when it lands.
-- **Either order with 4159:** if 4159 is done, a game says its pause menu's
-  own rows in one place, and the pause that opens on focus loss has them:
-  keep that when it opens by type. If not, nothing to do (4159 adds it).
+- **From 4159 (done):** a game says its pause menu, its own rows and all, in
+  one function (`Start::pause_menu`, `BasicGame::pause_menu`), which the
+  pause that opens on focus loss calls: keep that when it opens by type.
 - **Either order with 4114:** if 4114 is done, every `Screen` is `Any` and
   a screen that holds another says so with `held`: compare the type of the
   top screen, and of each screen down its `held` chain, with the named

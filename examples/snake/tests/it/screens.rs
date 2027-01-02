@@ -41,6 +41,11 @@ fn the_pause_menus_focus_is_a_bar_that_up_and_down_move() {
     assert_eq!(on_bar(&h, "Resume"), Some(true));
     assert_eq!(on_bar(&h, "Back to the title"), Some(false));
     h.act(UiAction::Down);
+    let row =
+        |h: &shuyi::prelude::test::Harness<snake::Data>| h.screen::<PauseMenu>()?.focused_row();
+    assert_eq!(row(&h), Some("pause.options"));
+    assert_eq!(on_bar(&h, "Options"), Some(true));
+    h.act(UiAction::Down);
     let focused = |h: &shuyi::prelude::test::Harness<snake::Data>| {
         h.screen::<PauseMenu>().map(PauseMenu::focused)
     };

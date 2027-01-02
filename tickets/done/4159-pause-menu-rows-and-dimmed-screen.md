@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-01
 ---
 
 # 4159 — The pause menu takes a game's own rows
@@ -81,20 +81,20 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A pause menu with an Options row opens Options by a key and by a
+- [x] A pause menu with an Options row opens Options by a key and by a
       click. Cancel there comes back to the pause menu on that row.
-- [ ] `PauseMenu::new()` gives the view it gives today.
-- [ ] Losing focus in Snake opens a pause that has the Options row.
-- [ ] A cell and a sprite of the run are darker while either overlay is
+- [x] `PauseMenu::new()` gives the view it gives today.
+- [x] Losing focus in Snake opens a pause that has the Options row.
+- [x] A cell and a sprite of the run are darker while either overlay is
       open, and unchanged with the strength turned off.
-- [ ] In the one-bit look, the overlay's text and box are as readable as
+- [x] In the one-bit look, the overlay's text and box are as readable as
       before, by a snapshot.
-- [ ] The completion notes have a `Behaviour:` line: every game's pause and
+- [x] The completion notes have a `Behaviour:` line: every game's pause and
       run end now darken what is under them.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -106,4 +106,22 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done, deviations, notes for Nick, and always a `Follow-ups:` line naming the tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:` line: what now fails if the problem comes back, or `Guard: none, <why>`. A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done: moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the heading drop what it moved out.)*
+- `PauseMenu::with_row(key, open)` adds a row between Resume and back to the
+  title; `open` is a `fn(&mut Ctx<G>) -> Box<dyn Screen<G>>`, as
+  `LevelSelect`'s is. `focused_row()` names a row in focus. The function is
+  kept type-erased, so `PauseMenu` needs no type parameter and stays `Clone`,
+  `Eq`, `Send` and `Sync`.
+- The one place is a `fn() -> PauseMenu`, given to `Start::pause_menu`,
+  `BasicGame::pause_menu` or `Harness::with_pause_menu`, and called by the
+  game's stage.
+- Both overlays darken by `OVERLAY_DARKENING` (half); `with_darkening(percent)`
+  sets it. Deviation from step 3: the darkening is drawn by each screen's
+  `draw` through `glyph::darken`, not inside `paint_pause` and `paint_over`,
+  so the views are as they were. A skin of a game's own calls `darken` too.
+- Snake's pause has Options.
+
+Follow-ups: none
+
+Behaviour: shuyi-ui: every game's pause menu and end of a run now darken the screen under them by half.
+
+Coordinated: no peers told (the conductor's instruction)

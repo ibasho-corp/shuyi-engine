@@ -101,8 +101,9 @@ None.
 - **Either order with 4081:** if 4081 is done, `play.ron`'s `ship:` gives
   the route to each screen wired here. If not, nothing to do: 4081 adds
   the routes.
-- **Either order with 4159:** if 4159 is done, the grid stage's pause menu
-  has its Options row. If not, 4159 adds it.
+- **From 4159 (done):** the grid stage's pause menu gets its Options row
+  here: `PauseMenu::new().with_row(key, open)`, in one function the stage
+  calls and the game names with `pause_menu`.
 - **Either order with 4103:** if 4103 is done, the engine's title takes its
   look, as `PauseMenu` does. If not, 4103 gives it one.
 
