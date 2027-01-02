@@ -12,7 +12,6 @@ use shuyi::core::prelude::{
 use shuyi::prelude::text::print_centered_styled;
 use shuyi::prelude::*;
 use shuyi::ui::storage::KeptSave;
-use shuyi::ui::text::ToArg;
 use shuyi::ui::timed_turns::TimedTurns;
 use shuyi::ui::widgets::menu::{Menu, MenuEvent, MenuItem, glyph};
 
@@ -268,9 +267,13 @@ impl Screen<Data> for Fire {
             None => ("fire.help", EngineColor::TextDim),
         };
         let percent = percent.unwrap_or_default();
-        let args: [(&str, &dyn ToArg); 1] = [("percent", &percent)];
         let colors = ctx.palette.text_colors_on(c(color), bg);
-        print_centered_styled(buf, LAST, &ctx.text_styled(key, &args), colors);
+        print_centered_styled(
+            buf,
+            LAST,
+            &ctx.text_styled(key, &[("percent", &percent)]),
+            colors,
+        );
     }
 
     /// The rules' state, in each frame's hash in a session record.

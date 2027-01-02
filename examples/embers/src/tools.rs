@@ -6,7 +6,7 @@
 //! `examples/tools.rs` is the tool program that runs them.
 
 use serde::Serialize;
-use shuyi::core::prelude::{BigNum, Bot, Report, Sides};
+use shuyi::core::prelude::{BigNum, Bot, Report, Sides, TurnRules};
 use shuyi::prelude::UiAction;
 use shuyi::prelude::test::{Check, Entrant, Measure, Measures, Tries, play_try};
 use shuyi_cli::prelude::{BasicTools, PlaytestPlan};
@@ -114,7 +114,7 @@ impl Bot<Hearth> for Tender {
         [Command::Bellows]
             .into_iter()
             .chain(makers)
-            .find(|command| shuyi::core::TurnRules::check(hearth, command).is_ok())
+            .find(|command| hearth.check(command).is_ok())
             .unwrap_or(Command::Advance(self.every * SECOND))
     }
 }
