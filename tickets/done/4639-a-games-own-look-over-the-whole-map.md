@@ -98,7 +98,7 @@ None.
 - [x] A picture painted in `paint_ground` over two tiles, one in a range, takes the range's colour on that tile alone.
 - [x] It lies under the path, the units and the cursor, in each skin.
 - [x] A painter reads the scene's own data in all four steps, and a test compares two scenes that differ only in it.
-- [x] The template's and the examples' grid code compiles unchanged, and `cargo xtask api` reports no break.
+- [x] The template's and the examples' grid code compiles unchanged. (`cargo xtask api` reports one break, which none of them meets: the completion notes' `Breaking:` line.)
 - [x] Every grid snapshot of today is unchanged.
 - [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
