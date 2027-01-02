@@ -327,6 +327,11 @@ pub fn targets(
         .app
         .as_ref()
         .map(|part| app_info::problems(part, root, config.command()));
+    let by_cell: Vec<&str> = settings
+        .iter()
+        .filter(|(_, setting)| setting.capital_px.is_none())
+        .map(|&(id, _)| id)
+        .collect();
     for (id, setting) in settings {
         let profile = match target::profile(config, root, id) {
             Ok(profile) => profile,
@@ -374,6 +379,10 @@ pub fn targets(
             profile: profile.file.clone(),
             problems,
         });
+    }
+    if !by_cell.is_empty() {
+        let atlas = game.and_then(GameTools::font_atlas).and_then(Result::ok);
+        limits.push(target::cell_limit(&by_cell, atlas.as_ref()));
     }
     limits.extend(scale_limit(game));
     if app.is_none() {
@@ -482,7 +491,7 @@ pub fn text(output: &CheckOutput) -> String {
 
 #[cfg(test)]
 mod tests {
-    use shuyi_assets::font::FontAtlasDef;
+    use shuyi_assets::font::{FontAtlasDef, FontInk, InkBox};
     use shuyi_assets::lang::Lang;
     use shuyi_assets::onebit::{Pattern, PatternMapDef};
     use shuyi_assets::palette::PaletteDef;
@@ -894,6 +903,69 @@ mod tests {
         assert!(answer.error.unwrap().contains("check::targets"));
     }
 
+    /// The text of `check --target` and its limit about the text's height,
+    /// with `capital_px` and without it, and with the atlas's capitals.
+    #[test]
+    fn the_cells_height_is_measured_and_said_to_be_without_capitals() {
+        let config = crate::project::Config::parse(
+            r#"(targets: {"steam-deck": (frame: (800, 512), scale: integer, text_px: 16)})"#,
+        )
+        .unwrap();
+        let said = crate::project::Config::parse(
+            r#"(targets: {"steam-deck": (frame: (800, 512), scale: integer, text_px: 16,
+                capital_px: 10)})"#,
+        )
+        .unwrap();
+        let about_cells = |limits: &[String]| -> Vec<String> {
+            let found = limits.iter().filter(|line| line.contains("capital_px"));
+            found.cloned().collect()
+        };
+        let root = Path::new(".");
+        let cell = "steam-deck: the smallest text is measured by its cell's height (`text_px`), \
+                    not its letters': give its capitals' height as `capital_px` in shuyi.ron's \
+                    `targets`";
+
+        let answer = targets(&config, root, &on("steam-deck"), None);
+        assert_eq!(
+            text(answer.result.as_ref().unwrap()),
+            "check --target steam-deck: OK (targets/steam-deck.ron)\n"
+        );
+        assert_eq!(about_cells(&answer.limits), [cell]);
+
+        let answer = targets(&said, root, &on("steam-deck"), None);
+        assert!(answer.ok, "a warning passes");
+        assert_eq!(
+            text(answer.result.as_ref().unwrap()),
+            "check --target steam-deck: 0 error(s), 1 warning(s) (targets/steam-deck.ron)\n  \
+             warning: steam-deck: targets.\"steam-deck\".capital_px: capitals of 10 px at scale \
+             1 are 10 px on 1280 × 800, below the 12 px the target recommends\n"
+        );
+        assert_eq!(about_cells(&answer.limits), Vec::<String>::new());
+
+        // The tools' atlas says how high its capitals are, if it records it.
+        let mut atlas = ascii_and("");
+        atlas.ink = Some(FontInk::new(InkBox::new(1, 2, 6, 11)));
+        let game = Fake {
+            font_atlas: Some(Ok(atlas)),
+            ..Fake::default()
+        };
+        let answer = targets(&config, root, &on("steam-deck"), Some(&game));
+        assert_eq!(
+            about_cells(&answer.limits),
+            [format!(
+                "{cell} (the H of the game's font atlas is 10 px high in a cell of 16)"
+            )]
+        );
+        for atlas in [Some(Ok(ascii_and(""))), Some(Err("bad".to_owned())), None] {
+            let game = Fake {
+                font_atlas: atlas,
+                ..Fake::default()
+            };
+            let answer = targets(&config, root, &on("steam-deck"), Some(&game));
+            assert_eq!(about_cells(&answer.limits), [cell]);
+        }
+    }
+
     #[test]
     fn targets_are_checked_one_or_all_and_warnings_dont_fail() {
         let config = crate::project::Config::parse(
@@ -921,6 +993,9 @@ mod tests {
             [
                 "the controls aren't checked: they need the game's tools, and shuyi.ron names no \
                  game tool program (`game`)",
+                "steam-deck: the smallest text is measured by its cell's height (`text_px`), \
+                 not its letters': give its capitals' height as `capital_px` in shuyi.ron's \
+                 `targets`",
                 "the scale isn't compared with the game's: it needs the game's tools, and \
                  shuyi.ron names no game tool program (`game`)",
                 "the identity isn't checked: shuyi.ron has no `app`",
@@ -941,7 +1016,7 @@ mod tests {
             "{}",
             text(out)
         );
-        assert_eq!(all.limits.len(), 6, "desktop takes any size");
+        assert_eq!(all.limits.len(), 7, "desktop takes any size");
         assert_eq!(
             all.limits[2],
             "playdate's one-bit patterns aren't checked: they need the game's tools, and \

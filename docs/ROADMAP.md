@@ -1959,7 +1959,7 @@ What the same game, now Tarrowby Idle
 | 3885 | A game's text may be split over several files, each replaced alone |
 | 4627 (done) | A game shows fewer frames while its window hasn't the focus (split from 3043) |
 | 4628 (done) | The console's background is cleared, not painted as a rectangle over a cleared window |
-| 4629 | A frame equal to the last one is shown from a kept texture, as one quad (after 3345) |
+| 4629 (done) | A frame equal to the last one is shown from a kept texture, as one quad (after 3345) |
 | 4630 (done) | The player can turn on a line with the frame rate, in any build |
 | 4631 | The frame-rate line shows how long the graphics chip took |
 | 4632 (done) | The log of every build says how the run ended, and the next start says when one didn't |

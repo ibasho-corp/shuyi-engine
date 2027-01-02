@@ -169,7 +169,7 @@ newer ADR's forward line.
 | [0137](0137-a-tracks-loop-region-is-the-cues-or-its-files-played-by-the-backend-and-the-clock-told-where-it-is.md) | A track's loop region is the cue's or its file's, played by the backend, and the clock told where it is | Accepted |
 | [0138](0138-a-games-files-embedded-as-a-table-of-our-own-shuyi-embed.md) | A game's files embedded as a table of our own: `shuyi-embed` for build scripts, and `files!` over it with no build script | Accepted; extended by ADR-0279 §1 (a table is cut by a list) |
 | [0139](0139-cue-rules-decided-once-in-app-before-every-backend.md) | Cue rules decided once, in `App`, before every backend: variants, volumes, gaps, copy caps and the voice rule | Accepted |
-| [0140](0140-a-frame-fills-the-window-drawn-sharp-at-a-fraction.md) | A frame may fill the window at a fraction of a pixel, drawn sharp, from one placement the window and the check share | Accepted |
+| [0140](0140-a-frame-fills-the-window-drawn-sharp-at-a-fraction.md) | A frame may fill the window at a fraction of a pixel, drawn sharp, from one placement the window and the check share | Accepted; extended by ADR-0326 (a stretched frame's texture is shown again) |
 | [0141](0141-the-hosted-preview-a-worker-per-visitor-actions-in-pictures-out.md) | The hosted preview: a worker process per visitor, actions in, a picture and its text out | Accepted |
 | [0142](0142-in-house-sound-on-linux-and-macos-quad-snds-alsa-bindings-are-alsa-syss.md) | In-house sound on Linux and macOS: quad-snd's ALSA bindings are `alsa-sys`'s, one CPAL output for every system, and Linux's evidence on the same sink | Accepted. 3351 settled its open question (decision of 2026-12-03): a Linux package keeps needing `libasound.so.2`, and 3361 tells a player who lacks it. macOS 14.2 is the floor by Nick's decision of 2026-11-29 (Apple silicon alone, the M1 and later), not a ticket's to lift: 3349 is dropped, and since 3359 `sound-macos` runs on Apple silicon alone and `shuyi export macos` targets 14.2; amended by ADR-0203 (every game carries the patch, not only one that turns `in-house-sound` on); amended by ADR-0252 (no `quad-alsa-sys` patch: CPAL's `alsa-sys` is the one crate that links ALSA) |
 | [0143](0143-the-rngs-helpers-streams-and-forks-are-frozen-too.md) | The seeded RNG's outputs are frozen: its helpers, named streams and forks too | Accepted; extended by ADR-0185 (what a seed promises; a noise value or a generated map is frozen for its seed and settings too); extended by ADR-0249 §1 (two more helpers whose draws are frozen: `binomial` and `counts`) |
@@ -313,7 +313,7 @@ newer ADR's forward line.
 | [0283](0283-a-sheet-of-a-workbook-as-a-table.md) | A sheet of an XLSX or ODS workbook as a game's table: `sheet::Workbook<T, R>`, a reader of our own over zip and quick-xml, behind `workbook`, and `flate2` kept to one backend | Accepted |
 | [0284](0284-settings-themes-and-fonts-on-the-short-path.md) | A short-path game has a settings type, and its color themes and fonts are folders of its files | Accepted |
 | [0285](0285-a-background-frame-cap-beside-the-players.md) | A frame cap for a window without focus, beside the player's and under its serial | Accepted |
-| [0286](0286-a-resting-game-shows-fewer-frames.md) | A resting game shows fewer frames until input or steady motion | Accepted |
+| [0286](0286-a-resting-game-shows-fewer-frames.md) | A resting game shows fewer frames until input or steady motion | Accepted; extended by ADR-0326 §2 (the compare of each frame with the last is made for every rest policy, and the frame carries its answer) |
 | [0287](0287-saves-read-their-older-versions-through-typed-steps.md) | A save format may read its older versions, through steps in Rust types, and a kept file of each version holds it | Accepted; extended by ADR-0297 (a renamed or removed row is no new version of the save) |
 | [0288](0288-a-game-may-take-no-pointer.md) | A game may take no pointer: a statement on its data, every pointer event left out, and a bare touch screen refused | Accepted |
 | [0289](0289-one-painter-a-look-of-roles-picked-by-the-screens-colours.md) | One painter per widget, in a look of roles that the screen's colours pick | Accepted; extended by ADR-0319 §2 (one painter takes either look: a game's panels as well), §4 (the mark of what can't be chosen, in them) |
@@ -340,6 +340,7 @@ newer ADR's forward line.
 | [0323](0323-a-map-entry-written-once-over-a-list.md) | A map's entry written once over a list: `Over(<list>, <key>): <value>` | Accepted |
 | [0324](0324-the-systems-end-of-a-session-is-a-quit.md) | The system's end of a session reaches the game as a closed window does | Accepted |
 | [0325](0325-the-heap-counters-budget-is-a-share-of-the-systems-allocator.md) | The heap counter's budget is a share of what the system's allocator takes | Accepted |
+| [0326](0326-a-repeated-frame-is-shown-from-a-texture.md) | A repeated frame is shown from a texture | Accepted |
 
 <!-- /adr-index -->
 

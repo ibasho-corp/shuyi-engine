@@ -55,6 +55,8 @@ cargo test --workspace
 
 - *`check --target all`* holds the game to each target in `shuyi.ron`: that its frame fits the screen, that its text can
   be read, and that every screen's controls exist there. This is why every screen had to go on the list in `stages.rs`.
+  It warns that the font's capitals, 10 pixels high, are under the 12 the desktop and the web recommend. A warning doesn't
+  fail the check.
 - *`lint`* reads your code for what breaks Shuyi's rules, like a key named in text, and words written in code and not in
   `en.ron`.
 - *`test`* runs everything you wrote, and everything `shuyi new` gave you.
