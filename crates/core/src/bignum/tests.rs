@@ -12,6 +12,13 @@ fn n(digits: i64, power: i32) -> BigNum {
     BigNum::from((digits, power))
 }
 
+/// Named to run before the tests that never end if either breaks.
+#[test]
+fn a_count_keeps_its_digits_and_a_square_its_power() {
+    assert_eq!(BigNum::new(250).parts(), (25, 1));
+    assert_eq!(BigNum::new(3).pow(2), BigNum::new(9));
+}
+
 #[test]
 fn a_number_has_one_form_whatever_it_was_made_of() {
     assert_eq!(n(250, 0), n(25, 1));
@@ -33,6 +40,11 @@ fn a_number_has_one_form_whatever_it_was_made_of() {
 fn past_the_largest_it_stays_there_and_too_near_zero_it_is_zero() {
     let (most, least) = (BigNum::MAX, n(1, -1_000_000_000));
     assert_eq!(most.power(), 1_000_000_000);
+    // The highest power of ten is a number of its own, under the largest.
+    let highest = n(1, 1_000_000_000);
+    assert_eq!(highest.parts(), (1, 1_000_000_000));
+    assert!(highest < most);
+    assert_eq!(n(1, 1_000_000_001), most);
     assert_eq!(most + most, most);
     assert_eq!(most * n(-2, 0), BigNum::MIN);
     assert_eq!(BigNum::MIN - most, BigNum::MIN);
@@ -51,6 +63,9 @@ fn each_operation_at_zero_and_below() {
     let (two, six) = (n(2, 0), n(6, 0));
     assert_eq!(two + BigNum::ZERO, two);
     assert_eq!(BigNum::ZERO + two, two);
+    // However small the other is.
+    let least = n(-1, -100);
+    assert_eq!([BigNum::ZERO + least, least + BigNum::ZERO], [least; 2]);
     assert_eq!(two - two, BigNum::ZERO);
     assert_eq!(two - six, n(-4, 0));
     assert_eq!(-six * -two, n(12, 0));

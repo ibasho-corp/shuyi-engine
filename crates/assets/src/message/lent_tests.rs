@@ -73,7 +73,7 @@ impl ToArg for Lends {
 fn each_type_lends_once_what_to_arg_gives() {
     let text = String::from("b");
     let arg = Arg::Text("x".into());
-    let values: [&dyn ToArg; 22] = [
+    let values: [&dyn ToArg; 23] = [
         &3u8,
         &-3i8,
         &-3i16,
@@ -96,6 +96,7 @@ fn each_type_lends_once_what_to_arg_gives() {
         &arg,
         &&&5u16,
         &Coins(12),
+        &shuyi_core::BigNum::new(15).times_ten_to(302),
     ];
     for value in values {
         assert_eq!(

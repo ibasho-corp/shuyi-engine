@@ -85,3 +85,64 @@ fn a_fire_goes_on_past_what_an_i64_holds() {
     assert_eq!(hearth.made.to_string(), "1e303");
     assert!(hearth.check(&Command::Buy(Maker::Furnace)).is_ok());
 }
+
+#[test]
+fn bellows_double_every_match_and_cost_more_each_time() {
+    let mut hearth = with(BigNum::new(5_200));
+    hearth.count[0] = BigNum::new(3);
+    assert_eq!(hearth.bellows_price(), BigNum::new(200));
+    hearth.apply(&Command::Bellows).unwrap();
+    assert_eq!(hearth.rate(), BigNum::new(6));
+    assert_eq!(hearth.bellows_price(), BigNum::new(5_000));
+}
+
+#[test]
+fn banking_keeps_the_part_of_a_second_gone_by() {
+    let mut hearth = burning();
+    hearth.made = BigNum::new(1_000_000_000);
+    hearth.apply(&Command::Advance(SECOND - 1)).unwrap();
+    hearth.apply(&Command::Bank).unwrap();
+    hearth.apply(&Command::Advance(1)).unwrap();
+    assert_eq!(hearth.seconds, 1);
+}
+
+#[test]
+fn the_legal_commands_are_those_the_fire_takes() {
+    let wait = Command::Advance(SECOND);
+    let mut hearth = with(BigNum::ZERO);
+    assert_eq!(hearth.legal_commands(), [wait, Command::Stoke]);
+    hearth.embers = BigNum::new(1_000);
+    hearth.made = BigNum::new(1_000_000_000);
+    let buys = [Maker::Match, Maker::Campfire].map(Command::Buy);
+    let [first, second] = buys;
+    let all = [
+        wait,
+        Command::Stoke,
+        first,
+        second,
+        Command::Bellows,
+        Command::Bank,
+    ];
+    assert_eq!(hearth.legal_commands(), all);
+}
+
+#[test]
+fn two_advances_in_a_row_are_one_if_it_holds_them() {
+    let advance = Command::Advance;
+    assert_eq!(merge(&advance(7), &advance(5)), Some(advance(12)));
+    assert_eq!(merge(&advance(u32::MAX), &advance(1)), None);
+    assert_eq!(merge(&advance(7), &Command::Stoke), None);
+    assert_eq!(merge(&Command::Stoke, &Command::Stoke), None);
+}
+
+#[test]
+fn a_refusal_says_why() {
+    let why = [Refused::TooDear, Refused::TooSmall].map(|refused| refused.to_string());
+    assert_eq!(
+        why,
+        [
+            "it costs more embers than there are",
+            "the fire is too small to bank"
+        ]
+    );
+}

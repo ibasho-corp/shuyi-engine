@@ -504,6 +504,8 @@ fn a_large_number_is_written_in_every_style() {
         (big(5, -1), SignAlways, "+0.5"),
         (big(15, 302), SignAlways, "+1.5e303"),
         (big(-15, 302), SignAlways, "-1.5e303"),
+        (big(0, 0), SignAlways, "+0"),
+        (big(0, 0), Percent, "0%"),
         (big(625, -1), Percent, "62.5%"),
         (big(15, 302), Percent, "1.5e303%"),
     ];

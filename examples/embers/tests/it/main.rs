@@ -7,11 +7,13 @@ use std::time::Duration;
 
 use embers::Data;
 use embers::rules::{Command, Hearth, Maker, SECOND};
-use embers::screens::Fire;
-use embers::tools::tools;
-use shuyi::core::prelude::{BigNum, TurnRules, WallTime};
-use shuyi::prelude::UiAction;
-use shuyi::prelude::test::Harness;
+use embers::screens::{Fire, Save, Title, every};
+use embers::tools::{ENTRANTS, tools};
+use shuyi::core::prelude::{BigNum, Bot, Sides, TurnRules, WallTime, state_hash};
+use shuyi::prelude::test::{Entrant, Harness, play_try};
+use shuyi::prelude::{Screen, SystemEvent, UiAction};
+use shuyi::ui::profiles::{ProfileId, ProfileStore};
+use shuyi::ui::storage::{FaultyStorage, KeptSave};
 use shuyi_cli::frame_png;
 use shuyi_cli::prelude::serde_json::json;
 use shuyi_cli::prelude::{
@@ -135,6 +137,79 @@ fn a_banked_fires_coals_are_in_the_save() {
     let hearth = &fire(&h).hearth;
     assert_eq!((hearth.coals, hearth.banked), (BigNum::new(27), 1));
     assert_eq!(hearth.count[0], BigNum::ZERO);
+}
+
+#[test]
+fn the_title_shows_the_game_and_opens_the_fire() {
+    let mut h = tools().harness().unwrap_or_else(|e| panic!("{e}"));
+    h.wait(1.0 / 60.0);
+    insta::assert_binary_snapshot!("title.png", png(&h));
+    let declared = [UiAction::Confirm, UiAction::Cancel];
+    assert_eq!(Title.actions().as_deref(), Some(&declared[..]));
+    let screens = every(h.ctx_mut());
+    let names: Vec<_> = screens.iter().map(|screen| screen.name()).collect();
+    assert_eq!(names, ["title", "fire"]);
+    h.act(UiAction::Confirm);
+    let actions = fire(&h).actions().unwrap_or_default();
+    for action in [UiAction::Up, UiAction::Down].iter().chain(&declared) {
+        assert!(actions.contains(action), "{action:?} isn't in {actions:?}");
+    }
+}
+
+#[test]
+fn a_closed_window_saves_the_fire() {
+    let mut h = opened();
+    h.act(UiAction::Down);
+    h.act(UiAction::Confirm);
+    h.system(SystemEvent::QuitRequested);
+    // check-text: not player text, the save's key
+    let save = KeptSave::<Save>::new("embers").read(&h.ctx().storage);
+    let save = save.into_save().unwrap_or_else(|| panic!("nothing saved"));
+    assert_eq!(save.hearth.bought, [1, 0, 0, 0]);
+}
+
+#[test]
+fn a_save_that_fails_is_said_on_the_screen() {
+    let mut h = opened();
+    let full = FaultyStorage::new().failing_writes();
+    h.ctx_mut().storage = ProfileStore::new(Box::new(full), ProfileId::FIRST);
+    let warning = "Couldn't save";
+    assert!(!h.snapshot().contains(warning));
+    h.wait(31.0);
+    assert!(h.snapshot().contains(warning), "{}", h.snapshot());
+}
+
+#[test]
+fn a_frames_hash_is_the_fires() {
+    let mut h = opened();
+    let cold = fire(&h).state_hash();
+    assert_eq!(cold, state_hash(&fire(&h).hearth).ok());
+    h.act(UiAction::Confirm);
+    assert!(fire(&h).state_hash().is_some());
+    assert_ne!(fire(&h).state_hash(), cold);
+}
+
+/// Named to run before the playtest, which never ends if a bot waits for no
+/// time or a turn isn't a second.
+#[test]
+fn a_bot_waits_its_time_and_a_turn_is_a_second() {
+    let mut spent = Hearth::default();
+    spent.embers = BigNum::ZERO;
+    let waits = ENTRANTS.map(|mut bot| bot.choose(&spent));
+    assert_eq!(waits, [60, 36_000].map(Command::Advance));
+    assert_eq!((spent.turn(), later(&spent, 5).turn()), (1, 6));
+    let names = ENTRANTS.map(|bot| Entrant::name(&bot).to_owned());
+    assert_eq!(names, ["watcher", "visitor"]);
+}
+
+#[test]
+fn a_try_counts_its_fires() {
+    let fires = |turns| {
+        let played = play_try(&(), &ENTRANTS[0], 0, turns).unwrap_or_else(|e| panic!("{e}"));
+        played.tried.measures["fires"]
+    };
+    // The first bank is at 4,062 seconds.
+    assert_eq!((fires(60), fires(4_100)), (1, 2));
 }
 
 /// The frame `h` shows, as a PNG.
