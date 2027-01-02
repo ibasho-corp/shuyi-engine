@@ -13,7 +13,7 @@ use super::{
     CELL_PX, Layout, OVERLAY_BLEND, TERRAINS_KEPT, TILE_W_CELLS, TerrainColors, tile_to_cell,
 };
 use crate::frame::color::{EngineColor, Rgb};
-use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Layer, Overlay, PxRect, Rect, SortKey};
+use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Layer, Overlay, Paint, PxRect, Rect, SortKey};
 use crate::grid::layout::px_rect;
 use crate::grid::ranges::RangeShow;
 use crate::grid::scene::{CursorStyle, CursorView, MapScene, RangeName};
@@ -200,8 +200,11 @@ impl GlyphStyle {
     /// Draws every tile of `layout`: its terrain (tiles off the map are
     /// left as they are, blank); a tile whose terrain just changed flashes
     /// (inverted, in `colors`' [flash](Looks::flash));
-    /// its ranges show on it; and a tile that would change is drawn as the
-    /// terrain it would become instead.
+    /// its ranges show on it; a tile that would change is drawn as the
+    /// terrain it would become instead; and the cells of a tile of the map
+    /// with a light of its own ([`TileView::light`](crate::grid::TileView::light))
+    /// are shaded by it, ranges and all. The map's light shades none: it is a
+    /// look of pictures.
     pub fn draw_tiles<U>(
         &self,
         looks: &Looks,
@@ -297,6 +300,11 @@ impl GlyphStyle {
                 if let Some(id) = tile.becomes {
                     terrains.draw(looks, buf, id, (x, y));
                 }
+                if tile.terrain.is_some()
+                    && let Some(light) = looks.own_light(tile)
+                {
+                    shade(buf, cells, light);
+                }
             }
         }
         if let Some(outline) = self.outline {
@@ -353,6 +361,17 @@ impl Default for GlyphStyle {
 fn fill(buf: &mut GlyphBuffer, cells: Rect, fg: Rgb, bg: Rgb) {
     for x in cells.x..cells.x + cells.w {
         if let Some(&cell) = buf.get(x, cells.y) {
+            buf.set(x, cells.y, Cell::new(cell.glyph, fg, bg));
+        }
+    }
+}
+
+/// Colors the drawn cells of `cells`, glyphs and backgrounds, as `light`
+/// does a picture.
+fn shade(buf: &mut GlyphBuffer, cells: Rect, light: Paint) {
+    for x in cells.x..cells.x + cells.w {
+        if let Some(&cell) = buf.get(x, cells.y) {
+            let (fg, bg) = (light.apply(cell.fg), light.apply(cell.bg));
             buf.set(x, cells.y, Cell::new(cell.glyph, fg, bg));
         }
     }
