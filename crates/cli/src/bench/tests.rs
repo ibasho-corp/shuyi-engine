@@ -534,7 +534,7 @@ fn a_scenario_naming_an_unknown_target_is_refused_by_its_file() {
     let root = temp_dir("unknown-target");
     fs::write(
         root.join("a.bench.ron"),
-        r#"(format_version: 1, targets: ["dekstop"])"#,
+        r#"(format_version: 1, targets: ["console"])"#,
     )
     .unwrap();
     let project = Project {
@@ -549,7 +549,7 @@ fn a_scenario_naming_an_unknown_target_is_refused_by_its_file() {
     assert_eq!(code, codes::FILE);
     assert_eq!(
         e,
-        "a.bench.ron: targets: `dekstop` isn't among shuyi.ron's `targets`"
+        "a.bench.ron: targets: `console` isn't among shuyi.ron's `targets`"
     );
     // One `--target` leaves out is still a target.
     fs::write(
