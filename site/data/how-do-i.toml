@@ -152,6 +152,10 @@ ask = ["load a file", "read data", "asset kind", "kind of my own"]
 go = "learn/book/assets-and-formats.md#a-kind-of-the-game-s-own"
 
 [[row]]
+ask = ["load order", "check files against each other", "files that depend on each other"]
+go = "learn/book/assets-and-formats.md#files-checked-against-each-other"
+
+[[row]]
 ask = ["hot reload", "reload files", "reload while running"]
 go = "learn/book/assets-and-formats.md#reloading-while-the-game-runs"
 

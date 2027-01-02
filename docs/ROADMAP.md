@@ -2144,7 +2144,7 @@ audit.
 | 4651 (done) | A game paints a panel once for a color screen and a black and white one, with a pen that takes roles |
 | 4652 (done) | A list of rows with aligned columns and a heading, measured in cells (after 4651) |
 | 4653 | A page is built in Rust from live values, with the nodes and the painter of a `.ui.ron` (after 2330 and 4652) |
-| 3891 | A game's content loads as parts that name what they read: order, skipped checks, steps and reload come from that |
+| 3891 (done) | A game's content loads as parts that name what they read: order, skipped checks, steps and reload come from that |
 | 3892 | A data row's translatable text is declared once, for the source text and for the lookup |
 | 4901 | A game declares its own commands, and `cargo shuyi` parses, documents and runs them |
 | 4902 | One command moves a game to another engine release or commit, checks the move, and builds it on a local checkout |

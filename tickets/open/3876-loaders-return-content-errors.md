@@ -86,8 +86,11 @@ None.
   `all_ok`. The game writes `if errors.is_empty() { Ok(value) } else {
   Err(errors) }` 24 times in that exact form (its `main` at `d3f0d2e92`), and
   every short-path `own` ends so.
-- **Either order with 3891:** if 3891 is done, its parts, checks and reload
-  return `ContentErrors` too; if not, 3891 takes the type from the start.
+- **From 3891 (done):** the parts, the checks and the steps of
+  `crates/assets/src/content_parts.rs` take and give `Vec<ContentError>`
+  (`ContentParts::part`, `part_in_steps` and `check`, `PartStep::Done`,
+  `LoadProblems::errors`, the two `From`s into the list). This ticket makes
+  them `ContentErrors` with the rest.
 
 **Out (do not do):**
 - `GameTools::check`, which returns the list as its *answer*, and types that

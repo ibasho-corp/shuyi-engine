@@ -37,7 +37,9 @@
 //! Formats are plugins ([`format`](mod@format), ADR-0007): each kind of
 //! asset is a plain type, the parsers above are formats of their kinds,
 //! and a game registers its own kinds and formats beside the engine's in
-//! a [`Formats`] registry, then asks it for an asset by id. A game may
+//! a [`Formats`] registry, then asks it for an asset by id. Values that are
+//! checked against each other load as parts that name what they read
+//! ([`content_parts`]). A game may
 //! ship its assets baked into one [`pack`] (`.shuyipak`), proven equal to
 //! its sources. A closed build's copy names its recipient by a code in three
 //! marks ([`recipient`]). A value read through the registry can reload when its files
@@ -70,6 +72,7 @@ pub mod audio;
 pub mod bitmap;
 pub mod bundle;
 pub mod cinematic;
+pub mod content_parts;
 #[cfg(feature = "corners")]
 pub mod corners;
 pub mod credits;
