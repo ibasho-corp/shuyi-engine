@@ -31,10 +31,14 @@
 //! assert_eq!(events, [(2, DotEvent::Stopped { x: 1, y: 0 })]);
 //! assert_eq!(driver.record().map(TickRecord::len), Some(2));
 //! ```
+//!
+//! A screen whose simulation is stepped elsewhere, at another rate (a
+//! server's room), takes its seat's input from [`InputSteps`].
 
 use crate::prelude::*;
 
 use shuyi_assets::keymap::ActionSet;
+use shuyi_core::STEPS_PER_SECOND;
 use shuyi_core::tick::{ActionId, SeatInput, TickInput, TickRecord, TickSim};
 
 use crate::input::frame::FrameInput;
@@ -96,6 +100,23 @@ impl<A: ActionSet> Latch<A> {
             given: Vec::new(),
             held: Vec::new(),
         }
+    }
+
+    /// Reads `input`'s presses, releases and held actions; a frame after a
+    /// suspend forgets first what no step has had.
+    fn frame(&mut self, input: &FrameInput<A>) {
+        if input.resumed() {
+            self.clear();
+        }
+        self.read(input.presses(), input.released(), input.held());
+    }
+
+    /// The next step's input: its presses and releases ([`step`](Self::step))
+    /// and the actions held at the end of the last frame read.
+    fn seat(&mut self) -> SeatInput {
+        let (pressed, released) = self.step();
+        let ids = |actions: &[A]| actions.iter().map(|&a| a.id()).collect();
+        SeatInput::new(ids(&pressed), ids(&self.held), ids(&released))
     }
 
     /// Reads one frame's `presses`, `released` actions and the actions
@@ -301,17 +322,10 @@ impl<A: ActionSet> TickDriver<A> {
         sim: &mut S,
         input: &FrameInput<A>,
     ) -> Vec<(u64, S::Event)> {
-        if input.resumed() {
-            self.latch.clear();
-        }
-        self.latch
-            .read(input.presses(), input.released(), input.held());
+        self.latch.frame(input);
         let mut handed = Vec::new();
         for _ in 0..input.ticks() {
-            let (pressed, released) = self.latch.step();
-            let ids = |actions: &[A]| actions.iter().map(|&a| a.id()).collect();
-            let seat = SeatInput::new(ids(&pressed), ids(&self.latch.held), ids(&released));
-            let tick = TickInput::one(seat);
+            let tick = TickInput::one(self.latch.seat());
             let events = sim.step(&tick);
             if let Some(record) = &mut self.record {
                 record.push(tick);
@@ -372,6 +386,80 @@ impl<A: ActionSet> TickDriver<A> {
 impl<A: ActionSet> Default for TickDriver<A> {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// A seat's input at a rate of its own, without a simulation: what a
+/// screen hands a room on a server, which steps the rules there, so many
+/// times a second (`shuyi_net::room::RoomSession`).
+///
+/// [`update`](Self::update) gives one [`SeatInput`] for each step due at
+/// that rate. It counts [`FrameInput::ticks`], 60 a second, in whole
+/// numbers, so a rate that doesn't divide 60 keeps its pace: `n` ticks make
+/// `n * rate / 60` steps, rounded down, however they fall into frames.
+///
+/// Presses and releases reach the steps as [`TickDriver`] gives them: each
+/// in one step and in order, one on a tick with no step due kept for the
+/// next. A frame after a suspend forgets those no step has had, and so does
+/// [`clear`](Self::clear), which a screen calls from
+/// [`Screen::covered`](crate::Screen::covered).
+///
+/// ```
+/// use shuyi_ui::input::sample::Action;
+/// use shuyi_ui::screen::FrameInput;
+/// use shuyi_ui::tick::{ActionIds, InputSteps};
+///
+/// // A room of 15 steps a second: one each 4 ticks.
+/// let mut steps = InputSteps::new(15);
+/// let tap = FrameInput::new(vec![Action::CursorRight], 0.016, vec![]).with_ticks(1);
+/// assert!(steps.update(&tap).is_empty());
+/// let later = FrameInput::new(vec![], 0.05, vec![]).with_ticks(3);
+/// let due = steps.update(&later);
+/// assert_eq!(due.len(), 1);
+/// assert!(due[0].is_pressed(Action::CursorRight.id()));
+/// ```
+#[derive(Debug, Clone)]
+pub struct InputSteps<A: ActionSet> {
+    latch: Latch<A>,
+    /// The steps due a second.
+    rate: u32,
+    /// The rate added for each tick, less [`STEPS_PER_SECOND`] for each
+    /// step given: always under it.
+    sum: u64,
+}
+
+impl<A: ActionSet> InputSteps<A> {
+    /// The input of `steps_per_second` steps a second; at 0, none is ever
+    /// due.
+    pub fn new(steps_per_second: u32) -> Self {
+        Self {
+            latch: Latch::new(),
+            rate: steps_per_second,
+            sum: 0,
+        }
+    }
+
+    /// Reads `input` and gives the seat's input for each step its ticks
+    /// made due, oldest first: none on most frames of a slow rate.
+    pub fn update(&mut self, input: &FrameInput<A>) -> Vec<SeatInput> {
+        self.latch.frame(input);
+        let second = u64::from(STEPS_PER_SECOND);
+        let mut due = Vec::new();
+        for _ in 0..input.ticks() {
+            self.sum += u64::from(self.rate);
+            while self.sum >= second {
+                self.sum -= second;
+                due.push(self.latch.seat());
+            }
+        }
+        due
+    }
+
+    /// Forgets every press and release no step has had yet: from
+    /// [`Screen::covered`](crate::Screen::covered), so a press made just
+    /// before a pause screen never fires after it.
+    pub fn clear(&mut self) {
+        self.latch.clear();
     }
 }
 

@@ -14,7 +14,7 @@ use shuyi_net::room::testing::{DOWN, DotEvent, Dots, DotsSim, LEFT, OUT, RIGHT, 
 use shuyi_net::room::wire::{ClientMsg, Frame};
 use shuyi_net::room::{
     Advance, CATCH_UPS, FAR_BEHIND, HASH_EVERY, Joined, Outbox, Room, RoomClient, RoomGame,
-    RoundEnd, Seat,
+    RoomSession, RoundEnd, Seat, SessionState, SessionWarning,
 };
 use shuyi_net::{
     Channel, DisconnectReason, Faults, MemoryEndpoint, MemoryNetwork, NetEvent, PeerId, Transport,
@@ -691,4 +691,31 @@ fn three_clients_keep_the_rooms_hash_over_ten_rounds_on_a_network_that_stalls_an
         assert!(player.equal.len() > 500);
         assert_ne!(player.catch_ups, []);
     }
+}
+
+#[test]
+fn a_session_whose_sim_cant_be_hashed_warns_and_plays_on() {
+    let mut net = MemoryNetwork::new();
+    let (mut server, mut link) = (net.endpoint(), net.endpoint());
+    net.connect(server.id(), link.id());
+    let game = Skewed::new(false, false);
+    let mut director = Director::new(DirectorConfig::new(), game, game.made(), 9);
+    let mut session = RoomSession::new(Skewed::new(false, true));
+    let mut warnings = Vec::new();
+    for _ in 0..2 * HASH_EVERY {
+        for event in server.poll() {
+            director.on_event(event);
+        }
+        let mut out = Outbox::new();
+        director.step(&mut out);
+        for (peer, frame) in &out.frames {
+            let _ = server.send(*peer, Channel::Reliable, &frame.encode());
+        }
+        net.step();
+        session.update(&mut link, &SeatInput::default());
+        warnings.extend(session.warning().cloned());
+    }
+    let failed = SessionWarning::Failed(HashError("sealed".to_owned()));
+    assert_eq!(warnings, [failed]);
+    assert!(matches!(session.state(), SessionState::Riding { .. }));
 }

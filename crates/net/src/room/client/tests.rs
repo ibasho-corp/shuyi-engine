@@ -5,8 +5,10 @@ use shuyi_core::tick::{SeatInput, TickInput, TickSim};
 use super::{Advance, Hold, RoomClient};
 use crate::PeerId;
 use crate::room::testing::{DotEvent, Dots, OUT, RIGHT, UP};
-use crate::room::wire::{ClientMsg, Frame};
-use crate::room::{CATCH_UPS, FAR_BEHIND, HASH_EVERY, Joined, Outbox, Room, RoomGame, SeatKind};
+use crate::room::wire::{ClientMsg, Frame, RoundStart};
+use crate::room::{
+    CATCH_UPS, FAR_BEHIND, HASH_EVERY, Joined, Outbox, Room, RoomGame, RoundEnd, SeatKind,
+};
 
 /// The peer the client is.
 const ME: PeerId = PeerId(1);
@@ -513,4 +515,82 @@ fn the_bounds_are_the_tickets_numbers() {
     // A hash every second of Dots, four catch-ups a round, and a client
     // four checks behind resyncs.
     assert_eq!((HASH_EVERY, CATCH_UPS, FAR_BEHIND), (15, 4, 60));
+}
+
+#[test]
+fn the_last_winner_is_the_seat_that_won_and_stays_through_the_next_round() {
+    let (mut room, peers) = seat_7_wins(4);
+    let me = peers[7];
+    let mut client = RoomClient::new(Dots);
+    assert_eq!(client.last_winner(), None);
+    // The catch-up, then the one step of the round and its end.
+    feed(&mut client, &step(&mut room, me));
+    assert_eq!(client.last_winner(), None);
+    while client.round() < 2 || client.step < 3 {
+        for peer in &peers {
+            room.receive(*peer, ClientMsg::Alive);
+        }
+        feed(&mut client, &step(&mut room, me));
+        client.advance();
+    }
+    assert_eq!(client.last_winner(), Some(RoundEnd::Won(7)));
+    assert_eq!(client.wins()[7], 1);
+}
+
+#[test]
+fn the_last_winner_is_a_draw_when_all_go_out_at_once() {
+    let (mut room, mut client) = crowded(5);
+    for peer in 1..=8 {
+        room.receive(PeerId(peer), ClientMsg::Input(press(OUT)));
+    }
+    // The round's one step waits in the buffer until the next round's first.
+    while client.round() < 2 {
+        tick(&mut room, &mut client);
+        client.advance();
+    }
+    assert_eq!(client.last_winner(), Some(RoundEnd::Draw));
+    assert_eq!(client.wins(), &[0; Dots::SEATS]);
+}
+
+#[test]
+fn the_last_winner_is_a_draw_when_a_round_ran_out_of_steps() {
+    let (mut room, mut client) = crowded(6);
+    for _ in 0..Dots::MAX_ROUND_STEPS {
+        assert_eq!(client.last_winner(), None);
+        tick(&mut room, &mut client);
+        client.advance();
+    }
+    // One step waits in the buffer.
+    tick(&mut room, &mut client);
+    client.advance();
+    assert_eq!(client.last_winner(), Some(RoundEnd::Draw));
+}
+
+#[test]
+fn a_catch_up_in_the_pause_names_the_winner_and_one_past_the_end_none() {
+    let (mut room, peers) = seat_7_wins(4);
+    step(&mut room, peers[7]);
+    // Seat 1 is free, its dot out: a joiner watches, in the pause.
+    room.leave(peers[1]);
+    assert_eq!(room.join(ME), Ok(Joined::Watching));
+    let mut client = RoomClient::new(Dots);
+    step_and_feed(&mut room, &mut client);
+    assert_eq!(client.last_winner(), Some(RoundEnd::Won(7)));
+
+    // A catch-up two rounds on: the end of the one between wasn't seen.
+    let on = |round| Frame::Joined {
+        place: Joined::Watching,
+        roster: client.roster().clone(),
+        round_start: RoundStart {
+            round,
+            seed: 1,
+            wins: vec![0; Dots::SEATS],
+        },
+        steps: Vec::new(),
+    };
+    let (next, past) = (on(2).encode(), on(3).encode());
+    assert_eq!(client.on_frame(&next), Ok(()));
+    assert_eq!(client.last_winner(), Some(RoundEnd::Won(7)));
+    assert_eq!(client.on_frame(&past), Ok(()));
+    assert_eq!(client.last_winner(), None);
 }
