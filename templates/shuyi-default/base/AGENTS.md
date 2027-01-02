@@ -16,9 +16,8 @@ this game builds with, read:
   (beside `crates/game`): no I/O, no clock, no floats, no randomness but
   a seeded `SimRng` in the state, and the state changes only through
   commands (`shuyi::core::TurnRules`), so the same seed and commands
-  always replay the same game. A grid game's `crates/rules/AGENTS.md`
-  has its fence; `shuyi-gates` says what each of its errors wants
-  instead.
+  always replay the same game. `shuyi add rules` adds the crate; its
+  `crates/rules/AGENTS.md` has the fence, `shuyi-gates` each fix.
 - Time a rule in turns or steps with `shuyi_core::timer` (`Countdown`,
   `Every`), never with `input.dt()`, which is for what only looks.
 - `crates/game` is everything else: the game's data (`files/`), its
@@ -34,12 +33,17 @@ this game builds with, read:
   `ctx.platform.can_quit()`. Screens read the facts; the rules crate
   never does.
 
+## Saves
+
+Saved types: raise `VERSION` with the form, `upgrade` old saves, test
+with `check_saved_forms` (`shuyi-test`).
+
 ## The gates
 
 Tests are the review, and a change is done when its scenarios pass.
-Read `cargo shuyi verify --guide` first: what the game is, its controls,
-how it is won and lost, and its scenarios, from `play.ron`. Add a
-scenario there for each thing the game must do. The game is finished
+Read `cargo shuyi verify --guide` first: the game, its controls, how it
+is won and lost, and its scenarios, from `play.ron`. Add a
+scenario for each thing the game must do. The game is finished
 when `cargo shuyi verify --complete` passes: it checks `play.ron`'s
 `ship:` bar, each part missing with a code `cargo shuyi explain` reads.
 
@@ -59,9 +63,8 @@ where `shuyi.ron` names it (`rules`, as a grid game's does; else it says
 so in its `limits`).
 CI (`.github/workflows/ci.yml`) runs the full list on every pull
 request: the workspace's clippy and tests, `verify`, `check`, `check
---target all` (read its warnings too), `check-keys` and `lint`. Run one
-of them here to reproduce its failure. Never weaken a gate to pass it:
-fix the code (`shuyi-gates`).
+--target all` (read its warnings too), `check-keys` and `lint`. Never
+weaken a gate to pass it: fix the code (`shuyi-gates`).
 
 ## Looking things up
 
@@ -96,6 +99,7 @@ Before a task, read its skill's `SKILL.md` in `.claude/skills/`:
 
 `cargo shuyi add <module>` adds a module's skill. `cargo shuyi
 check-skills .claude/skills` checks a skill the game writes for itself.
+After the engine moves, run `cargo shuyi skills` to update these.
 
 ## The backlog and the decisions
 

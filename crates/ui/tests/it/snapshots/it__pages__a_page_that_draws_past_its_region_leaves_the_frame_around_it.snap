@@ -1,0 +1,52 @@
+---
+source: crates/ui/tests/it/pages.rs
+expression: h.snapshot()
+---
+ Gold 2                                 
+                                        
+┌────────┐      ~one 0~~~~~~~~~~~~~~~~~ 
+│ Menu   │      t the left side and the 
+│ Levels │      ~~~~~~~~~~~~~~~~~~~~~~~ 
+└────────┘      ~~~~~~~~~~~~~~~~~~~~~~~ 
+                ~~~~~~~~~~~~~~~~~~~~~~~ 
+                ~~~~~~~~~~~~~~~~~~~~~~~ 
+                ~~~~~~~~~~~~~~~~~~~~~~~ 
+                ~~~~~~~~~~~~~~~~~~~~~~~ 
+                ~~~~~~~~~~~~~~~~~~~~~~~ 
+                ~~~~~~~~~~~~~~~~~~~~~~~ 
+                ~~~~~~~~~~~~~~~~~~~~~~~ 
+                ~~~~~~~~~~~~~~~~~~~~~~~ 
+                ~~~~~~~~~~~~~~~~~~~~~~~ 
+                ~~~~~~~~~~~~~~~~~~~~~~~ 
+                ~~~~~~~~~~~~~~~~~~~~~~~ 
+                ~~~~~~~~~~~~~~~~~~~~~~~ 
+                ~~~~~~~~~~~~~~~~~~~~~~~ 
+                                        
+--- colours ---
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+bbbbbbbbbbaaaaaaccccccccccccccccccccccca
+bddddddddbaaaaaaccccccccccccccccccccccca
+bccccccccbaaaaaaccccccccccccccccccccccca
+bbbbbbbbbbaaaaaaccccccccccccccccccccccca
+aaaaaaaaaaaaaaaaccccccccccccccccccccccca
+aaaaaaaaaaaaaaaaccccccccccccccccccccccca
+aaaaaaaaaaaaaaaaccccccccccccccccccccccca
+aaaaaaaaaaaaaaaaccccccccccccccccccccccca
+aaaaaaaaaaaaaaaaccccccccccccccccccccccca
+aaaaaaaaaaaaaaaaccccccccccccccccccccccca
+aaaaaaaaaaaaaaaaccccccccccccccccccccccca
+aaaaaaaaaaaaaaaaccccccccccccccccccccccca
+aaaaaaaaaaaaaaaaccccccccccccccccccccccca
+aaaaaaaaaaaaaaaaccccccccccccccccccccccca
+aaaaaaaaaaaaaaaaccccccccccccccccccccccca
+aaaaaaaaaaaaaaaaccccccccccccccccccccccca
+aaaaaaaaaaaaaaaaccccccccccccccccccccccca
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:text bg:background
+b = fg:border bg:panel
+c = fg:text bg:panel
+d = fg:panel bg:border
+--- overlays ---
+over  128,72 184x4  text

@@ -555,6 +555,9 @@ pub fn checks(probe: &dyn Probe) -> DoctorOutput {
             checks.push(lld_check(probe));
         }
         checks.push(windres_check(probe));
+        if asks_fast_gpu(probe) {
+            checks.push(as_check(probe));
+        }
     }
     if host.as_deref().is_some_and(|h| h.contains("-linux-")) {
         checks.extend(linux::checks(probe));
@@ -706,6 +709,37 @@ fn windres_check(probe: &dyn Probe) -> Check {
             "`export windows` compiles the program's icon and version resource with binutils' \
              windres, which comes with MSYS2's mingw-w64 GCC: `C:\\msys64\\usr\\bin\\pacman.exe \
              -S mingw-w64-x86_64-gcc`, with C:\\msys64\\mingw64\\bin on PATH",
+        ),
+    }
+}
+
+/// Whether the project `doctor` runs in says `export.gpu: fast` in the
+/// `shuyi.ron` of the working folder or one above it. One that doesn't read
+/// is another command's to report.
+fn asks_fast_gpu(probe: &dyn Probe) -> bool {
+    let text = probe.working_dir().and_then(|dir| {
+        dir.ancestors()
+            .find_map(|dir| probe.read(&dir.join(crate::project::FILE)))
+    });
+    text.and_then(|text| crate::project::Config::parse(&text).ok())
+        .and_then(|config| config.export)
+        .is_some_and(|export| export.gpu == crate::project::GpuChoice::Fast)
+}
+
+/// The check of binutils' `as`, which assembles what `export.gpu: fast`
+/// links into the Windows program: the one the export runs
+/// ([`crate::export::assembler`]), `as --version`.
+fn as_check(probe: &dyn Probe) -> Check {
+    let program =
+        crate::export::assembler(&|program| probe.output(program, &["--version"]).is_some());
+    match probe.output(program, &["--version"]) {
+        Some(text) => pass("as", first_line(&text)),
+        None => fail(
+            "as",
+            None,
+            "`export windows` assembles what `export.gpu: fast` asks with binutils' as, which \
+             comes with MSYS2's mingw-w64 GCC: `C:\\msys64\\usr\\bin\\pacman.exe -S \
+             mingw-w64-x86_64-binutils`, with C:\\msys64\\mingw64\\bin on PATH",
         ),
     }
 }
@@ -1504,6 +1538,28 @@ wasm32-unknown-unknown
             .reading(".cargo/config.toml", &template)
             .with(&format!("{MSYS2_LLD} --version"), "LLD 22.1.8\n");
         assert!(lld(&checks(&installed)).unwrap().ok);
+    }
+
+    #[test]
+    fn only_a_project_that_asks_for_the_fast_gpu_is_checked_for_as() {
+        let find = |machine: &Fake| checks(machine).checks.into_iter().find(|c| c.name == "as");
+        let machine = |ron: &str| {
+            let mut machine = rust("x86_64-pc-windows-gnu").reading("/game/shuyi.ron", ron);
+            machine.cwd = Some(PathBuf::from("/game/src"));
+            machine
+        };
+        assert_eq!(find(&rust("x86_64-pc-windows-gnu")), None);
+        assert_eq!(find(&machine("(export: (gpu: any))")), None);
+        assert_eq!(find(&machine("not RON")), None);
+        let missing = find(&machine("(export: (gpu: fast))")).unwrap();
+        assert!(!missing.ok && !missing.optional);
+        let install = missing.install.unwrap();
+        assert!(install.contains("mingw-w64-x86_64-binutils"), "{install}");
+        let there = machine("(export: (gpu: fast))").with("as --version", "GNU assembler 2.45\n");
+        assert_eq!(
+            find(&there).unwrap().found.as_deref(),
+            Some("GNU assembler 2.45")
+        );
     }
 
     #[test]

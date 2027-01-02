@@ -499,7 +499,7 @@ either way.
 | ---- | ---- | -------------- |
 | `base` | always | The game crate on the short path (`BasicGame`, `BasicData`, `run_game`, `BasicTools`), its title, its flow (`flow/`: the flow screen between its stages, for a game with more than one), its door (`door/`: `Travel` and its keys, for a game with a move no part declares), its files (with its menu sounds: `files/audio.ron` and four `.sfx.ron` sound effects in `files/sfx/`, the `sfx` feature of `shuyi-assets` turned on, ticket 2225), `shuyi.ron`, `AGENTS.md`, CI with the gates, and its web build (`shuyi.ron`'s `web`, `crates/game/build.rs` and the web target in `rust-toolchain.toml`). Under `cargo shuyi run --watch` its text, palette, keymap and own part reload with no code of its own, a new own part starting it over at its first screen ([formats](formats.md#hot-reload), ADR-0164) |
 | `stage-top-down-grid` | `perspective` is `top-down-grid` | A top-down grid stage: a rules crate over `TurnRules` (with its fence, its `AGENTS.md`, and a `CLAUDE.md` that has Claude Code load it, ticket 3792), the stage's map, lights and seed as `BasicData`'s own part, and its tools (`--seed`, its scene, records, bots, its map's importer) |
-| `private-files` | `private-files` is `yes` | The game's private files ([ADR-0111](adr/0111-a-games-private-files-a-second-repository-laid-over-its-files-whenever-checked-out.md)): `shuyi.ron`'s `private_assets` (the repository `{{private_url}}`, checked out into `private/` at the commit `private.rev` names), an empty `private.rev` (no pin yet), `/private/` in `.gitignore`, the CI step's action `.github/actions/private-files`, and a section of `AGENTS.md` and `README.md` |
+| `private-files` | `private-files` is `yes` | The game's private files ([ADR-0111](adr/0111-a-games-private-files-a-second-repository-laid-over-its-files-whenever-checked-out.md)): `shuyi.ron`'s `private_assets` (the repository `{{private_url}}`, checked out into `private/` at the commit `private.rev` names), an empty `private.rev` (no pin yet), `/private/` in `.gitignore`, the CI step's action `.github/actions/private-files` (`ci.yml` then runs `private-assets --check` on each pull request), and a section of `AGENTS.md` and `README.md` |
 
 Its questions, after the catalog's (the perspectives among them):
 
@@ -527,11 +527,21 @@ included. The part adds the rest: what fetches the checkout, ignores
 it, checks it out in CI before the gates (failing a run on the game's
 own repository without the secret `PRIVATE_ASSETS_KEY`, warning on a
 fork's or Dependabot's pull request) and tells the game's agent of it.
+While a change is in flight (a pin file in `private.d/`), the action
+merges it with the engine's own `shuyi`, installed at the version
+`Cargo.lock` pins, since the game's program can't build before its private
+files are there; `private-fold.yml` folds the merged ones into
+`private.rev`
+([ADR-0280](adr/0280-pin-files-per-change-merged-by-private-assets.md);
+`crates/cli/tests/it/private_pins.rs` runs the action's steps).
 The action installs `openssh-client` first when the job's image has no
 `ssh`, which the keyed checkout runs: Valve's sniper image, which
 `export.yml` builds the Linux package in, has none (ticket 3504;
 `every_container_job_with_the_private_files_has_ssh_for_their_checkout`
 checks every container job that checks the files out).
+The base's `ci.yml` runs each gate that reads the game's files through
+`scripts/gate.sh`, which with `private/files/` there withholds the
+gate's output and names only what failed ([ADR-0282](adr/0282-gate-output-is-withheld-with-the-private-files.md)).
 No workflow of the template uploads an artifact **or saves a cache**
 that embeds the private files (ADR-0111 §5 as
 [ADR-0130](adr/0130-no-cache-of-a-build-with-the-private-files-and-who-can-read-them.md)

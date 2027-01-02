@@ -1,0 +1,40 @@
+---
+source: crates/ui/src/screens/options/tests.rs
+expression: buf.to_snapshot(&c.palette)
+---
+╔═ Options ══════════════════════════════════════╗
+║                                                ║
+║   Frame rate                60 FPS             ▲
+║   Show frame rate           Off                ║
+║   Colors                    Day                ║
+║   Music volume              █████████▒  97     ║
+║   Sound volume            ◄ █████████▒  97 ►   ║
+║   Motion                    Full               ║
+║   Screen shake              ██████████ 100     ║
+║   Flashing                  On                 ║
+║                                                ▼
+╚════════════════════════════════════════════════╝
+                                                  
+                                                  
+      arrows move · f type a number · d back      
+--- colours ---
+aabbbbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba
+abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba
+abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba
+abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba
+abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba
+abbccccccccccccccbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba
+abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba
+abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba
+abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba
+abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+dddddddddddddddddddddddddddddddddddddddddddddddddd
+dddddddddddddddddddddddddddddddddddddddddddddddddd
+dddddddddddddddddddddddddddddddddddddddddddddddddd
+--- legend ---
+a = fg:border bg:panel
+b = fg:text bg:panel
+c = fg:panel bg:focus
+d = fg:text bg:background

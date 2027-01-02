@@ -2,11 +2,20 @@
 //! with every kind of thing a frame draws (`shuyi_ui::frame::raster::card`),
 //! drawn by the renderer, captured and compared with the raster's picture
 //! of it, as a plan's capture is; then the half card (`card::build_half`,
-//! the card at half size in a window of another frame) the same way. No
+//! the card at half size in a window of another frame) and the large card
+//! (`card::build_large`, text at twice the font's size) the same way, and
+//! `card-order`: what the renderer draws out of the frame's order to share
+//! draw calls (ADR-0301), which the raster draws in it. No
 //! game is behind it. Last, the card at a fraction of a pixel (ticket
 //! 3291): the window drawn with `ScaleMode::Fit`, which stretches the
 //! frame from a whole scale, and each console pixel away from an edge
 //! compared with the raster's (`card-fraction`).
+//!
+//! Each of them is then drawn again three times (ticket 4629), which on
+//! native shows it from a texture: the whole window is the same to the
+//! pixel (`card-again`, and so on), for a veiled and shaken card too
+//! (`card-veiled-again`). `card-late` is a card whose pictures' files come
+//! only after its first frames.
 //!
 //! ```text
 //! cargo run -p shuyi-app --example render_card --features capture
@@ -16,7 +25,7 @@
 //! scale is 3 (on a display that isn't scaled), and 3.5 when it fits the
 //! window at a fraction. It writes `card.window.png`,
 //! `card.raster.png`, `card.diff.png` when they differ (and the same for
-//! `card-half` and `card-fraction`), and `capture.txt`
+//! `card-half`, `card-large`, `card-order` and `card-fraction`), and `capture.txt`
 //! under `SHUYI_CAPTURE_OUT` (`target/capture` unless set), and exits as a
 //! plan's run does: 0 when the window matches the raster, 1 when it
 //! doesn't, 2 when it can't run.
@@ -28,6 +37,7 @@
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use image::ImageEncoder as _;
 use image::codecs::png::PngEncoder;
@@ -40,6 +50,9 @@ use shuyi_app::{Window, open_window};
 use shuyi_ui::frame::console::{Layout, Placement, ScaleMode, place};
 use shuyi_ui::frame::raster::card::{self, RenderCard};
 use shuyi_ui::frame::raster::{self, Tolerance};
+use shuyi_ui::frame::{
+    Blend, Cell, GlyphBuffer, Layer, MaskId, Masking, Overlay, Paint, Rect, Rgb, Sprite,
+};
 
 /// The window's size in console pixels, `SCALE_TWICE` halves: the whole
 /// scale 3 is odd, so no pixel's centre falls on the edge of a picture's
@@ -51,6 +64,9 @@ const FRAMES_BEFORE: u32 = 3;
 /// The card's pictures as PNG files by path, encoded once: the renderer
 /// reads its files through a `fn`.
 static FILES: OnceLock<BTreeMap<&'static str, Vec<u8>>> = OnceLock::new();
+
+/// Whether the files of [`late_file`] have come.
+static COME: AtomicBool = AtomicBool::new(false);
 
 fn main() {
     let card = card::build();
@@ -105,23 +121,104 @@ async fn draw_and_capture(
         card.clear,
         file,
     )?);
-    // The half card has the card's atlas and pictures, and its size.
-    let half = card::build_half();
-    for (name, buffer) in [("card", &card.buffer), ("card-half", &half.buffer)] {
-        for _ in 0..FRAMES_BEFORE {
-            renderer.draw(buffer);
-            next_frame().await;
-        }
-        renderer.draw(buffer);
-        let fit = window_layout(buffer);
-        let reference = card.painter().render(buffer, fit.scale);
-        let window = read_window(&fit, reference.width, reference.height)?;
-        let comparison = raster::compare(&window, &reference, Tolerance::default());
-        report.add(name, &window, &reference, &comparison, fit.scale)?;
+    // The others have the card's atlas and pictures, and its size.
+    let (half, large) = (card::build_half(), card::build_large());
+    let order = order_frame(card)?;
+    for (name, buffer) in [
+        ("card", &card.buffer),
+        ("card-half", &half.buffer),
+        ("card-large", &large.buffer),
+        ("card-order", &order),
+    ] {
+        capture_whole((name, buffer), card, renderer, &mut report).await?;
     }
+    let veiled = veiled(card);
+    capture_whole(("card-veiled", &veiled), card, renderer, &mut report).await?;
+    capture_late(card, &atlas_png, &mut report).await?;
     capture_fraction(card, renderer, &mut report).await?;
     log::info!(target: "platform", "{}render card: {}", capture::PREFIX, report.summary());
     Ok(report.exit_code())
+}
+
+/// A frame of the card's size and pictures that a draw call an item would
+/// take over 200 of. On its left, 24 entries painted one by one, side by
+/// side: a back, a picture, a recoloured one and a letter of the font's
+/// picture. On its right, 120 pictures and rectangles of several textures,
+/// scattered over each other, some added, multiplied or see-through, and
+/// among them a mask that two of them mark, with others inside it. A
+/// scattered picture is 16 or 32 pixels a side, cut by its `clip` to any
+/// size: at other sizes a pixel's centre can fall on the edge of a
+/// picture's pixel, where a GPU and the raster may each pick a side.
+fn order_frame(card: &RenderCard) -> Result<GlyphBuffer, String> {
+    let id = |path| card.table.id(path).ok_or("the card lacks a picture");
+    let (picture, font) = (id(card::TEST_CARD_PATH)?, id(card::FONT_ATLAS_PATH)?);
+    let mask = MaskId::new(0).ok_or("no mask")?;
+    let ground = Cell::new(' ', card.clear, card.clear);
+    let mut buf = GlyphBuffer::new(card::COLUMNS, card::ROWS, ground);
+    let whole = Rect::new(0, 0, 16, 16);
+    let letter = Rect::new(8, 0, 8, 16);
+    let color = |n: i32| {
+        let level = |by: i32| u8::try_from(40 + n * by % 200).unwrap_or(u8::MAX);
+        Rgb::new(level(37), level(59), level(83))
+    };
+    for i in 0..24 {
+        let (x, y) = (2 + i % 4 * 30, 3 + i / 4 * 36);
+        let back = Rect::new(x, y, 30, 36);
+        buf.add_overlay(Overlay::new(back, color(i), Layer::Over));
+        let sprite = |image, src, (dx, dy, w, h)| {
+            Sprite::new(image, src, Rect::new(x + dx, y + dy, w, h), Layer::Over)
+        };
+        buf.add_sprite(sprite(picture, whole, (4, 4, 16, 16)));
+        let solid = Paint::Solid(color(i + 9));
+        buf.add_sprite(sprite(picture, whole, (12, 14, 14, 8)).painted(solid));
+        buf.add_sprite(sprite(font, letter, (18, 18, 8, 14)));
+    }
+    for i in 0..120 {
+        // 97 and 100, and 59 and 190, share no factor: scattered.
+        let dest = Rect::new(126 + i * 97 % 100, 4 + i * 59 % 190, 9 + i % 17, 8 + i % 13);
+        let blend = match i % 5 {
+            0 => Blend::Add,
+            1 => Blend::Multiply,
+            _ => Blend::Alpha,
+        };
+        let opacity = if i % 4 == 0 { 128 } else { 255 };
+        if i % 3 == 0 {
+            let rect = Overlay::new(dest, color(i), Layer::Over);
+            buf.add_overlay(rect.with_opacity(opacity).blended(blend));
+            continue;
+        }
+        let (image, src) = if i % 3 == 1 {
+            (picture, whole)
+        } else {
+            (font, letter)
+        };
+        let paint = if i % 7 == 0 {
+            Paint::Dimmed
+        } else {
+            Paint::Image
+        };
+        let side = if i % 2 == 0 { 16 } else { 32 };
+        let shown = Rect::new(dest.x, dest.y, side, side);
+        let mut sprite = Sprite::new(image, src, shown, Layer::Over)
+            .painted(paint)
+            .blended(blend);
+        sprite.clip = dest;
+        sprite.opacity = opacity;
+        sprite.flip_x = i % 4 < 2;
+        // Two mark, then two read.
+        sprite.masking = match i {
+            40 | 41 => Masking::Marks(mask),
+            61 | 80 => Masking::Inside(mask),
+            _ => Masking::Free,
+        };
+        if matches!(i, 40 | 41 | 61 | 80) {
+            sprite.dest = Rect::new(150 + i % 3 * 20, 60, 48, 64);
+            sprite.clip = sprite.dest;
+        }
+        buf.add_sprite(sprite);
+    }
+    buf.seal();
+    Ok(buf)
 }
 
 /// The card at a fraction of a pixel, `ScaleMode::Fit`: the renderer draws
@@ -175,6 +272,7 @@ async fn capture_fraction(
         &comparison,
         placed.draw_scale,
     )?;
+    capture_again("card-fraction", &card.buffer, renderer, report).await?;
     renderer.set_scale(ScaleMode::Integer);
     Ok(())
 }
@@ -244,12 +342,115 @@ fn sample(shown: &raster::Image, reference: &raster::Image) -> raster::Image {
     }
 }
 
-/// The card's picture at `path`, as a PNG file.
+/// The card under a veil, shaken: what it draws past its edge is over the
+/// bars.
+fn veiled(card: &RenderCard) -> shuyi_ui::frame::GlyphBuffer {
+    use shuyi_ui::frame::{Rgb, Veil};
+    let mut buffer = card.buffer.clone();
+    buffer.set_veil(Some(Veil::new(Rgb::new(200, 40, 90), 90)));
+    buffer.set_shake(-3, 2);
+    buffer
+}
+
+/// Draws `buffer` for a few frames, compares the last with the raster's
+/// picture, as `name`, and draws it again ([`capture_again`]).
+async fn capture_whole(
+    (name, buffer): (&str, &shuyi_ui::frame::GlyphBuffer),
+    card: &RenderCard,
+    renderer: &mut Renderer,
+    report: &mut Report,
+) -> Result<(), String> {
+    for _ in 0..FRAMES_BEFORE {
+        renderer.draw(buffer);
+        next_frame().await;
+    }
+    renderer.draw(buffer);
+    let fit = window_layout(buffer);
+    let reference = card.painter().render(buffer, fit.scale);
+    let window = read_window(&fit, reference.width, reference.height)?;
+    let comparison = raster::compare(&window, &reference, Tolerance::default());
+    report.add(name, &window, &reference, &comparison, fit.scale)?;
+    capture_again(name, buffer, renderer, report).await
+}
+
+/// The whole window as drawn so far this frame.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // whole pixels of a window
+fn whole_window() -> Result<raster::Image, String> {
+    let dpi = screen_dpi_scale();
+    let all = Layout {
+        scale: 1,
+        offset_x: 0.0,
+        offset_y: 0.0,
+    };
+    let side = |units: f32| (units * dpi).round() as u32;
+    read_window(&all, side(screen_width()), side(screen_height()))
+}
+
+/// Draws `buffer`, drawn in this frame, again in the next three, and
+/// compares each whole window with this one's to the pixel: the report
+/// gets the first that differs, or the last.
+async fn capture_again(
+    name: &str,
+    buffer: &shuyi_ui::frame::GlyphBuffer,
+    renderer: &mut Renderer,
+    report: &mut Report,
+) -> Result<(), String> {
+    let painted = whole_window()?;
+    let mut shown = None;
+    for _ in 0..3 {
+        next_frame().await;
+        renderer.draw_again(buffer);
+        let window = whole_window()?;
+        let comparison = raster::compare(&window, &painted, Tolerance::new(0));
+        let passes = comparison.passes();
+        shown = Some((window, comparison));
+        if !passes {
+            break;
+        }
+    }
+    // Painted again it would match too, and check nothing.
+    if cfg!(not(target_arch = "wasm32")) && !renderer.shows_kept() {
+        return Err(format!("{name} drawn again isn't shown from a texture"));
+    }
+    if let Some((window, comparison)) = shown {
+        report.add(&format!("{name}-again"), &window, &painted, &comparison, 1)?;
+    }
+    Ok(())
+}
+
+/// The card by a renderer whose pictures' files come after three equal
+/// frames: the next one, equal too, shows them.
+async fn capture_late(
+    card: &RenderCard,
+    atlas_png: &[u8],
+    report: &mut Report,
+) -> Result<(), String> {
+    let mut renderer = Renderer::new(card.atlas.clone(), atlas_png, card.clear, late_file)?;
+    for _ in 0..FRAMES_BEFORE {
+        renderer.draw_again(&card.buffer);
+        next_frame().await;
+    }
+    COME.store(true, Ordering::Relaxed);
+    renderer.draw_again(&card.buffer);
+    let fit = window_layout(&card.buffer);
+    let reference = card.painter().render(&card.buffer, fit.scale);
+    let window = read_window(&fit, reference.width, reference.height)?;
+    let comparison = raster::compare(&window, &reference, Tolerance::default());
+    report.add("card-late", &window, &reference, &comparison, fit.scale)?;
+    Ok(())
+}
+
+/// The card's picture at `path`, as a PNG file. The one it lacks is an
+/// empty file, which doesn't decode: one that isn't there is read again in
+/// each frame, and a frame that waits for a file is never shown again.
 fn file(path: &str) -> Option<Cow<'static, [u8]>> {
-    FILES
-        .get()?
-        .get(path)
-        .map(|bytes| Cow::Borrowed(bytes.as_slice()))
+    let bytes = FILES.get()?.get(path).map_or(&[][..], Vec::as_slice);
+    Some(Cow::Borrowed(bytes))
+}
+
+/// [`file`], once the files have come.
+fn late_file(path: &str) -> Option<Cow<'static, [u8]>> {
+    COME.load(Ordering::Relaxed).then(|| file(path)).flatten()
 }
 
 /// `image` as a PNG file.

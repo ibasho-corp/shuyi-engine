@@ -42,6 +42,7 @@ fn the_standard_kinds_are_the_engines() {
         "proportional font",
         "dialogue",
         "animation set",
+        "atlas",
     ] {
         assert!(kinds.contains(&kind), "{kind}: {kinds:?}");
     }
@@ -503,5 +504,31 @@ fn an_animation_set_beside_its_picture_prints_its_ron() {
         first,
         formats.load::<AnimationSet>(&bundle, "anim/again.ron")
     );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_sheet_lists_its_pictures_names() {
+    let dir = scratch("sheet");
+    let mut png = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut png, 2, 1);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder.write_header().unwrap();
+        writer.write_image_data(&[255; 8]).unwrap();
+    }
+    fs::write(dir.join("s.png"), png).unwrap();
+    let sheet = "(image: \"s.png\", cell: (1, 1), names: [\"sword\", \"coin\"])";
+    fs::write(dir.join("sheet.ron"), sheet).unwrap();
+    let answer = import(
+        &Importers::standard(),
+        &dir,
+        &input("sheet.ron", Some("atlas"), true),
+    );
+    assert!(answer.ok, "{answer:?}");
+    let read = &answer.result.as_ref().unwrap().read_as;
+    assert_eq!(read[0].summary, "atlas: 2 pictures: coin, sword");
+    assert_eq!(read[0].text.as_deref(), Some("coin\nsword\n"));
     fs::remove_dir_all(&dir).unwrap();
 }

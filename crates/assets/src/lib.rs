@@ -2,7 +2,8 @@
 //! the game gives ([`bundle`]), errors that name a file, line and column
 //! ([`error`]) and a list of those the readers gave ([`refused`]), RON
 //! files read with those errors ([`ron`]), and RON text edited keeping its
-//! comments and layout ([`ron_text`]). On top of
+//! comments and layout ([`ron_text`]); a row of a RON file written once over
+//! a list ([`ron_template`]). On top of
 //! them, the kinds of file every game has: images ([`image`]) and their
 //! one-bit versions ([`bitmap`]), a font atlas
 //! ([`font`]), named colours ([`palette`]) and their one-bit
@@ -18,23 +19,27 @@
 //! event sequences, the steps a game's rules run, as files
 //! ([`sequence`]); and
 //! quests over the story's variables, as files ([`quest`]); and
+//! tables of a game's own rows, which name each other by id ([`table`]); and
 //! export targets' profiles ([`target`]); and sprite atlases, images
 //! packed into pages ([`atlas`]); and named pictures per id
 //! ([`picture_set`]); and animation clips, frames shown by the time
 //! since a clip started, and sets of them over a picture ([`anim`]). With the `sfx` feature, sound
 //! effects written as a few numbers (`sfx`); with the `corners` feature, a
 //! terrain's corner pictures made from its one tile or cut from a bought
-//! kit, for a tool (`corners`); with the `parts` feature, part sets, pictures made of
+//! kit, and a Tiled tileset read (`tiled_tileset`), for a tool (`corners`); with the `parts` feature, part sets, pictures made of
 //! grey-keyed parts and a look rolled from a seed (`parts`); with the
 //! `json` and `csv` features, a game's own tables in JSON (`json`) and
-//! CSV (`csv`), beside RON. Each
+//! CSV (`csv`), beside RON; with the `workbook` feature, one sheet of an
+//! XLSX or ODS workbook (`sheet`). Each
 //! is a pure parser; the game names its files, says what its own rules add,
 //! and reads them from its bundle.
 //!
 //! Formats are plugins ([`format`](mod@format), ADR-0007): each kind of
 //! asset is a plain type, the parsers above are formats of their kinds,
 //! and a game registers its own kinds and formats beside the engine's in
-//! a [`Formats`] registry, then asks it for an asset by id. A game may
+//! a [`Formats`] registry, then asks it for an asset by id. Values that are
+//! checked against each other load as parts that name what they read
+//! ([`content_parts`]). A game may
 //! ship its assets baked into one [`pack`] (`.shuyipak`), proven equal to
 //! its sources. A closed build's copy names its recipient by a code in three
 //! marks ([`recipient`]). A value read through the registry can reload when its files
@@ -67,6 +72,7 @@ pub mod audio;
 pub mod bitmap;
 pub mod bundle;
 pub mod cinematic;
+pub mod content_parts;
 #[cfg(feature = "corners")]
 pub mod corners;
 pub mod credits;
@@ -92,6 +98,7 @@ pub mod json;
 pub mod keymap;
 pub mod lang;
 pub mod lighting;
+mod lines;
 pub mod message;
 pub mod names;
 pub mod nine_slice;
@@ -107,12 +114,18 @@ pub mod quest;
 pub mod recipient;
 pub mod refused;
 pub mod ron;
+pub mod ron_template;
 pub mod ron_text;
 pub mod sequence;
 #[cfg(feature = "sfx")]
 pub mod sfx;
+#[cfg(feature = "workbook")]
+pub mod sheet;
+pub mod table;
 pub mod target;
 pub mod text;
+#[cfg(feature = "corners")]
+pub mod tiled_tileset;
 pub mod tileset;
 pub mod tip;
 pub mod voice;

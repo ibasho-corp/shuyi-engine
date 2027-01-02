@@ -77,9 +77,12 @@ use crate::frame::hit::WidgetKey;
 use crate::input::FrameInput;
 use crate::input::pointer::PointerInput;
 use crate::prelude::*;
+use crate::widgets::look::WidgetLook;
 
 /// How big a widget is, in the units of the frame it is painted in: whole
-/// cells, for the glyph look.
+/// cells for the glyph look, console pixels for a
+/// [`TextLabel`](super::TextLabel). A [layout](crate::layout) works in
+/// either.
 ///
 /// Kind 1 of ADR-0039: a plain value.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
@@ -209,14 +212,25 @@ impl Handled {
 pub struct PaintCtx<'a, G: GameData> {
     /// The game's context: its palette, its text, its look.
     pub ctx: &'a Ctx<G>,
-    /// Where the widget is painted, in cells.
+    /// Where the widget is painted, in the units it measures in: cells, or
+    /// console pixels for a [`TextLabel`](super::TextLabel).
     pub rect: Rect,
+    /// The lines and the colour roles the engine's widgets are painted in.
+    pub look: WidgetLook,
 }
 
 impl<'a, G: GameData> PaintCtx<'a, G> {
-    /// Painting in `rect`, in the game's own look.
+    /// Painting in `rect`, in the look of the screen the game runs on
+    /// ([`Ctx::widget_look`]).
     pub const fn new(ctx: &'a Ctx<G>, rect: Rect) -> Self {
-        Self { ctx, rect }
+        let look = ctx.widget_look();
+        Self { ctx, rect, look }
+    }
+
+    /// Painting in `look` instead.
+    #[must_use]
+    pub const fn with_look(self, look: WidgetLook) -> Self {
+        Self { look, ..self }
     }
 }
 

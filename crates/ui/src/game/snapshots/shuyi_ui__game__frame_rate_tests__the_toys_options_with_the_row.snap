@@ -1,0 +1,73 @@
+---
+source: crates/ui/src/game/frame_rate_tests.rs
+expression: game.buffer().to_snapshot(&game.ctx().palette)
+---
+                                                            
+                                                            
+                                                            
+┌─ Options ────────────────────────────────────────────────┐
+│ ◄ Back                                                   │
+│   Text speed                Normal                       │
+│   Speed                     Calm                         │
+│   Fullscreen                Off                          │
+│   Frame rate                60 FPS                       │
+│   Show frame rate         ◄ Off ►                        │
+│   Colors                    Day                          │
+│   Music volume              █████████▒  97               │
+│   Sound volume              █████████▒  97               │
+│   Motion                    Full                         │
+│   Screen shake              ██████████ 100               │
+│   Flashing                  On                           │
+│                                                          │
+│   Layout                    Right-handed                 │
+│   Key bindings                                           │
+│   Language                  English                      │
+│   Locked                    -                            │
+│                                                          │
+│   Restore defaults                                       │
+└──────────────────────────────────────────────────────────┘
+                                                            
+                                                            
+                                                            
+                                                            
+                                                            
+              arrows move · f change · d back               
+--- colours ---
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+bbcccccccccbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
+bddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
+bddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
+bddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
+bddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
+bddeeeeeeeeeeeeeeeeeddddddddfdcccdfddddddddddddddddddddddddb
+bddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
+bddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
+bddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
+bddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
+bddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
+bddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
+bddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
+bddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
+bddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
+bddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
+bddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
+bddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
+bddddddddddddddddddddddddddddddddddddddddddddddddddddddddddb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaagggggggggggggggggggggggggggggggaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:text bg:background
+b = fg:border bg:panel
+c = fg:highlight bg:panel
+d = fg:text bg:panel
+e = fg:panel bg:focus
+f = fg:text_dim bg:panel
+g = fg:text_dim bg:background

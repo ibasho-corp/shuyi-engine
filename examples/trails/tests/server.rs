@@ -10,7 +10,7 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
-use shuyi::core::prelude::{ContentHash, Made, SeatInput, SimRng, TickSim};
+use shuyi::core::prelude::{ContentHash, Made, SeatInput, SimRng, StateHash, TickSim};
 use shuyi::net::room::wire::{ClientMsg, Frame, Refusal};
 use shuyi::net::room::{Advance, RoomClient, RoomGame};
 use shuyi_server::{Handle, Server, ServerConfig, ServerError};
@@ -168,7 +168,7 @@ fn advance(client: &mut RoomClient<Trails>, seen: &mut Seen) -> Advance {
         && let Some(hash) = seen.hashes.get(&(client.round(), sim.steps()))
     {
         let at = (client.round(), sim.steps());
-        assert_eq!(*hash, sim.hash(), "round and step {at:?}");
+        assert_eq!(Ok(StateHash(*hash)), sim.hash(), "round and step {at:?}");
         seen.checked += 1;
     }
     advanced

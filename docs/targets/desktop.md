@@ -16,6 +16,10 @@ tools are that system's. On another one, `export` says where it builds.
 | `linux` | `<game>-<version>-linux.tar.gz`: `<bin>`, the launcher players start, the program `<bin>.bin` beside it, `NOTICES.txt` and, with an `app` part, `share/` (its desktop entry and icons) | `x86_64-unknown-linux-gnu`, in the Steam Linux Runtime 3.0 ("sniper") SDK | 64-bit x86 Linux with glibc 2.31 or newer (Debian 11, Ubuntu 20.04, SteamOS 3 and later), with ALSA, libudev, X11 and OpenGL |
 | `macos` | `<game>-<version>-macos/`: the `.app` (named after the game), `NOTICES.txt`, `HOW-TO-OPEN.txt` | `aarch64-apple-darwin` alone, with `MACOSX_DEPLOYMENT_TARGET` 14.2 | Macs with Apple silicon (the M1 and later) on macOS 14.2 and later; no Intel Macs ([decision of 2026-11-29](../decisions.md#2026-11-29-macs-from-the-m1-on-no-older-macs)) |
 
+The profile's 10 px minimum and 12 px recommended are what
+`check --target desktop` holds the smallest text's capitals to
+(`capital_px`), or without it the font's cell (`text_px`), at scale 1.
+
 ## What each package holds
 
 - **The program.** Built with the features of `shuyi.ron`'s `export` part
@@ -201,6 +205,9 @@ player whose game misbehaved and who started it again sends
 `previous-1.log` too, or the whole folder. A release build on Windows has
 no console, so the file is where its warnings, its errors and a panic's
 message go. A build without debug tools writes warnings and errors alone.
+The last line of each file says why the run ended, and how long it was: a
+file without one is of a run that was killed or lost its power, or is still
+open (and the next start warns of it).
 What a line holds, which lines pass and the caps are in
 [platform-backends.md](../platform-backends.md#logs).
 
@@ -254,6 +261,19 @@ A file of the pack that the game reads in none of those frames is not checked. A
 outside the engine, such as a server its code dials, isn't held back. CI tries Hello, Grid's
 package on each desktop system (`tools/export-check/ci.sh`).
 
+## Full screen on Windows
+
+A game that fills the screen is shown through the desktop's composition, as
+a window is, so an overlay, a notification or Alt+Tab changes nothing in how
+its frames are shown (ticket 4647). There is no setting. The snipping
+tool (Win+Shift+S or Print Screen) still shows a picture about 0.1 s old as it
+opens: that is its own screenshot, over any program, and the engine leaves it
+alone. The cost of being composed: a frame
+may reach the screen a little later than in a window the graphics driver
+owns alone, and on one laptop's Intel chip a bare test window at 2560 × 1600
+drew 120 to 240 frames a second where the driver's own mode kept 240. What
+the backend does: [`platform-backends.md`](../platform-backends.md#the-window-and-the-cursor-desktop).
+
 ## A game's features and the files beside its program
 
 `shuyi.ron`'s `export` part names what a build turns on and what its package
@@ -297,7 +317,11 @@ export: (
   `optional`; a name the package already holds is refused too.
 - **Windows, Linux and the web:** they go next to the program. The web build
   already ships its `web.music` and `web.voice` folders, so a row naming one
-  adds nothing there.
+  adds nothing there. A folder a row ships *under* such a path (`(path:
+  "private/music", name: "music")`) is where the web build, `shuyi web`'s too,
+  copies its tracks or voices from, once. Refused: two folders under that
+  name, a name differing by case alone, and a track or voice file in the
+  project's own folder that the shipped one doesn't hold alike.
 - **macOS:** a folder goes in the `.app`'s `Contents/Resources`, before it is
   signed. The backend's `music` and `voice` folders look there as well as next
   to the program, so a game reads them the same way on each system. A file
@@ -308,6 +332,43 @@ own files.
 
 A game with a `disclosure` part names these files in its `allowed_files` too:
 the part is the list a package is held to, and `beside` doesn't widen it.
+
+## Which graphics chip
+
+A laptop with two graphics chips picks one when a program starts, and
+often the slower one, which saves the battery. `export.gpu` in `shuyi.ron`
+says whether the game asks for the fast one:
+
+```ron
+export: (gpu: fast),
+```
+
+`any`, the default, asks nothing: the package is as it was before the
+setting. `fast` suits a game with heavy graphics, and costs battery and
+fan noise, so a light game keeps `any`. It holds for debug and release
+exports.
+
+- **Windows:** the program exports `NvOptimusEnablement`
+  ([NVIDIA's page](https://archive.docs.nvidia.com/gameworks/content/technologies/desktop/optimus.htm))
+  and `AmdPowerXpressRequestHighPerformance`
+  ([AMD's](https://gpuopen.com/learn/amdpowerxpressrequesthighperformance/)),
+  each a 32-bit 1. The export writes `gpu.s` in
+  `target/shuyi-export/<package>/`, assembles it with binutils' `as`
+  (`x86_64-w64-mingw32-as` if found, else `as`; `shuyi doctor` checks it
+  for a project that says `fast`) and links the object into the game's
+  program alone.
+- **Linux:** the desktop entry says `PrefersNonDefaultGPU=true`. The
+  desktop reads it when the game is started from its menu, so it needs an
+  `app` part and the entry copied into `~/.local/share` (below); a player
+  who runs the program from its folder isn't asked. Without an `app` part
+  the export warns.
+- **Elsewhere nothing is asked:** macOS's floor is Apple silicon, which
+  has one chip, a browser picks for the web, and `cargo run` follows the
+  system's settings.
+
+It is a request. A player's own choice for the program in Windows'
+Settings (System > Display > Graphics), or in the driver's control panel,
+wins. `export-report.json`'s `gpu` says `fast` where the package asks.
 
 ## The Linux package by hand
 

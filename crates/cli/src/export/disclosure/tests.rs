@@ -551,7 +551,13 @@ fn a_web_export_keeps_its_shell_declares_its_music_and_empties_dist_when_refused
     cx.root.clone_from(&root);
     // What `shuyi web` leaves, without its build.
     fs::write(root.join("Cargo.toml"), "").unwrap();
-    for file in crate::web::current_files(&rules, &root).unwrap() {
+    for file in crate::web::current_files(
+        &rules,
+        &root,
+        &crate::export::web_folders::Folders::default(),
+    )
+    .unwrap()
+    {
         fs::write(dist.join(&file), "the file").unwrap();
     }
     let report_ = web::pack(&cx, &rules, &dist).unwrap();

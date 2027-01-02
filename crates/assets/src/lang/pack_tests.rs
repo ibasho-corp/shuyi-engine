@@ -6,6 +6,7 @@
 use super::*;
 use crate::dialogue::tests::{HeroTokens, LIMITS};
 use crate::dialogue::{DialogueTable, NoDirective, Scene, Step, caption_key, parse_dlg};
+use crate::error::messages;
 
 /// Data text rules of the tests' game: a `tips.*` text is at most 5 cells.
 fn data_problem(key: &str, text: &str) -> Option<String> {
@@ -92,9 +93,9 @@ fn pack(data_ron: &str, dialogue: &[(&str, &str)]) -> Result<LangPack, Vec<Strin
         ui: ("xx/ui.ron", "[]"),
         data: Some(("xx/data.ron", data_ron)),
         dialogue: dialogue.to_vec(),
+        numbers: None,
     };
-    pack_from_files(&sources, &BTreeMap::new(), Some(&source()), &RULES)
-        .map_err(|e| e.iter().map(ToString::to_string).collect())
+    pack_from_files(&sources, &BTreeMap::new(), Some(&source()), &RULES).map_err(|e| messages(&e))
 }
 
 /// The errors of a pack with dialogue file `gate.ron` holding `entries`.
@@ -104,6 +105,7 @@ fn line_problems(entries: &str) -> Vec<ContentError> {
         ui: ("xx/ui.ron", "[]"),
         data: Some(("xx/data.ron", "[]")),
         dialogue: vec![("xx/dialogue/gate.ron", entries)],
+        numbers: None,
     };
     pack_from_files(&sources, &BTreeMap::new(), Some(&source()), &RULES)
         .err()
@@ -182,11 +184,11 @@ fn a_data_entry_keeps_to_the_names_and_the_games_rules() {
     assert_eq!(
         errors,
         [
-            "xx/data.ron: \"names.king\": a name must not be empty",
-            "xx/data.ron: \"items.rope.name\": the text and its source must have the same placeholders",
-            "xx/data.ron: \"tips.a.text\": a tip is 5 cells",
-            "xx/data.ron: \"nope\": no such key in the data",
-            "xx/data.ron: \"items.rope.name\": the key is used twice",
+            "xx/data.ron:2: \"names.king\": a name must not be empty",
+            "xx/data.ron:3: \"items.rope.name\": the text and its source must have the same placeholders",
+            "xx/data.ron:4: \"tips.a.text\": a tip is 5 cells",
+            "xx/data.ron:5: \"nope\": no such key in the data",
+            "xx/data.ron:6: \"items.rope.name\": the key is used twice",
         ]
     );
     let brace = pack(
@@ -195,7 +197,7 @@ fn a_data_entry_keeps_to_the_names_and_the_games_rules() {
     );
     assert_eq!(
         brace.unwrap_err(),
-        ["xx/data.ron: \"names.king\": a name can't hold a brace"]
+        ["xx/data.ron:1: \"names.king\": a name can't hold a brace"]
     );
     assert!(
         pack(
@@ -281,11 +283,12 @@ fn a_line_of_wide_characters_is_measured_in_cells() {
         ui: ("xx/ui.ron", "[]"),
         data: Some(("xx/data.ron", "[]")),
         dialogue: vec![("xx/dialogue/gate.ron", entries.as_str())],
+        numbers: None,
     };
     let errors = pack_from_files(&sources, &BTreeMap::new(), Some(&source()), &rules)
         .err()
         .unwrap_or_default();
-    let errors: Vec<String> = errors.iter().map(ToString::to_string).collect();
+    let errors: Vec<String> = messages(&errors);
     assert_eq!(
         errors,
         [format!(
@@ -306,11 +309,12 @@ fn a_packs_limits_count_its_punctuation_as_its_lang_ron_has_it() {
             ui: ("zh/ui.ron", "[]"),
             data: Some(("zh/data.ron", "[]")),
             dialogue: vec![("zh/dialogue/gate.ron", entries.as_str())],
+            numbers: None,
         };
         let errors = pack_from_files(&sources, &BTreeMap::new(), Some(&source()), &RULES)
             .err()
             .unwrap_or_default();
-        errors.iter().map(ToString::to_string).collect::<Vec<_>>()
+        messages(&errors)
     };
     assert_eq!(errors(INFO), [] as [&str; 0]);
     let chinese =
@@ -484,11 +488,12 @@ fn a_japanese_line_is_paged_as_the_box_breaks_it() {
         ui: ("xx/ui.ron", "[]"),
         data: Some(("xx/data.ron", "[]")),
         dialogue: vec![("xx/dialogue/gate.ron", entries.as_str())],
+        numbers: None,
     };
     let errors = pack_from_files(&sources, &BTreeMap::new(), Some(&source()), &rules)
         .err()
         .unwrap_or_default();
-    let errors: Vec<String> = errors.iter().map(ToString::to_string).collect();
+    let errors: Vec<String> = messages(&errors);
     assert_eq!(
         errors,
         [format!(
@@ -696,10 +701,11 @@ fn a_lang_ron_reads_its_name_grid_and_none_by_default() {
             ui: ("xx/ui.ron", "[]"),
             data: None,
             dialogue: Vec::new(),
+            numbers: None,
         };
         pack_from_files(&sources, &BTreeMap::new(), None, &RULES)
             .map(|pack| pack.info.name_grid)
-            .map_err(|e| e.iter().map(ToString::to_string).collect::<Vec<_>>())
+            .map_err(|e| messages(&e))
     };
     assert_eq!(read(INFO), Ok(Vec::new()));
     let paged =

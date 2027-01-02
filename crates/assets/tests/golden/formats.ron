@@ -1,6 +1,7 @@
 {
     "animation set: animation-set": "36a0540bd93402c9",
     "atlas: atlas": "06b92642f53bb0ce",
+    "atlas: sheet.ron": "882988a1653c427f",
     "audio manifest: audio-manifest": "e44dbd3515a2b66b",
     "cinematic: cinematic": "167ed17e95bbec57",
     "credits: credits": "42d3660ba2c63852",
@@ -19,7 +20,7 @@
     "image: qoi": "96f20a6240ba23d0",
     "image: webp": "96f20a6240ba23d0",
     "keymap: keymap": "99e4e7857a6540a2",
-    "language pack: lang-pack": "b0a2647bccbcabd7",
+    "language pack: lang-pack": "f4e2823bea96f44a",
     "lights: lights": "6859f9756b041512",
     "map: map": "42a2c510647277d3",
     "music track: flac": "2ea223d89875341f",
@@ -43,7 +44,10 @@
     "sound: wav": "cdc1d4a2131dae80",
     "table: csv": "98796f7f12ecbdba",
     "table: json": "98796f7f12ecbdba",
+    "table: ods": "98796f7f12ecbdba",
     "table: ron": "98796f7f12ecbdba",
+    "table: xlsx": "98796f7f12ecbdba",
     "target profile: target-ron": "4894061ee2da0ba0",
+    "templated table: ron-templated": "bd284dae24f8b73d",
     "terrain tiles: terrain-tiles": "8d5d1019029072b2",
 }

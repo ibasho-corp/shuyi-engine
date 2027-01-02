@@ -1,0 +1,39 @@
+---
+source: crates/ui/src/widgets/count/tests.rs
+expression: buf.to_snapshot(&c.palette)
+---
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+x╔══════════════════════════╗x
+x║                          ║x
+x║   Keep these changes?    ║x
+x║            ▲             ║x
+x║          1 / 5           ║x
+x║            ▼             ║x
+x║     Done     Cancel      ║x
+x║                          ║x
+x║                          ║x
+x╚══════════════════════════╝x
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+--- colours ---
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+abbbbbbbbbbbbbbbbbbbbbbbbbbbba
+abccccccccccccccccccccccccccba
+abcccdddddddddddddddddddccccba
+abccccccccccccccccccccccccccba
+abccccccccccccccccccccccccccba
+abccccccccccccecccccccccccccba
+abccccccccccccccccccccccccccba
+abccccccccccccccccccccccccccba
+abccccccccccccccccccccccccccba
+abbbbbbbbbbbbbbbbbbbbbbbbbbbba
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:background bg:background
+b = fg:focus bg:panel
+c = fg:text bg:panel
+d = fg:highlight bg:panel
+e = fg:text_dim bg:panel

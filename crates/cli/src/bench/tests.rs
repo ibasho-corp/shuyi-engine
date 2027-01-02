@@ -509,6 +509,60 @@ fn the_toy_holding_11_mb_is_over_the_playdates_heap_and_within_a_desktops() {
     fs::remove_dir_all(&runs).unwrap();
 }
 
+#[test]
+fn a_scenario_plays_only_on_the_targets_it_names() {
+    let mut plan = toy_plan("holds-11-mb", &["desktop", "playdate"]);
+    plan.scenarios[0].1.targets = vec!["desktop".to_owned()];
+    let runs = temp_dir("by-target");
+    let report = measure(&plan, &InProcess, &runs, &runs, "shuyi").unwrap();
+    assert_eq!(report.runs.len(), 1);
+    assert_eq!(report.runs[0].on, ["desktop"]);
+    assert!(!report.runs[0].one_bit);
+    assert!(
+        report
+            .limits
+            .iter()
+            .any(|l| l.starts_with("1 run(s) not played")),
+        "{:?}",
+        report.limits
+    );
+    fs::remove_dir_all(&runs).unwrap();
+}
+
+#[test]
+fn a_scenario_naming_an_unknown_target_is_refused_by_its_file() {
+    let root = temp_dir("unknown-target");
+    fs::write(
+        root.join("a.bench.ron"),
+        r#"(format_version: 1, targets: ["console"])"#,
+    )
+    .unwrap();
+    let project = Project {
+        root: root.clone(),
+        config: crate::project::Config::parse(
+            r#"(targets: {"desktop": (frame: (384, 384), scale: integer, text_px: 16)})"#,
+        )
+        .unwrap(),
+    };
+    let options = parse_args(&[]).unwrap();
+    let (code, e) = super::plan(&project, &options).unwrap_err();
+    assert_eq!(code, codes::FILE);
+    assert_eq!(
+        e,
+        "a.bench.ron: targets: `console` isn't among shuyi.ron's `targets`"
+    );
+    // One `--target` leaves out is still a target.
+    fs::write(
+        root.join("a.bench.ron"),
+        r#"(format_version: 1, targets: ["desktop"])"#,
+    )
+    .unwrap();
+    let options = parse_args(&["--target".to_owned(), "web".to_owned()]).unwrap();
+    let plan = super::plan(&project, &options).unwrap();
+    assert_eq!(plan.scenarios[0].1.targets, ["desktop"]);
+    fs::remove_dir_all(&root).unwrap();
+}
+
 /// Plays the toy's burn fixture, its ten frames, whatever file it is
 /// given.
 struct Ten;
@@ -710,7 +764,7 @@ fn a_target_the_game_lists_but_doesnt_support_yet_isnt_gated() {
         .collect();
     assert_eq!(ids, ["desktop"]);
     assert_eq!(plan.limits, ["switch isn't supported yet: not gated"]);
-    assert_eq!(plan.scenarios.len(), 2);
+    assert_eq!(plan.scenarios.len(), 3);
     let none = Project {
         root: toy(),
         config: crate::project::Config::default(),
@@ -766,4 +820,20 @@ fn help_is_asked_in_an_options_place_never_as_a_value() {
         let error = parse_args(&args(&[name])).unwrap_err();
         assert!(error.contains("needs a value"), "{name}: {error}");
     }
+}
+
+#[test]
+fn bench_builds_with_its_own_profile_alone() {
+    let named = GameProgram {
+        package: "game".to_owned(),
+        profile: Some("bots".to_owned()),
+        ..GameProgram::default()
+    };
+    let args = build_args(&named);
+    assert_eq!(args[..3], ["build", "--profile", PROFILE]);
+    assert_eq!(args.iter().filter(|a| *a == "--profile").count(), 1);
+    assert!(!args.contains(&"bots".to_owned()), "{args:?}");
+    let assertions = format!("profile.{PROFILE}.debug-assertions=true");
+    assert!(args.contains(&assertions), "{args:?}");
+    assert_eq!(args[args.len() - 2..], ["-p", "game"]);
 }

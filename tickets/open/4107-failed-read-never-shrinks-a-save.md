@@ -121,9 +121,9 @@ None.
 - `fatal` added to the crash report's round-trip generator.
 - A source scan listing every read of a storage in `shuyi-ui` and
   `shuyi-platform`, so a new store must join the model.
-- **Either order with 2110:** if 2110 is done, `load` copies a refused
+- **Either order with 4344:** if 4344 is done, `load` copies a refused
   list aside before `rebuild`: keep that, and put its records in the model;
-  if not, nothing to do (2110 adds the copy to the `load` left here).
+  if not, nothing to do (4344 adds the copy to the `load` left here).
 - **From 4316 (done):** a game's kept save (`KeptSave`,
   `crates/ui/src/storage/kept.rs`) is one more store that never writes
   after a failed read: list its `storage.read(` and `read_previous(` in

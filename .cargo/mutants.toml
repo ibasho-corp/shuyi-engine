@@ -87,6 +87,8 @@ exclude_re = [
     # `Widget::keeps` is an empty slice: these mutants are themselves.
     'replace Widget::key -> WidgetKey with Default::default\(\)',
     "replace Widget::keeps -> &'static\\[Dir\\] with Vec::leak\\(Vec::new\\(\\)\\)",
+    # The default `Row::was` is an empty slice: this mutant is itself.
+    'replace Row::was -> &\[String\] with Vec::leak\(Vec::new\(\)\)',
     # The default `Source::arrived` is `true` (a source with every byte at
     # once): its only viable mutant of that kind is itself.
     "replace Source::arrived -> bool with true",
@@ -133,6 +135,15 @@ exclude_re = [
     # So are the defaults `PreviewGame::problems` and `switches`.
     'replace PreviewGame::problems -> Vec<ContentError> with vec!\[\]',
     'replace PreviewGame::switches -> Vec<String> with vec!\[\]',
+    # So is the default `GameData::named_themes`; and the default
+    # `named_theme` is `None`, its own mutant of that kind. A test catches
+    # the others of both (ADR-0284).
+    'replace GameData::named_themes -> Vec<&str> with vec!\[\]',
+    'replace GameData::named_theme -> Option<&PaletteDef> with None',
+    # So are the defaults of `GameData::wide_font`, no pick, and
+    # `GameData::line_spacing`, no rows between lines (ticket 4638).
+    "replace GameData::wide_font -> Option<&'a str> with None",
+    'replace GameData::line_spacing -> LineSpacing with Default::default\(\)',
     # So is the default `Screen::debug_readout` (ADR-0153).
     'replace Screen::debug_readout -> Vec<String> with vec!\[\]',
     # So is the default `Controls::listed` (controls that list no keys).
@@ -180,6 +191,11 @@ exclude_re = [
     # knows no file by them): its `false` mutant is the same function. Its
     # `true` mutant is caught.
     'replace Format::sniff -> bool with false',
+    # A format reads no file by its whole name, and a sheet claims no
+    # extension (`&[]`): the mutant that returns an empty leaked `Vec` is the
+    # same function. Their other mutants are caught.
+    'Format::file_names -> .* with Vec::leak\(Vec::new\(\)\)',
+    'SheetRon>::extensions -> .* with Vec::leak\(Vec::new\(\)\)',
     # A one-bit picture claims no extension (`&[]`): the mutant that returns
     # an empty leaked `Vec` is the same function. Its other mutants are
     # caught.
@@ -277,6 +293,9 @@ exclude_re = [
     # The default `Screen::debug_draw` hands in nothing: its only mutant,
     # `()`, is the same function.
     'screen\.rs:\d+:\d+: replace Screen::debug_draw with \(\)',
+    # A platform that doesn't say was asleep for no time: `Duration::ZERO` is
+    # `Duration::default()`, so its only mutant is the same function.
+    'replace Platform::time_slept -> Duration with Default::default\(\)',
     # `Game::keeps_stack_frame` only spares a copy of the screens' drawing
     # where none is needed (idle motion off, when no look plays): keeping
     # one more often shows the same frames, so its `true` mutant and its
@@ -298,4 +317,16 @@ exclude_re = [
     # stereo one: dividing or multiplying by one channel gives the same frames.
     'mp3\.rs:\d+:\d+: replace / with \* in Mp3Source<\w+>::fill',
     'mp3\.rs:\d+:\d+: replace \* with / in <impl Source for Mp3Source<\w+>>::read',
+    # Hello, Grid keeps the engine's `GameSettings::DEFAULT_SCALE`, a whole
+    # scale, which is `ScaleMode::default()`: the mutant that returns
+    # `Some` of the default is the same function. Its `None` is caught.
+    '<impl GameTools for HelloTools>::scale -> .* with Some\(Default::default\(\)\)',
+    # A content part that reads the bundle alone reads no other part: its
+    # `vec![]` mutant is its own `Vec::new()`. The mutant that names a part
+    # is caught, and so are those of the functions that do read parts.
+    'functions\.rs:\d+:\d+: replace <impl PartFn<fn\(&Bundle\)-> Out> for F>::reads -> Vec<PartType> with vec!\[\]',
+    # `ContentLoad::finish` runs what is left of a load: with `<=` it never
+    # ends, so every test that loads hangs on it and the shard waits out its
+    # whole timeout.
+    'content_parts\.rs:\d+:\d+: replace < with <= in ContentLoad::finish',
 ]

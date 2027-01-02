@@ -10,7 +10,7 @@ use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::rc::Rc;
 use core::any::Any;
 
-use shuyi_assets::image::{ImageId, ImageInfo, ImageRect};
+use shuyi_assets::image::{ImageId, ImageInfo, ImageRect, Picture};
 use shuyi_assets::lighting::{Light, Lighting};
 use shuyi_assets::tileset::{
     CornerLayer, Layer as TileLayerKind, Look, MIXES, TerrainTiles, TileLayer,
@@ -29,12 +29,13 @@ use crate::grid::glyph::{
 };
 use crate::grid::layout::Grid;
 use crate::grid::picture::MapPicture;
+use crate::grid::pieces::{self, PieceLook, PieceOptions};
 use crate::grid::scene::{CursorStyle, CursorView, MapScene, MapUnit, RangeName};
 use crate::grid::skin::{
     GridSkin, Looks, MapColors, TerrainGlyphs, Terrains, UnitPainter, WalkSpeeds,
 };
 use crate::grid::sprite::SpriteSkin;
-use crate::grid::{Camera, Cursor, steer, walk};
+use crate::grid::{Viewport, steer, walk};
 use crate::screen::{FrameInput, Screen, Transition};
 use shuyi_assets::keymap::{ActionSet, UiAction};
 
@@ -392,6 +393,50 @@ impl UnitPainter<Piece> for Cards {
     }
 }
 
+/// The toy's terrain tiles cut to 16 × 16, the size a [`Tall`] piece is
+/// taller than: each terrain's tile on row 0, in id order.
+pub fn small_tiles(image: ImageId) -> TerrainTiles {
+    let small = |i: u16| ImageRect {
+        w: 16,
+        h: 16,
+        ..tile_at(u32::from(i), 0)
+    };
+    let tiles = (0..4u16).map(|i| (TerrainId(i), small(i))).collect();
+    TerrainTiles::new(image, (16, 16), Look::new(tiles, Vec::new()))
+}
+
+/// The pieces as pictures taller than their tile, by the grid kit's
+/// [`pieces`]: each a 16 × 24 picture outlined in the piece color, its feet
+/// on its tile's foot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Tall {
+    /// The picture: 16 × 24 of [`TILES`].
+    pub picture: Picture,
+}
+
+impl Tall {
+    /// The pieces' picture in `image`, the toy's [`TILES`].
+    pub const fn new(image: ImageId) -> Self {
+        let rect = ImageRect {
+            w: 16,
+            ..tile_at(0, 3)
+        };
+        Self {
+            picture: Picture { image, rect },
+        }
+    }
+}
+
+impl UnitPainter<Piece> for Tall {
+    fn paint(&self, scene: &MapScene<Piece>, grid: &Grid, buf: &mut GlyphBuffer) {
+        let look =
+            |piece: &Piece| PieceLook::new(piece.pos, self.picture).with_outline(Some(PIECE));
+        let looks: Vec<PieceLook> = scene.units.iter().map(look).collect();
+        pieces::paint(grid, &looks, buf, PieceOptions::new());
+    }
+}
+
 /// The field's width and height in tiles.
 pub const FIELD: (u16, u16) = (10, 8);
 
@@ -446,8 +491,8 @@ pub struct Walk {
 /// the cursor steers its path; Confirm on a tile it can reach walks it
 /// there at the skin's pace; Cancel puts it down.
 ///
-/// `#[non_exhaustive]` (ADR-0039): its fields change (3206 gives it a
-/// `Viewport`), so it is built with [`Field::new`] or [`Field::glyphs`].
+/// `#[non_exhaustive]` (ADR-0039): its fields may change, so it is built
+/// with [`Field::new`] or [`Field::glyphs`].
 #[non_exhaustive]
 pub struct Field {
     /// The skin it is painted with.
@@ -458,10 +503,8 @@ pub struct Field {
     pub map: Map<TerrainId>,
     /// The pieces: yours first.
     pub pieces: Vec<Piece>,
-    /// The cursor.
-    pub cursor: Cursor,
-    /// The camera.
-    pub camera: Camera,
+    /// The cursor and the camera.
+    pub viewport: Viewport,
     /// Your piece's reach and its path, while it is picked up.
     pub selected: Option<(Reach, Vec<Pos>)>,
     /// A piece walking, if one is.
@@ -477,7 +520,7 @@ impl core::fmt::Debug for Field {
         f.debug_struct("Field")
             .field("skin", &self.skin.name())
             .field("pieces", &self.pieces)
-            .field("cursor", &self.cursor.pos)
+            .field("cursor", &self.viewport.cursor.pos)
             .finish_non_exhaustive()
     }
 }
@@ -489,16 +532,13 @@ impl Field {
             Piece::new(1, 'y', Pos::new(2, 3)),
             Piece::new(2, 'f', Pos::new(3, 4)),
         ];
-        let cursor = Cursor::new(pieces[0].pos);
-        let view = skin.view_tiles(AREA);
-        let camera = Camera::centered_on(cursor.pos, FIELD.0, FIELD.1, view);
+        let viewport = Viewport::new(pieces[0].pos, FIELD, skin.view_tiles(AREA));
         Self {
             skin,
             painter,
             map: field_map(),
             pieces,
-            cursor,
-            camera,
+            viewport,
             selected: None,
             walking: None,
             clock_ms: 0,
@@ -532,6 +572,21 @@ impl Field {
         )
     }
 
+    /// The field under the sprite skin of 16 × 16 tiles, its pieces
+    /// [`Tall`] and in one column, the foe below yours.
+    ///
+    /// # Panics
+    ///
+    /// If the toy's images lack its tiles.
+    pub fn tall(ctx: &ToyCtx) -> Self {
+        let image = ctx.game.images.id(TILES);
+        let image = image.unwrap_or_else(|| panic!("no {TILES}"));
+        let skin = sprite(Some(small_tiles(image)));
+        let mut field = Self::new(Rc::new(skin), Rc::new(Tall::new(image)));
+        field.pieces[1].pos = Pos::new(2, 4);
+        field
+    }
+
     /// Where your piece can stop: within [`MOVES`], off the water and
     /// the foe's tile.
     fn reach(&self) -> Reach {
@@ -546,7 +601,7 @@ impl Field {
     /// What the field shows, in a view the skin fits in [`AREA`].
     pub fn scene(&self) -> MapScene<Piece> {
         let view = self.skin.view_tiles(AREA);
-        let mut scene = MapScene::new(self.camera.origin, view);
+        let mut scene = MapScene::new(self.viewport.camera.origin, view);
         scene.set_terrain(|pos| self.map.get(pos).copied());
         if let Some((reach, path)) = &self.selected {
             scene.tint(reach.tiles().iter(), MOVE);
@@ -556,15 +611,14 @@ impl Field {
             let mut shown = *piece;
             if let Some(walk) = self.walking.as_ref().filter(|w| w.piece == i) {
                 let tiles = walk.t * self.skin.walk().normal;
-                let at = walk::steps(walk.path.len(), tiles);
-                shown.pos = walk.path.get(at).copied().unwrap_or(piece.pos);
+                shown.pos = walk::tile_at(&walk.path, tiles).unwrap_or(piece.pos);
             }
             scene.push_unit(shown);
         }
         if self.walking.is_none() {
             scene.cursor = Some(CursorView {
-                pos: self.cursor.pos,
-                brightness: self.cursor.brightness(),
+                pos: self.viewport.cursor.pos,
+                brightness: self.viewport.cursor.brightness(),
                 style: CursorStyle::Corners,
             });
         }
@@ -610,13 +664,10 @@ impl Field {
     /// Moves the cursor `dir`, steering the path while a piece is picked
     /// up.
     fn step(&mut self, dir: Dir) {
-        if !self.cursor.step(dir, FIELD.0, FIELD.1) {
+        if !self.viewport.step(dir) {
             return;
         }
-        let view = self.skin.view_tiles(AREA);
-        self.camera
-            .follow(self.cursor.pos, FIELD.0, FIELD.1, view, Camera::MARGIN);
-        let to = self.cursor.pos;
+        let to = self.viewport.cursor.pos;
         if let Some((reach, path)) = &mut self.selected {
             let legal = |path: &[Pos]| {
                 path.windows(2).all(|w| Pos::manhattan(w[0], w[1]) == 1)
@@ -629,7 +680,7 @@ impl Field {
 
     /// Confirm: picks your piece up, or sets it walking to the cursor.
     fn confirm(&mut self) {
-        let at = self.cursor.pos;
+        let at = self.viewport.cursor.pos;
         match self.selected.take() {
             None if at == self.pieces[0].pos => {
                 let reach = self.reach();
@@ -660,7 +711,7 @@ impl Screen<Toy> for Field {
 
     fn update(&mut self, ctx: &mut ToyCtx, input: &FrameInput<Action>) -> Transition<Toy> {
         let dt = input.dt();
-        self.cursor.tick(dt);
+        self.viewport.tick(dt);
         // Decoration holds still while idle motion doesn't show (`MapScene::clock_ms`).
         if ctx.shows_idle_motion() {
             self.clock_ms = ctx.clock_ms();
@@ -668,7 +719,7 @@ impl Screen<Toy> for Field {
         if let Some(walk) = &mut self.walking {
             walk.t += dt;
             let tiles = walk.t * self.skin.walk().normal;
-            if walk::steps(walk.path.len(), tiles) + 1 >= walk.path.len() {
+            if walk::arrived(walk.path.len(), tiles) {
                 let end = walk.path.last().copied();
                 let piece = walk.piece;
                 self.walking = None;
@@ -717,7 +768,7 @@ impl Screen<Toy> for Field {
     /// clock: `cursor 4,7`, `piece 2,3 picked up`, `clock 250 ms`.
     fn debug_readout(&self, _: &ToyCtx) -> Vec<String> {
         let at = |p: Pos| format!("{},{}", p.x, p.y);
-        let mut lines = vec![format!("cursor {}", at(self.cursor.pos))];
+        let mut lines = vec![format!("cursor {}", at(self.viewport.cursor.pos))];
         if let Some(piece) = self.pieces.first() {
             // check-text: not player text (debug tools are English only)
             let doing = if self.walking.is_some() {
@@ -739,7 +790,8 @@ impl Screen<Toy> for Field {
         let pieces: Vec<(u32, Pos)> = self.pieces.iter().map(|p| (p.id, p.pos)).collect();
         let path = self.selected.as_ref().map(|(_, path)| path);
         let walk = self.walking.as_ref().map(|w| (w.piece, &w.path));
-        let state = (pieces, self.cursor.pos, self.camera.origin, path, walk);
+        let port = &self.viewport;
+        let state = (pieces, port.cursor.pos, port.camera.origin, path, walk);
         shuyi_core::state_hash(&(state, self.clock_ms)).ok()
     }
 

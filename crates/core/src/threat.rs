@@ -9,7 +9,10 @@
 //! On them, [`TacticsOrder`] lists the few commands a planning bot tries
 //! first: every piece's best strike, then each piece's step towards the
 //! goals and its step to safety, and the end of the turn always kept
-//! ([`OrderHooks`], [`Kind`]).
+//! ([`OrderHooks`], [`Kind`]). And while a player looks for a place to go,
+//! [`ThreatPlanner`] says which pieces could strike a piece on each tile,
+//! searching a piece's moves again only when it must; [`ThreatAreas`] says
+//! it for the pieces where they stand.
 //!
 //! # Rules
 //!
@@ -65,11 +68,13 @@ use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
 use crate::grid::{Grid, Pos, TileSet};
-use crate::path::flow_field;
+use crate::path::{Topology, flow_field, flow_field_by};
 
 mod order;
+mod planner;
 
 pub use order::{Kind, OrderHooks, TacticsOrder};
+pub use planner::{Moves, Standing, ThreatAreas, ThreatPlanner};
 
 /// A piece's strike ranges: inclusive pairs of Manhattan distances
 /// `(min, max)`. A pair with `min > max` is empty.
@@ -373,6 +378,39 @@ impl<K: Ord + Copy> GoalDistance<K> {
                 }
             };
             flow_field(width, height, goals.iter().copied(), free)
+        });
+        field.get(from).copied().flatten()
+    }
+
+    /// [`GoalDistance::distance`] on any [`Topology`], with a rule for each
+    /// step, as [`reachable_by`](crate::reachable_by) takes it: `step(from,
+    /// to)` is what entering `to` from `from` costs (`None`: that step
+    /// isn't allowed). Entering a goal costs 0, by a step the rule allows,
+    /// so the rule answers `Some` for the steps onto a goal another piece
+    /// stands on. A tile has a distance as
+    /// [`flow_field_by`] gives one.
+    ///
+    /// A `kind`'s field is built once, by this or by
+    /// [`GoalDistance::distance`], so every call with one `kind` passes the
+    /// same topology and rule.
+    pub fn distance_by(
+        &mut self,
+        kind: K,
+        topology: Topology,
+        from: Pos,
+        step: impl Fn(Pos, Pos) -> Option<u32>,
+    ) -> Option<u32> {
+        let (width, height, goals) = (self.width, self.height, &self.goals);
+        let field = self.fields.entry(kind).or_insert_with(|| {
+            let free = |at: Pos, to: Pos| {
+                let cost = step(at, to);
+                if goals.contains(&to) {
+                    cost.map(|_| 0)
+                } else {
+                    cost
+                }
+            };
+            flow_field_by(topology, width, height, goals.iter().copied(), free)
         });
         field.get(from).copied().flatten()
     }

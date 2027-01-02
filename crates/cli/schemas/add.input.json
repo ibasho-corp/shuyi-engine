@@ -5,7 +5,7 @@
   "type": "object",
   "properties": {
     "module": {
-      "description": "The module, by its crate's name with or without `shuyi-`\n(`physics` or `shuyi-physics`).",
+      "description": "The module, by its crate's name with or without `shuyi-`\n(`physics` or `shuyi-physics`), or `rules`.",
       "type": "string"
     }
   },

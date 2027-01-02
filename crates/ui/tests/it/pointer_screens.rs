@@ -4,9 +4,14 @@
 //! profiles screen, each clicked against the keys that do the same.
 
 use shuyi_platform::harness::Harness;
-use shuyi_ui::frame::{Hit, WidgetKey, grid_item};
-use shuyi_ui::screens::key_bindings::{KeyBindingsScreen, Side};
-use shuyi_ui::screens::options::{OptionsScreen, VOLUME_STEP};
+use shuyi_ui::frame::{ConsoleSpec, WidgetKey, grid_item};
+use shuyi_ui::screens::BACK_WIDGET;
+use shuyi_ui::screens::key_bindings::{
+    CHOICES_WIDGET, KeyBindingsScreen, RESTORE_WIDGET, Side, SlotView,
+};
+use shuyi_ui::screens::options::{
+    BOX_WIDGET, BoxMark, LEAVE_WIDGET, OptionsScreen, QUESTION_WIDGET, VOLUME_STEP,
+};
 use shuyi_ui::screens::profiles::ProfilesScreen;
 use shuyi_ui::settings::SETTINGS_KEY;
 use shuyi_ui::storage::Storage;
@@ -22,17 +27,8 @@ fn lobby() -> Harness<Toy> {
 /// top): a box wider than the toy's small console runs off its sides.
 fn centre_of(h: &Harness<Toy>, widget: WidgetKey, item: u32) -> (i32, i32) {
     let buffer = h.game().buffer();
-    let hits = buffer.hits();
-    let hit: &Hit = hits
-        .iter()
-        .rev()
-        .find(|hit| hit.widget == widget && hit.item == item)
-        .unwrap_or_else(|| panic!("no hit {widget:?} {item}: {hits:?}"));
-    let frame = buffer.pixel_bounds();
-    let (left, top) = (hit.rect.x.max(0), hit.rect.y.max(0));
-    let right = (hit.rect.x + hit.rect.w).min(frame.w);
-    let bottom = (hit.rect.y + hit.rect.h).min(frame.h);
-    (left.midpoint(right), top.midpoint(bottom))
+    (buffer.hit_center(widget, item))
+        .unwrap_or_else(|| panic!("no hit {widget:?} {item}: {:?}", buffer.hits()))
 }
 
 /// Clicks the centre of `widget`'s `item`.
@@ -154,10 +150,12 @@ fn leaving_with_a_change_and_clicking_keep_keeps_it() {
     let theme = h.ctx().settings().theme;
     h.keys("d");
     assert!(options(&h).leaving().is_some());
-    // A click on the rows under the question does nothing.
-    click_option(&mut h, THEME, 0);
+    // A click beside the question goes back, and never reaches a row.
+    h.click(1, 1);
+    assert!(options(&h).leaving().is_none());
     assert_eq!(h.ctx().settings().theme, theme);
     assert_eq!(h.screens(), ["lobby", "options"]);
+    h.keys("d");
     let keep = shuyi_ui::screens::options::LEAVE_WIDGET;
     point(&mut h, keep, 0);
     h.clear_audio();
@@ -285,15 +283,12 @@ fn a_profile_deleted_by_clicks_as_by_keys() {
 }
 
 #[test]
-fn with_a_box_open_a_click_outside_it_or_on_a_row_under_it_does_nothing() {
+fn with_a_box_open_a_click_outside_it_closes_it_and_reaches_no_row_under_it() {
     // The most profiles: the last rows are under the box.
     let mut h = profiles(&["Mei", "Odo", "Ana", "Bo", "Cy", "Di", "Ed"]);
     click(&mut h, WidgetKey::default(), 1);
     let open = profiles_screen(&h).view(h.ctx());
     assert!(open.actions.is_some());
-    // The corner of the screen, outside every box.
-    h.click(1, 1);
-    assert_eq!(profiles_screen(&h).view(h.ctx()), open);
     // The middle of Cy's row, the sixth, under the box's bottom border:
     // the box is on top there.
     let (x, y) = centre_of(&h, WidgetKey::default(), 5);
@@ -301,6 +296,9 @@ fn with_a_box_open_a_click_outside_it_or_on_a_row_under_it_does_nothing() {
     assert_ne!(under.map(|hit| hit.widget), Some(WidgetKey::default()));
     h.click(x, y);
     assert_eq!(profiles_screen(&h).view(h.ctx()), open);
+    // The corner of the screen, outside every box.
+    h.click(1, 1);
+    assert!(profiles_screen(&h).view(h.ctx()).actions.is_none());
     assert_eq!(h.screens(), ["profiles"]);
 }
 
@@ -328,11 +326,120 @@ fn with_the_choices_open_hover_moves_their_focus_and_a_click_takes_a_line() {
 }
 
 #[test]
-fn while_a_slot_waits_for_a_key_the_pointer_does_nothing() {
+fn while_a_slot_waits_for_a_key_a_click_backs_out_and_touches_no_slot() {
     let mut h = key_bindings_clicked();
-    click(&mut h, WidgetKey::default(), grid_item(4, 1));
+    let before = key_bindings(&h).bindings().clone();
+    // On another slot, then where nothing is hit.
+    for corner in [false, true] {
+        click(&mut h, WidgetKey::default(), grid_item(4, 1));
+        assert!(key_bindings(&h).is_capturing());
+        h.clear_audio();
+        if corner {
+            h.click(1, 1);
+        } else {
+            click(&mut h, WidgetKey::default(), grid_item(2, 0));
+        }
+        assert!(!key_bindings(&h).is_capturing());
+        assert_eq!(key_bindings(&h).choice(), None);
+        assert_eq!(key_bindings(&h).focus(), Some((Action::Confirm, 1)));
+        assert_eq!(h.sounds(), ["ui_cancel"]);
+    }
+    assert_eq!(key_bindings(&h).bindings(), &before);
+}
+
+#[test]
+fn the_options_are_used_and_left_by_clicks_alone() {
+    use shuyi_ui::audio::groups::MUSIC as GROUP;
+    // Every row shows: a scrolled list's hidden rows are ticket 4198's.
+    let mut ctx = toy::ctx();
+    ctx.console = ConsoleSpec::text(100, 32);
+    let lobby_screen = Box::new(toy::Lobby::new());
+    let mut h = Harness::new(shuyi_ui::Game::new(ctx, lobby_screen, toy::hooks()));
+    h.click_text("Options");
+    click_option(&mut h, THEME, 0);
+    assert_ne!(
+        h.ctx().settings().theme,
+        lobby().ctx().settings().theme,
+        "a value changed"
+    );
+    // Restore defaults, answered Yes.
+    click_option(&mut h, "options.row.restore_defaults", 0);
+    assert!(options(&h).asking().is_some());
+    click(&mut h, QUESTION_WIDGET, 0);
+    assert_eq!(options(&h).asking(), None);
+    assert_eq!(options(&h).message(), Some("options.message.restored"));
+    // The volume box, stepped once and kept.
+    let before = h.ctx().volume(GROUP);
+    click_option(&mut h, MUSIC, 0);
+    click(&mut h, BOX_WIDGET, BoxMark::Up.item());
+    assert_eq!(h.ctx().volume(GROUP), before, "not until it is kept");
+    click(&mut h, BOX_WIDGET, BoxMark::Done.item());
+    assert_eq!(h.ctx().volume(GROUP), before + 1);
+    // Out by the Back mark, keeping it.
+    click(&mut h, BACK_WIDGET, 0);
+    assert!(options(&h).leaving().is_some());
+    click(&mut h, LEAVE_WIDGET, 0);
+    assert_eq!(h.screens(), ["lobby"]);
+    assert_eq!(h.ctx().volume(GROUP), before + 1);
+}
+
+#[test]
+fn the_key_bindings_are_used_and_left_by_clicks_alone() {
+    // Every row shows: a scrolled list's hidden rows are ticket 4198's.
+    let mut ctx = toy::ctx();
+    ctx.console = ConsoleSpec::text(100, 32);
+    let screen = KeyBindingsScreen::new(&ctx, &toy::KEY_ROWS);
+    let mut game = shuyi_ui::Game::new(ctx, Box::new(toy::Lobby::new()), toy::hooks());
+    game.push(Box::new(screen));
+    let mut h = Harness::new(game);
+    let defaults = key_bindings(&h).bindings().clone();
+    let confirm = grid_item(4, 0);
+    // A filled slot's choices, then Clear.
+    click(&mut h, WidgetKey::default(), confirm);
+    assert_eq!(key_bindings(&h).choice(), Some(0));
+    click(&mut h, CHOICES_WIDGET, 1);
+    let view = key_bindings(&h).view(h.ctx());
+    let slot = |view: &shuyi_ui::screens::key_bindings::KeyBindingsView<Action>| {
+        view.row(Action::Confirm).map(|row| row.slots[0].clone())
+    };
+    assert_eq!(slot(&view), Some(SlotView::Empty));
+    // Another's choices, closed by a click outside them.
+    let before = key_bindings(&h).bindings().clone();
+    click(&mut h, WidgetKey::default(), grid_item(3, 0));
+    assert_eq!(key_bindings(&h).choice(), Some(0));
+    h.click(1, 1);
+    assert_eq!(key_bindings(&h).choice(), None);
+    assert_eq!(key_bindings(&h).bindings(), &before);
+    // The empty slot waits for a key; a click backs out.
+    click(&mut h, WidgetKey::default(), confirm);
     assert!(key_bindings(&h).is_capturing());
-    click(&mut h, WidgetKey::default(), grid_item(2, 0));
-    assert!(key_bindings(&h).is_capturing());
-    assert_eq!(key_bindings(&h).focus(), Some((Action::Confirm, 1)));
+    h.click(1, 1);
+    assert!(!key_bindings(&h).is_capturing());
+    // The Back mark is refused while an action that needs a key has none.
+    click(&mut h, BACK_WIDGET, 0);
+    assert_eq!(h.screens(), ["lobby", "key_bindings"]);
+    assert!(key_bindings(&h).message().is_some());
+    // Restore defaults: No, then Yes.
+    let rows = view.rows().count();
+    for (answer, restored) in [(1, false), (0, true)] {
+        click(&mut h, WidgetKey::default(), grid_item(rows, 0));
+        assert!(key_bindings(&h).is_asking_restore());
+        click(&mut h, RESTORE_WIDGET, answer);
+        assert!(!key_bindings(&h).is_asking_restore());
+        assert_eq!(*key_bindings(&h).bindings() == defaults, restored);
+    }
+    click(&mut h, BACK_WIDGET, 0);
+    assert_eq!(h.screens(), ["lobby"]);
+}
+
+#[test]
+fn the_layout_picker_opened_from_the_options_closes_on_its_back_mark() {
+    let mut h = options_clicked();
+    let layout = h.ctx().layout();
+    click_option(&mut h, LAYOUT, 0);
+    h.clear_audio();
+    click(&mut h, BACK_WIDGET, 0);
+    assert_eq!(h.screens(), ["lobby", "options"]);
+    assert_eq!(h.sounds(), ["ui_cancel"]);
+    assert_eq!(h.ctx().layout(), layout);
 }

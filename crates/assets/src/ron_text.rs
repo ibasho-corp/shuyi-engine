@@ -329,6 +329,11 @@ impl Item {
     pub fn value(&self) -> &Node {
         &self.value
     }
+
+    /// Where the comma after it is, if one is.
+    pub(crate) fn comma(&self) -> Option<usize> {
+        self.comma
+    }
 }
 
 /// A text that isn't RON: where, and what is wrong. Built only by
@@ -729,6 +734,11 @@ impl<'a> Parser<'a> {
                 self.string()?;
                 Ok(self.scalar(start))
             }
+            (Some(b'b'), Some(b'r')) if matches!(self.peek_at(2), Some(b'"' | b'#')) => {
+                self.advance(1);
+                self.raw_string()?;
+                Ok(self.scalar(start))
+            }
             (Some(b), _) if b",:)]}".contains(&b) => {
                 self.fail(&format!("`{}` where a value should be", char::from(b)))
             }
@@ -892,6 +902,57 @@ impl<'a> Parser<'a> {
     }
 }
 
+/// The value at `span` of `text`, its places in `text`: of a map's key,
+/// which [`parse`]'s tree keeps the span of alone. `span` is one [`parse`]
+/// gave.
+pub(crate) fn value_at(text: &str, span: Range<usize>) -> Option<Node> {
+    let mut parser = Parser::new(&text[..span.end]);
+    parser.at = span.start;
+    parser.value().ok()
+}
+
+/// The bytes of each string literal of the value at `span` of `text`, in
+/// order, map keys among them: `"…"` and raw strings, no byte string.
+/// Comments and characters are passed over. `span` is one [`parse`] gave.
+pub(crate) fn string_literals(text: &str, span: Range<usize>) -> Vec<Range<usize>> {
+    let mut parser = Parser::new(&text[..span.end]);
+    parser.at = span.start;
+    let mut found = Vec::new();
+    // In a value that was parsed, no word runs into a quote or a `#`, so a
+    // `b` or an `r` before one starts a string.
+    for _ in parser.steps() {
+        let start = parser.at;
+        let read = match (parser.peek(), parser.peek_at(1)) {
+            (Some(b'/'), Some(b'/' | b'*')) => parser.trivia(),
+            (Some(b'\''), _) => parser.char_literal(),
+            (Some(b'"'), _) => parser.string().map(|()| found.push(start..parser.at)),
+            (Some(b'b'), Some(b'"')) => {
+                parser.advance(1);
+                parser.string()
+            }
+            (Some(b'b'), Some(b'r')) if matches!(parser.peek_at(2), Some(b'"' | b'#')) => {
+                parser.advance(1);
+                parser.raw_string()
+            }
+            (Some(b'r'), _) if parser.at_raw_identifier() => {
+                parser.raw_identifier();
+                Ok(())
+            }
+            (Some(b'r'), Some(b'"' | b'#')) => {
+                parser.raw_string().map(|()| found.push(start..parser.at))
+            }
+            _ => {
+                parser.advance(1);
+                Ok(())
+            }
+        };
+        if read.is_err() {
+            break;
+        }
+    }
+    found
+}
+
 /// Whether `c` may start a plain name: `_`, an ASCII letter or any other
 /// `char` past ASCII but those `ron` reads as white space. `ron` takes `_`
 /// or an XID start there, then XID continues; this reader finds spans and
@@ -936,6 +997,37 @@ pub(crate) const fn is_line_space(c: char) -> bool {
 #[must_use]
 pub(crate) fn trim_ron_space(text: &str) -> &str {
     text.trim_matches(is_ron_space)
+}
+
+/// Where the last thing before byte `end` of `text` that is no space or
+/// comment stops: past a value, when `end` is the token after it.
+#[must_use]
+pub(crate) fn end_before(text: &str, end: usize) -> usize {
+    let mut parser = Parser::new(text);
+    let mut last = 0;
+    for _ in parser.steps() {
+        if parser.trivia().is_err() || parser.at >= end {
+            break;
+        }
+        let read = match (parser.peek(), parser.peek_at(1)) {
+            (Some(b'"'), _) => parser.string(),
+            (Some(b'\''), _) => parser.char_literal(),
+            _ if parser.at_raw_identifier() => {
+                parser.raw_identifier();
+                Ok(())
+            }
+            (Some(b'r'), Some(b'"' | b'#')) => parser.raw_string(),
+            _ => {
+                parser.advance(parser.peek_char().map_or(1, char::len_utf8));
+                Ok(())
+            }
+        };
+        if read.is_err() {
+            break;
+        }
+        last = parser.at;
+    }
+    last
 }
 
 /// Whether `b` may be in a raw identifier: `ron` takes `.`, `+` and `-`

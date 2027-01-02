@@ -379,6 +379,14 @@ pub struct FrameRecord {
     /// doesn't, and left out of the JSON then.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heap: Option<HeapCounts>,
+    /// The input latency of the frame before, if it read input: from its
+    /// start, when it read the input, to the start of this one, when the
+    /// swap that showed its picture was over. It leaves out what the input
+    /// waited before that frame read it: at most the time between two
+    /// frames. `None` when that frame read none, and left out of the JSON
+    /// then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input_us: Option<u32>,
 }
 
 impl FrameRecord {
@@ -390,6 +398,7 @@ impl FrameRecord {
             spans: Vec::new(),
             spans_dropped: 0,
             heap: None,
+            input_us: None,
         }
     }
 }

@@ -12,8 +12,11 @@
 //! - [`screen`]s on a stack, the context they share ([`ctx`]: [`Ctx`],
 //!   with the game's part in it, [`GameData`]) and the frame loop
 //!   ([`game`]: [`Game`]), a stage's rules run in fixed steps
-//!   ([`tick`]: `TickDriver`), with the player's [`settings`] and
-//!   [`profiles`], [`storage`], [`audio`] requests and the music, and
+//!   ([`tick`]: `TickDriver`), a turn game's time moved by itself
+//!   ([`timed_turns`]: [`TimedTurns`]) and the time a frame has for long
+//!   work ([`work`]), with the player's [`settings`] and
+//!   [`profiles`], [`storage`], [`saves`] in slots, [`audio`] requests
+//!   and the music, and
 //!   [`text`] placeholders;
 //! - the [`frame_cap`]: the most frames a second the platform shows, the
 //!   game's default and the player's setting, asked for and confirmed by
@@ -29,13 +32,18 @@
 //!   for, and a folder of its own it opens ([`Ctx::offer_file`]);
 //! - the engine's [`log`]: lines with a level, a category and a frame,
 //!   given through [`Ctx::log`];
+//! - the player's [`message_log`]: what happened, in the player's
+//!   language, repeats folded;
 //! - [`perf`]: frame times and the spans a game marks
 //!   ([`Ctx::span`]), as data, in debug builds;
 //! - the float methods `core` lacks, for the `no_std` build ([`float`]);
 //! - [`ease`]: `shuyi_core`'s integer ease curves for a skin that works in
 //!   floats.
 //!
+//! - [`floating`] text: a number or a word that rises and fades;
 //! - [`widgets`] screens are built from (that module lists them);
+//! - a [`layout`] of rows and columns that places them, in whole cells or
+//!   pixels;
 //! - [`screens`] any game can use, with the game's rows (that module
 //!   lists them);
 //! - one-time [`tips`] and which have been shown;
@@ -90,6 +98,7 @@ pub mod debug;
 pub mod dialogue;
 pub mod ease;
 pub mod float;
+pub mod floating;
 pub mod frame;
 pub mod frame_cap;
 pub mod game;
@@ -97,12 +106,15 @@ pub mod game;
 pub mod grid;
 pub mod hurry;
 pub mod input;
+pub mod layout;
 pub mod log;
+pub mod message_log;
 pub mod module;
 pub mod perf;
 pub mod platform_facts;
 pub mod player_files;
 pub mod profiles;
+pub mod saves;
 pub mod screen;
 pub mod screens;
 pub mod settings;
@@ -110,19 +122,22 @@ pub mod storage;
 pub mod system_keyboard;
 pub mod text;
 pub mod tick;
+pub mod timed_turns;
 pub mod tips;
 #[cfg(any(test, feature = "toy"))]
 pub mod toy;
 pub mod widgets;
+pub mod work;
 
 pub use basic::BasicData;
-pub use ctx::{Ctx, GameData, IdleMotion, KeyPrompt, Keyboard};
+pub use ctx::{Ctx, GameData, IdleMotion, KeyPrompt, Keyboard, TextFault, TextSource};
 pub use game::{FrameOutput, Game, GameHooks, RawInputEvent, STEP_DT, ScreenHook};
 pub use hurry::HurryClock;
 pub use platform_facts::{
-    FileDrops, FilePicker, GraphicsTier, PlatformFacts, ScreenColor, StoragePlace,
+    FileDrops, FilePicker, GraphicsTier, PlatformFacts, ScreenColor, StoragePlace, WindowMode,
 };
 pub use screen::{FrameInput, Screen, ScreenResult, ScreenStack, Transition};
+pub use timed_turns::TimedTurns;
 
 /// Whether this build offers the developer's tools: debug builds, and
 /// release builds with the `debug-tools` feature. Then the keys of the

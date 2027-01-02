@@ -11,6 +11,10 @@
 //!   writes at most [`LOG_FILE_CAP`], then one line saying the log was cut,
 //!   then [`LOG_FILE_ERROR_ROOM`] more of errors alone. Each line is
 //!   written whole, unbuffered, so a crash loses nothing written before it.
+//!   A run of [`run_app`](crate::run_app) ends it with a last line saying why
+//!   it ended (the game quit, the window was asked to close, the system
+//!   ended it, or a panic), whatever the filter and the caps say, and the
+//!   next start warns once if the run before wrote none.
 //! - **stderr** on a desktop, in a debug build, or in a release build
 //!   given a filter (`SHUYI_LOG`, a developer at a terminal): a release
 //!   build on Windows has no console.
@@ -33,12 +37,13 @@
 
 use std::cell::Cell;
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Write};
+use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::panic::PanicHookInfo;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, OnceLock};
 
+use shuyi_platform::QuitCause;
 use shuyi_ui::log::{LogFilter, LogLevel};
 
 /// How many bytes a run's file holds before it is cut: 2 MiB.
@@ -55,6 +60,61 @@ pub const PREVIOUS_RUNS: usize = 3;
 
 /// The target of a panic's line.
 pub const PANIC_TARGET: &str = "panic";
+
+/// What the first line of a file ends with when its run writes a last line.
+const HAS_LAST_LINE: &str = ", says how it ends";
+
+/// What the text of the last line starts with.
+const RUN_ENDED: &str = "the run ended: ";
+
+/// How much of a file is read from its start and from its end to tell
+/// whether its run ended with a last line.
+const END_BYTES: u64 = 4 * 1024;
+
+/// Why a run ended, as the last line of its file says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum End {
+    /// The game quit.
+    Game,
+    /// The window was asked to close.
+    Window,
+    /// The system ended the session or the program.
+    System,
+    /// A panic ended it.
+    Panic,
+}
+
+impl End {
+    fn why(self) -> &'static str {
+        match self {
+            Self::Game => "the game quit",
+            Self::Window => "the window was asked to close",
+            Self::System => "the system ended it (a sign-out, a shutdown or a signal)",
+            Self::Panic => "a panic",
+        }
+    }
+
+    /// The end of a game that quit for `cause`; `by_system` when the quit it
+    /// heard was the system's word and no closed window.
+    pub(crate) fn of(cause: QuitCause, by_system: bool) -> Self {
+        match cause {
+            QuitCause::Window if by_system => Self::System,
+            QuitCause::Window => Self::Window,
+            _ => Self::Game,
+        }
+    }
+}
+
+/// The sink [`install`] made the logger, for [`end`].
+static INSTALLED: OnceLock<&'static Sink> = OnceLock::new();
+
+/// Writes the last line of the run's file, saying why it ended, and closes
+/// the file: once, and only in a file whose first line promised one.
+pub(crate) fn end(why: End) {
+    if let Some(sink) = INSTALLED.get() {
+        sink.end(why);
+    }
+}
 
 /// The frame about to run ([`set_frame`]).
 static FRAME: AtomicU32 = AtomicU32::new(0);
@@ -99,8 +159,29 @@ pub fn install(
     dir: Option<PathBuf>,
     filter: Option<&str>,
 ) -> LogFilter {
+    install_for_run(storage_name, game_version, dir, filter, false)
+}
+
+/// [`install`] for [`run_app`](crate::run_app): with `has_last_line`, the file's
+/// first line says the run writes a last one ([`end`]), and a warning says
+/// so if the run before wrote none.
+pub(crate) fn install_for_run(
+    storage_name: &str,
+    game_version: &str,
+    dir: Option<PathBuf>,
+    filter: Option<&str>,
+    has_last_line: bool,
+) -> LogFilter {
     let stderr = cfg!(debug_assertions) || filter.is_some();
-    install_sink(storage_name, game_version, dir, filter, stderr).0
+    install_sink(
+        storage_name,
+        game_version,
+        dir,
+        filter,
+        stderr,
+        has_last_line,
+    )
+    .0
 }
 
 /// [`install`] for a start without a window ([`start_check`](crate::start_check)):
@@ -111,7 +192,7 @@ pub fn install(
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn install_heard() -> bool {
     *lock(&HEARD) = Some(Heard::default());
-    install_sink("", "", None, None, true).1
+    install_sink("", "", None, None, true, false).1
 }
 
 /// The most lines [`Heard`] keeps: a game that logs an error every frame
@@ -168,6 +249,7 @@ fn install_sink(
     dir: Option<PathBuf>,
     filter: Option<&str>,
     stderr: bool,
+    has_last_line: bool,
 ) -> (LogFilter, bool) {
     let (in_use, refused) = filter_of(filter);
     let most = if KEEPS_EVERY_LEVEL {
@@ -187,9 +269,25 @@ fn install_sink(
         return (in_use, false);
     }
     log::set_max_level(log_filter(most));
+    let _ = INSTALLED.set(sink);
     if let Some(dir) = dir {
-        match LogFile::open(&dir, &first_line(storage_name, game_version)) {
-            Ok(file) => *lock(&sink.file) = Some(file),
+        let mut first = first_line(storage_name, game_version);
+        if has_last_line {
+            first.push_str(HAS_LAST_LINE);
+        }
+        match LogFile::open(&dir, &first) {
+            Ok(file) => {
+                let silent = file.last_run_silent;
+                *lock(&sink.file) = Some(file);
+                if silent {
+                    log::warn!(
+                        target: "platform",
+                        "the last run ended without a word, or is still open in \
+                         another window: its log is {}",
+                        previous(1)
+                    );
+                }
+            }
             Err(e) => say_on_stderr(&format!("shuyi log: no log file in {}: {e}", dir.display())),
         }
     }
@@ -227,6 +325,23 @@ pub(crate) fn log_panic(info: &PanicHookInfo<'_>) {
     let thread = std::thread::current();
     let name = thread.name().unwrap_or("unnamed");
     log::error!(target: PANIC_TARGET, "{message} at {at} on the thread {name}");
+}
+
+impl Sink {
+    /// [`end`] for this sink.
+    fn end(&self, why: End) {
+        let Some(mut file) = lock(&self.file).take_if(|file| file.has_last_line) else {
+            return;
+        };
+        let line = format_line(
+            crate::pacing::seconds() - self.start,
+            frame(),
+            LogLevel::Info,
+            "platform",
+            &format!("{RUN_ENDED}{}", why.why()),
+        );
+        file.write(&line);
+    }
 }
 
 /// The sink [`install`] leaks.
@@ -461,6 +576,10 @@ pub(crate) struct LogFile {
     /// Once it is cut, the bytes it may hold: those when the note saying so
     /// was written, and the room for errors.
     cut_at: Option<u64>,
+    /// Whether the first line says the run writes a last one.
+    has_last_line: bool,
+    /// Whether the run before promised a last line and wrote none.
+    last_run_silent: bool,
 }
 
 impl LogFile {
@@ -480,6 +599,8 @@ impl LogFile {
     ) -> io::Result<Self> {
         fs::create_dir_all(dir)?;
         rotate(dir)?;
+        let has_last_line = first.ends_with(HAS_LAST_LINE);
+        let last_run_silent = has_last_line && ended_without_word(&dir.join(previous(1)));
         let file = OpenOptions::new()
             .create(true)
             .append(true)
@@ -491,6 +612,8 @@ impl LogFile {
             cap,
             error_room,
             cut_at: None,
+            has_last_line,
+            last_run_silent,
         };
         log.write_line(0.0, LogLevel::Info, first);
         Ok(log)
@@ -548,6 +671,38 @@ pub(crate) fn rotate(dir: &Path) -> io::Result<()> {
         skip_missing(fs::rename(dir.join(previous(n)), dir.join(previous(n + 1))))?;
     }
     skip_missing(fs::rename(dir.join(LATEST), dir.join(previous(1))))
+}
+
+/// Whether the run whose file is at `path` promised a last line
+/// ([`HAS_LAST_LINE`]) and didn't write it: `false` for no file, one that
+/// can't be read and one from before the promise.
+fn ended_without_word(path: &Path) -> bool {
+    let read = || -> io::Result<bool> {
+        let mut file = File::open(path)?;
+        let mut head = Vec::new();
+        (&mut file).take(END_BYTES).read_to_end(&mut head)?;
+        let first = head.split(|&b| b == b'\n').next().unwrap_or_default();
+        if !first.ends_with(HAS_LAST_LINE.as_bytes()) {
+            return Ok(false);
+        }
+        let len = file.metadata()?.len();
+        file.seek(SeekFrom::Start(len.saturating_sub(END_BYTES)))?;
+        let mut tail = Vec::new();
+        file.read_to_end(&mut tail)?;
+        Ok(!ends_with_the_last_line(&tail))
+    };
+    read().unwrap_or(false)
+}
+
+/// Whether `tail`, a file's end, ends in a whole last line.
+fn ends_with_the_last_line(tail: &[u8]) -> bool {
+    let Some(whole) = tail.strip_suffix(b"\n") else {
+        return false;
+    };
+    let last = whole.rsplit(|&b| b == b'\n').next().unwrap_or_default();
+    String::from_utf8_lossy(last)
+        .split_once(" platform: ")
+        .is_some_and(|(_, text)| text.starts_with(RUN_ENDED))
 }
 
 /// `result`, with a file that isn't there taken as done.

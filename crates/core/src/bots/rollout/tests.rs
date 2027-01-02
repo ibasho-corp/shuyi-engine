@@ -409,6 +409,67 @@ fn a_determinize_that_changes_the_commands_panics() {
     bot.choose(&Nim::lying(2, Lie::Pile));
 }
 
+/// A bot that checks every decision or not, as `every` says, whose first
+/// decision, in an honest game, is made.
+fn decided_once(every: bool) -> Rollout<Unordered, fn(&Nim) -> u32, Score<Nim>> {
+    let mut bot = nim_bot(1, 1, Horizon::Sides(2), 0);
+    assert_eq!(bot.checking.every, cfg!(debug_assertions));
+    bot.checking.every = every;
+    bot.choose(&Nim::new(5));
+    bot
+}
+
+#[test]
+#[should_panic(expected = "determinize changed the commands at the root")]
+fn a_release_builds_first_decision_checks_the_commands() {
+    let mut bot = nim_bot(1, 1, Horizon::Sides(2), 0);
+    bot.checking.every = false;
+    bot.choose(&Nim::lying(2, Lie::Pile));
+}
+
+#[test]
+#[should_panic(expected = "determinize changed the commands at the root")]
+fn a_search_dropped_before_its_first_copy_leaves_the_check_to_the_next() {
+    let mut bot = nim_bot(1, 1, Horizon::Sides(2), 0);
+    bot.checking.every = false;
+    let lying = Nim::lying(2, Lie::Pile);
+    assert_eq!(bot.search(&lying).advance(0), None);
+    bot.choose(&lying);
+}
+
+#[test]
+#[should_panic(expected = "determinize changed the commands at the root")]
+fn a_debug_builds_later_decisions_check_the_commands() {
+    decided_once(true).choose(&Nim::lying(2, Lie::Pile));
+}
+
+#[test]
+fn a_release_builds_later_decisions_check_no_commands() {
+    assert_eq!(decided_once(false).choose(&Nim::lying(2, Lie::Pile)), 1);
+}
+
+#[test]
+fn a_games_first_decision_is_told_by_its_turn() {
+    let mut release = Checking {
+        every: false,
+        ..Checking::BUILD
+    };
+    let due = [3, 3, 5, 2, 2].map(|turn| {
+        let due = release.due(turn);
+        release.made(turn);
+        due
+    });
+    assert_eq!(due, [true, false, false, true, false]);
+    let mut debug = Checking {
+        every: true,
+        ..Checking::BUILD
+    };
+    assert!([3, 3, 5].into_iter().all(|turn| {
+        debug.made(turn);
+        debug.due(turn)
+    }));
+}
+
 #[test]
 #[should_panic(expected = "the copy from determinize refused candidate 0")]
 fn a_candidate_the_copy_refuses_panics() {

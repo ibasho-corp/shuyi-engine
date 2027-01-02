@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use serde_json::json;
 
 use super::*;
-use crate::project::{CheckKeys, CheckText, Config};
+use crate::project::{CheckKeys, CheckText, Config, ScreenSkin};
 
 /// A compiler message of lint `code` (none for a compiler error with no
 /// code) saying `text` at `file`:`line`:`column`, with `notes`, as cargo's
@@ -318,6 +318,7 @@ fn without_its_parts_lint_says_what_it_did_not_check() {
         [
             "check-keys wasn't run: shuyi.ron has no `check_keys`",
             "check-text wasn't run: shuyi.ron has no `check_text`",
+            "screen-skin wasn't run: shuyi.ron has no `screen_skin`",
             "the rules crate's fence wasn't checked: shuyi.ron names no rules package (`rules`)",
         ]
     );
@@ -333,6 +334,10 @@ fn lint_answers_every_checks_findings_in_one_list() {
     let (keys, text_rules) = rules("src");
     project.config.check_keys = Some(keys);
     project.config.check_text = Some(text_rules);
+    project.config.screen_skin = Some(ScreenSkin {
+        dir: "src".to_owned(),
+        ..ScreenSkin::default()
+    });
     project.config.rules = vec!["demo-rules".to_owned()];
     let cargo = FakeCargo {
         clippy: Ran {
@@ -397,6 +402,43 @@ fn lint_answers_every_checks_findings_in_one_list() {
 }
 
 #[test]
+fn a_screen_that_paints_in_draw_is_one_finding() {
+    let mut project = game("screen");
+    fs::write(
+        project.root.join("src/shop.rs"),
+        "impl Screen<Data> for Shop {\n    \
+         fn draw(&self, ctx: &Ctx<Data>, buf: &mut GlyphBuffer) {\n        \
+         buf.print(0, 0, \"5g\");\n    }\n}\n",
+    )
+    .unwrap();
+    project.config.screen_skin = Some(ScreenSkin {
+        dir: "src".to_owned(),
+        ..ScreenSkin::default()
+    });
+    let answer = lint(&FakeCargo::default(), &project, &LintInput::default());
+    assert!(!answer.ok);
+    let found = &answer.result.as_ref().unwrap().findings;
+    let [finding] = found.as_slice() else {
+        panic!("{found:?}");
+    };
+    assert_eq!(finding.check, LintCheck::ScreenSkin);
+    assert_eq!((finding.code.as_str(), finding.line), ("SH2105", Some(2)));
+    assert_eq!(finding.file, "src/shop.rs");
+    assert!(text(answer.result.as_ref().unwrap()).contains("src/shop.rs:2: error[SH2105]: "));
+    // A folder that isn't there is found too.
+    project.config.screen_skin = Some(ScreenSkin {
+        dir: "gone".to_owned(),
+        ..ScreenSkin::default()
+    });
+    let answer = lint(&FakeCargo::default(), &project, &LintInput::default());
+    assert_eq!(
+        answer.result.unwrap().findings[0].check,
+        LintCheck::ScreenSkin
+    );
+    fs::remove_dir_all(&project.root).unwrap();
+}
+
+#[test]
 fn a_cargo_that_fails_is_a_limit_and_one_that_doesnt_start_an_error() {
     let mut project = game("cargo");
     project.config.rules = vec!["demo-rules".to_owned()];
@@ -414,7 +456,7 @@ fn a_cargo_that_fails_is_a_limit_and_one_that_doesnt_start_an_error() {
     let answer = lint(&cargo, &project, &LintInput::default());
     assert!(answer.ok);
     assert_eq!(
-        &answer.limits[2..],
+        &answer.limits[3..],
         [
             "the rules crate's fence wasn't checked: cargo clippy -p demo-rules failed: error: \
              package ID specification `demo-rules` did not match any packages",
@@ -437,7 +479,7 @@ fn a_cargo_that_fails_is_a_limit_and_one_that_doesnt_start_an_error() {
     };
     let answer = lint(&cargo, &project, &LintInput::default());
     assert_eq!(
-        answer.limits[2],
+        answer.limits[3],
         "the rules crate's fence was checked only in part: demo-rules doesn't compile (cannot \
          find value `hero`)"
     );
@@ -507,6 +549,6 @@ fn rules_that_fail_only_on_other_lints_are_checked() {
     };
     let answer = lint(&cargo, &project, &LintInput::default());
     assert!(answer.ok, "the other lint is clippy's own gate's");
-    assert_eq!(answer.limits.len(), 2, "{:?}", answer.limits);
+    assert_eq!(answer.limits.len(), 3, "{:?}", answer.limits);
     fs::remove_dir_all(&project.root).unwrap();
 }

@@ -1,5 +1,5 @@
 //! Platform [`Storage`] backends: files in the OS
-//! data directory on native, `localStorage` on web. Which folder a desktop
+//! data directory on native, `localStorage` or `IndexedDB` on web. Which folder a desktop
 //! keeps them in is the game's [`DesktopFolder`] (ADR-0109).
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -29,8 +29,8 @@ use shuyi_ui::StoragePlace;
 use shuyi_ui::storage::Storage;
 
 /// Which folder a desktop build keeps the storage in
-/// ([`AppConfig::desktop_folder`](crate::AppConfig)). The web keeps it in
-/// `localStorage` whatever this says.
+/// ([`AppConfig::desktop_folder`](crate::AppConfig)). The web keeps it in the
+/// browser whatever this says.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DesktopFolder {
@@ -195,7 +195,7 @@ pub fn log_dir(name: &str, desktop: DesktopFolder) -> Option<PathBuf> {
 #[cfg(not(target_arch = "wasm32"))]
 const LOGS: &str = "logs";
 
-/// The prefix of every key the web build keeps in `localStorage` for the
+/// The prefix of every key the web build keeps in the browser for the
 /// game whose storage is called `name`: `name/`.
 pub fn web_prefix(name: &str) -> String {
     format!("{name}/")
@@ -232,6 +232,47 @@ fn browser_place(name: &str) -> StoragePlace {
     StoragePlace::Browser {
         prefix: web_prefix(name),
     }
+}
+
+/// Has the browser asked to keep the game's storage, if the game wants it
+/// (`shuyi_ui::GameData::PERSIST_STORAGE`). Nothing off the web, where no
+/// system clears it.
+pub(crate) fn ask_to_keep(wanted: bool) {
+    #[cfg(target_arch = "wasm32")]
+    if wanted {
+        web::ask_to_keep();
+    } else {
+        log::info!(target: "storage", "the browser isn't asked to keep the saves: the game turned it off");
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = wanted;
+}
+
+/// The bytes the storage held at the start and the most it may hold, where
+/// the platform says (the web): for the game's facts, and logged.
+pub(crate) fn usage() -> (Option<u64>, Option<u64>) {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let (used, quota) = web::usage();
+        if let (Some(used), Some(quota)) = (used, quota) {
+            log::info!(target: "storage", "the site's storage holds {used} of {quota} bytes");
+        }
+        (used, quota)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    (None, None)
+}
+
+/// A count of bytes as the browser gives it, a float: `None` below 0 (it
+/// doesn't say) or past what a float counts exactly.
+#[cfg(any(target_arch = "wasm32", test))]
+fn whole_bytes(count: f64) -> Option<u64> {
+    /// 2 to the 53rd: every whole number to it is a float.
+    const EXACT: f64 = 9_007_199_254_740_992.0;
+    if !(0.0..=EXACT).contains(&count) {
+        return None;
+    }
+    format!("{:.0}", count.trunc()).parse().ok()
 }
 
 /// The key [`smoke_check`] writes and removes.
@@ -292,6 +333,19 @@ mod tests {
             place("some-game"),
             folder_place(data_dir("some-game").as_deref())
         );
+    }
+
+    #[test]
+    fn the_browsers_count_is_whole_bytes_or_unknown() {
+        assert_eq!(whole_bytes(0.0), Some(0));
+        assert_eq!(whole_bytes(10_737_418_240.7), Some(10_737_418_240));
+        assert_eq!(
+            whole_bytes(9_007_199_254_740_992.0),
+            Some(9_007_199_254_740_992)
+        );
+        for unknown in [-1.0, f64::NAN, f64::INFINITY, 1e300] {
+            assert_eq!(whole_bytes(unknown), None, "{unknown}");
+        }
     }
 
     #[cfg(not(target_arch = "wasm32"))]

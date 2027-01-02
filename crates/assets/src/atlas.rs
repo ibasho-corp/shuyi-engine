@@ -26,7 +26,9 @@
 //! As a format (ADR-0007), an atlas is the [`Atlas`] kind, and
 //! [`AtlasRon`] (`atlas`) reads an `atlas.ron` file, an [`AtlasSpec`]:
 //! every image directly inside its folder `from`, read through the image
-//! formats, packed. An atlas's names, and its pages' names, are
+//! formats, packed. [`SheetRon`] (`sheet.ron`) reads a `sheet.ron`, which cuts
+//! one sheet of equal cells or free rectangles into named pictures, and an
+//! `atlas.ron` over its folder packs them too. An atlas's names, and its pages' names, are
 //! `&'static str`, as every path stays (ADR-0128 §1).
 //!
 //! ```
@@ -48,7 +50,7 @@
 //! ```
 use crate::prelude::*;
 
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use core::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -57,6 +59,9 @@ use crate::error::ContentError;
 use crate::format::{AssetKind, AssetPath, DecodeCx, Formats, TextFormat};
 use crate::image::{Image, ImageRect, MAX_SIDE};
 use crate::ron::parse_ron;
+
+pub(crate) mod sheet;
+pub use sheet::SheetRon;
 
 /// Where a sprite is in its [`Atlas`]: which page, and its rectangle there,
 /// in the page's pixels.
@@ -225,17 +230,6 @@ impl Page {
         }
         self.skyline = merged;
     }
-
-    /// Copies `image` onto the page with its top-left corner at `(x, y)`.
-    fn blit(&mut self, image: &Image, x: u32, y: u32) {
-        let row = image.width as usize * 4;
-        let page_row = self.image.width as usize * 4;
-        for r in 0..image.height as usize {
-            let from = r * row;
-            let to = (y as usize + r) * page_row + x as usize * 4;
-            self.image.rgba[to..to + row].copy_from_slice(&image.rgba[from..from + row]);
-        }
-    }
 }
 
 /// Images packed into pages ([module docs](self)): build one with
@@ -339,7 +333,7 @@ impl Atlas {
         });
         let on = &mut self.pages[page];
         on.raise(x, size.0, y + size.1);
-        on.blit(image, x, y);
+        on.image.blit(image, (x, y));
         let placed = Placed {
             page,
             rect: ImageRect {
@@ -432,14 +426,19 @@ impl AtlasBuilder {
 #[non_exhaustive]
 pub struct AtlasSpec {
     /// The folder whose images are packed, from the bundle's root
-    /// (`"sprites/"`): every image directly inside it, not in folders
-    /// below.
+    /// (`"sprites/"`): every image directly inside it, not in folders below
+    /// unless [`recursive`](Self::recursive). A `sheet.ron` among them
+    /// ([`SheetRon`]) gives its named pictures, `<its folder>/<name>`, and
+    /// its sheet's picture is not packed whole.
     pub from: String,
     /// A page's side in pixels.
     pub page_size: u32,
     /// The pixels kept clear around each sprite: 0 unless said.
     #[serde(default)]
     pub padding: u32,
+    /// Whether the folders below `from` are read too: `false` unless said.
+    #[serde(default)]
+    pub recursive: bool,
 }
 
 /// An atlas read from an `atlas.ron` file (`atlas`, `.ron`), an
@@ -486,7 +485,7 @@ impl AtlasRon {
 }
 
 /// A registry of the engine's picture formats whose features are on.
-fn pixel_formats() -> Formats {
+pub(crate) fn pixel_formats() -> Formats {
     #[allow(unused_mut)] // with no picture feature on, nothing is added
     let mut formats = Formats::new();
     // Each is the first of its id and extension in an empty registry.
@@ -525,8 +524,26 @@ impl TextFormat for AtlasRon {
             )));
         };
         let dir = spec.from.trim_end_matches('/');
-        let images = self.images.load_each::<Image>(bundle, dir);
-        if images.is_empty() {
+        let files = if spec.recursive {
+            bundle.files_under(dir)
+        } else {
+            bundle.files_in(dir)
+        };
+        let mut errors = Vec::new();
+        let mut cuts = Vec::new();
+        for &path in files.iter().filter(|p| sheet::is_sheet(p)) {
+            match sheet::cut_at(bundle, path, &self.images) {
+                Ok(cut) => cuts.push(cut),
+                Err(e) => errors.extend(e),
+            }
+        }
+        let sheets: BTreeSet<&str> = cuts.iter().map(|cut| cut.image.as_str()).collect();
+        let loose: Vec<&'static str> = files
+            .iter()
+            .copied()
+            .filter(|path| self.images.claims::<Image>(path) && !sheets.contains(path))
+            .collect();
+        if loose.is_empty() && cuts.is_empty() && errors.is_empty() {
             let known = self.images.extensions::<Image>();
             return Err(error(format!(
                 "no image in folder {}: the picture formats read .{}",
@@ -541,13 +558,19 @@ impl TextFormat for AtlasRon {
         let mut builder = AtlasBuilder::new(leak(file.path().to_owned()), spec.page_size)
             .with_padding(spec.padding)
             .with_max_side(self.max_side);
-        let mut errors = Vec::new();
-        for (path, image) in images {
-            match image {
+        for path in loose {
+            match self.images.load::<Image>(bundle, path) {
                 Ok(image) => builder
                     .add(path, &image)
                     .map_err(|e| error(e.to_string()))?,
                 Err(e) => errors.extend(e),
+            }
+        }
+        for cut in cuts {
+            for (name, rect) in cut.pictures {
+                builder
+                    .add(leak(name), &sheet::crop(&cut.pixels, rect))
+                    .map_err(|e| error(e.to_string()))?;
             }
         }
         if !errors.is_empty() {

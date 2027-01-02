@@ -14,6 +14,8 @@ completed:
 
 # 1121 — Pointer and analog input
 
+> **For 0.4.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.6): 3D up to a first small 3D game on the website's Examples page (3169) is in this release.
+
 > **Unparked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.3): real-time work starts once 0.1.0 is out. It no longer waits for Shuyi Crew and Shuyi Studio. It waits for the release through the tickets in `blocked_by`.
 
 > **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): twin-stick aim is in scope: the right stick as an aim axis, and the pointer mapped through 1120's camera to world pixels, with a test that both turn a mover. **Either order with 3610:** if 3610 is done, wire both into its `stage-top-down` part; if not, 3610 does.
@@ -139,6 +141,10 @@ coordinates. Pointer mapping is one chain: window to console pixels
 **Estimated size:** about 1,300 lines (code 650, tests 450, docs 200).
 
 **Split:** past 1,000 lines, split off the pointer in world pixels and the cursor's rule into a new ticket; the stick axes stay.
+- **3472 is done:** add the script's `Stick { pad, stick, x, y }` step
+  (deflection in thousandths) and its `--stick` flag as 3472 added its
+  steps (`script/plan.rs`, `frame_png::more_step`, `step_words`, the MCP
+  step's text rows).
 
 ## Implementation steps
 
@@ -146,10 +152,10 @@ coordinates. Pointer mapping is one chain: window to console pixels
    native and web.
 2. Add the axis actions and the bindings format (saved bindings get a
    new `PLAYER_KEYS_VERSION`, and the old one reads through a step in
-   `PlayerKeysFile`'s `Migrate::upgrade` (2110), with a fixture of the
+   `PlayerKeysFile`'s `SaveFormat::upgrade` (4344), with a fixture of the
    new version in `crates/ui/tests/saves/keybindings/` beside the old
-   ones; if 2110 isn't done, through the hand-written version range in
-   `PlayerKeys::from_ron`, and 2110 moves it).
+   ones; if 4344 isn't done, through the hand-written version range in
+   `PlayerKeys::from_ron`, and 4344 moves it).
 3. Add the pointer in world pixels and in `TickInput`, the cursor hook,
    the Harness's stick scripts and the tests.
 

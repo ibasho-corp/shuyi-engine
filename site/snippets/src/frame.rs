@@ -9,6 +9,7 @@
 //! its shore, by a mask. And one white seed picture drawn in each plot's
 //! colour, a spark added over it and a shadow multiplied under it. And a
 //! widget of the game's own, a ring of seed bags, beside the engine's menu.
+//! And a shop laid out in rows and columns.
 
 use shuyi::assets::font::FontTable;
 use shuyi::assets::image::{ImageId, Picture};
@@ -25,9 +26,10 @@ use shuyi::ui::frame::{
     Blend, Layer, MaskId, Masking, Overlay, Paint, Painted, PaintedId, PaintedSprite, Rect, Sprite,
     TextRunId,
 };
+use shuyi::ui::layout::{Edges, Layout, Length, Node, NodeKey, Style, layout_widgets};
 use shuyi::ui::widgets::{
-    Handled, PaintCtx, Size, Widget, WidgetArgs, WidgetEvent, WidgetInput, WidgetKindError,
-    WidgetKinds,
+    Handled, PaintCtx, PanelPen, PenRole, Size, Widget, WidgetArgs, WidgetEvent, WidgetInput,
+    WidgetKindError, WidgetKinds,
 };
 
 use crate::Data;
@@ -408,12 +410,75 @@ pub fn paint_row<G: GameData>(widgets: &[Box<dyn Widget<G>>], ctx: &Ctx<G>, buf:
 }
 // ANCHOR_END: widget_kinds
 
+// ANCHOR: layout
+/// The shop's sign.
+const SIGN: NodeKey = NodeKey(0);
+/// The menu of what it sells.
+const GOODS: NodeKey = NodeKey(1);
+/// The ring of seed bags.
+const BAGS: NodeKey = NodeKey(2);
+
+/// Where the shop's parts go in `room`: a sign over the goods, and the
+/// bags beside them in all the width that is left.
+pub fn shop<G: GameData>(
+    ctx: &Ctx<G>,
+    room: Size,
+    goods: &dyn Widget<G>,
+    bags: &dyn Widget<G>,
+) -> Layout {
+    let rest = Style::row().with_width(Length::Fill);
+    let shelf = Node::new(
+        Style::row().with_gap(2),
+        vec![Node::widget(GOODS), Node::widget(BAGS).styled(rest)],
+    );
+    let sign = Node::leaf(Size { w: 9, h: 1 }).keyed(SIGN);
+    let page = Style::column().with_padding(Edges::all(1)).with_gap(1);
+    let tree = Node::new(page, vec![sign, shelf]);
+    layout_widgets(ctx, &tree, room, &[(GOODS, goods), (BAGS, bags)])
+}
+// ANCHOR_END: layout
+
+// ANCHOR: pen
+/// The shed: each kind of seed and how many bags are left, the one at `at`
+/// in focus, and the water in the barrel, of 20 cans.
+pub fn paint_shed(
+    ctx: &Ctx<Data>,
+    buf: &mut GlyphBuffer,
+    (title, seeds): (&str, &[(String, u32)]),
+    at: usize,
+    water: u32,
+) {
+    let whole = buf.bounds();
+    let mut pen = PanelPen::open(ctx, buf, whole, Some(title));
+    let (w, h) = pen.size();
+    // The last row is the water's.
+    for ((y, i), (name, bags)) in (0..h - 1).zip(0..).zip(seeds) {
+        let row = |pen: &mut PanelPen<'_, Data>| {
+            let role = if *bags > 0 {
+                PenRole::Text
+            } else {
+                PenRole::Off
+            };
+            let start = pen.right(w, y, PenRole::Highlight, &bags.to_string());
+            pen.cut(0, y, start - 1, role, name);
+        };
+        if i == at {
+            pen.focus_row(y, *bags > 0, row);
+        } else {
+            row(&mut pen);
+        }
+    }
+    pen.meter(0, h - 1, w, water, 20);
+}
+// ANCHOR_END: pen
+
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;
     use std::rc::Rc;
 
     use shuyi::ui::input::pointer::PointerInput;
+    use shuyi::ui::platform_facts::ScreenColor;
     use shuyi::ui::widgets::{Menu, MenuItem};
 
     use super::*;
@@ -470,6 +535,73 @@ mod tests {
         assert_eq!(row(2), " │ Buy   │                            ");
     }
     // ANCHOR_END: test_widget
+
+    // ANCHOR: test_layout
+    #[test]
+    fn the_shop_fits_its_console_and_a_narrow_one_cuts_the_bags() {
+        let h = game().harness();
+        let goods = Menu::new(vec![MenuItem::new("Buy"), MenuItem::new("Leave")]);
+        let places = shop(h.ctx(), Size { w: 48, h: 8 }, &goods, &ring());
+        assert_eq!(places.rect(SIGN), Rect::new(1, 1, 46, 1));
+        assert_eq!(places.rect(GOODS), Rect::new(1, 3, 9, 4));
+        assert_eq!(places.rect(BAGS), Rect::new(12, 3, 35, 4));
+        assert_eq!(places.overflows(), []);
+
+        let narrow = shop(h.ctx(), Size { w: 30, h: 8 }, &goods, &ring());
+        assert_eq!(narrow.overflows(), [BAGS]);
+    }
+    // ANCHOR_END: test_layout
+
+    #[test]
+    fn one_painter_draws_the_shed_in_either_look() {
+        let mut h = game().harness();
+        let shed = |ctx: &Ctx<Data>| {
+            let mut buf = GlyphBuffer::new(16, 5, ctx.game.blank_cell(&ctx.palette));
+            let seeds = [("Moonflowers".to_owned(), 12), ("Ferns".to_owned(), 0)];
+            paint_shed(ctx, &mut buf, ("Shed", &seeds), 0, 5);
+            let glyph = |x, y| buf.get(x, y).map_or(' ', |c| c.glyph);
+            let row = |y| (0..16).map(|x| glyph(x, y)).collect::<String>();
+            [0, 1, 2, 3].map(row)
+        };
+        let color = ["┌─ Shed ───────┐", "│ Moonflow… 12 │", "│ Ferns      0 │"];
+        assert_eq!(shed(h.ctx())[..3], color);
+        h.ctx_mut().platform.screen = ScreenColor::OneBit;
+        let one_bit = ["╔═ Shed ═══════╗", "║ Moonflow… 12 ║", "║×Ferns      0 ║"];
+        assert_eq!(shed(h.ctx())[..3], one_bit);
+        assert_eq!(shed(h.ctx())[3], "║ ███░░░░░░░░░ ║");
+    }
+
+    #[test]
+    fn the_sheds_last_row_is_the_waters() {
+        let h = game().harness();
+        let painted = |kinds: usize| {
+            let mut buf = GlyphBuffer::new(16, 5, h.ctx().game.blank_cell(&h.ctx().palette));
+            let seeds = vec![("Ferns".to_owned(), 3); kinds];
+            paint_shed(h.ctx(), &mut buf, ("Shed", &seeds), 2, 5);
+            buf
+        };
+        // A third kind has no row, in focus or not.
+        assert_eq!(painted(3), painted(2));
+        assert_ne!(painted(2), painted(1));
+    }
+
+    #[test]
+    fn the_sheds_bar_is_on_the_seeds_in_focus_and_dull_on_none_left() {
+        let h = game().harness();
+        let ctx = h.ctx();
+        // What is behind each of the two rows, the one at `at` in focus.
+        let behind = |at| {
+            let mut buf = GlyphBuffer::new(16, 5, ctx.game.blank_cell(&ctx.palette));
+            let seeds = [("Moonflowers".to_owned(), 12), ("Ferns".to_owned(), 0)];
+            paint_shed(ctx, &mut buf, ("Shed", &seeds), at, 5);
+            [1, 2].map(|y| buf.get(1, y).map(|c| c.bg))
+        };
+        let color = |e| Some(ctx.palette.engine(e));
+        let (panel, bar) = (color(EngineColor::Panel), color(EngineColor::Focus));
+        assert_ne!(bar, color(EngineColor::Border));
+        assert_eq!(behind(0), [bar, panel]);
+        assert_eq!(behind(1), [panel, color(EngineColor::Border)]);
+    }
 
     /// A ring of three bags, the first in front.
     fn ring() -> SeedRing {

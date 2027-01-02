@@ -212,7 +212,7 @@ by side in a test. Here they all come in one value, handed to you.
 {% end %}
 
 Every `update` gets the context `&mut`, so it may change it, and every `draw` gets it
-`&`, so it may only look. It is a plain struct, with no globals behind it:
+`&`, so it may only look. It is a plain struct:
 
 - `ctx.game` is the game's data, the type the game names (`Data`); on the short path a
   `BasicData`, whose `own` is the game's own part;
@@ -231,26 +231,24 @@ fade names its own, for that switch or stop only:
 
 {{ snippet(file="src/screens.rs", anchor="music") }}
 
-A quiet moment before the next track is the screen's to time: it asks for the next
-track when the moment is over.
+For sound over time, `shuyi::prelude::audio` has `SoundBed` (a loop shared by
+screens), `Rotation` (a music pool's tracks in turn) and `CueQueue` (delayed sounds).
 
 A track can play an intro once and then go round part of itself: its cue in the audio
 manifest says where, as `loop_start_ms` and `loop_end_ms`, or its Ogg file does with
 the `LOOPSTART` and `LOOPLENGTH` tags many music tools write, and the cue wins where
 both say. `ctx.music_clock` follows it round. A backend that can only loop whole files
-plays the whole track, and the log says so once; the game needs nothing else for it.
+plays the whole track, and the log says so once.
 
 With the engine's own sound, `ctx.music_clock` counts from when the sound output takes the
 track, not from when it was asked for. A machine whose sound device has been quiet a while
 can take a second or more to wake, and plays the track from its start then: the clock waits
 with it, so a scene kept in time with the music stays in time, and so does
-`ctx.voice_playing()`. The game doesn't wait for the device meanwhile: its frames go on
-being drawn, a title screen's included, while the first sound loads. On a machine with no
-sound device the output still takes the track at once, unheard, the clock runs as if it
-were heard, and the log says once that the game runs silent.
+`ctx.voice_playing()`. The game's frames go on being drawn meanwhile. With no sound device
+the clock runs as if the track were heard, and the log says once that the game runs silent.
 
-A game can also make a sound while it runs, from samples rather than a file: a synth, a
-mod's sounds, sounds read from a file the player gives it. `ctx.audio.add_sound(cue,
+A game can also make a sound while it runs, from samples rather than a file, as a
+synth does. `ctx.audio.add_sound(cue,
 samples)` makes the samples a cue, and from then on it plays as a cue of the manifest
 does. `Samples::new` takes 16-bit samples, and `Samples::from_u8` 8-bit ones, which old
 formats keep:
@@ -259,29 +257,24 @@ formats keep:
 
 A sound made this way plays a minute at most, and those made hold 32 MiB at most,
 together; past that, or under the name of a cue the manifest has, it is refused and the
-log says why. `ctx.audio.remove_sound(cue)` frees it, and a play of it after that plays
-nothing. In a test, `h.added_plays()` gives each play's samples.
+log says why. `ctx.audio.remove_sound(cue)` frees it. In a test, `h.added_plays()` gives each play's samples.
 
 A line of dialogue may have a voice: `ctx.play_voice(line)` says it, if the game has a clip
-for it. A screen that moves on by itself once the line is said, as a visual novel's auto
-mode does, asks `ctx.voice_playing()`, which names the line whose clip is sounding, or
-`None`. The platform reports it before each frame, so a screen sees its own `play_voice`
-from the next frame on: `None` is "over" only once the line has been heard. A clip whose
-file is missing, or that loads too late, never sounds, so the wait also ends when the line
-hasn't started half a second after it was asked for:
+for it. `ctx.voice_playing()` names the line whose clip is sounding, or `None`. The
+platform reports it before each frame, so a screen sees its own `play_voice` from the next
+frame on, and a clip whose file is missing, or that loads too late, never sounds. A
+`VoiceClip` counts both, for a screen that waits until a line is said:
 
 {{ snippet(file="src/screens.rs", anchor="voice") }}
 
 In a test, `h.voice_length(seconds)` gives every clip that length, and `h.wait` steps past
 its end.
 
-A clip is fetched when it is asked for, so on a slow device (a web page, say) a line can be
-dropped as late. A screen tells the platform what is coming. `ctx.preload_voices(lines)`
-names a script's lines in the order they will be said, and the next few are kept loaded.
-`ctx.keep_voices(lines)` names the few short lines that may be said at any moment, in an
-order the player decides (a shopkeeper's barks, a guide's tips): all of them stay loaded
-until the screen names another set, and `ctx.keep_voices(&[])` lets them go. A screen may
-use both; a clip in both is loaded once.
+A clip is fetched when it is asked for, so on a slow device a line can be dropped as late.
+`ctx.preload_voices(lines)` names a script's lines in order, and the next few are kept
+loaded. `ctx.keep_voices(lines)` names the few short lines that may be said at any moment
+(a shopkeeper's barks): all stay loaded until the screen names another set, and
+`ctx.keep_voices(&[])` lets them go.
 
 ## Text by key
 
@@ -299,28 +292,42 @@ called its **text key**:
 
 `ctx.text("title.name")` is a key's text. `ctx.text_with(key, args)` fills its
 placeholders: each `{name}` that `args` names, as in `&[("seeds", &seeds)]`, and each
-action's name, as `{Confirm}`, with the player's own key for it. In a `grid` game,
-`cargo shuyi lint` finds text written in code (a `blank` game's `shuyi.ron` has no
-`check_text` yet, and `lint` says so). The keys `keys.not_mapped`, `keys.arrows`, `keys.chord_join`
-and `layout.arrows` are words the engine's own screens and help lines ask the game for.
+action's name, as `{Confirm}`, with the player's own key. `cargo shuyi lint`
+finds text written in code, once `shuyi.ron` has a `check_text` (a `grid` game's has).
+The keys `keys.not_mapped`, `keys.arrows`, `keys.chord_join` and `layout.arrows` are words
+the engine's screens and help lines ask for.
 
-A value stays what it is until the text is shown: a number is a number, so a text that
-chooses its words by one ([chapter 3](@/learn/book/assets-and-formats.md)) picks the
-right form. With `"seeds.left": "{n, plural, one {# seed left} other {# seeds left}}"`,
+A text can choose its words by a number ([chapter 3](@/learn/book/assets-and-formats.md)).
+With `"seeds.left": "{n, plural, one {# seed left} other {# seeds left}}"`,
 `ctx.text_with("seeds.left", &[("n", &seeds)])` says "1 seed left" or "3 seeds left", and
-so does a menu's label, `Label::key("seeds.left").with_arg("n", seeds)`. Numbers and text
-go in as they are; a value of a type of your own goes in as `value.to_string()`. Every
-text may also choose by `device`, the kind of controller the player pressed last
-(`keyboard`, `xbox`, `playdate`…), and by `target`, where the game runs:
-`{device, select, playdate {Turn the crank} other {Hold to water}}`. Text you already
-have, such as a tip's, is filled the same way by `ctx.fill_text(text, lang, args)`, with
-`lang` the language it is written in.
+so does a menu's label, `Label::key("seeds.left").with_arg("n", seeds)`. A value of your
+own type goes in as `value.to_string()`. Every text may also choose by `device`, what the
+player pressed last (`keyboard`, `xbox`, `playdate`…), and by `target`, where the game
+runs. Text you already have, such as a tip's, is filled by `ctx.fill_text(text, lang,
+args)`, `lang` its language.
 
 {% newcomer(to="rust", topic="a tuple and `&[]`") %}
 `&[("seeds", &seeds)]` lends a list of pairs. `("seeds", &seeds)` is a
 **tuple**, values side by side: the placeholder's name, and what to put there. `&[]`
 lends an empty list, for a line with only actions to fill in.
 {% end %}
+
+## Add a language
+
+A folder in `files/lang/`, named by the language's tag, adds a language with no code
+changed. `files/lang/ja/lang.ron` is `(name: "日本語", made_by: Machine)`, and
+`files/lang/ja/ui.ron` lists each key with the English it was made from:
+
+```ron
+[
+    (key: "title.name", source: "Moon", text: "月"),
+]
+```
+
+The game starts in the player's system language if it has it; `OptionRow::language()` lets
+them pick. `cargo shuyi check` fails on a broken line and on a letter the font lacks, and
+`cargo shuyi lang-status ja` lists the texts missing or stale, which show in English. A
+game not written in English says so with `BasicGame::written_in`.
 
 ## Every screen, on a list
 
@@ -330,41 +337,58 @@ game](@/learn/book/box-pusher/01-new.md#what-the-game-is-lib-rs) shows). `cargo 
 
 ## The engine's own screens and widgets
 
-Before writing a screen, look for it in the engine. The options screen, key rebinding,
-the layout picker and player profiles are in `shuyi::ui::screens`, and a menu, a list's
-focus, a question box, name entry and word wrap are in `shuyi::ui::widgets`.
+Before writing a screen, look in the engine: options, key rebinding, the layout picker,
+profiles and save slots in `shuyi::ui::screens`; a menu, `Button`/`Card`, a list's focus, `ScrollBar`, `Ask`,
+`Count` (how many), name entry and word wrap in `shuyi::ui::widgets`.
 
-So are the two overlays most games show over a run, in `shuyi::ui::screens::run` and the
-prelude. A `PauseMenu` offers Resume and back to the title, and Cancel resumes. A
-`RunOver` says how the run ended, in a title and the lines you give it, and offers play
-again and back to the title, with Cancel for the title. The stage pushes one when the run ends:
-`RunOver::new(Label::key("over.died")).with_line(score)`, where `score` is a `Label` too,
-such as `Label::key("over.score").with_arg("score", 12)`.
+So are two overlays, in `shuyi::ui::screens::run` and the prelude. A `PauseMenu` offers
+Resume (Cancel too) and back to the title. A `RunOver` says how the run ended, in a title
+and your lines, and offers play again and back to the title (Cancel too). The stage pushes
+one when the run ends: `RunOver::new(Label::key("over.died")).with_line(score)`, where
+`score` is a `Label` too, such as `Label::key("over.score").with_arg("score", 12)`.
 
-Each pops with a `RunChoice` (`Resume`, `Again` or `Title`), which the stage reads as it
-is uncovered, as [asking the screen below](#asking-the-screen-below) does:
-`result.and_then(ScreenResult::take::<RunChoice>)`. Their words are keys in your language
-file: `pause.title`, `pause.resume`, `pause.quit`, `pause.help`, `over.again`,
-`over.title` and `over.help`, each help line naming the player's keys as `{confirm}` and
-`{cancel}`. `examples/snake` uses both.
+Each pops with a `RunChoice` (`Resume`, `Again` or `Title`), which the stage reads as
+[asking the screen below](#asking-the-screen-below) does:
+`result.and_then(ScreenResult::take::<RunChoice>)`. Their text keys:
+`pause.title`, `pause.resume`, `pause.quit`, `pause.help`, `over.again`,
+`over.title` and `over.help`, whose help lines name keys as `{confirm}` and `{cancel}`.
+`examples/snake` uses both.
 
-A game with levels has a ready-made level select too, `LevelSelect` in
+A question on a screen of its own is a `QuestionScreen`, which pops with the answer. At the
+first launch, push a `LanguageScreen` if `language::asks(ctx)`: it saves the player's pick,
+and marks a machine-made pack with its `language.machine_note`, as the options' language
+row does.
+
+A game with levels has a level select too, `LevelSelect` in
 `shuyi::ui::screens::levels`. Give it how many levels there are and how to open one,
 `LevelSelect::new(|ctx| ctx.game.own.levels.len(), |ctx, n| Box::new(Board::new(ctx, n)))`,
 and the options' rows if it should offer them, `.with_options(option_rows)`; with that
 after it, name the game's data, `LevelSelect::<Data>::new(...)`, as the closures don't
 ([the box pusher](@/learn/book/box-pusher/08-polish.md#options-and-rebinding) does both).
 
-It lists every level, those past the furthest reached dim and not yet open, and Options
-under them when you give the options' rows. Confirm opens a level, and Cancel goes back
-to the screen below. A level's screen pops with `LevelWon(n)` when it's won, and the
-select opens the next level, moves to it, and keeps it in the player's storage
+Levels not yet open are dim. A level's screen pops with `LevelWon(n)` when it's won, and
+the select opens the next and keeps it in the player's storage
 ([chapter 7](@/learn/book/saves-and-settings.md#how-far-the-player-got)). Its words are
 the keys `levels.title`, `levels.level` (with `{n}`, counted from 1), `levels.options`
-and `levels.help`, which may name the keys by their actions (`{Cursor}`, `{Confirm}`,
-`{Cancel}`). A long list scrolls where the screen has few rows.
+and `levels.help`, which may name keys by action (`{Cursor}`, `{Confirm}`, `{Cancel}`).
 
-A context menu is a `PopupMenu`. Your own action opens it, a right click the keymap binds or a key on the focused entry: `open_at_hit(&hit)`, `open_at(rect)` or `open_at_pointer(&pointer)`. While `is_open()`, give it the frame's actions and pointer first, so a click outside closes it and never reaches the screen below. It answers once, `Popup::Chosen(value)` or `Popup::Closed`, and its painter, `widgets::popup::glyph::paint`, flips it to stay in the frame.
+A side menu and a header that stay while the page beside them changes are a `PageHost`, in
+`shuyi::ui::screens::pages`. Pages are ordinary screens, drawn in the cells you give:
+
+{{ snippet(file="src/screens.rs", anchor="pages") }}
+
+Only the page shown is updated, so the simulation goes in `every_frame`. Cancel goes
+back, unless the page declares it; `PageLayout::with_back` places a mark to click.
+
+On a black and white screen, menus, questions and options wear `WidgetLook::ONE_BIT`,
+where a `×` marks what can't be chosen. So does your own menu, painted with
+`menu::glyph::paint_in(ctx, &view, buf, at, &ctx.widget_look(), &frame)`: a `MenuFrame`
+sets its title, footer and most rows. So does
+[your own panel](@/learn/book/frame-and-skins.md#a-panel-of-your-own).
+
+A context menu is a `PopupMenu`. A right click (`pointer.secondary_clicked`) or your action on the focused entry opens it: `open_at_hit(&hit)`, `open_at(rect)` or `open_at_pointer(&pointer)`. While `is_open()`, give it the frame's actions and pointer first: a click outside only closes it. It answers once, `Popup::Chosen(value)` or `Popup::Closed`, and its painter, `widgets::popup::glyph::paint`, flips it to stay in the frame.
+
+What happened goes in a `MessageLog`: push a `LogLine` (a text key and its values, so a save reads in any language), and a repeat folds into `×3`. A `LogBox` shows its last lines, and `LogHistory` all of them; both dim what isn't from `set_turn`'s turn. Their words are `log.title`, `log.help`, `log.empty` and `log.repeat` (`×{n}`).
 
 {% newcomer(to="games", topic="a widget") %}
 A **widget** is a part of a screen, as a menu is.
@@ -373,15 +397,28 @@ A **widget** is a part of a screen, as a menu is.
 Each takes the game's rows or text, and says what it shows as a view.
 
 Word wrap measures in cells of the screen, with `ctx.widths()`: a Japanese character
-takes two. English breaks at spaces. Japanese has none, so it breaks between any two
-characters, but never before `。` or `、` and never after `「`, as a reader of Japanese
-expects. A key's name filled into a text, such as `Left Shift`, is never split across
-two lines.
+takes two. Japanese has no spaces, so it breaks between any two characters, but never
+before `。` or `、` and never after `「`. A key's name, such as `Left Shift`, is never
+split across two lines.
+
+## A log and an auto mode
+
+Three pieces of `shuyi::ui::dialogue` go beside a scene's player. `Backlog` keeps each line
+seen, for a log to list, and `jump(i)` gives back the scene at line `i`. `AutoAdvance` says
+when a page goes on without a press: after its voice, or its reading time (`AutoTimes`).
+`player.coming_lines(3)` names the next three lines to preload, or at a choice the first
+after each reply:
+
+{{ snippet(file="src/talk.rs", anchor="talk") }}
+
+Going back before a reply forgets it, and the choice is asked again. When the player picks
+one, call `log.replied(&player, option, music)` before `player.choose(option)`. While a
+choice is open, set the input's `waiting`.
 
 ## A preview for your writer
 
 A writer who doesn't program can't run your source. Hand them a *dialogue preview*
-instead: a small program, built from your game's code, that lists the scenes of the
+instead: a program built from your game's code that lists the scenes of the
 `.dlg` files in a folder and plays the one they pick in your own dialogue screen. They
 save a file in their editor, and a second later it plays again from the same text box.
 A switch sends away each character the scene's `@if` blocks test, so they read the
@@ -401,11 +438,11 @@ reset to its default, a variable no longer declared gone, and what changed retur
 your log. In the preview, each true-or-false variable a scene's tests read has
 a switch, at its default first. The `shuyi-dialogue` skill has the whole format.
 
-The format's own checks are yours to add to. `parsed.walk(|at| …)` visits every step of
+Add checks of your own: `parsed.walk(|at| …)` visits every step of
 a scene once, with its line, inside replies and `@if` blocks too, so a directive of your
 own can be checked at the line it is on. And if your font has only ASCII, say so in your
 limits, `.with_text_chars(TextChars::Ascii)`: a writer's curly quote is then an error at
-its column, with the straight one suggested.
+its column.
 
 The engine has the program's screen, `DialoguePreview`. You hand it what only your game
 knows, with the trait `PreviewGame`: the rules your scenes are checked against, and the
@@ -420,12 +457,11 @@ and what it hands the preview:
 `play.player(Plain)` starts the scene where the preview asks: from its text box, for
 those there. `Showing::of` tells the preview which line is on screen, so a saved file
 plays again from it. Your game's own lines (a `Directive` type), checks over every scene
-(`problems`) and named switches (`switches`, a hero the player names or not, say) go
+(`problems`) and named switches (`switches`) go
 in the same trait.
 
-Every control is one of the six moves of `UiAction`, so your keys work as they are:
-the cursor moves and changes the tab, Confirm picks, and Cancel brings the tabs back
-over the scene. The preview's words are text keys in your language files:
+Its controls are the six moves of `UiAction`, so your keys work, and Cancel
+brings the tabs back. The preview's words are text keys in your language files:
 
 {{ snippet(file="files/en.ron", anchor="preview", language="ron") }}
 
@@ -439,19 +475,18 @@ settings, with the preview as its first screen, your game's modules, and no debu
 screens. It reads the folder with `shuyi::app::read_watched_folder`, which watches it in
 an optimized build too ([chapter 3](@/learn/book/assets-and-formats.md#reloading-while-the-game-runs)),
 and a `DialogueFolder` module reads its `.dlg` files again when one changes. A folder
-that can't be read shows why in the window, as a broken file of your game does.
+that can't be read shows why in the window.
 
 A `.dlg` file dropped on the window joins the folder, as if it were saved there. On the
-[web](@/learn/book/targets-and-export.md#the-web-build), which has no folders, that is how a writer
-uses it: the preview starts with no scenes, its Scenes tab says to drop a file, and the
-writer drops their `.dlg` files on the page. Changed, a file dropped again plays again
-from the same text box. The tab's note there is the key `preview.note.no_scenes_drop`;
+[web](@/learn/book/targets-and-export.md#the-web-build), which has no folders,
+the preview starts with no scenes, and the writer drops their `.dlg` files on the page,
+again after each change. The Scenes tab's note there is the key `preview.note.no_scenes_drop`;
 a language file without it shows `preview.note.no_scenes` instead.
 
 Build the program you hand out as an
 [edition](@/learn/book/targets-and-export.md#a-public-demo) that leaves your game's own
 scripts out: its `bin` is the preview, and its `content` a folder of your files without
-the scenes, so the program holds only the scenes in the writer's folder.
+the scenes.
 
 A test of it plays the preview through the Harness, which `preview_harness` starts on
 your `BasicGame` over a folder you make in the test. `h.drop_file(name, bytes)`, or an
@@ -562,18 +597,7 @@ only has `&self`:
 error[E0596]: cannot borrow `self.garden` as mutable, as it is behind a `&` reference
 ```
 
-**A text key isn't in the file.** This one compiles, and `cargo shuyi check` passes.
-Running the game stops it in a debug build, with a **panic** that names the key:
-
-```text
-text key not in the English text: "title.name"
-```
-
-{% newcomer(to="rust", topic="a panic") %}
-A panic is Rust's way of stopping when something that should never happen did.
-{% end %}
-
-So run the screens you change, or better, test them.
+**A text key isn't in the file.** It compiles, and `cargo shuyi check` fails (`SH2014`).
 
 **An action's name is misspelled in the text.** `{Confirn}` names no action, and
 `cargo shuyi check` fails on it, with its line:
@@ -589,18 +613,22 @@ A capitalized name in braces is a key, and lowercase is a value the screen passe
 
 ## When a game outgrows the short path
 
-The short path's parts grow one at a time, and the game's start stays as it is:
+The short path grows a part at a time, and the game's start stays as it is:
 
 - *actions of its own*: an action set of the game's in place of `UiAction`
   ([chapter 4](@/learn/book/actions.md#actions-of-a-game-s-own));
 - *a part of its own*: a map, a table of rules, read by the function
   `BasicGame::with_own` takes ([chapter 3](@/learn/book/assets-and-formats.md));
+- *settings of its own*: a type, and a row for each in the options
+  ([chapter 7](@/learn/book/saves-and-settings.md#settings-of-the-game-s-own));
+- *color themes*: files in `themes/`
+  ([chapter 7](@/learn/book/saves-and-settings.md#color-themes));
+- *text fonts*: files in `fonts/`, read by `ctx.game.fonts()`
+  ([chapter 2](@/learn/book/frame-and-skins.md#text-off-the-grid));
 - *tools of its own*: a scene, records and bots, through a `GameTools` of its own
   ([chapter 10](@/learn/book/tools-for-agents.md)).
 
-You can leave this section until you need it. A game whose data needs more than
-`BasicData` has (sounds, voices, color themes, settings of its own) writes its own
-`GameData`. Each method hands the engine a part it reads:
+A game that needs more than `BasicData` has (voices, say) writes its own `GameData`:
 
 {{ snippet(file="src/screens.rs", anchor="game_data") }}
 
@@ -614,11 +642,10 @@ Such a game makes its context with `Ctx::new(data)`, its game with `Game::new(ct
 first_screen, GameHooks::default())`, and its binary's plain `main` calls
 `shuyi::app::run_app` with its own `AppConfig`, the window and its files, and how it
 starts, a `Start`. `Window::console("My Game", CONSOLE, 2, 16)` sizes the window to the
-console drawn twice, with a margin, as `run_game` does. On a desktop the window then opens
-as the player left it: its last size and whether it filled the screen, kept on that
-computer. The mouse's arrow hides once the mouse has rested 2 seconds, and at once in
-fullscreen, and comes back when the mouse moves or clicks. The API docs of `shuyi_ui` and
-`shuyi_app` have the details.
+console drawn twice, with a margin, as `run_game` does. A desktop window then opens at its
+last size, filling the screen if it did. `.with_fullscreen(true)`
+fills the screen the first time (not on Linux). The mouse's arrow hides after 2 idle
+seconds, at once in fullscreen, and returns as it moves or clicks.
 
 A game with a debug menu of its own sets its hook on the default hooks, field by field:
 

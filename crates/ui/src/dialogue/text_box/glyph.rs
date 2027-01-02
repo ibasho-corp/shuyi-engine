@@ -3,7 +3,8 @@
 //! centred), the replies of a choice with the focused one marked, the
 //! question before skipping a scene, and, while a page waits, the key that
 //! goes on and a blinking `▼`. While the replies are up the box grows
-//! upward to list them under the line being answered.
+//! upward to list them under the line being answered. The lines of the
+//! text have the view's empty rows between them ([`TextView::spacing`]).
 
 use super::{TextView, WaitView};
 use crate::ctx::{Ctx, GameData};
@@ -87,7 +88,7 @@ pub fn box_rect(place: BoxPlace, text: &TextView) -> (Rect, i32) {
     let Some(choices) = &text.choices else {
         return (frame, place.text_y);
     };
-    let question = text.lines.len();
+    let question = text.spacing.rows_of(text.lines.len());
     let gap = usize::from(question > 0);
     let rows = i32::try_from(question + gap + choices.items.len()).unwrap_or(0);
     // The last content row is the one the ▼ uses, free during a choice.
@@ -127,7 +128,8 @@ pub fn paint<G: GameData>(
     paint_lines((palette, bg), buf, place, text, text_y, alone);
     if let Some(choices) = &text.choices {
         let gap = i32::from(!text.lines.is_empty());
-        let first = text_y + i32::try_from(text.lines.len()).unwrap_or(0) + gap;
+        let rows = text.spacing.rows_of(text.lines.len());
+        let first = text_y + i32::try_from(rows).unwrap_or(0) + gap;
         paint_choices((ctx, bg), buf, place.text_x, choices, first);
     }
     if let Some(waiting) = &text.waiting {
@@ -189,7 +191,8 @@ fn paint_lines(
     };
     let centred = narration && place.narration == NarrationAlign::Centered;
     let top = text_y + i32::from(centred && text.lines.len() == 1 && alone);
-    for ((y, line), visible) in (top..).zip(&text.lines).zip(text.revealed()) {
+    for (n, (line, visible)) in text.lines.iter().zip(text.revealed()).enumerate() {
+        let y = top.saturating_add(i32::try_from(text.spacing.row_of(n)).unwrap_or(i32::MAX));
         let x = if centred {
             let len = buf.text_cells(line);
             place.frame.x + (place.frame.w - len) / 2

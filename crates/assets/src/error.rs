@@ -5,7 +5,13 @@
 use crate::prelude::*;
 
 use alloc::borrow::Cow;
+use alloc::collections::BTreeMap;
+use alloc::collections::btree_map::Entry;
+use core::cell::OnceCell;
 use core::fmt;
+
+use crate::ron_text;
+use crate::sequence::line_at;
 
 /// A problem code: `SH` and four digits, never reused or renumbered
 /// (ADR-0028). The content codes are in [`codes`]; the tools' own are in
@@ -45,6 +51,14 @@ pub mod codes {
     pub const DUPLICATE: Code = Code("SH2009");
     /// `out-of-range`: a number or a size is outside what it may be.
     pub const OUT_OF_RANGE: Code = Code("SH2010");
+    /// `missing-text-key`: a screen asks for a key the source text lacks.
+    pub const MISSING_TEXT_KEY: Code = Code("SH2014");
+    /// `unfilled-placeholder`: nothing fills a text's `{name}`.
+    pub const UNFILLED_PLACEHOLDER: Code = Code("SH2015");
+    /// `plural-with-no-number`: a plural has no number to choose by.
+    pub const PLURAL_WITH_NO_NUMBER: Code = Code("SH2016");
+    /// `undrawn-character`: no font of a text run can draw a character.
+    pub const UNDRAWN_CHARACTER: Code = Code("SH2017");
 }
 
 /// One problem found while loading or validating an asset. Build it with
@@ -96,6 +110,26 @@ impl ContentError {
         self
     }
 
+    /// Puts it at the first line of `source` holding `needle`, with no
+    /// column ([`line_of`]); it is left as it is when no line holds it.
+    ///
+    /// For an error about one entry of a list, use [`Entries`]: the first
+    /// line holding a text may be another entry's.
+    ///
+    /// ```
+    /// use shuyi_assets::ContentError;
+    ///
+    /// let e = ContentError::new("farm.ron", "no soil").near("(\n    soil: 0,\n)", "soil:");
+    /// assert_eq!(e.to_string(), "farm.ron:2: no soil");
+    /// ```
+    #[must_use]
+    pub fn near(self, source: &str, needle: &str) -> Self {
+        match line_of(source, needle) {
+            Some(line) => self.at(line, None),
+            None => self,
+        }
+    }
+
     /// Gives it problem code `code`.
     #[must_use]
     pub fn with_code(mut self, code: Code) -> Self {
@@ -138,6 +172,168 @@ impl fmt::Display for ContentErrors {
         }
         Ok(())
     }
+}
+
+/// The entries of one list of a RON file, keyed by an `id:` field, for
+/// errors at the line of the entry they are about.
+///
+/// An entry is named by its place in the list, which a loader's loop
+/// knows. Its line is that of its `id` field, or of the entry's own start
+/// when it has none, read from the text's tree
+/// ([`ron_text::parse`]), so comments and other lists don't mislead it.
+/// The tree is read only when the first error asks. A text or a list that
+/// isn't there gives an error with no line.
+///
+/// ```
+/// use std::collections::BTreeMap;
+///
+/// use shuyi_assets::error::{Entries, codes};
+///
+/// let source = "(crops: [\n    (id: \"turnip\"),\n    (id: \"turnip\"),\n])";
+/// let entries = Entries::new("farm/crops.ron", source, "crops", "crop");
+/// let mut crops = BTreeMap::new();
+/// let mut errors = Vec::new();
+/// for (at, id) in ["turnip", "turnip"].into_iter().enumerate() {
+///     errors.extend(entries.insert_unique(&mut crops, id, (at, id), at));
+/// }
+/// assert_eq!(crops, BTreeMap::from([("turnip", 0)]));
+/// assert_eq!(
+///     errors[0].to_string(),
+///     "farm/crops.ron:3: duplicate crop id \"turnip\""
+/// );
+/// assert_eq!(errors[0].code, Some(codes::DUPLICATE));
+/// ```
+#[derive(Debug, Clone)]
+#[non_exhaustive]
+pub struct Entries<'a> {
+    file: &'a str,
+    source: &'a str,
+    list: &'a str,
+    kind: &'a str,
+    rows: OnceCell<Vec<Row>>,
+}
+
+/// One entry's line, and its `id` when it has one that is a string.
+#[derive(Debug, Clone)]
+struct Row {
+    line: u32,
+    id: Option<String>,
+}
+
+impl<'a> Entries<'a> {
+    /// The entries of the field `list` of the file `file` (as errors show
+    /// it) whose text is `source`; `list` is `""` when the file is the
+    /// list. `kind` says what one entry is (`crop`, `song`), for
+    /// [`duplicate`](Self::duplicate).
+    #[must_use]
+    pub const fn new(file: &'a str, source: &'a str, list: &'a str, kind: &'a str) -> Self {
+        Self {
+            file,
+            source,
+            list,
+            kind,
+            rows: OnceCell::new(),
+        }
+    }
+
+    /// The error `message` at entry `at`, counted from 0.
+    pub fn err(&self, at: usize, message: impl Into<String>) -> ContentError {
+        self.placed(self.rows().get(at), message)
+    }
+
+    /// The error `message` at the first entry whose id is `id`: for a
+    /// problem found after the walk over the list, or by a caller that
+    /// kept only the id.
+    pub fn err_id(&self, id: &str, message: impl Into<String>) -> ContentError {
+        let row = self.rows().iter().find(|row| row.id.as_deref() == Some(id));
+        self.placed(row, message)
+    }
+
+    /// The error that entry `at`, the second of its id, repeats `id`
+    /// ([`codes::DUPLICATE`]).
+    #[must_use]
+    pub fn duplicate(&self, at: usize, id: &str) -> ContentError {
+        let message = format!("duplicate {} id \"{id}\"", self.kind);
+        self.err(at, message).with_code(codes::DUPLICATE)
+    }
+
+    /// Inserts `value` into `map` when `key` is absent. A key already
+    /// there keeps its value, and the answer is the
+    /// [`duplicate`](Self::duplicate) error of entry `at`, whose id is
+    /// `id`.
+    #[must_use]
+    pub fn insert_unique<K: Ord, V>(
+        &self,
+        map: &mut BTreeMap<K, V>,
+        key: K,
+        (at, id): (usize, &str),
+        value: V,
+    ) -> Option<ContentError> {
+        match map.entry(key) {
+            Entry::Vacant(place) => {
+                place.insert(value);
+                None
+            }
+            Entry::Occupied(_) => Some(self.duplicate(at, id)),
+        }
+    }
+
+    fn placed(&self, row: Option<&Row>, message: impl Into<String>) -> ContentError {
+        let error = ContentError::new(self.file, message);
+        match row {
+            Some(row) => error.at(row.line, None),
+            None => error,
+        }
+    }
+
+    fn rows(&self) -> &[Row] {
+        self.rows.get_or_init(|| rows(self.source, self.list))
+    }
+}
+
+/// Each entry of the list `list` of `source`, as [`Entries`] names it.
+fn rows(source: &str, list: &str) -> Vec<Row> {
+    let Ok(root) = ron_text::parse(source) else {
+        return Vec::new();
+    };
+    let found = if list.is_empty() {
+        Some(&root)
+    } else {
+        root.field(list)
+    };
+    let breaks: Vec<usize> = source.match_indices('\n').map(|(at, _)| at).collect();
+    found
+        .map_or(&[][..], ron_text::Node::items)
+        .iter()
+        .map(|item| {
+            let id = item.value().field("id");
+            let start = id.map_or_else(|| item.span().start, |id| id.span().start);
+            Row {
+                line: line_at(&breaks, start),
+                id: id.and_then(|id| ::ron::from_str(&source[id.span()]).ok()),
+            }
+        })
+        .collect()
+}
+
+/// `value` when there are no `errors`, or else the errors.
+pub(crate) fn all_ok<T>(value: T, errors: Vec<ContentError>) -> Result<T, Vec<ContentError>> {
+    if errors.is_empty() {
+        Ok(value)
+    } else {
+        Err(errors)
+    }
+}
+
+/// `n` as a line or column number, `u32::MAX` when past it.
+pub(crate) fn line_u32(n: usize) -> u32 {
+    u32::try_from(n).unwrap_or(u32::MAX)
+}
+
+/// Each error as it is shown.
+#[cfg(test)]
+pub(crate) fn messages(errors: &[ContentError]) -> Vec<String> {
+    errors.iter().map(ToString::to_string).collect()
 }
 
 /// 1-based line of the first line containing `needle`.
@@ -241,6 +437,98 @@ mod tests {
         assert!(warning.warning);
         assert_eq!(warning.to_string(), e.to_string());
         assert_ne!(warning, e);
+    }
+
+    #[test]
+    fn near_takes_the_first_line_and_leaves_an_error_without_one() {
+        let e = ContentError::new("a.ron", "bad").at(9, Some(4));
+        let near = e.clone().near("a\nbb\nb", "b");
+        assert_eq!((near.line, near.column), (Some(2), None));
+        assert_eq!(e.clone().near("a", "z"), e);
+    }
+
+    const SONGS: &str = "(\n  // id: \"intro\" is the first\n  songs: [\n    (name: \"a\",\n     id:\"intro\"),\n    (id: \"intro\"),\n    (name: \"no id\"),\n    (id: \"outro\"), (id: \"outro\"),\n  ],\n)";
+
+    fn songs() -> Entries<'static> {
+        Entries::new("s.ron", SONGS, "songs", "song")
+    }
+
+    #[test]
+    fn an_entry_is_reported_at_its_id_or_its_start() {
+        let lines: Vec<_> = (0..6).map(|at| songs().err(at, "bad").line).collect();
+        assert_eq!(lines, [Some(5), Some(6), Some(7), Some(8), Some(8), None]);
+        assert_eq!(songs().err(0, "bad").to_string(), "s.ron:5: bad");
+        assert_eq!(songs().err_id("intro", "bad").line, Some(5));
+        assert_eq!(songs().err_id("outro", "bad").line, Some(8));
+        assert_eq!(songs().err_id("coda", "bad").line, None);
+    }
+
+    #[test]
+    fn a_duplicate_is_coded_and_at_the_second_entry() {
+        let second = songs().duplicate(1, "intro");
+        assert_eq!(second.to_string(), "s.ron:6: duplicate song id \"intro\"");
+        assert_eq!(second.code, Some(codes::DUPLICATE));
+        let mut map = BTreeMap::new();
+        assert_eq!(
+            songs().insert_unique(&mut map, "outro", (3, "outro"), 3),
+            None
+        );
+        assert_eq!(
+            songs().insert_unique(&mut map, "outro", (4, "outro"), 4),
+            Some(songs().duplicate(4, "outro"))
+        );
+        assert_eq!(map, BTreeMap::from([("outro", 3)]));
+    }
+
+    #[test]
+    fn a_list_or_a_text_that_isnt_there_gives_no_line() {
+        for (source, list) in [(SONGS, "tracks"), ("(songs: [", "songs")] {
+            let entries = Entries::new("s.ron", source, list, "song");
+            assert_eq!(entries.err(0, "bad").line, None);
+            assert_eq!(entries.err_id("intro", "bad").line, None);
+        }
+    }
+
+    #[test]
+    fn a_file_that_is_the_list_has_entries() {
+        let entries = Entries::new("s.ron", "[\n  (id: \"a\"),\n  (id: \"b\"),\n]", "", "song");
+        assert_eq!(entries.err(1, "bad").line, Some(3));
+        assert_eq!(entries.err_id("a", "bad").line, Some(2));
+    }
+
+    #[test]
+    fn a_line_number_stops_at_the_last_one() {
+        assert_eq!(line_u32(0), 0);
+        assert_eq!(line_u32(1), 1);
+        assert_eq!(line_u32(usize::MAX), u32::MAX);
+    }
+
+    /// The guard: an error finds its line by
+    /// [`ContentError::near`] or [`Entries`], and a count becomes a line
+    /// number by [`line_u32`] alone.
+    #[test]
+    fn no_source_file_hand_writes_what_this_module_has() {
+        fn read(dir: &std::path::Path, texts: &mut Vec<String>) {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    read(&path, texts);
+                } else if path.extension().is_some_and(|ext| ext == "rs") {
+                    texts.push(std::fs::read_to_string(path).unwrap());
+                }
+            }
+        }
+        let mut texts = Vec::new();
+        read(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            &mut texts,
+        );
+        let count =
+            |needle: &str| -> usize { texts.iter().map(|text| text.matches(needle).count()).sum() };
+        // Split, so that this file doesn't hold what it looks for.
+        assert_eq!(count(concat!("Some(l) => e.", "at(l, None)")), 0);
+        assert_eq!(count(concat!("fn to_", "u32")), 0);
+        assert_eq!(count(concat!("fn line_", "u32(")), 1);
     }
 
     #[test]

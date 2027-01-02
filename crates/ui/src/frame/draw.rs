@@ -281,6 +281,9 @@ pub enum PanelKind {
     /// A menu widget's box (`widgets::menu::glyph::paint`; `paint_with`
     /// keeps the look its caller gives).
     Menu,
+    /// A panel of the game's own, opened with a
+    /// [`PanelPen`](crate::widgets::PanelPen).
+    Game,
 }
 
 /// The focused row of one of the engine's boxes, just painted as a bar of
@@ -295,7 +298,8 @@ pub enum PanelKind {
 pub struct FocusRow {
     /// The box it is in.
     pub kind: PanelKind,
-    /// The bar's cells: one row, the label a cell in from its left.
+    /// The bar's cells: a menu's row (taller with pictures) or a button, the
+    /// label inside them.
     pub cells: Rect,
     /// The background of the box around it ([`PanelLook::bg`], as the game
     /// gave it).

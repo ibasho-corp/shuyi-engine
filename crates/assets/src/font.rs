@@ -32,7 +32,7 @@ use alloc::rc::Rc;
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::ContentError;
+use crate::error::{ContentError, all_ok};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::image::{ImageRect, png_size};
 use crate::lang::{Lang, LangCode, TextAt, TextPart};
@@ -395,11 +395,7 @@ impl FontAtlasDef {
                     .map(|m| ContentError::new(png_file, m)),
             ),
         }
-        if errors.is_empty() {
-            Ok(def)
-        } else {
-            Err(errors)
-        }
+        all_ok(def, errors)
     }
 
     /// Every cell a glyph takes: `(cell index, glyph)`, a narrow glyph's
@@ -582,6 +578,8 @@ pub struct CellWidths {
 struct FaceInks {
     regular: Option<Rc<FontInk>>,
     bold: Option<Rc<FontInk>>,
+    /// The names of the atlas's wide sets.
+    wide_sets: Vec<Box<str>>,
 }
 
 impl Default for CellWidths {
@@ -612,8 +610,13 @@ impl CellWidths {
         let inks = FaceInks {
             regular: atlas.ink.clone().map(Rc::new),
             bold: atlas.bold_ink.clone().map(Rc::new),
+            wide_sets: atlas
+                .wide_sets
+                .keys()
+                .map(|name| name.as_str().into())
+                .collect(),
         };
-        let any = inks.regular.is_some() || inks.bold.is_some();
+        let any = inks.regular.is_some() || inks.bold.is_some() || !inks.wide_sets.is_empty();
         Self {
             inks: any.then(|| Rc::new(inks)),
             ..Self::wide(atlas.wide_chars())
@@ -687,6 +690,15 @@ impl CellWidths {
             set: wide_font.map(Rc::from),
             ..self
         }
+    }
+
+    /// The names of the atlas's wide sets ([`FontAtlasDef::wide_sets`]),
+    /// in name order: none for widths not made of an atlas
+    /// ([`of`](Self::of)).
+    pub fn atlas_wide_sets(&self) -> impl Iterator<Item = &str> {
+        let inks = self.inks.as_deref();
+        inks.into_iter()
+            .flat_map(|inks| inks.wide_sets.iter().map(AsRef::as_ref))
     }
 
     /// The wide set the language draws from first, if it names one
@@ -906,6 +918,7 @@ mod ink_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::messages;
     use crate::image::png_header;
 
     /// The glyphs these tests require: a few, an invisible one among them.
@@ -1176,6 +1189,19 @@ mod tests {
     }
 
     #[test]
+    fn widths_name_the_atlass_wide_sets() {
+        let names = |def: &FontAtlasDef| -> Vec<String> {
+            let widths = CellWidths::of(def);
+            widths.atlas_wide_sets().map(str::to_owned).collect()
+        };
+        // An atlas that says no ink names its sets too.
+        let def = with_sets();
+        assert!(def.ink.is_none() && def.bold_ink.is_none());
+        assert_eq!(names(&def), ["ja", "zh-Hans"]);
+        assert_eq!(names(&required_only()), Vec::<String>::new());
+    }
+
+    #[test]
     fn widths_count_a_wide_glyph_twice() {
         let widths = CellWidths::of(&with_wide());
         assert!(widths.is_wide('あ') && !widths.is_wide('A'));
@@ -1300,7 +1326,7 @@ mod tests {
     fn from_source_reports_file_and_image_errors() {
         let src = "(cell_w: 8, cell_h: 16, columns: 0, glyphs: {'a': 0})";
         let errs = from_source(src, None).err().unwrap_or_default();
-        let text: Vec<String> = errs.iter().map(ToString::to_string).collect();
+        let text: Vec<String> = messages(&errs);
         assert_eq!(text.len(), 3, "{text:?}");
         assert_eq!(text[0], "a.ron: columns must be greater than 0");
         assert!(text[1].starts_with("a.ron: missing required glyphs: ' ' (U+0020)"));

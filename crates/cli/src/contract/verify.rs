@@ -61,7 +61,8 @@ use shuyi_assets::ron::parse_ron_implicit_some;
 use shuyi_platform::dropped::{DROPPED_LAYER, DroppedFile};
 use shuyi_ui::input::fit::ScreenKeys;
 
-pub use self::ship::{Levels, Ship, ShipVerdict};
+pub use self::ship::{Levels, Ship, ShipVerdict, Waived};
+use super::export::ExportInput;
 use super::replay::{PanicAt, caught};
 use super::run::{self, check_actions, run_output};
 use super::{Answer, Op, Problem, codes};
@@ -355,17 +356,17 @@ pub fn problems(root: &Path) -> Vec<ContentError> {
 /// `verify`: plays the scenarios of the play guide of the project at
 /// `root` in `game` and judges them, or with `guide`, answers the guide.
 /// With `complete`, it checks the ship bar too, its web export built by
-/// `export web` ([`ship::web`]).
+/// `export web`, `--release` with [`ship::Ship::web_release`].
 pub fn verify(game: &dyn GameTools, root: &Path, input: &VerifyInput) -> Answer<VerifyOutput> {
-    verify_with(game, root, input, &|| ship::web(game, root))
+    verify_with(game, root, input, &|web| ship::exported(game, root, web))
 }
 
-/// As [`verify`], with `web` to build the web export.
+/// As [`verify`], with `web` to build the export the bar asks for.
 pub(crate) fn verify_with(
     game: &dyn GameTools,
     root: &Path,
     input: &VerifyInput,
-    web: &dyn Fn() -> Result<(), String>,
+    web: &dyn Fn(&ExportInput) -> Result<(), String>,
 ) -> Answer<VerifyOutput> {
     if input.complete && (input.guide || !input.scenarios.is_empty()) {
         return Answer::failed(
@@ -439,7 +440,8 @@ pub(crate) fn verify_with(
         limits.push("play.ron has no scenarios: nothing was played".to_owned());
     }
     let bar = if input.complete {
-        ship::bar(game, root, &file, &verdicts, web)
+        let asked = ship::web_input(file.ship.as_ref());
+        ship::bar(game, root, &file, &verdicts, &|| web(&asked))
     } else {
         Vec::new()
     };
@@ -719,6 +721,12 @@ pub fn guide(game: &dyn GameTools, file: Option<&PlayFile>) -> (String, Vec<Stri
     };
     let _ = writeln!(out, "\nwon when: {}", ends(&file.win, "never (no win)"));
     let _ = writeln!(out, "lost when: {}", ends(&file.lose, "never (no loss)"));
+    if let Some(ship) = file.ship.as_ref().filter(|ship| !ship.not_ours.is_empty()) {
+        let _ = writeln!(out, "\nwaived in the ship bar (ship.not_ours):");
+        for (part, reason) in &ship.not_ours {
+            let _ = writeln!(out, "  - {part}: waived: {reason}");
+        }
+    }
     let _ = writeln!(
         out,
         "\nscenarios (`verify` plays each in a fresh game and judges it):"
@@ -729,7 +737,27 @@ pub fn guide(game: &dyn GameTools, file: Option<&PlayFile>) -> (String, Vec<Stri
     for scenario in &file.scenarios {
         let _ = writeln!(out, "  - {}: {}", scenario.name, scenario_words(scenario));
     }
+    if let Some(bar) = &file.ship {
+        out.push_str(&ship_facts(bar));
+    }
     (out, limits)
+}
+
+/// The guide's lines for what `bar` sets beside the engine's defaults in
+/// what the ship bar reads and builds.
+fn ship_facts(bar: &ship::Ship) -> String {
+    let mut out = String::new();
+    // Writing to a `String` can't fail.
+    if bar.audio_file != ship::Ship::default().audio_file {
+        let _ = writeln!(out, "audio manifest (ship.audio_file): {}", bar.audio_file);
+    }
+    if bar.web_release {
+        let _ = writeln!(
+            out,
+            "web export (ship.web_release): a release build, which needs wasm-opt"
+        );
+    }
+    out
 }
 
 /// Each screen of `listed` with its actions' keys and buttons, a line an
@@ -785,6 +813,16 @@ fn scenario_words(scenario: &Scenario) -> String {
     parts.join("; ")
 }
 
+/// What a click is called.
+fn click_words(right: bool, double: bool) -> &'static str {
+    match (right, double) {
+        (false, false) => "click",
+        (true, false) => "right-click",
+        (false, true) => "double-click",
+        (true, true) => "double right-click",
+    }
+}
+
 /// `step` in words: `press Confirm`, `wait 0.5 s`.
 fn step_words(step: &Step) -> String {
     match step {
@@ -795,6 +833,40 @@ fn step_words(step: &Step) -> String {
         Step::Crank(degrees) => format!("crank {degrees} degrees"),
         Step::Debug(channels) => format!("debug {channels}"),
         Step::Drop(file) => format!("drop {file}"),
+        Step::Down(keys) => format!("hold down {keys}"),
+        Step::Up(keys) => format!("let go of {keys}"),
+        Step::PadDown(buttons) => format!("hold down pad {buttons}"),
+        Step::PadUp(buttons) => format!("let go of pad {buttons}"),
+        Step::ActDown(action) => format!("hold down {action}"),
+        Step::ActUp(action) => format!("let go of {action}"),
+        Step::Hold {
+            keys,
+            pad,
+            act,
+            seconds,
+        } => format!("hold {keys}{pad}{act} {seconds} s"),
+        Step::Point { x, y } => format!("point at {x},{y}"),
+        Step::Click {
+            x,
+            y,
+            right,
+            double,
+        } => format!("{} {x},{y}", click_words(*right, *double)),
+        Step::ClickText {
+            text,
+            right,
+            double,
+        } => format!("{} \"{text}\"", click_words(*right, *double)),
+        Step::ClickHit {
+            widget,
+            item,
+            right,
+            double,
+        } => format!("{} item {widget}:{item}", click_words(*right, *double)),
+        Step::Wheel(notches) => format!("wheel {notches}"),
+        Step::LeavePointer => "the pointer leaves".to_owned(),
+        Step::PointerDown => "press the pointer".to_owned(),
+        Step::PointerUp => "let the pointer go".to_owned(),
         other => format!("{other:?}"),
     }
 }
@@ -841,12 +913,21 @@ pub fn text(output: &VerifyOutput) -> String {
     }
     let _ = writeln!(out, "\nthe ship bar (play.ron's ship:):");
     for verdict in &output.ship {
-        let mark = if verdict.passed { "pass" } else { "FAIL" };
+        let mark = if verdict.waived.iter().any(|w| w.part == verdict.item) {
+            "waived"
+        } else if verdict.passed {
+            "pass"
+        } else {
+            "FAIL"
+        };
         let _ = write!(out, "{mark}  {}", verdict.item);
         if let Some(code) = &verdict.code {
             let _ = write!(out, " [{code}]");
         }
         out.push('\n');
+        for waived in &verdict.waived {
+            let _ = writeln!(out, "      waived {}: {}", waived.part, waived.reason);
+        }
         if let Some(why) = &verdict.why {
             let _ = writeln!(out, "      {why}");
         }

@@ -58,7 +58,7 @@ use shuyi_ui::{GameData, PlatformFacts, RawInputEvent};
 use crate::AppConfig;
 use crate::backend::Macroquad;
 use crate::readback;
-use crate::window::Opened;
+use crate::window::{Opened, Unrecorded, view};
 
 /// The variable naming the plan to run.
 pub const PLAN_VAR: &str = "SHUYI_CAPTURE";
@@ -166,7 +166,9 @@ async fn play<G: GameData>(
             config,
             facts,
             crate::storage::StorageAt::find(config.storage_name, config.desktop_folder),
-            &Opened::unkept(&crate::window::conf_from(&config.window, None).0),
+            &Opened::unkept(
+                &crate::window::conf_from(&config.window, None, Unrecorded::Windowed).0,
+            ),
         ),
         files: config.files,
         font_png: config.font_png,
@@ -188,12 +190,16 @@ async fn play<G: GameData>(
 async fn play_frames<G: GameData>(app: &mut App<G>, platform: &mut Capturing, plan: &Plan) -> i32 {
     while plan.presses_actions() && app.game().is_none() {
         platform.frame = PlannedFrame::default();
-        let _ = app.frame_after(platform, FRAME_DT);
+        let outcome = app.frame_after(platform, FRAME_DT);
         for line in app.take_new_log() {
             crate::print_line(&line);
         }
         if let Some(errors) = app.errors() {
             return cannot_run(&format!("the game didn't load: {errors}"));
+        }
+        // A game asked to quit loads no further, so the wait would never end.
+        if outcome == shuyi_platform::FrameOutcome::Quit {
+            return cannot_run("the game quit before it had loaded");
         }
         next_frame().await;
     }
@@ -316,7 +322,7 @@ impl Platform for Capturing {
     }
 
     fn system_events(&mut self, out: &mut Vec<SystemEvent>) {
-        if is_quit_requested() {
+        if crate::backend::quit_asked() {
             out.push(SystemEvent::QuitRequested);
         }
     }
@@ -375,10 +381,8 @@ fn decode(formats: &Formats, path: &str, bytes: &[u8]) -> Result<raster::Image, 
 /// pixels (`Renderer::draw`'s layout).
 pub fn window_layout(buffer: &GlyphBuffer) -> Layout {
     let dpi = screen_dpi_scale();
-    let (width, height) = (
-        (screen_width() * dpi).round(),
-        (screen_height() * dpi).round(),
-    );
+    let (width, height) = view::size();
+    let (width, height) = ((width * dpi).round(), (height * dpi).round());
     layout(buffer.spec(), width, height)
 }
 

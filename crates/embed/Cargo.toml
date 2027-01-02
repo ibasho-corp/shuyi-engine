@@ -20,5 +20,10 @@ features = []
 rustdoc-args = ["--cfg", "docsrs"]
 targets = ["x86_64-unknown-linux-gnu"]
 
+[dev-dependencies]
+# A text without its comments is the same RON value (`cut`'s tests).
+proptest.workspace = true
+ron = { workspace = true, features = ["std"] }
+
 [lints]
 workspace = true

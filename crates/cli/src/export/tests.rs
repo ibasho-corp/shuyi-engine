@@ -36,11 +36,13 @@ pub(super) fn cx(name: &str, target: &str) -> ExportCx {
             voice: None,
             dist: "dist/web".to_owned(),
         }),
+        web_folders: crate::export::web_folders::Folders::default(),
         app: None,
         features: Vec::new(),
         turned_on: Vec::new(),
         beside: Vec::new(),
         wasm_opt: WasmOptRule::Required,
+        gpu: crate::project::GpuChoice::default(),
         edition: None,
     }
 }
@@ -295,9 +297,11 @@ fn the_web_builds_own_folders_are_not_shipped_twice() {
         voice: Some("voice".to_owned()),
         ..Web::default()
     };
-    assert!(in_web_build(&beside("music", None, false), &web));
-    assert!(in_web_build(&beside("voice", None, true), &web));
-    assert!(!in_web_build(&beside("LICENSE", None, false), &web));
+    let none = super::web_folders::Folders::default();
+    assert!(none.feeds(&beside("music", None, false), &web));
+    assert!(none.feeds(&beside("./voice/", Some("clips"), true), &web));
+    assert!(!none.feeds(&beside("LICENSE", None, false), &web));
+    assert!(!none.feeds(&beside("private/music", None, false), &web));
 }
 
 #[test]
@@ -312,16 +316,24 @@ fn a_missing_beside_path_refuses_the_export_by_name_unless_it_is_optional() {
         part
     };
     let missing = part(beside("no-such-folder", None, false));
-    let refused = present(&root, &missing.beside).unwrap_err();
+    let refused = present(&root, &missing.beside, "export.beside").unwrap_err();
     assert_eq!(refused.code(), codes::PROJECT_FILE);
     assert!(refused.message().contains("no-such-folder"), "{refused:?}");
     let optional = part(beside("no-such-folder", None, true));
-    assert_eq!(present(&root, &optional.beside).unwrap(), []);
+    assert_eq!(
+        present(&root, &optional.beside, "export.beside").unwrap(),
+        []
+    );
     let there = part(beside("capture", None, false));
-    assert_eq!(present(&root, &there.beside).unwrap().len(), 1);
+    assert_eq!(
+        present(&root, &there.beside, "export.beside")
+            .unwrap()
+            .len(),
+        1
+    );
     let path_name = part(beside("capture", Some("../up"), false));
     assert!(
-        present(&root, &path_name.beside)
+        present(&root, &path_name.beside, "export.beside")
             .unwrap_err()
             .message()
             .contains("plain name")
@@ -650,12 +662,13 @@ fn the_web_package_is_a_folder_and_its_zip_with_index_html_at_the_root() {
 }
 
 /// What a web build of [`web_build`]'s game makes.
-const WEB_FILES: [&str; 16] = [
+const WEB_FILES: [&str; 17] = [
     "NOTICES.txt",
     "gamepad.js",
     "hello-grid.wasm",
     "index.html",
     "languages.js",
+    "lifecycle.js",
     "mouse.js",
     "mq_js_bundle.js",
     "music/a.ogg",
@@ -779,6 +792,7 @@ fn a_release_package_with_a_build_path_is_refused_by_name() {
 
 mod editions;
 mod identity;
+mod web_folders;
 
 #[test]
 fn a_release_desktop_or_web_build_of_a_packed_package_turns_packed_on() {

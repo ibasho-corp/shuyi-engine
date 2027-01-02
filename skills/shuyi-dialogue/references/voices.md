@@ -36,6 +36,26 @@ of the model goes into the game.
    a bad take. A clip takes seconds on a graphics card, minutes
    without.
 
+## Voices in several languages
+
+Ship a folder for each language, `voice/en` and `voice/fr`, each with its
+own `voice.ron`, and answer `GameData::voice_lang` with the one to play:
+
+```rust
+fn voice_lang(&self, settings: &Settings<Prefs>, shown: &LangCode) -> Option<LangCode> {
+    Some(shown.clone()) // or from a setting of the game's own
+}
+```
+
+The engine asks each frame. A changed answer stops the voice, and the next
+line plays from the new folder; a screen that keeps clips loaded calls
+`ctx.keep_voices` again. `pt-BR` falls back to `pt`, never to the source
+language: with no folder the lines are silent and `ctx.has_voices()` is
+false. `GameData::voices` gets the new manifest, so it checks the clips
+against that language's words. Left out, the one folder of
+`VoiceFiles::lang` plays. In a test, `h.set_voice_manifest(Some(&text))`
+hands a manifest over.
+
 ## When it fails
 
 `voice make` answers `SH1003` when Qwen3-TTS isn't installed (ask the

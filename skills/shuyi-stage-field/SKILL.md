@@ -87,7 +87,8 @@ A game on a grid in real time is built this way, as the Snake example is;
 one that moves freely keeps its world in the same shape until the parked
 parts come:
 
-1. **Keep the world's rules in `crates/rules`**, pure, behind the same
+1. **Keep the world's rules in `crates/rules`** (`shuyi add rules` writes
+   it into a game without one), pure, behind the same
    fence as a turn game's (`shuyi-gates`): no I/O, no clock, no floats,
    no luck but a `SimRng` in the state, `BTreeMap` for maps.
 2. **Step the rules once per step due**, as a `TickSim`, with a

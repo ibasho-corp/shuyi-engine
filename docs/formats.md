@@ -285,6 +285,7 @@ The standard ones, in `Formats::standard()`:
 | target profile | `target::TargetProfile` | `target::TargetRon` | `target-ron` | `ron` | none | 4 MiB |
 | dialogue | `dialogue::DialogueFile` (a file's scenes and story variables) | `dialogue::Dlg` | `dlg` | `dlg` | none | 4 MiB |
 | atlas | `atlas::Atlas` (pages and a table of sprites) | `atlas::AtlasRon` (an `atlas.ron`: every image of a folder, packed) | `atlas` | `ron` | none | 4 MiB |
+| atlas | `atlas::Atlas` | `atlas::SheetRon` (a `sheet.ron`: one sheet cut into named cells or rectangles; found by its file name) | `sheet.ron` | none | none | 4 MiB |
 | animation set | `anim::AnimationSet` (a picture and its clips by name) | `anim::AnimationSetRon` | `animation-set` | `ron` | none | 4 MiB |
 
 A music track's format is its sound's, read through `audio::Track<F>`
@@ -328,10 +329,11 @@ The ones a game registers with its own types or rules:
 | quest | `quest::QuestFile`: a list of quests as written | `quest::QuestRon` | `quest` | `ron` | nothing; `quest::check` takes its English text, sequence ids and story declarations |
 | dialogue | `dialogue::DialogueFile<D>` | `dialogue::Dlg<D>` | `dlg` | `dlg` | its directives |
 | language pack | `lang::LangPack` | `lang::LangPackRon` | `lang-pack` | `ron` | its limits, tokens, variants, data-text rules and data text |
-| english | `lang::English`: the screen text by key, as one file (`en.ron`) holds it | `ron::Ron<English>` | `ron` | `ron` | nothing |
+| english | `lang::English`: the screen text by key, as one file (`en.ron`) holds it, each text checked as a message | `lang::EnglishRon` | `ron` | `ron` | nothing |
 | its own | any type serde reads | `ron::Ron<T>` | `ron`, or its own | `ron`, or its own | the type |
 | its own | any type serde reads, from JSON (behind the `json` feature, [below](#tables-in-json-and-csv)) | `json::Json<T>` (and `Encode`) | `json`, or its own | `json`, or its own | the type |
 | its own | a type made from a list of rows, from CSV (behind the `csv` feature, [below](#tables-in-json-and-csv)) | `csv::Csv<T, R>` | `csv`, `tsv`, or its own | `csv`, `tsv`, or its own | the type, its row type and the delimiter |
+| its own | a type made from a list of rows, from one sheet of a workbook (behind the `workbook` feature, [below](#a-sheet-of-a-workbook)) | `sheet::Workbook<T, R>` | `xlsx`, `ods`, or its own | `xlsx`, `ods`, or its own | the type |
 
 A format of `shuyi-ui`, not of `Formats::standard()` (its kind needs the
 storage's keys): `shuyi import` reads it with the standard ones.
@@ -379,8 +381,8 @@ What each one reads:
   (`OneBitFile`), it is what a one-bit screen draws with no copying:
   `shuyi_ui`'s one-bit renderer takes a bundle's pictures as they lie.
 - **A PNG dithered** (`Dithered`) is made a one-bit picture by its
-  `onebit` import settings, below, in integers, so it is the same file on
-  every platform.
+  `convert` import settings when they name a style, else by its `onebit`
+  ones (both below). Either way it is the same file on every platform.
 - **WAV and OGG Vorbis** read the header: one or two channels at
   44.1 kHz. A music track must be a whole file, whose last Ogg page gives
   its length. `audio::format_problem`, which the manifest check uses,
@@ -606,7 +608,8 @@ What each one reads:
   language; extensions (`-u-`) and grandfathered tags aren't taken. With
   it come its `ui.ron`, checked against the source language's beside it
   (`lang/en/ui.ron`, or the folder of the source a game declares:
-  `lang::from_files_in`, `LangPackRon::source_lang`), and its `data.ron`
+  `lang::from_files_in`, `LangPackRon::source_lang`; or one file, a
+  short-path game's `en.ron`: `LangPackRon::source_file`), and its `data.ron`
   and `dialogue/*.ron`, checked against the game's data text when the
   format has it (`LangPackRon::with_data`) and left out otherwise. Its
   `files/` holds its copies of the game's files, each at the game's path
@@ -620,8 +623,8 @@ What each one reads:
   (`assets@playdate/lang/ja/files/title/end.png`); without one, the
   language's copy wins over the target's plain file. Any other file in
   its folder is an error, except import settings files (below), which
-  are skipped; the source's folder holds its `ui.ron` only, and no
-  copies. A key a pack lacks, or has stale, shows from the pack of the
+  are skipped; the source's folder holds its `ui.ron` (unless its text is
+  one file) and `numbers.ron` (below) only, and no copies. A key a pack lacks, or has stale, shows from the pack of the
   next shorter tag the game has (`pt-BR`, then `pt`), then from the
   source (`Lang::chain`). Its `lang.ron` holds its `name`, `made_by`, and
   two fields for wide text, both optional: `wide_font`, the font atlas's
@@ -684,7 +687,7 @@ What each one reads:
   (a screen's text, and a tip shown through `Ctx::fill_text`, have the
   built-in `device`, the kind the player pressed last, and `target`, the
   target's id, unless the caller passes its own); every choice has an `other` branch, and `{n, number}` writes plain
-  digits. An apostrophe is a letter ("l'épée"), but `''` is one and `'{'`
+  digits (with a style, as the language does: the next entry). An apostrophe is a letter ("l'épée"), but `''` is one and `'{'`
   writes a brace. A plural follows the rules of the language the text is
   in (`Lang::text_in`): a key a pack lacks shows English with English's
   rules. `message::plural` holds the rules of `de`, `en`, `es`, `fr`,
@@ -719,6 +722,44 @@ What each one reads:
   `how` must parse too, and each text they can show
   (`Message::forms`) fits the box's lines and cells; `device` and
   `target` are always known placeholders there (`tip::from_source`).
+- **A language's numbers** (`numbers.ron` in its folder, the source's too;
+  [ADR-0302](adr/0302-numbers-by-language.md),
+  `message::numbers::Numbers`) are how its texts write a number with a
+  style, and what `Ctx::number` and `Ctx::duration` write with no text:
+
+  | In a text | English | `NumberStyle` |
+  |---|---|---|
+  | `{n, number, integer}` | `1,234,567` | `Integer` |
+  | `{n, number, ::compact-short}` | `1.2M`, `1K`, `123K`, `1.23e45` | `CompactShort` |
+  | `{n, number, ::.00}` (1 to 18 zeros) | `12.50` | `Decimals(2)` |
+  | `{n, number, ::sign-always}` | `+5` | `SignAlways` |
+  | `{n, number, ::percent}` (the value in percent: 62) | `62%` | `Percent` |
+  | `{t, duration}` (in seconds) | `2d 03h`, `1h 05m`, `4.2s` | |
+
+  Every value is an integer, or `Arg::Scaled { raw, digits }` for
+  `raw` / 10^`digits`, and is **cut toward zero**, never rounded: 1,999 is
+  `1.9K`. The file:
+
+  ```ron
+  (
+      group: "\u{a0}",
+      decimal: ",",
+      percent: "{n}\u{a0}%",
+      suffixes: [(3, "\u{a0}k"), (6, "\u{a0}M"), (9, "\u{a0}Md")],
+      duration: (day: "\u{a0}j", hour: "\u{a0}h", minute: "\u{a0}min", second: "\u{a0}s"),
+  )
+  ```
+
+  `group` (may be empty), `decimal` and `percent` are required. The rest is
+  optional: `group_sizes`, from the right, the last repeated (`[3]`;
+  `[3, 2]` for `12,34,567`); `suffixes`, each after its power of ten, going
+  up; `compact_decimal`, `false` for no `1.2K`; `duration`, whose `between`
+  is a space. No line breaks at a no-break space (`\u{a0}`). A text's
+  language has the first file along its shorter tags (`pt-BR`, then `pt`),
+  else, for an English one, the engine's own (`Lang::numbers_in`). A text
+  with a style its language can't write (no file, no `suffixes`, no
+  `duration`) is an error at its line, and a piece the font lacks fails
+  `check` as any text does: write an ASCII one instead.
 - **Terrain tiles** (`terrain-tiles`, ticket 2243) are a tileset's
   ground: its `image`, `tile_px`, a tile per terrain (`terrain`), the
   `layers` painted over them and other `looks` by the name a map's look
@@ -751,7 +792,9 @@ What each one reads:
   it or an `inside` list of 4), or a quarter kit (`make: Quarters(…)`, `layout: RpgMaker`
   or `Cells(…)`; ticket 3803). A patch, an inside corner or a kit's cell outside its
   picture fails naming the recipe's file and line and the picture; a quarter kit's tile
-  has even sides.
+  has even sides. A Tiled tileset's own facts (image, grid, corners and
+  each tile's `<animation>`) read with `shuyi_assets::tiled_tileset`; a
+  `<frame>` elsewhere, or with a missing or bad attribute, is refused.
 - **`.dlg`, `.map`, keymaps, cinematics, event sequences, quests and the
   RON sidecars** read what their parsers read (`dialogue::parse_dlg`,
   `grid_map::parse`, `KeymapDef::from_source`, `cinematic::parse`,
@@ -862,10 +905,119 @@ report it with.
   line ends;
 - up to 4 MiB, and no writer.
 
+**Decimals.** A game's rates and prices are a `shuyi_core::Dec<DIGITS>`, a
+unit of its own that implements `Scaled`, or a `Fixed` field marked
+`#[serde(with = "shuyi_core::fx::decimal")]`
+([ADR-0300](adr/0300-decimals-without-floats.md)). They read `"23.45"` in
+RON, JSON and a CSV cell, a bare `23.45` in RON and a cell, and a whole
+number bare anywhere; a pack holds the raw integer. A bare decimal in
+JSON, or in a RON value serde reads ahead of its type (`flatten`, an
+untagged enum), is refused: quote it. Too many places, a value out of range
+and, for `Fixed`, one its bits can't hold are errors, never rounded.
+
 The format reads what the type says: a game's rules use integers
 (ADR-0002 §2), so its tables do too. A table read from JSON or CSV bakes
 into the pack like any kind ([*The pack*](#the-pack)), and `shuyi import`
 reads it once the game registers the format and the kind.
+
+### Tables of rows keyed by id
+
+A table whose rows name each other's rows is a `table::Table<T>`
+([ADR-0270](adr/0270-tables-of-rows-keyed-by-id.md)): an asset kind made
+from a list of rows of the game's type `T: Row`, so `Ron::<Table<T>>`,
+`Json::<Table<T>>`, `Csv::<Table<T>, T>` and a
+[workbook's sheet](#a-sheet-of-a-workbook) all read it. A
+`table::TableSet` loads a game's tables together, each from one file or
+several, and reports the ids that are empty or written twice and the
+references no row answers, all at once. A wrong reference is at its line
+and column in RON and JSON, and at its line with its column's header in
+CSV. A workbook's sheet and a format of the game's own give no lines:
+their rows are named by their file (ticket 3890 names a sheet's row). A row
+may list the ids it had before (`Row::was`): a save that names one reads as
+the row, and a data file that does is an error with the new id
+([ADR-0297](adr/0297-saves-outlive-the-rows-they-name.md)). The
+module's docs (`shuyi_assets::table`)
+say how the rules and a save name a row.
+
+### A sheet of a workbook
+
+`sheet::Workbook<T, R>` reads one sheet of an XLSX or ODS file as a table
+(the `workbook` feature, off by default,
+[ADR-0283](adr/0283-a-sheet-of-a-workbook-as-a-table.md)), for a game's own
+kinds only. `Workbook::new()` is the `xlsx` format and `Workbook::ods()`
+the `ods` one; a game registers each it uses, as it registers `Csv`.
+
+The file's import settings choose the sheet and the header row,
+`data/items.xlsx.meta`:
+
+```ron
+(table: (sheet: "Items", header_row: 2))
+```
+
+`sheet` is the first sheet when left out, and `header_row` counts from 0
+(0, the default, is the spreadsheet's row 1). Each row below it that has a
+value reads as a CSV row does, its cells becoming text first:
+
+- text is trimmed, a number is the shortest text that reads back to it
+  (`3`, `0.1`), a bool `true` or `false`, an empty cell empty;
+- a formula cell is the value the spreadsheet program cached; nothing is
+  evaluated;
+- a date, time or error cell is refused. Format a date as text;
+- a column whose header cell is empty is not part of the table, so notes
+  may sit beside it.
+
+An error names the sheet, the row as the spreadsheet numbers it and the
+column (``data/items.xlsx: sheet `Items`, row 3, column `price`: invalid
+digit found in string: `ten` ``). A file is read up to 16 MiB; it is
+refused if the files of its zip that hold the sheet unpack to more than
+64 MiB, or if more than 1,048,576 cells have a value, repeats counted.
+A control character Excel wrote as `_x000D_` stays as it is written.
+`.xls` and `.xlsb` are not read, and nothing writes a workbook.
+
+### Rows written once over a list
+
+`Ron::<T>::templated(lists)` (the id `ron-templated`, of `.ron` files) and
+`ron::parse_ron_templated` read a RON file in which an item of a list
+written `Over(<list>, <row>)` stands for one copy of `<row>` per entry of
+`<list>`, where the item stood (`shuyi_assets::ron_template`). A map's
+entry whose key is written `Over(<list>, <key>)` is one entry per entry of
+`<list>`, its key and value each filled as a row is:
+
+```ron
+(
+    items: [
+        (id: "stone", name: "Stone"),
+        Over(["iron", "copper"], (id: "lump_{m}", name: "{M} lump")),
+    ],
+    text: {
+        Over(["iron", "copper"], "lump_{m}"): "{M} lump",
+    },
+)
+```
+
+- `<list>` is written in place, ids (`["iron"]`) or entries with string
+  fields (`[(id: "iron", tier: "1")]`), or is the name of a list given in
+  `Lists::with_list` (`"metals"`). A bare id written in place takes the
+  fields and display text of `Lists::with_entries`; with entries given, an
+  id that has none is an error.
+- In the row's strings, map keys among them, `{m}` is the entry's id, `{M}`
+  its display text (without one, the id with its first letter in capitals)
+  and `{m.<field>}` a field. `{{` and `}}` write a brace.
+- An `Over` inside a row, a key or a value is an error, as are a list that is neither, an
+  entry of another shape and an id a list has twice. An empty list makes no
+  copy. The copies of a file may take `ron_template::MAX_EXPANDED` bytes.
+- `Over` is reserved there: a game's own enum variant of that name can't
+  be an item of a list or a key of a map.
+- Two entries with one key, copies or written by hand, are a key written
+  twice (`SH2009`).
+- A problem is at the line and column the author wrote, and names the entry
+  (`(in the copy for "copper")`). A field a row leaves out is at the row's
+  first line. A file with no template reads as `Ron` reads it.
+- In a `Table`, a copy is placed on its row's line: an id two copies share
+  names both entries, and `Place::entry` says which made a row.
+
+The text is written out, on the tree `ron_text` reads, before the typed
+read, so an enum variant in a row stays one.
 
 ### Formats behind a feature
 
@@ -896,10 +1048,11 @@ reaches them:
   the build has. The font atlas stays a PNG.
 - **Sounds.** The audio manifest takes `.flac` and `.mp3` sound files
   beside `.ogg` and `.wav`, and `.flac` and `.mp3` tracks beside `.ogg`,
-  checking a track's `length_ms` against `audio::track_length_ms`. Every
+  checking a track's `length_ms` against `audio::track_length_ms`. A
   backend gets a FLAC or MP3 sound as a 16-bit WAV in memory:
   `audio::decode_to_wav`, which the shared player's
-  `Backend::load_sound_file` calls on every target. A file that doesn't
+  `Backend::load_sound_file` calls by default. `shuyi-app` decodes the file
+  with its mixer's decoder instead, to the same samples (ADR-0303). A file that doesn't
   decode is a warning and never reaches the backend, and a WAV is never
   over `audio::MAX_DECODED_BYTES` (256 MiB, about 25 minutes of stereo).
 - **Music.** `shuyi-app` streams a FLAC or MP3 track, never decoded
@@ -1192,9 +1345,18 @@ The engine's other kinds: `palette::PaletteDef`, `onebit::PatternMapDef`,
 A game on the short path ([ADR-0036](adr/0036-the-short-path-ready-made-parts-beside-the-long-form.md))
 reads its files with `shuyi_ui::basic::BasicData::formats()`: the standard
 formats, the palette with the engine's colours, the font atlas with
-`BASIC_GLYPHS`, its keymap and its English. `BasicData::load` reads
-`en.ron`, `keymap.ron`, `palette.ron`, `font/atlas.ron` (with
-`font/atlas.png` beside it) and every other picture.
+`BASIC_GLYPHS`, its keymap, its English and its language packs.
+`BasicData::load` reads `en.ron`, every pack in `lang/`, `keymap.ron`,
+`palette.ron`, `font/atlas.ron` (with `font/atlas.png` beside it) and
+every other picture; when they are there, `audio.ron`, each palette in
+`themes/` (a color theme by its file's name, with exactly `palette.ron`'s
+colours) and each proportional font under `fonts/`
+([ADR-0284](adr/0284-settings-themes-and-fonts-on-the-short-path.md)). The
+languages are read together
+(`lang::from_bundle`): the source once, then each pack against it, with
+no limits for dialogue text. `BasicGame::written_in` says the language of
+`en.ron` when it isn't English. `BasicGame::bake` bakes each pack too, and
+a changed or new file in `lang/` reloads as the game runs.
 
 ### Checks after loading
 
@@ -1245,7 +1407,7 @@ assets loaded, with the functions that were there before the registry:
   show a picture of a name, as `SceneRules::expression_problem` asks, is
   `picture_set::name_problem(&sets, name, without_a_set)`;
 - every language at once, with its directory's other rules:
-  `lang::from_files`.
+  `lang::from_files`, or `lang::from_bundle` from a bundle's folder.
 
 ## A game at start-up
 
@@ -1548,12 +1710,14 @@ the code is `shuyi_assets::import_settings`.
   a second section of one name, a type with a field that has no default,
   and a type that doesn't deny unknown fields, each with the attribute
   to add. The engine registers its own in `Formats::register_standard`:
-  `onebit`, below.
+  `onebit` and (with `std`) `convert`, below.
 - **Reading it in a format.** `cx.import_settings::<S>(file)` walks the
   chain through the bundle, so a front end that watches reads hears of
   every settings file looked for, and gives the section or its default.
   A settings file on the way that doesn't read is an error, even when a
-  farther one has the section.
+  farther one has the section. A build script or a tool that walks files
+  itself gets the same from `import_settings::nearest::<S>(path, lookup)`,
+  its `lookup` giving a settings file's bytes.
 - **The errors** name the settings file, a line and a column: bad RON, a
   section given twice, an unknown section (with the registered ones), an
   unknown field or a bad value inside a section, and a `<name>.meta`
@@ -1595,6 +1759,53 @@ A pixel's brightness is `(77 r + 150 g + 29 b + 128) / 256`, from 0 to
 255. The picture keeps its size, one dot a pixel. `bitmap::dither::dither`
 does it for a decoded picture, and `Dithered` for a PNG in a bundle.
 
+### The `convert` section
+
+How a picture is made one-bit at the size it is shown at, in one or more
+styles (`bitmap::convert::ConvertSettings`). A picture whose `convert`
+section names a style is made by it, and its `onebit` section isn't read;
+with no style the step is off, so `(convert: ())` beside one picture turns
+its folder's off. Every number is whole, and every field may be left out:
+
+```ron
+// portraits/_folder.meta: twice as big, in two styles
+(convert: (
+    scale: (2, 1),
+    styles: [
+        (name: "plain"),
+        (name: "lined", curve: 800, lines: Some((contrast: 300, dark: 150))),
+    ],
+))
+```
+
+The steps, in order:
+
+1. **`lift`** (`None`): `Some((scale: 600, floor: 120))` makes each colour
+   channel `v` `0.6 v + 120`, so a backdrop stays light behind its figures.
+   `scale` is in thousandths (1000), `floor` 0 to 255 (0).
+2. **`scale`** (`(1, 1)`): the first number over the second. A whole scale
+   doubles pixels, another resamples smoothly. The file keeps the PNG's
+   size as its source size.
+3. **`styles`** (none), each a style of the one file, in order:
+   - `name`: for people and tools; the file keeps the order only;
+   - `curve` (1000), in thousandths: a brightness `b` of 0 to 1 becomes
+     `b ^ curve`, so less than 1000 lightens the middle greys;
+   - `stretch` (30), in thousandths: that share of the pixels at each end
+     becomes black, and white;
+   - `levels` (0): each grey rounded to one of this many;
+   - `lines` (`None`): the art's dark lines drawn black on top, a pixel
+     `contrast` (300) thousandths darker than its brightest neighbour, or
+     at most `dark` (150) bright.
+
+   Each is then dithered by a 4 × 4 Bayer pattern. A pixel less than half
+   opaque is see-through.
+4. **`rim`** (0): a white rim this many pixels of the made picture wide,
+   round what it shows, by a round brush. It stops at the picture's edge.
+
+`ConvertSettings::make` does it for decoded pixels; `convert`, `lift` and
+`with_rim` are its steps. A scale that would make a file over 16 MiB is an
+error.
+
 ## Hot reload
 
 A value read through the registry can reload when its files change on disk
@@ -1628,11 +1839,11 @@ isn't on the web or a console.
 A game on the short path needs no module of its own (ADR-0164):
 `BasicGame::game` installs `shuyi_ui::basic::BasicReload` (`basic_reload`)
 first, with debug tools on. `BasicData::load` records what each of the English,
-the keymap, the palette and the game's own part read (`bundle::recording`), and
+the keymap, the palette, the themes, the fonts and the game's own part read (`bundle::recording`), and
 `BasicData::reload(&changed)` reads again those whose files changed, with the
 checks of the load: a good decode replaces the value, a failed one keeps it and
-answers `Reload::Failed`. The module applies each: nothing more for the text,
-which the screens read as they draw, then `ctx.palette`, `ctx.refresh_keymap()` (the player's own bindings stay; a layout
+answers `Reload::Failed`. The module applies each: `Ctx::refresh_languages` for the text,
+which the screens read as they draw, nothing for the fonts, then `ctx.palette`, `ctx.refresh_keymap()` (the player's own bindings stay; a layout
 they changed keeps all its keys), and for the own part `Ctx::restart` at the
 game's first screen, as no screen built from an old map can follow a new one.
 The settings, the profile, the layout and the player's bindings stay; every
@@ -1980,7 +2191,8 @@ the Playdate's ships one in its `.pdx`. A development build (`cargo run`,
   it reads: until each folder and file it names has arrived
   (`Bundle::arrived`), it counts them on the card (`Progress::Of`) and waits
   (`Progress::Wait`); the folders its first frame reads are the ones it lays
-  first (`Bake::first`). When the fetch fails or the body ends short
+  first (`Bake::first`). A sound that arrives after the game started is loaded
+  then, and plays from then on. When the fetch fails or the body ends short
   after the game started, the source is failed: a file past what arrived
   reads as missing, and `Layer::problems` lists it once, which
   `shuyi-app` logs once with what the page said, and every
@@ -1990,7 +2202,7 @@ the Playdate's ships one in its `.pdx`. A development build (`cargo run`,
   gives (`PackFileError::Missing`, with what the page said).
 - **A game on the short path** (`BasicGame`) bakes its English, palette and
   font atlas (`BasicData::bake`), with its id and version as the stamp
-  (`AppInfo::pack_stamp`); its keymap, pictures and its stages' files go in
+  (`AppInfo::pack_stamp`); its keymap, themes, fonts, pictures and its stages' files go in
   as their own bytes. `BasicData::formats` reads either form. On the web
   its start waits for its whole pack (`Arrivals::whole`), since its load
   reads every file at once, and its card counts the pack's folders and root

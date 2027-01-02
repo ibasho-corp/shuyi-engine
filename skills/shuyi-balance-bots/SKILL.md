@@ -51,7 +51,9 @@ same report on every machine and every thread count.
    `Determinize`: a copy of the state as one side knows it, the luck to
    come redrawn from a seed (`SimRng::new(seed)` in place of the
    state's), anything the other sides hide dealt again. Never clone the
-   state for a bot: it would see the rolls to come. Then:
+   state for a bot: it would see the rolls to come. A copy that lists
+   other legal commands panics, at every decision in a debug build and
+   at a bot's first in a release one, so test in debug. Then:
    - `Rollout` tries each of its first commands (`Order`, or
      `Unordered`) on copies, plays each on with a `Playout` (any `Bot`),
      and keeps the one whose copies ended best (`Evaluate`, a score in
@@ -126,6 +128,29 @@ same report on every machine and every thread count.
    `most: scout 41×`, and `Median` and `Max` `items median 1`. Each takes
    a `label`; a missing measure counts as 0.
 
+   For more than one number, the plan writes lines itself: `notes` (lines
+   on the stage, under its title) and `lines`, called once an entrant with
+   its index and its tries in seed order, whose lines print under its own.
+   A table by key, here damage by piece over measures named `damage <piece>`:
+
+   ```rust
+   plan.notes = vec![format!("{} waves", stage.waves)];
+   plan.lines = Some(Box::new(|_entrant, tries| {
+       let mut by_piece = BTreeMap::new();
+       for (name, &dealt) in tries.iter().flat_map(|t| &t.measures) {
+           if let Some(piece) = name.strip_prefix("damage ") {
+               *by_piece.entry(piece).or_insert(0) += dealt;
+           }
+       }
+       let all = by_piece.values().sum::<i64>().max(1);
+       let row = |(piece, dealt)| format!("{piece}: {dealt} ({}%)", dealt * 100 / all);
+       by_piece.into_iter().map(row).collect()
+   }));
+   ```
+
+   Make them from the arguments alone, so they never depend on the threads;
+   a line equal to a stage's title is refused.
+
 6. **Run it:**
 
    ```bash
@@ -140,13 +165,18 @@ same report on every machine and every thread count.
    play on, and `--time <seconds>` stops with the seeds every entrant
    finished (the report that many `--tries` give; `tries_played` says
    how many). The tries run on every core, and the report never depends
-   on how many. The answer's `result` holds one report per stage: each
+   on how many. A run too slow for one job splits into parts (`--part
+   1/2`, `--part 2/2`, a `--report` each; a part passes whatever its
+   floors), and `playtest --merge a.json b.json` judges the files as one
+   run; it refuses parts of another stage, build, checks or options, and
+   a part or seed missing or given twice. The answer's `result` holds one report per stage: each
    entrant's tries with their measures, each check with what it found
    (`found.Rate.verdict` is `Within`, `Below`, `Above`, `MaybeBelow` or
    `MaybeAbove`, and `found.Rate.interval` its 95% interval, `[lo, hi]`;
    `found.Gap.verdict` is `Within` or `Over`), `blocked`,
    each entrant's seconds per try and the stage's `seconds`, the numbers
-   that change with the machine, and each entrant's `summary` lines.
+   that change with the machine, the stage's `notes`, and each entrant's
+   `summary` and `lines`.
 
    Every run is kept in a history, one JSON line per run in
    `target/playtest-history/<stage>-<entrants>[-<options>].jsonl`
@@ -164,7 +194,10 @@ same report on every machine and every thread count.
    `paths` (patterns that play, `!pattern` that don't), or `levers`, a
    script of the game's that reads the changed paths and prints
    `play=true` or `play=false`; `working-directory`, `system-packages`,
-   `build`, `command`, `allow-no-plan` and `timeout-minutes`. It fails
+   `build`, `command`, `allow-no-plan`, `timeout-minutes`, and, for a
+   run too long for one job, `jobs` (how many split the tries) with
+   `merge-command` (what judges them, if `command` isn't `cargo shuyi`'s).
+   It fails
    only on a floor or a broken playtest. A new `grid` game's plan is its
    bot run, so it doesn't pass `allow-no-plan: true`; a game whose tools
    give no plan yet passes it, and drops it once the plan is written.
@@ -189,7 +222,12 @@ same report on every machine and every thread count.
    seconds with the best setting seen (what it finds then depends on the
    machine, and a limit says so), and `--apply` has the game write the
    changed stage to its files. The search plays the same seeds for
-   every setting, so settings compare on the same luck. A game gives it
+   every setting, so settings compare on the same luck, and drops one,
+   its costlier entrants unplayed, once it can't win. Bots play several
+   times faster optimized: `profile: "release"` in `shuyi.ron`'s `game`
+   builds the tool program so for `shuyi` and its MCP server, and
+   `--release` in the `shuyi` alias of `.cargo/config.toml` for
+   `cargo shuyi`. A game gives it
    an `AutobalancePlan` (its `GameTools::autobalance_plan`): the
    entrants and checks as its playtest has them, and a
    `Tunable::new(stage, knobs, play, write)` over the game's own stage

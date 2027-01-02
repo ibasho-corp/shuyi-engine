@@ -397,6 +397,10 @@ struct Play {
     steps: Vec<Step>,
     /// Its frames, once its actions are looked up (the game has loaded).
     frames: Option<VecDeque<Planned>>,
+    /// Where its pointer is, once it has moved it.
+    pointer: Option<(i32, i32)>,
+    /// What lets go of what it has down.
+    held: Vec<RawInputEvent>,
     /// The frames given so far.
     run: u32,
     waited_loading: bool,
@@ -443,6 +447,9 @@ pub struct Server {
     waiting: VecDeque<String>,
     /// The answers [`after_frame`](Self::after_frame) gives.
     due: Vec<String>,
+    /// What lets go of what a play dropped half way left down, for the
+    /// next frame.
+    release: Vec<RawInputEvent>,
 }
 
 impl Server {
@@ -456,6 +463,7 @@ impl Server {
             busy: Busy::Idle,
             waiting: VecDeque::new(),
             due: Vec::new(),
+            release: Vec::new(),
         }
     }
 
@@ -480,8 +488,12 @@ impl Server {
 
     /// Forgets the client: its play, the requests waiting and the answers
     /// due are dropped, and the next line must be a hello again
-    /// ([`Request::Detached`]).
+    /// ([`Request::Detached`]). What a play had down is let go in the next
+    /// frame.
     fn detach(&mut self) {
+        if let Busy::Play(play) = &mut self.busy {
+            self.release.append(&mut play.held);
+        }
         self.hello = false;
         self.busy = Busy::Idle;
         self.waiting.clear();
@@ -560,6 +572,8 @@ impl Server {
                     self.busy = Busy::Play(Play {
                         steps,
                         frames: None,
+                        pointer: None,
+                        held: Vec::new(),
                         run: 0,
                         waited_loading: false,
                         waited_suspended: false,
@@ -577,6 +591,7 @@ impl Server {
     /// to load, or one of whose actions can't be pressed, ends with an
     /// error, having played nothing more.
     pub fn input<G: GameData>(&mut self, app: &App<G>, out: &mut Vec<RawInputEvent>) {
+        out.append(&mut self.release);
         let Busy::Play(play) = &mut self.busy else {
             return;
         };
@@ -597,7 +612,13 @@ impl Server {
             return;
         };
         if play.frames.is_none() {
-            match script::frames(&play.steps, game.input().keymap(), PadKind::default()) {
+            let size = game.buffer().spec().px();
+            match script::frames_in(
+                &play.steps,
+                game.input().keymap(),
+                PadKind::default(),
+                Some(size),
+            ) {
                 Ok(frames) if frames.is_empty() => {
                     let played = Played {
                         frames: 0,
@@ -615,8 +636,37 @@ impl Server {
             }
         }
         let frames = play.frames.get_or_insert_with(VecDeque::new);
+        // A click on a widget is found in the frame shown now, and its
+        // frames take its place.
+        if let Some(Planned::Click(click)) = frames.front() {
+            match click.hit_in(game.buffer()) {
+                Ok((x, y)) => {
+                    let found = click.frames(x, y, play.pointer);
+                    frames.pop_front();
+                    for planned in found.into_iter().rev() {
+                        frames.push_front(planned);
+                    }
+                }
+                Err(e) => {
+                    let lead = click.lead.clone();
+                    script::plan::track(&mut play.held, &lead);
+                    out.extend(lead);
+                    self.release.append(&mut play.held);
+                    self.end_play(Answer::error(e));
+                    return;
+                }
+            }
+        }
         match frames.front_mut() {
             Some(Planned::Events(events)) => {
+                script::plan::track(&mut play.held, events);
+                for event in events.iter() {
+                    match *event {
+                        RawInputEvent::PointerMoved { x, y } => play.pointer = Some((x, y)),
+                        RawInputEvent::PointerLeft => play.pointer = None,
+                        _ => {}
+                    }
+                }
                 out.append(events);
                 frames.pop_front();
             }
@@ -626,7 +676,7 @@ impl Server {
                     frames.pop_front();
                 }
             }
-            None => {}
+            Some(Planned::Click(_)) | None => {}
         }
         play.run = play.run.saturating_add(1);
     }
@@ -825,7 +875,15 @@ pub fn check_play(steps: &[Step]) -> Result<(), String> {
         if matches!(step, Step::Debug(_)) {
             return Err(format!("step {}: debug: not over the live link yet", i + 1));
         }
+        if matches!(step, Step::ClickText { .. }) {
+            return Err(format!(
+                "step {}: click_text: the live link doesn't read the frame's words: \
+                 click a place (click) or an item (click_hit)",
+                i + 1
+            ));
+        }
     }
+    script::check_steps(steps)?;
     script::check_waits(steps, MAX_WAIT)
 }
 

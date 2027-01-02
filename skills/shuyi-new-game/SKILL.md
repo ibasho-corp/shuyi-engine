@@ -21,7 +21,8 @@ game one part at a time.
 
 ## When not to
 
-- Adding a screen: `shuyi-screen`. A turn-based grid stage: `shuyi-stage-grid`.
+- Adding a screen: `shuyi-screen`. A turn-based grid stage:
+  `shuyi-stage-grid`. A stage in real time: `shuyi-stage-field`.
 - Keys and controls: `shuyi-input`. The checks before a commit:
   `shuyi-gates`. Tests: `shuyi-test`.
 - A task no skill names: search the engine's docs, as the engine the
@@ -29,12 +30,14 @@ game one part at a time.
   `cargo shuyi docs play a sound` (or the MCP tool `docs`) answers the
   book's sections, the skills, the examples and the problem codes that
   hold the words, best first, each with its file and section.
+  `--read <file>#<section>` (MCP: `read`) opens one.
 - Moving the engine's pin: run `cargo shuyi changes` (or the MCP tool
   `changes`) first. It lists what changed since the pin, and every place
   the game's code holds what a migration renames: that is the plan.
   `SH3022` says the feed ends before the pin: nothing newer is known
   until the engine's site publishes, so there is nothing to move yet.
-  Each Monday the game's `.github/workflows/engine-changes.yml` runs it
+  Each Monday, and on the engine's notice, the game's
+  `.github/workflows/engine-changes.yml` runs it
   and keeps one open issue labelled `engine-changes` with its answer,
   closed once `changes` finds nothing left for the game to adopt. When
   the engine's change feed ends before the pin (`SH3022`), it closes the
@@ -100,8 +103,10 @@ game one part at a time.
    `docs/guides/` in a clone, which a game's `AGENTS.md` names with the
    engine's other docs once the game exists. It says which
    template starts it, which kits and modules it uses, which look related
-   but aren't for it, and which example to read. Only the top-down grid
-   with turns is built; a guide marked planned says what not to use
+   but aren't for it, and which example to read. The top-down grid is
+   built, with turns (`--template grid`) or in real time, as snake is:
+   start that one from `blank`, and read the `shuyi-stage-field` skill
+   and the engine's Snake example. A guide marked planned says what not to use
    meanwhile. A game with no stage, all menus, panels and numbers (an
    idle or management game), reads the guide *Idle or management,
    played on panels* (`idle.md`): it starts from `blank` and adds a
@@ -295,7 +300,19 @@ Grow a game by adding a part, never by rewriting its start:
   `files/keymap.ron` (`shuyi-input`).
 - **A part of its own** (a map, a table of rules): a stage's `Own`,
   read by its `own` function from the files. `BasicGame::with_own`
-  takes it.
+  takes it. Rows that name each other by id (goods, quests, cards) are
+  a `shuyi::assets::table::TableSet`, whose load reports each wrong id
+  at its line; `cargo shuyi check` lists them. Files checked against
+  each other (shops against goods) are each a function in a
+  `shuyi::assets::content_parts::ContentParts`: its arguments are the
+  values it reads, and the loader finds the order, skips what reads a
+  broken one, and reads again only what a changed file touches.
+- **Settings of its own:** a type with `GameSettings` (`Theme = ()`),
+  the third of `BasicGame<UiAction, Own, Prefs>` and `BasicData`, and an
+  `OptionRow` for each in an `OptionsScreen`.
+- **Color themes and fonts:** files. `files/themes/<name>.ron` has
+  exactly `palette.ron`'s colors, and `OptionRow::theme()` lists them;
+  a font under `files/fonts/` is `ctx.game.fonts().id("fonts/<name>")`.
 - **Tools of its own:** a stage's scene, events, `--seed`, the replay
   of its `TickRecord`, the playtest of its pilots and its one-bit look
   are `BasicTools`' builder's: `with_scene`, `with_events`, `with_seed`,
@@ -303,10 +320,9 @@ Grow a game by adding a part, never by rewriting its start:
   the game's types. Turn bots and importers are a `GameTools` that adds
   them and calls `BasicTools`' methods for the rest; a `grid` game's
   stage has one.
-- **The long form:** a `GameData` of its own (sounds, voices, themes,
-  settings, `GameHooks`), and a plain `main` calling
-  `shuyi::app::run_app` with its `AppConfig` and its `Start`. Only when a
-  part can't do it.
+- **The long form:** a `GameData` of its own (voices, `GameHooks`), and a
+  plain `main` calling `shuyi::app::run_app` with its `AppConfig` and its
+  `Start`. Only when a part can't do it.
 
 ## When it fails
 

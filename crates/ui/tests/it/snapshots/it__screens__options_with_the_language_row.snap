@@ -3,21 +3,21 @@ source: crates/ui/tests/it/screens.rs
 expression: h.snapshot()
 ---
 ┌─ Options ────────────────────────────┐
-│                                      │
-│   Text speed                Normal   │
-│   Speed                     Calm     │
+│ ◄ Back                               │
+│   Speed                     Calm     ▲
 │   Fullscreen                Off      │
 │   Frame rate                60 FPS   │
+│   Show frame rate           Off      │
 │   Colors                    Day      │
-│   Music volume              █████████▒
-│   Sound volume              █████████▒
+│   Music volume              97       │
+│   Sound volume              97       │
 │   Motion                    Full     │
-│   Screen shake              ██████████
+│   Screen shake              100      │
 │   Flashing                  On       │
 │                                      │
-│   Layout                    Right-hand
+│   Layout                    Right-ha…│
 │   Key bindings                       │
-│   Language                ◄ Debug ►  ▼
+│   Language                ◄ Debug … ►▼
 └──────────────────────────────────────┘
                                         
                                         
@@ -30,15 +30,15 @@ acccccccccccccccccccccccccccccccccccccca
 acccccccccccccccccccccccccccccccccccccca
 acccccccccccccccccccccccccccccccccccccca
 acccccccccccccccccccccccccccccccccccccca
-accccccccccccccccccccccccccccccccccccccc
-accccccccccccccccccccccccccccccccccccccc
-acccccccccccccccccccccccccccccccccccccca
-accccccccccccccccccccccccccccccccccccccc
 acccccccccccccccccccccccccccccccccccccca
 acccccccccccccccccccccccccccccccccccccca
-accccccccccccccccccccccccccccccccccccccc
 acccccccccccccccccccccccccccccccccccccca
-accddddddddddcccccccccccccccecbbbbbcecca
+acccccccccccccccccccccccccccccccccccccca
+acccccccccccccccccccccccccccccccccccccca
+acccccccccccccccccccccccccccccccccccccca
+acccccccccccccccccccccccccccccccccccccca
+acccccccccccccccccccccccccccccccccccccca
+accddddddddddcccccccccccccccecbbbbbbbcea
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ffffffffffffffffffffffffffffffffffffffff
 ffffffffffffffffffffffffffffffffffffffff

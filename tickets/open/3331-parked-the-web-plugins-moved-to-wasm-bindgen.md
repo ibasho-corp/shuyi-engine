@@ -15,6 +15,8 @@ completed:
 
 > **Parked** (Nick, 2026-11-22, `docs/decisions.md`): written by research 3034, whose research alone he unparked. The build waits for the MVP with the rest of the in-house platform layer (2026-10-19), and for 3079 through 3330.
 
+> **For 0.3.0** (Nick, 2026-12-30, `docs/decisions.md`, D-2026-12-30.8): the new renderer is in this release.
+
 ## Context
 
 3330 runs a game on the web with the winit backend, its saves and its
@@ -72,13 +74,13 @@ None.
   `pointer/web.rs`): no plugin, if winit's `MouseButton::Back` and
   `Forward` reach the game on the web and the page keeps the browser from
   going back. Else a small import of the same JS.
-- **Either order with 3043:** if 3043 is done, its `lifecycle.js`
+- **From 3043 (done):** its `lifecycle.js`
   becomes `visibilitychange` and `pagehide` listeners made with
   `web-sys` (`Document`, `Window`, `PageTransitionEvent`). They run a
   frame from Rust inside the event, the game's save in it, as its
-  `wasm_exports.frame()` does today, and its tests pass under `winit`;
-  if not, nothing to do (3043 writes its listeners for each backend that
-  exists then).
+  `wasm_exports.frame()` does today, and its tests pass under `winit`.
+  Its listeners are added before the storage's, and a game that stopped on
+  an error runs no frame.
 - **Either order with 2601:** if 2601's web backend is done, its
   `http.js` and `crates/app/src/http/web.rs` move the same way, and the
   completion notes say whether it becomes a crate of its own; if not,
@@ -115,7 +117,7 @@ files into a new ticket.
    web cells.
 4. Online play.
 5. The pack, the page's files and the player's files.
-6. The clauses with 3043, 2601 and 2909.
+6. The clauses with 2601 and 2909.
 7. The docs: the *Plugins* table's new column,
    `crates/cli/web/README.md`'s files under `winit`, and `NOTICES.txt`'s
    list (`SHELL_NOTICES`) without the vendored files.

@@ -11,6 +11,7 @@ fn setting(frame: (u16, u16), scale: Scale, text_px: u16) -> TargetSetting {
         frame,
         scale,
         text_px,
+        capital_px: None,
     }
 }
 
@@ -286,6 +287,26 @@ fn text_on_the_deck_warns_from_9_to_11_px_and_fails_below_9() {
     assert_eq!(half.len(), 0);
 }
 
+/// A target's setting says the smallest text size's height, and that is
+/// enough: no size a game offers beside it has a problem it hasn't.
+#[test]
+fn a_bigger_text_size_has_no_problem_the_first_has_not() {
+    use shuyi_ui::frame::{ConsoleSpec, TextSize};
+
+    let deck = engine("steam-deck");
+    let first = ConsoleSpec {
+        cell_h: 10,
+        ..ConsoleSpec::text(100, 32)
+    };
+    let problems = [1, 2, 3].map(|scale| {
+        let (console, _) = TextSize::new("size", scale).on(first);
+        // The frame's pixels are the first size's.
+        let setting = setting((800, 320), Scale::Integer, console.cell_h);
+        check_target("steam-deck", &setting, &deck).len()
+    });
+    assert_eq!(problems, [1, 0, 0]);
+}
+
 #[test]
 fn a_display_of_any_size_shows_the_frame_at_scale_1() {
     let desktop = engine("desktop");
@@ -416,4 +437,72 @@ fn one_lookup_finds_a_profile_or_says_why_not() {
         why.starts_with("the target profiles don't load: no-such-folder: "),
         "{why}"
     );
+}
+
+/// `setting` with its capitals `capital_px` high.
+fn capitals(frame: (u16, u16), scale: Scale, text_px: u16, capital_px: u16) -> TargetSetting {
+    TargetSetting {
+        capital_px: Some(capital_px),
+        ..setting(frame, scale, text_px)
+    }
+}
+
+#[test]
+fn the_capitals_are_measured_in_place_of_the_cell() {
+    let deck = engine("steam-deck");
+    let check = |capital_px| {
+        let setting = capitals((800, 512), Scale::Integer, 16, capital_px);
+        shown(&check_target("steam-deck", &setting, &deck))
+    };
+    assert_eq!(
+        check(10),
+        [
+            "Warning targets.\"steam-deck\".capital_px: capitals of 10 px at scale 1 are 10 px \
+             on 1280 × 800, below the 12 px the target recommends"
+        ]
+    );
+    assert_eq!(
+        check(8),
+        [
+            "Error targets.\"steam-deck\".capital_px: capitals of 8 px at scale 1 are 8 px on \
+             1280 × 800, below the target's minimum of 9 px"
+        ]
+    );
+    assert_eq!(check(12), Vec::<String>::new());
+    // At a fractional scale: 800 / 512 is 1.5625.
+    let fit = |capital_px| {
+        let setting = capitals((800, 512), Scale::Fit, 16, capital_px);
+        shown(&check_target("steam-deck", &setting, &deck))
+    };
+    assert_eq!(
+        fit(6),
+        [
+            "Warning targets.\"steam-deck\".capital_px: capitals of 6 px at scale 1.56 are 9 px \
+             on 1280 × 800, below the 12 px the target recommends"
+        ]
+    );
+    assert_eq!(
+        fit(5),
+        [
+            "Error targets.\"steam-deck\".capital_px: capitals of 5 px at scale 1.56 are 7 px \
+             on 1280 × 800, below the target's minimum of 9 px"
+        ]
+    );
+    assert_eq!(fit(8), Vec::<String>::new());
+}
+
+#[test]
+fn a_capital_taller_than_its_cell_is_an_error_that_names_both() {
+    let deck = engine("steam-deck");
+    let setting = capitals((800, 512), Scale::Integer, 16, 20);
+    assert_eq!(
+        shown(&check_target("steam-deck", &setting, &deck)),
+        [
+            "Error targets.\"steam-deck\".capital_px: capital_px 20 is over text_px 16: a \
+             capital letter isn't taller than its cell"
+        ]
+    );
+    // A capital as tall as its cell is no mistake.
+    let level = capitals((800, 512), Scale::Integer, 16, 16);
+    assert_eq!(check_target("steam-deck", &level, &deck), []);
 }

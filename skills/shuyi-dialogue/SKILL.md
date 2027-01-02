@@ -175,9 +175,8 @@ map) with a type that implements `Directive`: the parser hands it every
      tokens or lines of its own implements `DialogueHooks` (`fill` its
      tokens, and its name tokens with `Names::substitute`; `direct` its
      lines).
-   - `current()` is a `View`: the portraits on the `left` and `right`,
-     which side is the `speaker`, the `text`, the `caption`, whether it
-     is `narration`, and the `choices` while a choice is open.
+   - `current()` is a `View`: the `left` and `right` portraits, which side
+     is the `speaker`, `text`, `caption`, `narration`, and open `choices`.
    - `advance()` moves to the next text box; at a choice it waits for
      `choose(n)`. `is_choosing()` and `is_finished()` say where it is.
    - `DialoguePlayer::from_text_box(&scene, hooks, &present, n,
@@ -185,33 +184,34 @@ map) with a type that implements `Directive`: the parser hands it every
      before it applied as if read and its last `@music` pending; at each
      choice on the way it takes the next of `replies`, else the first.
      `direction()` is how the line on screen is said (its `( … )`, or the
-     `@delivery` in force), which the player never sees: a writer's
-     preview or a voice tool shows it.
+     `@delivery` in force), for a preview or a voice tool, not the player.
    - For a preview: `scene.conditions()` lists who the `@if` blocks
      test, a switch each; `parsed.text_boxes(&present, &replies)` lists
      each text box's source line and step, and `parsed.text_box_at(line,
      &present, &replies)` which one a typed line falls in. A preview
-     program reads its folder with `shuyi::app::read_watched_folder`, so
-     an optimized build plays each file the writer saves.
+     program reads its folder with `shuyi::app::read_watched_folder`, live.
    - `TextBox::new(&text, width, lines, ctx.widths())` pages and types
      a line out, wrapped in cells (a wide character is two; Japanese
      breaks between characters, never before `。` or after `「`):
      `type_on(input.dt(), ctx.settings().text_speed.chars_per_s())` each
      frame, `hold` while the key that goes on is held, and `confirm()`,
-     which answers `Revealed`, `NextPage` or `Done`. On `Done`, advance
-     the player.
+     which answers `Revealed`, `NextPage` or `Done` (then advance the
+     player). The player's `GameData::line_spacing` goes to the box each
+     update (`set_line_spacing`) and to the view's `spacing`.
    - The screen's view is a `TextView` (the page, how much is shown,
      `narration`, the replies as a `MenuView`, and a `WaitView` while a
      page waits), and `dialogue::text_box::glyph::paint` paints it in a
      `BoxPlace`. Tests of what is said read the view, not the cells.
+   - Never by hand: a log to jump back in (`dialogue::backlog::Backlog`),
+     an auto mode that waits for the voice (`dialogue::auto::AutoAdvance`),
+     the lines to preload (`player.coming_lines(3)`).
    - The text the screen adds is the game's, by key: the speaker's name
      (`character.<id>` in `files/en.ron`) and the hint that goes on
      (`"talk.next": "{Confirm} next"`, which names the player's key).
 
 5. **Look at it** headless: `cargo shuyi run --script "Enter Enter"
    --frames 1` answers with the frame as text (`/result/frame`), and
-   `frame-png` draws it. The MCP session's `step` and `frame_png` do the
-   same between calls.
+   `frame-png` draws it, as the MCP session's `step` and `frame_png` do.
 
 ## Story variables
 
@@ -452,9 +452,10 @@ over the scene), so the game's keymap needs nothing new.
 - A line never tells the player a key. `check-keys` reads `.dlg` files
   and fails an instruction to press one; the screen names keys through
   the keymap (`{Confirm}` in its text).
-- A game on the short path has its English only (`files/en.ron`). The
-  line ids are what a language pack's dialogue text and voice clips
-  attach to, in a game whose data gives packs.
+- On the short path, a folder `files/lang/<tag>/` translates the screen
+  text (`shuyi-screen`, step 3); the lines of `.dlg` files stay as
+  written. The line ids are what a language pack's `dialogue/*.ron` and
+  voice clips attach to, in a game with its own `GameData`.
 - Voice clips from Qwen3-TTS, an outside program: `shuyi voice setup`
   once, the tools' `voices`, then `voice make`
   ([references/voices.md](references/voices.md)).

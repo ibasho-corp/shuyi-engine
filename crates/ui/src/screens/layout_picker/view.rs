@@ -4,6 +4,7 @@
 //! skin paints it ([`super::glyph::paint`] today).
 
 use crate::prelude::*;
+use crate::screens::BackView;
 use crate::text::StyledText;
 use shuyi_assets::keymap::{Key, Layout};
 
@@ -17,6 +18,9 @@ pub struct LayoutPickerView {
     pub layouts: Vec<LayoutView>,
     /// The help line: what the keys do here.
     pub help: StyledText,
+    /// The Back mark, on a picker that can be backed out of, where a click
+    /// can reach it.
+    pub back: Option<BackView>,
 }
 
 impl LayoutPickerView {

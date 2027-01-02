@@ -30,7 +30,7 @@ today.
   reads with the same build, so it passes after a rename.
 - `crates/core/tests/` holds golden tables of values and no saved text.
 - The tickets around it cover other things. 2236 pins file formats
-  against releases. 2110 covers the engine's own records. 4316 lets a
+  against releases. 4344 covers the engine's own records. 4316 lets a
   game pin its own save. 2191 checks the values a save holds.
 
 `crates/core/tests/schemas.rs` already scans the crate's source for every
@@ -58,9 +58,8 @@ None.
   write a `Breaking:` line if an old text can't be read.
 - **Either order with 2191:** if 2191 is done, the texts hold values its
   checks accept; if not, 2191 keeps these texts reading.
-- **Either order with 4319:** if 4319 is done, its new `Countdown`
-  constructor changed no text here; if not, 4319 keeps `Countdown`'s and
-  `Every`'s texts as they are.
+- **From 4319 (done):** `Countdown`'s and `Every`'s texts are as they
+  were; `Countdown::new(0)` now writes a length of 1 (ADR-0296).
 
 **Out (do not do):**
 - Migrating a game's own save (2110) and the helpers for one (4316).

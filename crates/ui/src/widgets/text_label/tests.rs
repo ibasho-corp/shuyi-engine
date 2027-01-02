@@ -195,3 +195,165 @@ fn a_shadow_to_the_right_takes_its_columns() {
     let narrow = painted("AV", Rect::new(0, 0, 12, 11), style);
     assert!(narrow.texts()[0].cut);
 }
+
+#[test]
+fn the_room_an_outline_and_a_shadow_take_grows_with_the_text() {
+    let (_, id) = ctx();
+    let mut style = TextStyle::new(id);
+    style.outline = Some(Rgb::new(9, 9, 9));
+    let room = |(dx, dy), px| {
+        let mut style = style;
+        style.shadow = Some(Shadow::new(Rgb::new(9, 9, 9), dx, dy));
+        inside(Rect::new(10, 20, 40, 40), &style, px)
+    };
+    assert_eq!(room((3, 2), 1), Some(Rect::new(11, 21, 35, 36)));
+    assert_eq!(room((3, 2), 2), Some(Rect::new(12, 22, 30, 32)));
+    assert_eq!(room((-3, -2), 2), Some(Rect::new(18, 26, 30, 32)));
+}
+
+#[test]
+fn at_a_bigger_text_size_fewer_lines_fit_and_the_outline_takes_more_room() {
+    let (ctx, id) = ctx();
+    let mut style = TextStyle::new(id);
+    style.outline = Some(Rgb::new(9, 9, 9));
+    style.shadow = Some(Shadow::new(Rgb::new(9, 9, 9), 3, 0));
+    let label = TextLabel::new(Label::Text("A A".into()), style);
+    let mut buf = buf().with_glyph_scale(2);
+    // An `A` is 8 pixels of a pen of 10, and 10 more go to the outline and
+    // the shadow: each in a line of its own, 16 high, so 36 hold two.
+    let run = label.paint(&ctx, &mut buf, Rect::new(4, 2, 20, 36));
+    let run = &buf.texts()[run.unwrap().index()];
+    assert!(!run.cut);
+    assert_eq!(run.rect, Rect::new(4, 2, 20, 36));
+    // A row of pixels less holds one.
+    let run = label.paint(&ctx, &mut buf, Rect::new(4, 2, 20, 35));
+    assert!(buf.texts()[run.unwrap().index()].cut);
+}
+
+/// `label` measured as a widget in a room of `(w, h)` pixels.
+fn measured(ctx: &ToyCtx, label: &TextLabel, (w, h): (i32, i32)) -> (i32, i32) {
+    let size = Widget::measure(label, ctx, Size { w, h });
+    (size.w, size.h)
+}
+
+#[test]
+fn it_measures_what_it_covers_in_the_room() {
+    let (ctx, id) = ctx();
+    let label = TextLabel::new(Label::Text("AB AB AB".into()), TextStyle::new(id));
+    // "AB" is 10 pixels, "AB AB" 22 and the whole 34, on lines of 8.
+    assert_eq!(measured(&ctx, &label, (80, 64)), (34, 8));
+    assert_eq!(measured(&ctx, &label, (33, 64)), (22, 16));
+    assert_eq!(measured(&ctx, &label, (10, 64)), (10, 24));
+    // Cut to the lines that fit, one at the least.
+    assert_eq!(measured(&ctx, &label, (10, 23)), (10, 16));
+    assert_eq!(measured(&ctx, &label, (10, 3)), (10, 8));
+    // Its outline's rows count too: 16 of glyphs and 2.
+    let mut outlined = label.clone();
+    outlined.style.outline = Some(Rgb::new(0, 0, 0));
+    assert_eq!(measured(&ctx, &outlined, (12, 18)), (12, 18));
+    assert_eq!(measured(&ctx, &outlined, (12, 17)), (12, 10));
+    // In the player's language.
+    let key = TextLabel::new(Label::key("layout_picker.legend.move"), label.style);
+    let words = TextLabel::new(Label::Text("move".into()), label.style);
+    let room = (80, 64);
+    assert_eq!(measured(&ctx, &key, room), measured(&ctx, &words, room));
+    // Nothing to show takes nothing.
+    let none = TextLabel::new(Label::Text(String::new()), label.style);
+    assert_eq!(measured(&ctx, &none, room), (0, 0));
+    let mut bare = ctx;
+    bare.game.fonts = shuyi_assets::font::FontTable::new();
+    assert_eq!(measured(&bare, &label, room), (0, 0));
+}
+
+/// At a bigger text size it measures as many times the room, and that is
+/// the least that shows it whole there.
+#[test]
+fn it_measures_at_the_players_text_size() {
+    let (small, id) = ctx();
+    let (mut large, _) = ctx();
+    large.game = large.game.with_two_text_sizes();
+    large.preview_settings(|s| s.text_size = 1);
+    large.use_text_size(large.game.console());
+    assert_eq!((small.glyph_scale(), large.glyph_scale()), (1, 2));
+    // Three lines of 16 in a room a pixel too short: cut to two.
+    let lines = TextLabel::new(Label::Text("AB AB AB".into()), TextStyle::new(id));
+    assert_eq!(measured(&large, &lines, (20, 48)), (20, 48));
+    assert_eq!(measured(&large, &lines, (20, 47)), (20, 32));
+    let black = Rgb::new(0, 0, 0);
+    let mut label = TextLabel::new(Label::Text("AB AV A".into()), TextStyle::new(id));
+    label.style.outline = Some(black);
+    for (dx, dy) in [(0, 0), (2, 3), (-3, -2)] {
+        label.style.shadow = Some(Shadow::new(black, dx, dy));
+        for wide in [40, 20] {
+            let (w, h) = measured(&small, &label, (wide, 32));
+            let (w, h) = (2 * w, 2 * h);
+            assert_eq!(measured(&large, &label, (2 * wide, 64)), (w, h));
+            let cut = |h| {
+                let mut buf = GlyphBuffer::new(20, 8, Cell::new(' ', black, black));
+                buf = buf.with_glyph_scale(large.glyph_scale());
+                let paint = PaintCtx::new(&large, Rect::new(5, 5, w, h));
+                Widget::paint(&label, &paint, &mut buf);
+                buf.texts().first().is_none_or(|run| run.cut)
+            };
+            assert_eq!((cut(h), cut(h - 1)), (false, true), "{dx} {dy} {wide}");
+        }
+    }
+}
+
+/// Painted in the size it measures, it shows whole, whatever its outline,
+/// its shadow and the width it wraps at; a pixel less cuts it.
+#[test]
+fn the_size_it_measures_is_the_least_that_shows_it_whole() {
+    let (ctx, id) = ctx();
+    let black = Rgb::new(0, 0, 0);
+    let mut label = TextLabel::new(Label::Text("AB AV A".into()), TextStyle::new(id));
+    for outline in [None, Some(black)] {
+        for (dx, dy) in [(0, 0), (2, 3), (-3, -2), (1, -4)] {
+            label.style.outline = outline;
+            label.style.shadow = Some(Shadow::new(black, dx, dy));
+            for wide in [80, 34, 20] {
+                let (w, h) = measured(&ctx, &label, (wide, 64));
+                assert!(w <= wide, "{w} in {wide}");
+                let cut = |w, h| {
+                    let mut buf = buf();
+                    let paint = PaintCtx::new(&ctx, Rect::new(5, 5, w, h));
+                    Widget::paint(&label, &paint, &mut buf);
+                    buf.texts().first().is_none_or(|run| run.cut)
+                };
+                let case = (outline, dx, dy, wide);
+                assert!(!cut(w, h), "{case:?}");
+                assert!(cut(w, h - 1), "{case:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn it_uses_no_input() {
+    let (mut ctx, id) = ctx();
+    let mut label = TextLabel::new(Label::Text("AB".into()), TextStyle::new(id));
+    let widget: &mut dyn Widget<crate::toy::Toy> = &mut label;
+    assert_eq!(widget.kind(), "text_label");
+    assert_eq!(widget.keeps(), []);
+    let input = WidgetInput::new(Some(crate::toy::Action::Confirm), None);
+    assert_eq!(widget.handle(&mut ctx, &input), Handled::Unused);
+}
+
+#[test]
+fn a_label_drawn_from_a_taller_fallback_keeps_the_lines_that_fit() {
+    let (mut ctx, _) = ctx();
+    let (fonts, id) = test_font::fonts_falling_back(false);
+    ctx.game.fonts = fonts;
+    // Lines of 12 pixels: 23 hold one, where the font's own 8 would two.
+    let label = |text: &str| TextLabel::new(Label::Text(text.into()), TextStyle::new(id));
+    let mut buf = buf();
+    let run = label("é\né")
+        .paint(&ctx, &mut buf, Rect::new(0, 0, 40, 23))
+        .unwrap();
+    assert!(buf.texts()[run.index()].cut);
+    assert_eq!(buf.sprites().len(), 1);
+    let room = |h| Size { w: 40, h };
+    assert_eq!(label("é\né").measure(&ctx, room(23)).h, 12);
+    assert_eq!(label("é\né").measure(&ctx, room(24)).h, 24);
+    assert_eq!(label("A\nA").measure(&ctx, room(23)).h, 16);
+}

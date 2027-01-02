@@ -251,10 +251,9 @@ None.
     `importers()` is the default today. It becomes
     `Importers::standard()` with `KeymapRon::<A>` registered and the
     `KeymapDef<A>` kind added (the format `BasicData::formats()` already
-    registers). **Either order with 2558:** if 2558 is done, its
-    `BasicTools::importers()` and the grid stage read the keymap, the
-    English and the palette already: add only what is missing. If not,
-    do it as written here (2558 keeps one registration when it lands);
+    registers). **From 2558 (done):** `BasicTools::importers()` and the grid
+    stage read the keymap, the English and the palette already: add only
+    what is missing;
   - each template's `AGENTS.md` gets a row for `cargo shuyi upgrade` in
     its table of tools;
   - templates are outside `cargo fmt --all`: format them as CI's

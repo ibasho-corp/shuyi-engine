@@ -29,7 +29,8 @@ What Shuyi has:
 - `frame_png` (one game frame, or a time sheet);
 - `frame-png --target playdate` (the device's picture, 3006);
 - one-bit role distinctness for *palette roles* (`onebit::check`, 3006);
-- the one-bit bake (`bitmap::dither::dither`, `OneBitSettings`; 2245 adds styles);
+- the one-bit bake (`bitmap::dither::dither`, `OneBitSettings`; several
+  styles by `ConvertSettings::make`);
 - target profiles with `display.color`, `min_text_px` and sizes (`crates/assets/src/target.rs`).
 
 Nothing looks at a game's *pictures* as a set: at their size, against the
@@ -45,7 +46,7 @@ None.
 - **`cargo shuyi art-sheet [<folder>|<png>…] [--target <id>…] [--scale N] [--out sheet.png]`** (`crates/cli/src/art_sheet.rs`) and an MCP op `art_sheet`:
   - it takes the game's image table (or the files named), and `.sprite.ron` once 2299 is done;
   - one row per picture. The columns are the picture at 1× and at `--scale`, on each background colour of the game's palette (the colours named `bg*`, `floor*` or `background*`, or the darkest and the lightest), and, per one-bit target, baked as that target bakes it;
-  - the answer: the PNG as an image block, and JSON with each cell's rectangle and the picture's path, so an agent can name what it sees. **Either order with 2580:** if 2580 is done, each row is labelled with `stamp_glyphs`; if not, the labels are only in the JSON.
+  - the answer: the PNG as an image block, and JSON with each cell's rectangle and the picture's path, so an agent can name what it sees. **From 2580 (done):** each row is labelled with `shuyi_cli::glyph_tiles::stamp_glyphs`.
 - **Checks, reported as problems with codes:**
   - `vanishes`: on a background, fewer than 1 in 8 of a picture's edge pixels (opaque pixels touching clear ones) differ from the background by at least 48 in `bitmap::dither::brightness`;
   - `merges`: two pictures equal after a target's one-bit bake, or equal at 1× colour after 3801's `fit` (**either order with 3801:** if it is done, add the fitted check and `off_palette` as a third check; if not, nothing to do, and 3801's `check` covers off-palette pixels by its own section);

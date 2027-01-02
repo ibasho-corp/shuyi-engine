@@ -44,6 +44,16 @@ their steps. Until then, use what is below.
   player's fast animations, and while a key hurries another side's
   turn; in a `const`, `WalkSpeeds::of(6.0).with_fast(8.0).with_held(12.0)`).
   The move itself happened at once, in the rules.
+- **A computer side's move on a grid map.** `MovePlayback` (in
+  `shuyi::prelude::grid`) pans the camera to the piece, marks it, walks
+  its path and hurries while a key is held.
+  `MovePlayback::new(path, (from, to), MovePacing::new(speeds))`, the
+  path its start first and `from`, `to` the camera's origins. Each frame:
+  `tiles_entered(dt, held)` for step sounds, then `tick(dt, held)`. The
+  screen copies `camera()` until `walking()`, then follows the piece,
+  draws the mark while `marked()` and the piece at `tile()` with
+  `gait()`, and goes on once `done()`. `MovePacing::at_speed` is the
+  player's speed for such turns.
 - **Moving tiles and unit frames on a grid map.** A sprite skin's
   ground plays clips on the scene's clock (`MapScene::clock_ms`):
   `TileMotion::from_set(&set, "anim", tiles_image, TilePhase::Together)`
@@ -57,6 +67,14 @@ their steps. Until then, use what is below.
   tiles a moment later.
 - **Text typing out.** The dialogue text box types a page at the
   player's text speed and shows it whole on a press (`shuyi-dialogue`).
+- **Floating text.** `shuyi::ui::floating`: a screen keeps a
+  `FloatingTexts`, pushes a `Floating` (a `Label`, a cell or a pixel, the
+  step, then `.lasting(steps).rising(pixels)`) and in `draw` calls
+  `floating::paint(&ctx.palette, &texts.view(ctx, step), buf)` last. The
+  step is a count of the frames or ticks the screen is given
+  (`drop_finished(step)` as it counts). `Reduced` motion keeps it still;
+  a one-bit screen blinks it instead of fading. Hello, Grid floats one
+  when its foe trips.
 - **The hurry clock.** `HurryClock`: the time of something the player
   can hurry by holding a key and finish with a press (a tally counting
   up, a fight played back). `tick(dt, held)` gives the time passing

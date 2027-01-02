@@ -18,6 +18,7 @@
 - **Extended by [ADR-0143](0143-the-rngs-helpers-streams-and-forks-are-frozen-too.md):** §2 (the RNG's outputs are frozen)
 - **Extended by [ADR-0227](0227-blender-runs-outside-the-engine.md):** §8 (an outside program under a copyleft license, run by the tools and never linked or shipped)
 - **Extended by [ADR-0250](0250-agent-written-code-provenance.md):** §8 (license text a branch adds outside a notice file fails)
+- **Extended by [ADR-0300](0300-decimals-without-floats.md):** (no float in a simulation, in its data too)
 <!-- /changed-by -->
 
 ## Context

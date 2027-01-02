@@ -176,6 +176,7 @@ mod sound_parity;
 mod targets;
 #[cfg(feature = "engine")]
 mod template_lines;
+mod text_budget;
 mod ticket_commands;
 mod tickets;
 mod toolchain;
@@ -319,7 +320,6 @@ fn check(name: &str) -> Option<Check> {
         "check-paths" => paths::run,
         "check-readme" => readme::run,
         "check-doc-examples" => doc_examples::run,
-        "check-book" => book::run,
         "check-no-std" => no_std::run,
         "check-layers" => layers::run,
         "check-platform-facts" => platform_facts::run_repo,
@@ -363,6 +363,7 @@ fn light_command(name: &str) -> Option<Command> {
         "tickets" => tickets_command,
         "check-docs" => |root, rest| bare(rest, || check_docs(root)),
         "check-context" => check_context,
+        "check-book" => |root, rest| bare(rest, || check_book(root)),
         "adrs" | "adr-index" => adrs_command,
         "adrs-for" => adrs_for,
         "charter" => charter,
@@ -639,6 +640,23 @@ fn check_docs(root: &Path) -> ExitCode {
     });
     errors.extend(guard_errors);
     report("check-docs", &errors, &warnings)
+}
+
+/// `check-book`: Learn's marks, and the book's pages against
+/// `tools/book-budget.ron`.
+fn check_book(root: &Path) -> ExitCode {
+    let found = book::run(root);
+    print_notes(&found.notes);
+    report("check-book", &found.errors, &found.warnings)
+}
+
+/// Prints `notes` on stdout; one that can't be printed leaves the check's
+/// verdict as it is.
+fn print_notes(notes: &[String]) {
+    let mut stdout = std::io::stdout().lock();
+    for note in notes {
+        let _ = writeln!(stdout, "{note}");
+    }
 }
 
 /// `check-context [--write | --game]`: the text an agent reads whole, held
@@ -956,8 +974,8 @@ fn tickets_command(root: &Path, args: &[String]) -> ExitCode {
     if command == "ready" || command == "graph" {
         return tickets_ready(root, command, rest).unwrap_or_else(usage);
     }
-    if matches!(command.as_str(), "pr-state" | "pr-wait" | "pr-ready") {
-        return tickets_pr(root, command, rest).unwrap_or_else(usage);
+    if command == "pr-ready" {
+        return tickets_pr_ready(root, rest).unwrap_or_else(usage);
     }
     if command == "docs" {
         return tickets_docs(root, rest).unwrap_or_else(usage);
@@ -1004,40 +1022,21 @@ fn tickets_command(root: &Path, args: &[String]) -> ExitCode {
     }
 }
 
-/// `tickets pr-state|pr-wait|pr-ready <branch>` (ticket 4740): what
-/// Shuyi Crew asks about a branch's pull request. One word on stdout,
-/// `pr-wait` none; why on stderr when `git` or `gh` failed. `None` on
-/// arguments they don't take.
-fn tickets_pr(root: &Path, command: &str, args: &[String]) -> Option<ExitCode> {
+/// `tickets pr-ready <branch>` (ticket 4740): whether the branch's pull
+/// request can be merged now, for Shuyi Crew; why on stderr when `git` or
+/// `gh` failed. `None` on arguments it doesn't take.
+fn tickets_pr_ready(root: &Path, args: &[String]) -> Option<ExitCode> {
+    const NAME: &str = "tickets pr-ready";
     let [branch] = args else { return None };
     if branch.starts_with('-') {
         return None;
     }
-    let runner = &api::System;
-    let (name, answer) = match command {
-        "pr-state" => (
-            "tickets pr-state",
-            tickets::hosted::pr_state(root, branch, runner).map(str::to_owned),
-        ),
-        "pr-ready" => (
-            "tickets pr-ready",
-            tickets::pr_ready::run(root, branch, runner).map(|v| v.text()),
-        ),
-        _ => {
-            tickets::hosted::stay_replaceable();
-            (
-                "tickets pr-wait",
-                tickets::hosted::pr_wait(root, branch, runner).map(|()| String::new()),
-            )
-        }
-    };
-    Some(match answer {
-        Ok(text) if text.is_empty() => ExitCode::SUCCESS,
-        Ok(text) => match writeln!(std::io::stdout().lock(), "{text}") {
+    Some(match tickets::pr_ready::run(root, branch, &api::System) {
+        Ok(verdict) => match writeln!(std::io::stdout().lock(), "{}", verdict.text()) {
             Ok(()) => ExitCode::SUCCESS,
-            Err(e) => report(name, &[format!("stdout: {e}")], &[]),
+            Err(e) => report(NAME, &[format!("stdout: {e}")], &[]),
         },
-        Err(e) => report(name, &[e], &[]),
+        Err(e) => report(NAME, &[e], &[]),
     })
 }
 
@@ -1779,19 +1778,17 @@ fn llms(root: &Path, args: &[String]) -> ExitCode {
         return usage_error(DONT_FIT);
     };
     let date = llms::git_date(root);
+    let base = options.base.as_deref();
+    let learn = match base.map(|base| llms::learn_at(root, base)).transpose() {
+        Ok(learn) => learn,
+        Err(e) => return report("llms", &[e], &[]),
+    };
     let env = llms::Env {
         date: &date,
-        budget: llms::FULL_BUDGET_BYTES,
-        margin: llms::FULL_MARGIN_BYTES,
+        learn_before: learn.as_ref().map(text_budget::Tree::root),
     };
     let outcome = llms::run(root, &options, &env);
-    {
-        let mut stdout = std::io::stdout().lock();
-        for note in &outcome.notes {
-            // A note that can't be printed leaves the check's verdict as it is.
-            let _ = writeln!(stdout, "{note}");
-        }
-    }
+    print_notes(&outcome.notes);
     report("llms", &outcome.errors, &outcome.warnings)
 }
 

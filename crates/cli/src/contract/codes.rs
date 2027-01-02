@@ -92,6 +92,9 @@ pub const RULES_FENCE: Code = Code("SH2103");
 /// `rules-dependency`: the rules crate depends on a screen, device or
 /// tool crate, or on outside luck (`lint`).
 pub const RULES_DEPENDENCY: Code = Code("SH2104");
+/// `screen-skin`: a screen's `draw` does more than hand its view to a
+/// skin, or its logic names how things look (`lint`).
+pub const SCREEN_SKIN: Code = Code("SH2105");
 /// `ship-title`: a fresh game doesn't open on its title (`verify
 /// --complete`).
 pub const SHIP_TITLE: Code = Code("SH2201");
@@ -121,6 +124,9 @@ pub const SHIP_CREDITS: Code = Code("SH2211");
 pub const SHIP_PLACEHOLDER: Code = Code("SH2212");
 /// `ship-web`: the web export doesn't build.
 pub const SHIP_WEB: Code = Code("SH2213");
+/// `play.ron`'s `ship.not_ours` waives what can't be waived, or gives no
+/// reason.
+pub const SHIP_NOT_OURS: Code = Code("SH2214");
 /// `not-offered`: the game's tools don't offer the operation.
 pub const NOT_OFFERED: Code = Code("SH3001");
 /// `game-error`: the game's tools failed.
@@ -553,6 +559,38 @@ pub static TABLE: &[Entry] = &[
         "bring it within the range the message gives"
     ),
     row!(
+        content::MISSING_TEXT_KEY,
+        "missing-text-key",
+        Content,
+        "SH2014",
+        "A screen asks for a key the source text lacks",
+        "add the key to the source language file (`en.ron`), or ask for a key it has"
+    ),
+    row!(
+        content::UNFILLED_PLACEHOLDER,
+        "unfilled-placeholder",
+        Content,
+        "SH2015",
+        "Nothing fills a placeholder of a text",
+        "pass the value under the placeholder's name, or rename the placeholder to one the screen passes"
+    ),
+    row!(
+        content::PLURAL_WITH_NO_NUMBER,
+        "plural-with-no-number",
+        Content,
+        "SH2016",
+        "A plural has no number to choose by",
+        "pass the value as an integer, not as text"
+    ),
+    row!(
+        content::UNDRAWN_CHARACTER,
+        "undrawn-character",
+        Content,
+        "SH2017",
+        "No font of a text can draw one of its characters",
+        "add the character to the font's atlas, give the font a fallback that has it, or change the text"
+    ),
+    row!(
         HARD_CODED_KEY,
         "hard-coded-key",
         Content,
@@ -583,6 +621,14 @@ pub static TABLE: &[Entry] = &[
         "SH2104",
         "The rules depend on a screen, device or tool crate",
         "remove the dependency from the rules (the command shows the way in) and move the code that needs it to crates/game"
+    ),
+    row!(
+        SCREEN_SKIN,
+        "screen-skin",
+        Content,
+        "SH2105",
+        "A screen's draw or logic says how things look",
+        "make draw one call that hands the view to a skin, and move colors, rectangles and cells into the skin"
     ),
     row!(
         SHIP_TITLE,
@@ -669,7 +715,8 @@ pub static TABLE: &[Entry] = &[
         Content,
         "SH2210",
         "audio.ron names no music cue, or no sound cue",
-        "add the missing cues to the game's files/audio.ron, and play them"
+        "add the missing cues to the game's files/audio.ron (or the file ship.audio_file \
+         names), and play them"
     ),
     row!(
         SHIP_CREDITS,
@@ -695,6 +742,15 @@ pub static TABLE: &[Entry] = &[
         "SH2213",
         "The web export doesn't build",
         "fix what the export's error says (`shuyi export web` shows it too), then verify again"
+    ),
+    row!(
+        SHIP_NOT_OURS,
+        "ship-not-ours",
+        Content,
+        "SH2214",
+        "play.ron waives a part of the ship bar that it can't",
+        "in ship.not_ours, name only win, lose, restart, levels or rebinding, each with a reason; \
+         waiving rebinding, leave ship.rebinding out"
     ),
     row!(
         NOT_OFFERED,

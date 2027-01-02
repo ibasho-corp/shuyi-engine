@@ -3,6 +3,7 @@
 //! the tests' own (a `@weather` directive that stays in force, a `@shake`
 //! that doesn't, and a `{hero}` token).
 
+use crate::error::messages as shown;
 use alloc::collections::BTreeSet;
 
 use proptest::prelude::*;
@@ -435,12 +436,11 @@ fn scenes(src: &str) -> Vec<Scene<Cue>> {
 
 /// Every error for one file `t.dlg` under `rules`, as `file:line: message`.
 fn errors_with(src: &str, rules: &Rules) -> Vec<String> {
-    scripts_from_sources(&[("t.dlg", src)], rules)
-        .err()
-        .unwrap_or_default()
-        .iter()
-        .map(ToString::to_string)
-        .collect()
+    shown(
+        &scripts_from_sources(&[("t.dlg", src)], rules)
+            .err()
+            .unwrap_or_default(),
+    )
 }
 
 /// Every error for one file `t.dlg` under the default rules.
@@ -537,12 +537,11 @@ fn a_fixture_script_parses_and_checks_with_custom_limits() {
             ..roomy.limits
         },
     };
-    let errors: Vec<String> = scripts_from_sources(&[("gate.dlg", FIXTURE)], &tight)
-        .err()
-        .unwrap_or_default()
-        .iter()
-        .map(ToString::to_string)
-        .collect();
+    let errors: Vec<String> = shown(
+        &scripts_from_sources(&[("gate.dlg", FIXTURE)], &tight)
+            .err()
+            .unwrap_or_default(),
+    );
     assert_eq!(
         errors,
         [
@@ -600,12 +599,11 @@ impl Directive for Beep {
 
 /// The messages of `src` under `rules`.
 fn plain_errors(src: &str, rules: &impl SceneRules<NoDirective>) -> Vec<String> {
-    scripts_from_sources(&[("t.dlg", src)], rules)
-        .err()
-        .unwrap_or_default()
-        .iter()
-        .map(ToString::to_string)
-        .collect()
+    shown(
+        &scripts_from_sources(&[("t.dlg", src)], rules)
+            .err()
+            .unwrap_or_default(),
+    )
 }
 
 #[test]
@@ -727,11 +725,11 @@ fn a_games_directive_is_read_by_the_game() {
     );
     // Without the game's directives, the same line is unknown.
     let (_, errors) = parse_dlg::<NoDirective>("t.dlg", "@scene s\n@weather rain\n> x\n@end\n");
-    let errors: Vec<String> = errors.iter().map(ToString::to_string).collect();
+    let errors: Vec<String> = shown(&errors);
     assert_eq!(errors, ["t.dlg:2: unknown directive \"@weather\""]);
     // A directive outside a scene has nowhere to go.
     let (_, errors) = parse_dlg::<Cue>("t.dlg", "@shake\n");
-    let errors: Vec<String> = errors.iter().map(ToString::to_string).collect();
+    let errors: Vec<String> = shown(&errors);
     assert_eq!(
         errors,
         ["t.dlg:1: line is outside a scene; start one with @scene <id>"]
@@ -847,7 +845,7 @@ fn any_character_but_a_control_character_loads() {
 #[test]
 fn a_control_character_names_its_column() {
     let (_, errors) = parse_dlg::<Cue>("t.dlg", "@scene a\n> It\u{7}s \u{e9}\n  \u{1b}\n@end\n");
-    let errors: Vec<String> = errors.iter().map(ToString::to_string).collect();
+    let errors: Vec<String> = shown(&errors);
     assert_eq!(
         errors,
         [
@@ -1356,13 +1354,11 @@ fn line_ids_that_clash_are_reported() {
 fn duplicate_scene_ids_across_files_and_line_order() {
     let a = "@scene s\n> x\n@end\n";
     let b = "\n@scene s\n> y\n@end\n@scene t\n> {\n@end\n";
-    let errors: Vec<String> =
-        scripts_from_sources(&[("a.dlg", a), ("b.dlg", b)], &Rules::default())
+    let errors: Vec<String> = shown(
+        &scripts_from_sources(&[("a.dlg", a), ("b.dlg", b)], &Rules::default())
             .err()
-            .unwrap_or_default()
-            .iter()
-            .map(ToString::to_string)
-            .collect();
+            .unwrap_or_default(),
+    );
     assert_eq!(
         errors,
         [
@@ -1464,8 +1460,7 @@ fn files_that_are_not_utf8() {
     let load = |files: &[(&str, Option<&str>)]| {
         let files: Vec<(String, Option<&str>)> =
             files.iter().map(|&(f, s)| (f.to_owned(), s)).collect();
-        scripts_from_files(&files, &Rules::default())
-            .map_err(|e| e.iter().map(ToString::to_string).collect::<Vec<_>>())
+        scripts_from_files(&files, &Rules::default()).map_err(|e| shown(&e))
     };
     assert_eq!(
         load(&[("a.dlg", Some(ok))]).map(|t| (t.table.scenes.len(), t.parsed.len())),

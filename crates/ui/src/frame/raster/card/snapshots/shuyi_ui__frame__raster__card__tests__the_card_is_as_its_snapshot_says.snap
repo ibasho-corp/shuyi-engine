@@ -112,6 +112,13 @@ over  sprite 46,194 32x30  card/test_card.png 0,0 16x16 solid=bright blend=add e
 over  sprite 98,196 24x24  card/test_card.png 0,0 16x16 opacity=0 marks=1
 over  sprite 94,194 32x30  card/test_card.png 0,0 16x16 solid=#f05ac8 inside=1
 over  sprite 94,194 32x30  card/test_card.png 0,0 16x16 solid=#5adcf0 edge=1/2
+over  sprite 122,158 16x16  card/test_card.png 0,0 16x16 blend=add
+over  132,162 14x8  #1e5a28 blend=add
+over  sprite 140,158 16x16  card/test_card.png 0,0 16x16 blend=add
+over  sprite 46,203 32x5  card/test_card.png 0,0 16x16 solid=#fac83c inside=0
+over  sprite 94,203 32x5  card/test_card.png 0,0 16x16 solid=#fac83c inside=1
+over  sprite 46,211 32x5  card/test_card.png 0,0 16x16 solid=#fac83c inside=0
+over  sprite 94,211 32x5  card/test_card.png 0,0 16x16 solid=#fac83c inside=1
 over  sprite 134,198 16x16  card/test_card.png 0,0 16x16 tint=#ffa03c
 over  sprite 152,198 16x16  card/test_card.png 0,0 16x16 opacity=128 bright=102 tint=#3cc8ff
 over  sprite 170,198 16x16  card/test_card.png 0,0 16x16 blend=multiply
@@ -125,7 +132,7 @@ over  painted 48,140 16x16  card/indexed 8x8 indexed r1 70779cbe868900e0
 over  painted 92,140 16x16  card/masked 8x8 one-bit r2 c20cd8efcf7608a3
 over  painted 136,140 16x16  card/painted-missing missing src=0,0 8x8
 over  painted 26,158 16x16  card/atlas#0 32x32 rgba r2 9d243dc1235958e1 src=1,1 8x8
-over  text 65,157 52x19  card/cells "#o -|Z" solid=#fac83c outline=#0a0a0a shadow=#782832:2,1
+over  text 65,157 52x19  card/cells "#o -|Z" solid=#fac83c outline=#0a0a0a shadow=#782832:2,1 missing="Z"
 over  sprite 4,77 16x16  card/test_card.png 0,0 8x8 sort=0,88,0
 over  sprite 88,77 16x16  card/test_card.png 0,0 8x8 sort=0,88,0
 over  sprite 67,78 16x16  card/test_card.png 8,0 8x8 solid=#5adcf0 sort=0,89,0
@@ -149,6 +156,7 @@ over  sprite 39,78 16x16  card/test_card.png 8,0 8x8 solid=#fac83c sort=1,93,0
 under 4,196 40x20  #783c1e
 under sprite 48,196 16x16  card/test_card.png 0,0 16x16 marks=0
 under sprite 58,204 16x16  card/test_card.png 0,0 16x16 marks=0
+under 120,157 38x18  #281e3c
 under 132,194 122x28  #5a78a0
 under painted 4,140 16x16  card/rgba 8x8 rgba r1 89d15defe6ebb86f
 under painted 70,140 16x16  card/indexed 8x8 indexed r1 70779cbe868900e0 clip=73,143 9x11

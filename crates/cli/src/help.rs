@@ -73,6 +73,7 @@ fn text(
         "check-text" => part("check-text"),
         "check-leaks" => part("check-leaks"),
         "check-skills" => part("check-skills [<dir>] [--tickets <dir>]"),
+        "skills" => part("skills [--check]"),
         "lang-status" => part("lang-status <code> [--only ui|data|dialogue] [--file <dlg>]"),
         "font-atlas" => part(crate::FONT_ATLAS_ARGS),
         "text-font" => part(crate::TEXT_FONT_ARGS),
@@ -89,7 +90,12 @@ fn text(
         "private-assets" => project
             .and_then(|p| p.config.private_assets.as_ref())
             .map_or_else(
-                || part("private-assets [--library | --pin]"),
+                || {
+                    part(&format!(
+                        "private-assets [--library | --pin{}]",
+                        crate::private_assets::PIN_FLAGS
+                    ))
+                },
                 |rules| crate::private_assets::usage(rules, command),
             ),
         "repos" => crate::repos::help(command),

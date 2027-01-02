@@ -9,7 +9,7 @@
 //! bots ends in a few dozen steps.
 
 use shuyi_core::tick::{ActionId, SeatInput, TickInput, TickSim};
-use shuyi_core::{ContentHash, Made, SimRng};
+use shuyi_core::{ContentHash, HashError, Made, SimRng, StateHash};
 
 use super::{RoomGame, RoundEnd};
 
@@ -103,15 +103,17 @@ impl TickSim for DotsSim {
         events
     }
 
-    fn hash(&self) -> u64 {
+    fn hash(&self) -> Result<StateHash, HashError> {
         // FNV-1a over the state's bytes.
         let mut bytes = self.steps.to_le_bytes().to_vec();
         for dot in &self.dots {
             bytes.extend([dot.x, dot.y, dot.heading, u8::from(dot.alive)]);
         }
-        bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
-            (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3)
-        })
+        Ok(StateHash(
+            bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+                (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3)
+            }),
+        ))
     }
 }
 

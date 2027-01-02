@@ -54,7 +54,7 @@ use crate::export::{
 };
 use crate::game::GameTools;
 use crate::progress;
-use crate::project::{Config, Project};
+use crate::project::{Config, GpuChoice, Project};
 
 /// The report's file, beside the package.
 pub const REPORT: &str = "export-report.json";
@@ -107,8 +107,8 @@ pub struct ExportInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tag: Option<String>,
     /// With `release`, the recipient a closed build's copy is made for: an
-    /// id of 1 to 64 letters, digits, `.`, `_` and `-`. The package is made,
-    /// then the copy, marked with the recipient's code, in
+    /// id of 1 to 64 letters, digits, `.`, `_` and `-`. The marked copy
+    /// is made after the package, in
     /// `dist/recipients/<id>/<target>`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recipient: Option<String>,
@@ -119,9 +119,9 @@ pub struct ExportInput {
     /// with, from the game's folder; `SHUYI_SIGNING_KEY` if not given.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signing_key: Option<String>,
-    /// A file to read a recipient's marks in, from the game's folder: a
-    /// package (zip, `tar.gz` or folder), a program, a pack or a picture. It
-    /// builds nothing and takes no other field.
+    /// A package (zip, `tar.gz` or folder), program, pack or picture, from
+    /// the game's folder, to read a recipient's marks in. It builds nothing
+    /// and takes no other field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detect_recipient: Option<String>,
 }
@@ -418,6 +418,10 @@ pub struct ExportOutput {
     /// a `.app`'s `Contents/Resources` (ADR-0110).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pack: Option<FileSize>,
+    /// The graphics chip the package asks a laptop with two for
+    /// (`export.gpu`), if it asks: the Windows and Linux packages only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gpu: Option<GpuChoice>,
     /// With `recipient`, the closed build's copy made for them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recipient: Option<RecipientCopy>,
@@ -910,6 +914,9 @@ pub fn text(output: &ExportOutput) -> String {
         Signing::AdHoc => "ad-hoc",
     };
     let _ = writeln!(text, "  signing: {signing}");
+    if output.gpu == Some(GpuChoice::Fast) {
+        let _ = writeln!(text, "  gpu: fast (export.gpu), on a laptop with two");
+    }
     if let Some(edition) = &output.edition {
         let _ = writeln!(text, "  edition: {edition}");
     }

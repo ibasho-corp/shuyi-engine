@@ -2,7 +2,7 @@
 id: "3220"
 title: "A one-bit game over a pack read file by file draws its pictures, and the frame never reads a file only to throw it away"
 type: feature
-milestone: After MVP
+milestone: "Engine: Playdate"
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
@@ -12,6 +12,8 @@ completed:
 ---
 
 # 3220 — One-bit pictures over a pack read file by file
+
+> **After 0.2.0 and 0.3.0** (Nick, 2026-12-30, `docs/decisions.md`, D-2026-12-30.4): the Playdate ships later than the releases lined up so far. No game asks for this ticket; if one does, the request is questioned first (D-2026-12-30.5).
 
 ## Context
 

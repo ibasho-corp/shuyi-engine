@@ -1684,6 +1684,7 @@ then devices"**. Then:
 - **Tier 2:** `D-2026-11-08.6` (targets) the Steam Deck, the Playdate, the Switch, Android and iOS,
   PlayStation and Xbox, the GBA and the DS. The Playdate is the first of
   them being worked, alongside tier 1, and is still tier 2.
+  **Narrowed by:** D-2026-12-30.4.
 - **Tier 3:** `D-2026-11-08.7` (targets, parking) PICO-8. Its ticket (3098, a research ticket) is parked
   until Nick unparks it, and not before every tier 1 and tier 2 target
   is done.
@@ -3202,8 +3203,8 @@ Claude checked both:
   can't depend on a module (ADR-0009 §4), and moving it would move every
   corner sheet a seed made. `WeightedTable` goes in `shuyi-core`, not
   here (2119, the redundancy sweep of 2026-11-28), and field of view is
-  the core's (2120). The `delve` example (3603) carves its own floors
-  until 2119 is done. A kit of `shuyi-core` (ADR-0173) would be on in
+  the core's (2120). The `delve` example (3603) makes its floors
+  with 2119's `rooms`. A kit of `shuyi-core` (ADR-0173) would be on in
   every game, where few kinds generate maps.
 
 **Rules:**
@@ -4153,7 +4154,8 @@ and it would hold the release for docs a game can do without.
   guides' planned directions, the genre packs, tier 2's kinds of game)
   starts once Shuyi Crew and Shuyi Studio are fully ready. Process
   investment is meant to pay off there: the line where it does is the
-  point where they are ready. **Narrowed by:** D-2026-12-21.3, D-2026-12-21.4.
+  point where they are ready. **Narrowed by:** D-2026-12-21.3,
+  D-2026-12-21.4, D-2026-12-31.3, D-2026-12-31.7, D-2026-12-31.8.
 - **The release drops 15 process blockers and the cookbook.**
   `D-2026-12-16.4` (releases) 2035, 2786, 3560, 3563, 3580, 3583, 3904,
   3907, 3916, 3934, 3935, 3936, 3937, 3938 and 3960 leave 2005's
@@ -4456,10 +4458,12 @@ Asked whether Visions of Shuyi drops Intel Macs, as the engine did:
   and 4164 are unparked and wait for 2005, not for Shuyi Crew or Shuyi
   Studio. The genre packs still wait under D-2026-12-16.3.
 - **3D stays parked.** `D-2026-12-21.4` (parking, scope) 3101, 3102, 3103
-  and 4101 wait until Nick unparks them, with no date.
+  and 4101 wait until Nick unparks them, with no date. **Narrowed by:**
+  D-2026-12-31.6.
 - **One blind round, once.** `D-2026-12-21.5` (benchmarks, money) 2935's
   nine runs may use Nick's Claude plan. They run right after 0.1.0 is out,
   so the one round measures what a stranger gets. Another round asks again.
+  **Narrowed by:** D-2026-12-31.4.
 - **Visions of Shuyi has no Intel Mac build.** `D-2026-12-21.6` (targets,
   game) It follows D-2026-11-29.4: Macs from the M1 on. game#0936 does it.
 
@@ -4737,3 +4741,198 @@ is watched by Shuyi Crew's watcher: `shuyi-crew.ron` names `pr_state` and
 calls one ready (ticket 4740). `cargo xtask crew-pin --check` fails without
 any of them. Shuyi Crew turning its watcher on by default is planned for its
 0.4.0, which isn't released; the engine's profile doesn't wait for it.
+**Revised by:** D-2027-01-01.1.
+
+## 2026-12-30: the Playdate ships after the releases lined up so far
+
+Source: Nick, in a session that was working several tickets, some of them
+for the Playdate:
+
+> "deprioritize playdate work."
+
+> "unless requested by a game, I want playdate to ship later than the
+> releases we have lined up so far. and even requested by a game, I want
+> that to be questioned."
+
+**Rules:**
+
+- **The Playdate ships later than the releases lined up so far, unless a
+  game requests it.** `D-2026-12-30.4` (targets, releases)
+- **A game's request for Playdate work is questioned too.**
+  `D-2026-12-30.5` (targets, game)
+
+What follows is the session's reading, not Nick's words. The releases lined
+up on this day are 0.2.0 (the ECS, `D-2026-12-21.8`, and translation) and
+0.3.0 (phones), as the next part says; the roadmap named no other. The open
+Playdate and one-bit tickets that no game asked for moved to the milestone
+`Engine: Playdate`. Those a game asked for stay where they were until Nick
+has looked at each.
+
+## 2026-12-30: translation is in 0.2.0, and phones are in 0.3.0
+
+Source: Nick, asking whether PR #1186 (translation: 4598, 4599 and 4641) and
+PR #1196 (phones: 4817 to 4823) were ready:
+
+> "Are … and … ok to merge I want to add translation to 0.2.0 release and
+> phone to 0.3.0"
+
+**Rules:**
+
+- **Translation is in 0.2.0.** `D-2026-12-30.6` (features, releases)
+- **Phones are in 0.3.0.** `D-2026-12-30.7` (targets, releases)
+
+Both pull requests hold tickets only, and both are merged. The phone tickets
+titled `Parked:` keep that title until Nick unparks them.
+
+## 2026-12-30: the new renderer is in 0.3.0
+
+Source: Nick, asking about a Vulkan and/or DX12 backend instead of OpenGL:
+
+> "I don't want u to do this just yet but I wondered how many tickets / how
+> much time..."
+
+The session's answer: the nine written tickets of
+[ADR-0136](adr/0136-replacing-macroquad-winit-wgpu-and-wasm-bindgen.md)
+(3325 to 3333: `shuyi-gpu` over wgpu, winit, the web build on
+`wasm-bindgen`, macroquad removed), after 0.2.0 as the main piece of a later
+release. Nick:
+
+> "agree, we can make it a part of 0.3.0 or 0.4.0 depending on which gets
+> the phone support"
+
+The session said that phones (0.3.0, `D-2026-12-30.7`) wrap the web build,
+which the renderer replaces: either phones first and tested again later, or
+the renderer first and phones tested once. Nick:
+
+> "I guess I only want to test phones once so we can do renderer in 0.3.0."
+
+**Rule:**
+
+- **The new renderer, Vulkan and DX12 through wgpu, is in 0.3.0.**
+  `D-2026-12-30.8` (platform, releases) Phones stay in 0.3.0.
+
+What follows is the session's reading of Nick's reason, not their words: the
+renderer comes before the phone work, so that phones are tested once. 4817
+waits for 3332, after which the new web build is the default one. The tickets
+titled `Parked:` keep that title until Nick unparks them.
+
+## 2026-12-31: black and white art is finished in 0.2.0, and the games' other Playdate requests wait
+
+Source: Nick, asked under `D-2026-12-30.5` whether to finish 2245 (black and
+white art baked from color pictures), and move the six other open Playdate
+requests of the games to after 0.3.0. Nick first asked:
+
+> "how nearly done is it? how many tickets?"
+
+and, once told:
+
+> "fine finish the one ticket"
+
+**Rules:**
+
+- **2245 is finished, in 0.2.0.** `D-2026-12-31.1` (targets, releases)
+- **The games' six other open Playdate requests ship after 0.3.0.**
+  `D-2026-12-31.2` (targets, game, releases) They are 3078, 3091, 3290, 4646,
+  4807 and 4816.
+
+Nick's answer names only the one ticket. That the six others wait is the
+session's reading of it, from the question it answered.
+
+## 2026-12-31: the large number for idle games is unparked, for 0.2.0
+
+Source: Nick, asked whether to unpark 2798 (a large-number type and an idle
+example) for 0.2.0, which the session recommended because 3614, the idle
+template a game asked for, needs it:
+
+> "yes"
+
+**Rule:** `D-2026-12-31.3` (parking, releases) 2798 is unparked and is in
+0.2.0. The other genre work still waits, as `D-2026-12-16.3` says.
+
+## 2026-12-31: what an outside review found goes in 0.3.0 and 0.4.0
+
+Source: Nick, with an outside review of the engine they had asked for:
+
+> "I asked Claude in an incognito session for constructive criticism of Shuyi Engine and it came up with the following, which I want made into new or amended tickets, and added to 0.3.0 or 0.4.0 near the back of the priority list"
+
+and on what to act on:
+
+> "focus the action on things in our control"
+
+> "I think the main actionable points of feedback are expanding into more genres and adding 3D which we're adding a couple genres per release but probably need to be more aggressive"
+
+The session proposed a split. At the back of 0.3.0: free movement, collision
+and the camera; turned sprites and Aseprite, Tiled and LDtk files; the blind
+test against Bevy; then a smaller set of agent tools, getting agents to use
+them, a faster first check and an updated comparison. In 0.4.0: particles,
+2D lights, custom shaders, full physics, rollback and matchmaking. Nick:
+
+> "im fine with this too"
+
+**Rules:**
+
+- **The review's points that are in our control are tickets, at the back of
+  0.3.0 and in 0.4.0.** `D-2026-12-31.4` (scope, releases, tools,
+  benchmarks) They follow the split above, after what 0.3.0 already holds.
+  The one blind round (2935) runs after 0.3.0's engine work.
+- **More kinds of game in each release, and 3D sooner.** `D-2026-12-31.5`
+  (scope, features, releases)
+
+What follows is the session's reading, not Nick's words. 0.3.0 gets the
+brick-breaker (2738), the platformer (1127), the match-3 (2736) and the card
+battle (2737); 0.4.0 gets 3D first, then the roguelike (2735), the racer
+(2795) and the tower defense (2796). Placing them doesn't start them: but for
+those the next parts name, `D-2026-12-16.3` still holds them until Nick says
+yes.
+
+## 2026-12-31: a first 3D demo by 0.4.0, and a side-view game as 0.3.0's demo
+
+Source: Nick, on what the next two releases show:
+
+> "but basically by 0.4.0 we should have a first demo 3D game on our examples page, for 0.3.0 need to think what we wanna demo, some advanced 2D game I guess, more advanced than even Delve"
+
+> "visual novel need not wait til 0.4.0"
+
+The session described a small, original side-view exploration game: one cave
+of about 12 rooms, three abilities that open new paths, a few kinds of foe
+and a boss, a map and saves, 20 to 30 minutes long, a sample and not a
+product, with touch controls on phones. It asked: "Should the 0.3.0 demo be
+the side-view exploration game, with 2D lights and particles moved up from
+0.4.0 for it?" Nick:
+
+> "Yes, side-view game"
+
+**Rules:**
+
+- **By 0.4.0 a first 3D demo game is on the website's Examples page.**
+  `D-2026-12-31.6` (examples, features, parking, releases)
+- **The visual novel is in 0.3.0.** `D-2026-12-31.7` (features, parking,
+  releases)
+- **0.3.0's demo is a small side-view exploration game, and 2D lights and
+  particles are in 0.3.0 for it.** `D-2026-12-31.8` (examples, features,
+  parking, releases)
+
+What follows is the session's reading, not Nick's words. The first rule
+unparks the 3D tickets that one game needs, and no others: 3101, 3102 and
+3103, with 3104, 3105, 3106 and 3108 and the game itself, 3169. 4101 and the
+rest of 3D stay as they were. The second lifts `D-2026-12-16.3` for the
+visual novel alone (2721 to 2726, 3874 and 4335). The third lifts it for the
+side-view direction (3618 and 1127), and unparks touch controls (2407), whose
+question on phones' browsers Nick still has to answer; the demo is 3619 to
+3627.
+
+## 2027-01-01: Shuyi Crew's own reading watches every pull request
+
+Source: Nick, as ticket 4746 records it, not in his words: on 2026-12-31, to
+keep the profile's two commands that watched the pull requests until Shuyi
+Crew 0.4.1 was out; on 2027-01-01, that it is.
+
+**Rule:** `D-2027-01-01.1` (process, crew) Every pull request of the engine's
+stays watched, by Shuyi Crew's own reading of GitHub, which needs no command
+of the engine's. `cargo xtask crew-pin --check` fails a `shuyi-crew.ron` that
+doesn't land by pull request, or that puts a command in place of that reading.
+
+What follows is the session's reading, not Nick's words. Whether a pull
+request can be merged is still the engine's `land.pr_ready` to say: Shuyi
+Crew 0.4.1's own verdict reads no review thread, needs no `ci-result`, and
+waits without end where GitHub keeps a test merge on an older `main`.

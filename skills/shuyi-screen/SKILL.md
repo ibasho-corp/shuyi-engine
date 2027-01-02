@@ -36,11 +36,21 @@ look can change, or be another device's, without touching the logic.
    `lib.rs`), with a `view` function and its view type. The template's
    `crates/game/src/title.rs` is the model.
 2. **Name it**: `pub mod <name>;` in `lib.rs`, and add it to `screens`
-   there, the list of every screen the game can show. `cargo shuyi check
-   --target` checks the controls of each screen on that list.
+   there, the list of every screen the game can show. `cargo shuyi check`
+   draws each to check its text; `--target` checks their controls.
 3. **Give it its text** in `files/en.ron`, by key. Never write player
    text in the code: `cargo shuyi check-text` and `lint` (`SH2102`) find
    it there, once `shuyi.ron` has a `check_text` part.
+
+   **Another language** is a folder in `files/lang/` named by its tag,
+   with no code: `lang/ja/lang.ron` (`(name: "日本語", made_by: Machine)`)
+   and `lang/ja/ui.ron`, a list of `(key: "title.name", source: "Moon",
+   text: "月")`, `source` the English it was made from. `cargo shuyi
+   lang-status ja` lists what is missing or stale, which shows in
+   English, and `check` fails on a broken file.
+   `OptionRow::language()` lets the player pick. The font's characters
+   and a language's own picture: `shuyi-import-art`, its table's *a font
+   atlas* and *a language's own picture* rows.
 4. **Open it** from another screen: `Transition::Push(Box::new(MyScreen))`.
 5. **Run it and look at it:**
 
@@ -52,7 +62,8 @@ look can change, or be another device's, without touching the logic.
    `run` answers with the top screen, the screens on the stack and the
    frame as text. Look at the picture `frame-png` draws.
 6. **Test it** through the Harness, reading its view, and run the gates
-   (`shuyi-gates`).
+   (`shuyi-gates`). With a `screen_skin` part in `shuyi.ron`, `lint`
+   (`SH2105`) fails a `draw` that does more than paint its view.
 
 ## The Screen trait
 
@@ -112,6 +123,13 @@ impl Screen<Data> for About {
 - `uncovered(ctx, result)`: called when the one above pops; `result` is
   what it popped with, `None` after a plain `Pop`. The transition it
   returns is applied at once.
+- `stopping(ctx)`: save now, the game may not run again. Every screen on
+  the stack hears it, when the window closes, the player signs out, a web tab is hidden or
+  left, the device sleeps or runs low, or a screen quits. The screen with
+  the run writes it to `ctx.storage` and logs a failed write. The game may
+  go on, so it changes nothing else. A screen that holds others hands it
+  on. A test sends `h.system(SystemEvent::QuitRequested)`, then reads
+  `h.ctx().storage`.
 
 ## The view and the skin
 
@@ -139,7 +157,10 @@ impl About {
 `ctx.text(key)` is the text of a key in the player's language;
 `ctx.text_with(key, args)` fills its placeholders: each `{name}` that
 `args` names (`&[("turn", &turn)]`), and each action's name (`{Cancel}`)
-with the player's own key for it.
+with the player's own key for it. Never format a number by hand: style
+it in the text (`{gold, number, ::compact-short}`, `{left, duration}`),
+or call `ctx.number(gold, NumberStyle::Integer)` and
+`ctx.duration(left)` (every style: the engine's `docs/formats.md`).
 
 The skin paints the view into the `GlyphBuffer`, a console of glyph
 cells: `fill_rect`, `draw_box`, `print` (it returns how many cells it
@@ -154,7 +175,7 @@ painters in a module of their own (a `skin.rs`), each taking a view.
 
 A picture from the game's image files is a **sprite**
 (`buf.add_sprite`): art made before the game runs, as tiles, units and
-portraits are. Use sprites whenever the pixels are in a file.
+portraits are.
 
 Inside its layer (`Under` or `Over` the glyphs) a sprite, a rectangle
 or a painted picture (an atlas sprite too) is drawn by its `SortKey`:
@@ -186,13 +207,12 @@ A one-bit screen draws an added item's white pixels and a multiplied
 one's black ones only.
 
 When the skin makes the pixels while the game runs (a decoded video
-frame, an emulator's screen, a software renderer's view, a minimap of
-the fog of war, a plasma), paint a picture
+frame, a software renderer's view, a minimap of the fog of war), paint
+a picture
 (`shuyi::ui::frame::painted`): RGBA (`Painted::rgba`), indexed with a
 palette of 256 colours (`Painted::indexed`) or one-bit
-(`Painted::one_bit`). It lives in the frame's table, which keeps it
-between frames, and it is placed like a sprite, scaled without
-smoothing:
+(`Painted::one_bit`). The frame's table keeps it between frames, and it
+is placed like a sprite:
 
 ```rust
 const MINIMAP: PaintedId = PaintedId::new("minimap");
@@ -215,26 +235,9 @@ it draws it; a one-bit picture shows as it is. Tests read the view; the
 snapshot lists the picture as one line with its revision and a hash of
 its pixels, so a test sees that it changed without reading it.
 
-A picture that is costly to make isn't made just to compare it: tag it
-with the bytes it was made from, and ask for the picture of those
-bytes. `buf.pictures_mut().tagged_or_insert_with(MINIMAP, &made_from,
-|| paint(..))` returns the table's picture when its tag is `made_from`
-and runs the closure only otherwise (an empty tag always runs it). The
-tag (`Painted::tag`) is copied with the picture, isn't in the snapshot,
-and holds the inputs themselves, not a hash of them.
-
-### A frame shown small
-
-To show a whole frame the game builds (a picture-in-picture of the
-level, a replay's thumbnail, a live preview) inside a window of the
-screen, make it a backdrop at half size:
-`buf.set_backdrop_scaled(Rc::new(scene), window, (0.0, 0.0),
-BackdropScale::Half)`. Mark the window's cells see-through
-(`Cell::see_through`); a scene twice the window's size then shows
-whole, its cells, glyphs and sprites each at half size, nearest pixel.
-`set_backdrop` takes a whole zoom (1 to 4) instead. A frame has one
-backdrop, and its scene's own backdrop isn't drawn. The one-bit target
-draws a half-size backdrop at 1:1, from the same origin.
+A picture too costly to make each frame, and a whole frame shown small
+in a window (a live preview, a replay's thumbnail):
+[references/pictures.md](references/pictures.md).
 
 ## A screen that answers the one below
 
@@ -282,19 +285,27 @@ For several saves in one file, use a save bundle
 (`shuyi::ui::storage::bundle`), not a format of your own: `write_bundle`
 packs the keys the game picks, `plan_import` gives each entry a
 `Verdict` from the game's `FormatCheck`s before anything is written, and
-`apply` writes the `Ready` ones the player takes, all or nothing. Show
+`apply` writes the `Ready` and `Migratable` ones the player takes, all or
+nothing. Show
 the plan's verdicts, `replaces` and `mismatch` before applying it, and
-call `bundle::recover` at start.
+call `bundle::recover` at start. `bundle::engine_checks(keymap)` checks
+the engine's own keys (settings, key bindings, layout, tips seen); chain
+it after the game's own check with `Checks::new().with(...)`.
+
+`ProfilesScreen` does this for a profile, each part opt-in:
+[references/profile-files.md](references/profile-files.md).
 
 ## The engine's own screens and widgets
 
-Before writing one, look for it in the engine:
+Before writing one, look for it here:
 
 - **Screens** (`shuyi::ui::screens`): `OptionsScreen` (the player's
   settings, one per row), `KeyBindingsScreen` (rebinding),
   `LayoutPickerScreen` (the first-launch layout choice) and
   `ProfilesScreen` (the people who share a computer). Each takes the
-  game's rows or legend. The engine's own settings are ready-made rows:
+  game's rows or legend, and is used and left by the pointer alone: add
+  the text keys `screen.back`, `ask.yes`, `ask.no`, `count.done` and
+  `count.cancel` to `files/en.ron`, or a mark shows in their place. The engine's own settings are ready-made rows:
   `OptionRow::scale()` lets the player pick sharp pixels or a filled
   screen, its text keys `options.row.scale`, `options.value.sharp` and
   `options.value.fill` in `files/en.ron`. Until they pick, the game's own
@@ -302,12 +313,26 @@ Before writing one, look for it in the engine:
   `GameSettings`. That type holds only the settings the game adds (derive
   `Serialize`, `Deserialize` and `#[serde(default)]`): the engine saves
   its own beside them, so never write its fields by hand.
+  `OptionRow::show_frame_rate()` (text key `options.row.show_frame_rate`)
+  puts `60 fps` in the top-right corner in any build: draw no frame rate of
+  your own. `OptionRow::text_size()` (text key `options.row.text_size`)
+  lets the player pick bigger text once `GameData::text_sizes` offers two
+  `TextSize`s: a bigger one leaves fewer cells, so lay every screen out
+  from `buf.width()` and `buf.height()`, never from a constant.
+  A game's own setting with a few values is
+  `OptionRow::<MyGame>::choice(key, &[(value, "text.key")], get, set)`.
+- **One question, full screen** (`shuyi::ui::screens::question`):
+  `QuestionScreen::new("q.key", [(true, "yes.key"), (false, "no.key")])`
+  pops with the answer picked, Cancel with nothing (`.without_cancel()`
+  turns it off). **Which language** (`screens::language`): at the game's
+  start, push `LanguageScreen::new(ctx)` if `language::asks(ctx)`; it
+  saves the pick and pops. A pack `made_by: Machine` is named with its
+  `language.machine_note` text, a key of `files/en.ron`.
 - **Over a run** (`shuyi::ui::screens::run`, in `shuyi::prelude`, and
   `Label` in `shuyi::prelude::text`): `PauseMenu` (Resume, back
   to the title; Cancel resumes) and `RunOver` (a title and the game's
   lines, as `Label`s, then play again or the title; Cancel for the
-  title). Don't write a pause menu or a game-over screen by hand: push
-  one, and read its `RunChoice` in the stage's `uncovered`
+  title). Push one, never one by hand, and read its `RunChoice` in the stage's `uncovered`
   (`result.and_then(ScreenResult::take::<RunChoice>)`). Their text keys
   go in `files/en.ron`: `pause.title`, `pause.resume`, `pause.quit`,
   `pause.help`, `over.again`, `over.title`, `over.help` (the help lines
@@ -321,32 +346,79 @@ Before writing one, look for it in the engine:
   adds an Options row. A level's screen pops with `LevelWon(n)` when
   won, and the select opens the next level and keeps the furthest in
   the player's storage (`LevelProgress`, key `progress`, or
-  `.kept_as("key")`). Don't write a level menu or a progress save by
-  hand. Its text keys go in `files/en.ron`: `levels.title`,
-  `levels.level` (`{n}`, from 1), `levels.options`, `levels.help` (the
-  help names the keys by action, `{Cursor}`, `{Confirm}`, `{Cancel}`).
+  `.kept_as("key")`). Its text keys go in `files/en.ron`: `levels.title`,
+  `levels.level` (`{n}`, from 1), `levels.options`, `levels.help`.
+- **Save slots** (`shuyi::ui::screens::save_slots`), never a load menu
+  by hand: `SaveSlotsScreen::load(3)` pops with a `SlotLoaded<F>`,
+  `::save(3, save, SlotHeader::new(label, steps))` with a `SlotSaved`.
+  It asks before overwriting or deleting. The slots and the autosave are
+  `SaveSlots`, in `shuyi::ui::saves`.
+- **Pages in a frame that stays** (`shuyi::ui::screens::pages`):
+  `PageHost::new(layout, "key", page)`, `.with_page("key", page)`: a side
+  menu of pages, each an ordinary `Screen` drawn in the `PageLayout`'s
+  region, sized by its buffer. `.with_header(..)` paints what stays, and
+  `.every_frame(..)` runs the simulation whatever page is shown. A page's
+  `Pop` goes back to the page before. `PageLayout::with_back((x, y))`
+  places a `◄ Back` to click, for a host that isn't the root. Declare each page's `actions`, or
+  the host counts as undeclared.
+- **The player's messages** (`MessageLog`): don't keep your
+  own list of strings. `MessageLog::push` takes a `LogLine` (a text key,
+  `with_arg` for numbers and names, `with_key` for a name that is a text
+  key, `with_color`); repeats fold, `set_cap` bounds it, `set_turn` says
+  which lines are new, and it serializes with your save. `LogBox`
+  shows the last lines and scrolls; push `LogHistory`
+  with a clone for all of them. Text keys: `log.title`, `log.help`,
+  `log.empty`, `log.repeat` (`×{n}`).
 - **Widgets** (`shuyi::ui::widgets`): `Menu` and its `MenuItem`s,
-  `ListCursor` (a list's focus) and `GridCursor` (a grid's: rows of
+  `Button` and `Card`
+  (pressable: don't hit-test by hand), `ListCursor` (a list's focus) and `GridCursor` (a grid's: rows of
   different lengths, `UiAction::dir` gives its direction; don't write
   the wrap and clamp by hand), `Ask` (a question over the screen),
+  `Count` ("Sell how many turnips?": a number from 1 to a most, by keys
+  or pointer; hand it each action and `point` the pointer, and add its
+  text keys `count.done` and `count.cancel` to `files/en.ron`),
   `NameEntry` (a name typed or spelled on a letter grid: any letter the
   font draws, the grid's pages from the language's `lang.ron`,
   `name_grid`) and
   `word_wrap` (in cells, with `ctx.widths()`: Japanese breaks between
   characters, never before `。` or after `「`; Chinese never splits `……`),
   `wrap_hanging` (a marker such as `"- "` on the first line, later lines
-  hung under its text), and for columns in cells, where a Chinese
+  hung under its text; line `n` goes on row
+  `ctx.line_spacing().row_of(n)`), and for columns in cells, where a Chinese
   character is two: `column_width` (the widest), `pad_cells` and
   `pad_cells_left` (left- or right-aligned; never `format!("{name:<w$}")`,
   which counts characters) and `clip_cells` (the start that fits, no
   `…`; `frame::draw::cut` adds one). Each says what it shows as a view,
-  and a skin paints it.
+  and a skin paints it in `ctx.widget_look()`: another look on a black
+  and white screen. `menu::glyph::paint_in` with a `MenuFrame` paints
+  your own menu so, with a title, a footer and a most rows.
+- **A panel of your own** (a shop, a unit's details): one painter for a
+  color and a black and white screen, with `PanelPen::open(ctx, buf, rect,
+  Some(&title))` (`shuyi::ui::widgets`). `(0, 0)` is its inside's top left
+  and `size()` its room. `text`, `cut` and `right` (ends at a column)
+  take a `PenRole` (`Text`, `Highlight`, `Hint`, `Warning`, `Off`,
+  `Game(color)`), never a color; `meter`, `rule` and `focus_row(y,
+  enabled, |pen| …)` have theirs. `columns(y, rows, &TextColumnsView)`
+  lines up a list under headings, its focus a `Menu`'s. `rect` and
+  `buffer` are the way out, for a picture.
+- **A bar** (health, progress, a timer) is no widget: a skin draws it in
+  cells with `buf.meter(rect, filled, of, full, empty)`, `full` and
+  `empty` being the two `Cell`s. From two cells
+  wide, it never shows a bar as empty or full that isn't.
 - **A widget of your own** implements `Widget` (`measure`, `handle`,
   `keeps`, `paint`), as the engine's do, so a screen holds both as
   `Box<dyn Widget<G>>`. Give the one with the focus its frame with
   `update`, and act on the `Handled` it answers (`Unused`: the input is
   the screen's). `GameData::widget_kinds` names a game's own. The book's
   *Writing a widget* (*The frame and skins*) has a whole one.
+- **Where they go** (`shuyi::ui::layout`): don't add up columns and rows
+  by hand. Build a tree of `Node`s (`Style::row()`, `Style::column()`,
+  `with_gap`, `with_padding`, `Length::Fill` for what is left), and
+  `layout_widgets(ctx, &tree, room, &[(KEY, &menu)])` gives each key's
+  `Rect` to paint in, in cells (or all in pixels, for `TextLabel`s). A
+  test checks `overflows()` is empty: nothing shrinks to fit. A
+  `TextLabel`'s font takes a letter it lacks from the fonts
+  `FontTable::set_fallbacks` gives it.
 - The engine's screens react to `UiAction`s. A game with its own actions
   declares them for an engine screen with `ui_actions`
   (`shuyi::ui::input`).
@@ -379,9 +451,8 @@ Branch on the `code`, never the message (`cargo shuyi explain <code>`):
   and `name_hint`.
 - `SH3005`: the game's tool program didn't build: fix the compiler's
   error the answer ends with.
-- A screen not on the `screens` list isn't checked by `check --target`:
-  its controls may not fit a target. A key the English text lacks panics
-  in a debug build, naming the key.
+- A screen not on the `screens` list isn't checked: its controls may not
+  fit a target, and a key the English text lacks panics in a debug build.
 
 ## Worked example
 

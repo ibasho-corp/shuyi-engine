@@ -6,7 +6,7 @@
 //! `frame-png` ([`frame_png`]), `font-atlas` ([`font_atlas`]), `text-font`
 //! ([`text_font`]), `app-info` ([`app_info`]), `glyph-tiles`
 //! ([`glyph_tiles`]), `check-keys` ([`check_keys`]), `check-text`
-//! ([`check_text`]), `check-leaks` ([`check_leaks`]), `check-skills`,
+//! ([`check_text`]), `lint`'s screen split ([`screen_skin`]), `check-leaks` ([`check_leaks`]), `check-skills`,
 //! `lang-status` ([`lang_status`]), `web`, `private-assets`
 //! ([`private_assets`]), `run --watch` ([`watch`]) and, with the `corners`
 //! feature, `corners`, each a module of library functions with a
@@ -78,6 +78,7 @@ pub mod project;
 mod repos;
 mod reveal;
 pub mod rust_lines;
+pub mod screen_skin;
 mod sha256;
 pub mod skills;
 pub mod template;
@@ -110,8 +111,8 @@ use contract::codes;
 
 pub use basic::BasicTools;
 pub use game::{
-    AutobalancePlan, GameArg, GameAudio, GameBake, GameLang, GameOption, GameTools, OneBitSkin,
-    PlaytestPlan, Tunable, check_start, game_arg,
+    AutobalancePlan, DrawnScreen, GameArg, GameAudio, GameBake, GameLang, GameOption, GameTools,
+    OneBitSkin, PlaytestPlan, Tunable, check_start, draw_each_screen, game_arg,
 };
 pub use project::Project;
 /// JSON, for the scenes a game gives ([`contract::session::Scene::data`]).
@@ -125,7 +126,7 @@ pub use shuyi_ui::frame::raster::test_card;
 /// and their plans), [`main_with`], the project, and the contract's
 /// operations a game's tests call, with their inputs and outputs (`check`,
 /// `run` and `scene`, `replay`, `playtest`, `autobalance`, `import`,
-/// `bake`, the session's types and the targets' profiles), and
+/// `patch`, `bake`, the session's types and the targets' profiles), and
 /// `frame-png`'s scripts, shots and pictures.
 pub mod prelude {
     pub use crate::codec::{decode_png, encode_png};
@@ -137,6 +138,7 @@ pub mod prelude {
         ClipInput, ClipOutput, CompareInput, CompareOutput, clip, compare,
     };
     pub use crate::contract::import::{ImportInput, Importers, import};
+    pub use crate::contract::patch::{PatchInput, PatchOp, PatchOutput, patch};
     pub use crate::contract::playtest::{PlaytestInput, PlaytestOutput, Summary, playtest};
     pub use crate::contract::replay::{Record, ReplayInput, ReplayRun, replay, ticks, turns};
     pub use crate::contract::run::{RunInput, keys, run, run_at, scene, scene_at};
@@ -147,8 +149,9 @@ pub mod prelude {
     pub use crate::frame_png::{Capture, Image, Painter, Script, Shot, Step, sheet};
     pub use crate::project::Config;
     pub use crate::{
-        AutobalancePlan, BasicTools, GameArg, GameAudio, GameBake, GameLang, GameOption, GameTools,
-        OneBitSkin, PlaytestPlan, Project, Tunable, main_with, serde_json,
+        AutobalancePlan, BasicTools, DrawnScreen, GameArg, GameAudio, GameBake, GameLang,
+        GameOption, GameTools, OneBitSkin, PlaytestPlan, Project, Tunable, draw_each_screen,
+        main_with, serde_json,
     };
 }
 
@@ -164,6 +167,7 @@ pub const COMMANDS: &[&str] = &[
     "check-text",
     "check-leaks",
     "check-skills",
+    "skills",
     "lang-status",
     "font-atlas",
     "text-font",
@@ -284,6 +288,9 @@ commands:
                                      check a skill pack (skills/ or .claude/skills/): each
                                      skill's frontmatter, the commands and files it names,
                                      its length, its worked example and its problem codes
+  skills [--check]                   write the game's copy of this shuyi's skill pack
+                                     (.claude/skills/shuyi-*); --check: fail on each
+                                     difference, and write nothing
   lang-status <code> [--only ui|data|dialogue] [--file <dlg>]
                                      list a language pack's missing, stale and orphaned text
   font-atlas [--no-text] [--wide <wide.bdf>] [--bold <bold.bdf>] <font.bdf>... <out-dir>
@@ -315,7 +322,9 @@ commands:
   web [--release] [--<feature>...]   build and package the web (WASM) build
   preview [--port N] [...]           serve the game to visitors as pictures from this
                                      machine, never its program or files (preview --help)
-  private-assets [--library | --pin] fetch the private files into their checkout, or pin it
+  private-assets [--library | --pin] fetch the private files into their checkout, or pin it;
+                                     with a folder of pin files, one a change, also --add,
+                                     --resolve, --check [--base <ref>] and --fold
   repos [--dry-run] [--json] [...]   put the game on GitHub: it creates its repository, its
                                      private files' one, their deploy keys and secrets on
                                      your account (repos --help)
@@ -537,6 +546,9 @@ pub fn run(project: &Project, args: &[String], game: Option<&dyn GameTools>) -> 
     if name == "check-skills" {
         let here = std::env::current_dir().unwrap_or_else(|_| project.root.clone());
         return check_skills(&here, args, command);
+    }
+    if name == "skills" {
+        return skills::install::main(&project.root, args, command);
     }
     if name == "run" && args.iter().any(|arg| arg == "--watch") {
         return watch::main(project, args);
@@ -1222,7 +1234,7 @@ pub fn clear_crate_env(command: &mut std::process::Command) -> &mut std::process
 
 fn web(project: &Project, args: &[String]) -> Outcome {
     let rules = project.part(&project.config.web, "web")?;
-    let options = match web::parse_args(rules, project.config.command(), args) {
+    let mut options = match web::parse_args(rules, project.config.command(), args) {
         Ok(options) => options,
         Err(e) => {
             eprintln!("{e}");
@@ -1233,7 +1245,14 @@ fn web(project: &Project, args: &[String]) -> Outcome {
         Some(notices) => notices::game_texts(&project.root, notices),
         None => Ok(Vec::new()),
     };
-    let result = game.and_then(|game| web::run(rules, &project.root, &options, &game));
+    // The music and voice an export ships, so a debug page plays the same.
+    let export = project.config.export.as_ref();
+    let (beside, _) = export::listed_beside("web", export, None);
+    let folders = export::web_folders::Folders::of(&project.root, rules, beside);
+    let result = game.and_then(|game| {
+        options.folders = folders.map_err(|e| e.message().clone())?;
+        web::run(rules, &project.root, &options, &game)
+    });
     Ok(match result {
         Ok(summary) => {
             println!("{summary}");
@@ -1249,25 +1268,27 @@ fn web(project: &Project, args: &[String]) -> Outcome {
 fn private_assets(project: &Project, args: &[String]) -> Outcome {
     let rules = project.part(&project.config.private_assets, "private_assets")?;
     let command = project.config.command();
-    let mode = match private_assets::parse_args(rules, command, args) {
-        Ok(mode) => mode,
-        Err(e) => {
-            eprintln!("{e}");
-            return Ok(2);
+    let done = if let Some(step) = private_assets::pins::parse(rules, args) {
+        private_assets::pins::run(rules, command, &project.root, &step)
+    } else {
+        match private_assets::parse_args(rules, command, args) {
+            Ok(mode) => private_assets::run(rules, command, &project.root, &rules.url, mode),
+            Err(e) => {
+                eprintln!("{e}");
+                return Ok(2);
+            }
         }
     };
-    Ok(
-        match private_assets::run(rules, command, &project.root, &rules.url, mode) {
-            Ok(summary) => {
-                println!("{summary}");
-                0
-            }
-            Err(e) => {
-                eprintln!("private-assets: {e}");
-                1
-            }
-        },
-    )
+    Ok(match done {
+        Ok(summary) => {
+            println!("{summary}");
+            0
+        }
+        Err(e) => {
+            eprintln!("private-assets: {e}");
+            1
+        }
+    })
 }
 
 #[cfg(test)]

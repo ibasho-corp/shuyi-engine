@@ -35,13 +35,17 @@ use shuyi::prelude::test::{
 };
 use shuyi::prelude::text::{Font, FontAtlasDef};
 use shuyi::prelude::{Bundle, ContentError, Game, GameData, GameHooks};
+use shuyi::ui::frame::console::ScaleMode;
 use shuyi::ui::frame::onebit::{PatternMap, to_one_bit};
 use shuyi::ui::input::fit::{Controls, GameControls, ScreenActions};
+use shuyi::ui::platform_facts::ScreenColor;
+use shuyi::ui::settings::GameSettings;
 use shuyi_cli::frame_png;
 use shuyi_cli::prelude::{
-    AutobalanceInput, AutobalancePlan, GameArg, GameAudio, GameBake, GameLang, GameOption,
-    GameTools, Headless, Importers, OneBitSkin, Painter, PlaytestInput, PlaytestPlan, Record,
-    ReplayRun, Scene, Script, Session, Shot, Summary, Tunable, engine_profiles, turns,
+    AutobalanceInput, AutobalancePlan, DrawnScreen, GameArg, GameAudio, GameBake, GameLang,
+    GameOption, GameTools, Headless, Importers, OneBitSkin, Painter, PlaytestInput, PlaytestPlan,
+    Record, ReplayRun, Scene, Script, Session, Shot, Summary, Tunable, draw_each_screen,
+    engine_profiles, turns,
 };
 
 use crate::map::Terrain;
@@ -107,9 +111,17 @@ impl Start {
         self.harness_of(crate::ctx(self.seed))
     }
 
-    /// The game in the Harness on target `target`, started so.
+    /// The game in the Harness on target `target`, started so. On a black
+    /// and white screen the engine's screens and widgets are in their
+    /// one-bit look, and there is no pointer, as on the Playdate.
     pub fn harness_on(self, target: &str) -> Harness<Hello> {
-        self.harness_of(crate::ctx_on(target, self.seed))
+        let mut ctx = crate::ctx_on(target, self.seed);
+        if is_one_bit(target) {
+            ctx.platform.screen = ScreenColor::OneBit;
+            ctx.platform.pointer = false;
+            ctx.platform.touch = false;
+        }
+        self.harness_of(ctx)
     }
 
     fn harness_of(self, mut ctx: shuyi::prelude::Ctx<Hello>) -> Harness<Hello> {
@@ -349,9 +361,24 @@ impl GameTools for HelloTools {
         Some(controls().map(|c| Box::new(c) as Box<dyn Controls>))
     }
 
+    /// The scale its settings say, which each target's is compared with.
+    fn scale(&self) -> Option<ScaleMode> {
+        Some(<crate::Prefs as GameSettings>::DEFAULT_SCALE)
+    }
+
     /// The font atlas it loads, which `check` checks its text against.
     fn font_atlas(&self) -> Option<Result<FontAtlasDef, String>> {
         Some(loaded().map(|game| game.font))
+    }
+
+    /// Every screen ([`crate::screens::all`]), each drawn in the game.
+    fn draw_screens(&self, each: &mut dyn FnMut(DrawnScreen<'_>)) -> Option<Result<(), String>> {
+        Some(draw_each_screen(
+            &mut || loaded().map(|_| crate::ctx(0)),
+            &crate::screens::all,
+            &|ctx, screen| Ok(crate::game_at(ctx, screen)),
+            each,
+        ))
     }
 
     /// Its palette and pattern map, the same on every one-bit target.
@@ -422,6 +449,18 @@ pub struct StageData<'a> {
     pub stage: &'a Stage,
     /// How many commands the stage has taken.
     pub commands: usize,
+    /// The words floating over the map, if any.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub floating: Vec<FloatingData>,
+}
+
+/// A word floating over the stage's map, as its scene dumps it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct FloatingData {
+    /// What it says, in the player's language.
+    pub text: String,
+    /// The frame of the stage screen it started on.
+    pub step: u32,
 }
 
 /// The stage's scene in `h`: its map as the skin of the player's
@@ -434,6 +473,15 @@ pub fn scene(h: &Harness<Hello>) -> Result<Scene, String> {
     let data = StageData {
         stage: &screen.stage,
         commands: screen.commands.len(),
+        floating: screen
+            .floating
+            .view(h.ctx(), screen.frame)
+            .into_iter()
+            .map(|view| FloatingData {
+                text: view.text,
+                step: view.started,
+            })
+            .collect(),
     };
     Scene::new("stage", "grid map", map.to_text(&Terrain)).with_data(&data)
 }

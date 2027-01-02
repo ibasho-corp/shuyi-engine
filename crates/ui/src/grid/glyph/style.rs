@@ -8,7 +8,10 @@
 use crate::prelude::*;
 
 use super::cursor::{self, CORNER_ARM, LARGE_CORNER_ARM, corner_arms};
-use super::{CELL_PX, Layout, OVERLAY_BLEND, TILE_W_CELLS, draw_terrain, tile_to_cell};
+use super::marks::{self, EdgeArrows, RangeOutline};
+use super::{
+    CELL_PX, Layout, OVERLAY_BLEND, TERRAINS_KEPT, TILE_W_CELLS, TerrainColors, tile_to_cell,
+};
 use crate::frame::color::{EngineColor, Rgb};
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Layer, Overlay, PxRect, Rect, SortKey};
 use crate::grid::layout::px_rect;
@@ -46,6 +49,12 @@ pub struct GlyphStyle {
     /// between them are centred across it (room for the cursor's marks
     /// beside the first and last tile).
     pub side_cells: i32,
+    /// The arrows at the sides the map goes on past
+    /// ([`MapScene::more`]), if any: painted over the units and under the
+    /// cursor, by the glyph skin and the sprite skin's glyph ground.
+    pub edges: Option<EdgeArrows>,
+    /// A line round named ranges, if any, painted with the tiles.
+    pub outline: Option<RangeOutline>,
 }
 
 /// How a range shows on its tiles.
@@ -119,6 +128,8 @@ impl GlyphStyle {
         cursor: CursorLook::Pulse,
         threat: ThreatLook::Highlighted,
         side_cells: 0,
+        edges: None,
+        outline: None,
     };
 
     /// This style with its ranges shown as `range`.
@@ -153,6 +164,20 @@ impl GlyphStyle {
     #[must_use]
     pub const fn with_side_cells(mut self, side_cells: i32) -> Self {
         self.side_cells = side_cells;
+        self
+    }
+
+    /// This style with arrows at the sides the map goes on past.
+    #[must_use]
+    pub const fn with_edges(mut self, edges: EdgeArrows) -> Self {
+        self.edges = Some(edges);
+        self
+    }
+
+    /// This style with a line round some of its ranges.
+    #[must_use]
+    pub const fn with_outline(mut self, outline: RangeOutline) -> Self {
+        self.outline = Some(outline);
         self
     }
 
@@ -202,6 +227,21 @@ impl GlyphStyle {
         scene: &MapScene<U>,
         layout: &Layout,
     ) {
+        self.tiles_keeping::<TERRAINS_KEPT, U>(show, looks, colors, buf, scene, layout);
+    }
+
+    /// [`draw_tiles_shown`](Self::draw_tiles_shown), keeping the colors of
+    /// `N` kinds of terrain for this paint.
+    fn tiles_keeping<const N: usize, U>(
+        &self,
+        show: RangeShow,
+        looks: &Looks,
+        colors: &MapColors,
+        buf: &mut GlyphBuffer,
+        scene: &MapScene<U>,
+        layout: &Layout,
+    ) {
+        let mut terrains = TerrainColors::<N>::new();
         let tints = scene.tints();
         let grid = layout.grid();
         let clip = grid.bounds();
@@ -213,7 +253,7 @@ impl GlyphStyle {
                 let (x, y) = (layout.cell.0 + TILE_W_CELLS * dx, layout.cell.1 + dy);
                 let cells = Rect::new(x, y, TILE_W_CELLS, 1);
                 if let Some(id) = tile.terrain {
-                    draw_terrain(looks, buf, id, (x, y));
+                    terrains.draw(looks, buf, id, (x, y));
                 }
                 match self.flash {
                     FlashLook::Blend => {
@@ -255,9 +295,12 @@ impl GlyphStyle {
                     }
                 }
                 if let Some(id) = tile.becomes {
-                    draw_terrain(looks, buf, id, (x, y));
+                    terrains.draw(looks, buf, id, (x, y));
                 }
             }
+        }
+        if let Some(outline) = self.outline {
+            marks::draw_outline(outline, show, looks, buf, scene, &tints, layout);
         }
     }
 

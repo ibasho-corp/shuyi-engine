@@ -57,6 +57,7 @@
 pub mod archive;
 mod desktop;
 pub mod disclosure;
+mod gpu;
 pub mod identity;
 mod launcher;
 pub mod live_link;
@@ -65,6 +66,7 @@ pub mod playdate;
 pub(crate) mod recipient;
 pub(crate) mod try_package;
 mod web;
+pub(crate) mod web_folders;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -73,15 +75,17 @@ use std::process::Command;
 
 use serde::Deserialize;
 
+pub(crate) use self::desktop::assembler;
 pub use self::desktop::{SNIPER, windres};
 use self::disclosure::Shipped;
+use self::web_folders::Folders;
 use crate::contract::codes::{self, Code};
 use crate::contract::export::ExportInput;
 pub use crate::contract::export::{ExportOutput as ExportReport, FileSize, Host, Signing};
 use crate::game::GameTools;
 use crate::notices::{self, Build, Work};
 use crate::project::{
-    AppPart, Beside, Config, Edition, ExportPart, GameProgram, Project, WasmOptRule, Web,
+    AppPart, Beside, Config, Edition, ExportPart, GameProgram, GpuChoice, Project, WasmOptRule, Web,
 };
 
 /// The variable an export of an edition with a content root sets for its
@@ -320,6 +324,8 @@ pub struct ExportCx {
     pub game: Vec<Work>,
     /// The game's web build, if it has one.
     pub web: Option<Web>,
+    /// The folders `beside` gave the web export's `music` and `voice`.
+    pub(crate) web_folders: Folders,
     /// Who the game is, if `shuyi.ron` says.
     pub app: Option<AppPart>,
     /// The cargo features of the game's package.
@@ -331,6 +337,8 @@ pub struct ExportCx {
     pub beside: Vec<Beside>,
     /// Whether a release web build needs `wasm-opt`: the `export` part's.
     pub wasm_opt: WasmOptRule,
+    /// Which graphics chip the package asks for: the `export` part's `gpu`.
+    pub gpu: GpuChoice,
     /// The edition it builds, if `--edition` named one.
     pub edition: Option<EditionBuild>,
 }
@@ -451,7 +459,7 @@ impl ExportCx {
             None => Vec::new(),
         };
         let turned_on = choice.turned_on(&input.without, &input.with, &package, &features)?;
-        let beside = beside_of(root, exporter, part, edition, web.as_ref())?;
+        let (beside, web_folders) = beside_of(root, exporter, part, edition, web.as_ref())?;
         let edition = edition
             .map(|(name, edition)| EditionBuild::of(root, name, edition, &turned_on))
             .transpose()?;
@@ -472,6 +480,7 @@ impl ExportCx {
             version,
             game,
             web,
+            web_folders,
             app: config.app.clone(),
             features,
             turned_on,
@@ -480,6 +489,10 @@ impl ExportCx {
                 .export
                 .as_ref()
                 .map_or_else(WasmOptRule::default, |part| part.wasm_opt),
+            gpu: config
+                .export
+                .as_ref()
+                .map_or_else(GpuChoice::default, |part| part.gpu),
             edition,
         })
     }
@@ -695,10 +708,22 @@ impl ExportCx {
     /// link-arg=<object>`. The object is a file, not in an archive, so the
     /// linker keeps it.
     pub fn rustc_args(&self, triple: &str, object: &Path) -> Vec<String> {
+        self.linking_args(triple, &[object])
+    }
+
+    /// [`rustc_args`](Self::rustc_args) for each of `objects`, in order;
+    /// [`cargo_args`](Self::cargo_args) when there is none.
+    fn linking_args(&self, triple: &str, objects: &[&Path]) -> Vec<String> {
         let mut args = self.cargo_args(triple);
+        if objects.is_empty() {
+            return args;
+        }
         "rustc".clone_into(&mut args[0]);
-        args.extend(["--".to_owned(), "-C".to_owned()]);
-        args.push(format!("link-arg={}", object.display()));
+        args.push("--".to_owned());
+        for object in objects {
+            args.push("-C".to_owned());
+            args.push(format!("link-arg={}", object.display()));
+        }
         args
     }
 
@@ -737,12 +762,19 @@ impl ExportCx {
         keep_debug: bool,
         link: Option<&Path>,
     ) -> Result<PathBuf, ExportError> {
+        self.build_linking(triple, keep_debug, link.as_slice())
+    }
+
+    /// [`build`](Self::build) with each of `objects` linked in.
+    fn build_linking(
+        &self,
+        triple: &str,
+        keep_debug: bool,
+        objects: &[&Path],
+    ) -> Result<PathBuf, ExportError> {
         installed(triple)?;
         no_debug_features(&self.cargo_args(triple))?;
-        let args = match link {
-            Some(object) => self.rustc_args(triple, object),
-            None => self.cargo_args(triple),
-        };
+        let args = self.linking_args(triple, objects);
         let mut cargo = crate::cargo_command();
         cargo.args(&args).current_dir(&self.root);
         self.content_env(&mut cargo);
@@ -817,6 +849,7 @@ impl ExportCx {
             beside: Vec::new(),
             edition: self.edition.as_ref().map(|edition| edition.name.clone()),
             pack: None,
+            gpu: None,
             recipient: None,
         }
     }
@@ -1047,7 +1080,7 @@ impl<'a> Choice<'a> {
 
 /// What of `listed` is there: one that isn't refuses the export, unless it is
 /// optional.
-fn present(root: &Path, listed: &[Beside]) -> Result<Vec<Beside>, ExportError> {
+fn present(root: &Path, listed: &[Beside], key: &str) -> Result<Vec<Beside>, ExportError> {
     let mut found = Vec::new();
     for item in listed {
         beside_name(item)?;
@@ -1055,7 +1088,7 @@ fn present(root: &Path, listed: &[Beside]) -> Result<Vec<Beside>, ExportError> {
             found.push(item.clone());
         } else if !item.optional {
             return Err(ExportError::Setup(format!(
-                "`export.beside` in {} names `{}`, which isn't there",
+                "`{key}` in {} names `{}`, which isn't there",
                 crate::project::FILE,
                 item.path
             )));
@@ -1124,28 +1157,56 @@ fn program_and_web(
     Ok((bin, web))
 }
 
-/// What ships beside the program `exporter` packages: `edition`'s list, else
-/// `part`'s, those there, less what the web build `web` already ships; none
-/// for a target that takes no `export` part.
+/// The list of what ships beside the program of target `id`, and its key in
+/// `shuyi.ron`: `edition`'s, else the target's own, else `part`'s.
+pub(crate) fn listed_beside<'a>(
+    id: &str,
+    part: Option<&'a ExportPart>,
+    edition: Option<(&str, &'a Edition)>,
+) -> (&'a [Beside], String) {
+    if let Some((name, edition)) = edition
+        && let Some(beside) = &edition.beside
+    {
+        return (beside, format!("editions.{name}.beside"));
+    }
+    match part.and_then(|part| part.targets.get(id)?.beside.as_deref()) {
+        Some(beside) => (beside, format!("export.targets.{id}.beside")),
+        None => (
+            part.map_or(&[][..], |part| &part.beside),
+            "export.beside".to_owned(),
+        ),
+    }
+}
+
+/// What ships beside the program `exporter` packages: its list
+/// ([`listed_beside`]), those there, less what the web build `web` already ships, and
+/// the folders of that list the web build copies; none for a target that
+/// takes no `export` part.
 fn beside_of(
     root: &Path,
     exporter: &dyn Exporter,
     part: Option<&ExportPart>,
     edition: Option<(&str, &Edition)>,
     web: Option<&Web>,
-) -> Result<Vec<Beside>, ExportError> {
+) -> Result<(Vec<Beside>, Folders), ExportError> {
+    let id = exporter.id();
     if !exporter.takes_export_part() {
-        return Ok(Vec::new());
+        if part.is_some_and(|part| part.targets.get(id).is_some_and(|t| t.beside.is_some())) {
+            return Err(ExportError::Setup(format!(
+                "`export.targets.{id}.beside` in {}: a {id} package ships nothing beside",
+                crate::project::FILE
+            )));
+        }
+        return Ok((Vec::new(), Folders::default()));
     }
-    let listed = match edition.and_then(|(_, edition)| edition.beside.as_deref()) {
-        Some(beside) => beside,
-        None => part.map_or(&[][..], |part| &part.beside),
-    };
-    let mut beside = present(root, listed)?;
+    let (listed, key) = listed_beside(id, part, edition);
+    let mut beside = present(root, listed, &key)?;
+    let mut folders = Folders::default();
     if let Some(web) = web.filter(|_| exporter.id() == "web") {
-        beside.retain(|item| !in_web_build(item, web));
+        folders = Folders::of(root, web, &beside)?;
+        beside.retain(|item| !folders.feeds(item, web));
     }
-    Ok(beside)
+    Ok((beside, folders))
 }
 
 /// The program `bin` that `edition` names, which `package`, whose programs
@@ -1202,13 +1263,6 @@ impl EditionBuild {
             content: edition.content.clone(),
         })
     }
-}
-
-/// Whether the web build already ships `item`: its `music` or `voice` folder.
-fn in_web_build(item: &Beside, web: &Web) -> bool {
-    [&web.music, &web.voice]
-        .into_iter()
-        .any(|folder| folder.as_deref() == Some(item.path.as_str()))
 }
 
 /// The name `item` has in the package: one plain name, never a path.

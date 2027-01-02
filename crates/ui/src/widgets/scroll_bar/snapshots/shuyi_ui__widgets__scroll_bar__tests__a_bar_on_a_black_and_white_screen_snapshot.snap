@@ -1,0 +1,34 @@
+---
+source: crates/ui/src/widgets/scroll_bar/tests.rs
+expression: "three(WidgetLook::ONE_BIT)"
+---
+                    
+ ·   ▲   ▲          
+ █   │   │          
+ │   │   │          
+ │   │   │          
+ │   │   │          
+ │   █   │          
+ │   │   │          
+ │   │   │          
+ │   │   █          
+ ▼   ▼   ·          
+                    
+--- colours ---
+aaaaaaaaaaaaaaaaaaaa
+abaaacaaacaaaaaaaaaa
+acaaadaaadaaaaaaaaaa
+adaaadaaadaaaaaaaaaa
+adaaadaaadaaaaaaaaaa
+adaaadaaadaaaaaaaaaa
+adaaacaaadaaaaaaaaaa
+adaaadaaadaaaaaaaaaa
+adaaadaaadaaaaaaaaaa
+adaaadaaacaaaaaaaaaa
+acaaacaaabaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:background bg:background
+b = fg:text_dim bg:panel
+c = fg:text bg:panel
+d = fg:border bg:panel

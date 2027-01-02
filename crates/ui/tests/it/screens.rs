@@ -108,10 +108,10 @@ fn a_setting_changed_on_the_options_screen_is_kept_on_leaving_and_saved() {
     assert_eq!(h.ctx().settings().text_speed, TextSpeed::Fast);
 }
 
-/// The options screen focused on the Language row, twelve rows down.
+/// The options screen focused on the Language row, thirteen rows down.
 fn on_the_language_row() -> Harness<Toy> {
     let mut h = lobby();
-    h.keys("f Down Down Down Down Down Down Down Down Down Down Down Down");
+    h.keys("f Down Down Down Down Down Down Down Down Down Down Down Down Down");
     assert_eq!(options(&h).focus(h.ctx()), LANGUAGE_ROW);
     h
 }
@@ -129,7 +129,10 @@ fn the_language_row_switches_every_screens_text_at_once_and_keeps_it() {
     assert_eq!(language_shown(&h).as_deref(), Some("English"));
     assert_eq!(h.ctx().text("home.greeting"), "Hello, {name}");
     h.keys("Right");
-    assert_eq!(language_shown(&h).as_deref(), Some("Debug"));
+    assert_eq!(
+        language_shown(&h).as_deref(),
+        Some("Debug (machine translation)")
+    );
     assert_eq!(h.ctx().text("home.greeting"), "HELLO, {name}");
     assert_snapshot!("options_with_the_language_row", h.snapshot());
     // Kept: the next launch from the same storage starts in it.
@@ -158,7 +161,7 @@ fn a_discarded_language_is_put_back() {
 #[test]
 fn a_volume_is_typed_in_and_a_discarded_change_is_put_back() {
     let mut h = lobby();
-    h.keys("f Down Down Down Down Down Down f");
+    h.keys("f Down Down Down Down Down Down Down f");
     assert!(options(&h).typing().is_some());
     h.type_text("37").keys("Enter");
     assert!(options(&h).typing().is_none());
@@ -173,7 +176,7 @@ fn a_volume_is_typed_in_and_a_discarded_change_is_put_back() {
 #[test]
 fn the_options_screen_switches_the_layout_through_the_picker() {
     let mut h = lobby();
-    h.keys("f Down Down Down Down Down Down Down Down Down Down");
+    h.keys("f Down Down Down Down Down Down Down Down Down Down Down");
     assert_eq!(options(&h).focus(h.ctx()), "options.row.layout");
     h.keys("f");
     assert_eq!(h.screens(), ["lobby", "options", "layout_picker"]);

@@ -52,6 +52,11 @@
             ],
             why: "`cargo shuyi app-info` writes these files and checks them equal: a new spelling there would mark every game's file out of date, and the targets chapter says what it writes",
         ),
+        (
+            path: "shuyi::platform::script",
+            in: ["examples/hello-grid/tests/it/playthrough.rs"],
+            why: "the contract's script, which a game writes as data (`play.ron`); only the test that plays a step as `run` does names its types",
+        ),
         // The backend and the targets' entry points.
         (
             path: "shuyi::app",
@@ -96,12 +101,31 @@
             why: "the RON format a game's own file kind is read with, where it registers that kind, and a save's text read, written and checked in a test, as the saves chapter and the test skill show",
         ),
         (
+            path: "shuyi::assets::table",
+            in: ["site/snippets/src/assets.rs", "skills/shuyi-new-game"],
+            why: "a game's own tables of rows keyed by id, named by their module where the game loads its data, as the assets chapter shows",
+        ),
+        (
+            path: "shuyi::assets::content_parts",
+            in: ["site/snippets/src/assets.rs", "skills/shuyi-new-game"],
+            why: "the list of the functions that read a game's files, named once where the game loads its data, as the assets chapter shows: no screen names it",
+        ),
+        (
+            path: "shuyi::assets::tiled_tileset",
+            in: ["site/content/learn/book/frame-and-skins.md", "skills/shuyi-import-art"],
+            why: "a tool's read of a Tiled tileset, behind the assets' `corners` feature, named by its module where the corner recipes are told",
+        ),
+        (
             path: "shuyi::assets::json",
             why: "a table of the game's own kind read from JSON (`Json<T>`), behind the assets' `json` feature a game turns on itself, named by its module where it registers that kind, as `shuyi::assets::ron` is",
         ),
         (
             path: "shuyi::assets::csv",
             why: "a table of the game's own kind read from CSV or TSV rows (`Csv<T, R>`), behind the assets' `csv` feature a game turns on itself, named by its module where it registers that kind, as `shuyi::assets::ron` is",
+        ),
+        (
+            path: "shuyi::assets::sheet",
+            why: "a table of the game's own kind read from a sheet of an XLSX or ODS workbook (`Workbook<T, R>`), behind the assets' `workbook` feature a game turns on itself, named by its module where it registers that kind, as `shuyi::assets::ron` is",
         ),
         (
             path: "shuyi::assets::palette",
@@ -216,8 +240,8 @@
         ),
         (
             path: "shuyi::ui::dialogue",
-            in: ["examples/hello-grid", "site/snippets/src/preview.rs", "site/content/learn/book/tools-for-agents.md", "skills/shuyi-dialogue"],
-            why: "the dialogue player, its text box and its preview, named by their module where a game talks",
+            in: ["examples/hello-grid", "site/snippets/src/preview.rs", "site/snippets/src/screens.rs", "site/snippets/src/talk.rs", "site/content/learn/book/games-and-screens.md", "site/content/learn/book/tools-for-agents.md", "skills/shuyi-dialogue"],
+            why: "the dialogue player, its text box, its log, its auto mode and its preview, named by their module where a game talks",
         ),
         (
             path: "shuyi::assets::sequence",
@@ -243,6 +267,7 @@
             path: "shuyi::ui::widgets",
             in: [
                 "examples/hello-grid/src",
+                "examples/hello-grid/tests/it/onebit.rs",
                 "site/snippets/src/frame.rs",
                 "site/content/learn/book/assets-and-formats.md",
                 "site/content/learn/book/box-pusher/06-levels.md",
@@ -253,9 +278,21 @@
             why: "the menu widget and its views, a list's focus, a question box, name entry and word wrap, and the contract a widget of the game's own implements (the book's seed ring), named by their module in the screens that show them and the pages that list them",
         ),
         (
+            path: "shuyi::ui::floating",
+            in: ["examples/hello-grid", "skills/shuyi-animate"],
+            why: "floating text, named by its module in the screen that floats a word, as the widgets are: `paint` is too general for a prelude",
+        ),
+        (
+            path: "shuyi::ui::layout",
+            in: ["site/snippets/src/frame.rs", "skills/shuyi-screen"],
+            why: "the rows and columns that place a screen's widgets, named by their module in a screen that lays itself out, as the widgets are: `Node`, `Style` and `Length` are too general for a prelude",
+        ),
+        (
             path: "shuyi::ui::screens",
             in: [
                 "examples/hello-grid",
+                "examples/snake/src/screens.rs",
+                "site/snippets/src/screens.rs",
                 "site/content/learn/book/actions.md",
                 "site/content/learn/book/box-pusher/06-levels.md",
                 "site/content/learn/book/games-and-screens.md",
@@ -263,18 +300,29 @@
                 "skills/shuyi-input",
                 "skills/shuyi-screen",
             ],
-            why: "the engine's ready-made options, key, profile and level-select screens, which a game that keeps its own menu builds on, the pages that list them and the tutorial's step that starts its level select name",
+            why: "the engine's ready-made options, key, profile and level-select screens and its host of pages, which a game that keeps its own menu builds on, the pages that list them and the tutorial's step that starts its level select name",
+        ),
+        (
+            path: "shuyi::ui::saves",
+            in: ["site/content/learn/book/saves-and-settings.md", "skills/shuyi-screen"],
+            why: "the save slots and their header, named by their module as the storage under them is, in the saves chapter and the screen skill",
         ),
         (
             path: "shuyi::ui::settings",
-            in: ["examples/hello-grid", "site/snippets/src/prefs.rs", "site/snippets/src/saves.rs", "site/content/learn/book/saves-and-settings.md"],
+            in: ["examples/hello-grid", "examples/snake/src/lib.rs", "site/snippets/src/prefs.rs", "site/snippets/src/saves.rs", "site/content/learn/book/saves-and-settings.md"],
             why: "the settings' file and its fields, where a game keeps settings of its own, as the saves chapter shows",
+        ),
+        (
+            path: "shuyi::ui::log",
+            in: ["site/snippets/src/saves.rs"],
+            why: "a line's level and category, where the saves chapter's screen logs a save that failed as the game stops",
         ),
         (
             path: "shuyi::ui::storage",
             in: [
                 "examples/hello-grid/tests/it/options.rs",
                 "examples/hello-grid/tests/it/settings.rs",
+                "site/snippets/src/away.rs",
                 "site/snippets/src/saves.rs",
                 "site/content/learn/book/box-pusher/07-save.md",
                 "site/content/learn/book/saves-and-settings.md",
@@ -334,11 +382,20 @@
                 "examples/snake/src/tools.rs",
                 "examples/trails/src/screens.rs",
                 "examples/trails/src/rules.rs",
+                "examples/trails/src/bots/tests.rs",
                 "site/snippets/src/rules.rs",
                 "site/content/learn/book/rules-as-commands.md",
                 "skills/shuyi-stage-field",
             ],
             why: "the tick driver, which a tick game's one screen of play runs its steps through, and `ActionIds`, the id a step's input gives an action, which its rules read and its playtest's pilots give",
+        ),
+        (
+            path: "shuyi::ui::timed_turns",
+            in: [
+                "site/content/learn/book/rules-as-commands.md",
+                "skills/shuyi-test/SKILL.md",
+            ],
+            why: "a turn game's time moved by itself, which such a game's one screen of play sends its commands through, as a tick game's does through the tick driver",
         ),
         (
             path: "shuyi::core::STEPS_PER_SECOND",
@@ -557,6 +614,11 @@
             path: "shuyi_core::rng::mix_at",
             in: ["skills/shuyi-procgen"],
             why: "the seed mixer a level generator draws a floor's seed with: no rule of play names it",
+        ),
+        (
+            path: "shuyi::ui::platform_facts::ScreenColor",
+            in: ["examples/hello-grid/src/tools.rs", "site/snippets/src/frame.rs"],
+            why: "whether a screen has colours, which the example's Harness on a black and white target, and a test of a panel in either look, set as that target's backend does: a game's screens ask `ctx.widget_look()`",
         ),
         (
             path: "shuyi::ui::PlatformFacts",

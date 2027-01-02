@@ -19,7 +19,8 @@
 //! A shipped build reads its files from the pack a release export bakes
 //! beside the program, [`pack_beside_program`] (ADR-0110): on the web the
 //! page streams it, the game started once its index has arrived (ADR-0128
-//! §2), and the backend hands the game the rest between frames.
+//! §2), and the backend hands the game the rest between frames. A sound that
+//! arrives after the game has started plays from then on.
 //!
 //! Every program reserves a field a closed build's overlay writes its
 //! recipient's code into (`shuyi export --recipient`, ADR-0118), which
@@ -178,7 +179,8 @@
 //!
 //! On the web the game's binary must link with `--allow-undefined`: the
 //! JS plugins' functions (`crates/cli/web/gamepad.js`'s, `mouse.js`'s, `player-files.js`'s,
-//! `page-files.js`'s, `pack-file.js`'s, `storage.js`'s, `net.js`'s) are
+//! `page-files.js`'s, `pack-file.js`'s, `storage.js`'s, `net.js`'s,
+//! `lifecycle.js`'s) are
 //! imports the page provides, not link errors. A link argument only
 //! reaches the binary from its own build script
 //! (`crates/cli/web/README.md` shows how).
@@ -192,6 +194,8 @@
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![warn(clippy::exhaustive_structs, clippy::exhaustive_enums)]
 
+#[cfg(any(not(target_arch = "wasm32"), test))]
+mod asleep;
 mod audio;
 mod backend;
 #[cfg(feature = "capture")]
@@ -206,6 +210,8 @@ mod image_textures;
 mod ime;
 pub mod keys;
 mod languages;
+#[cfg(any(target_arch = "wasm32", test))]
+mod lifecycle;
 #[cfg(all(feature = "link", not(target_arch = "wasm32")))]
 mod link;
 pub mod log_sink;
@@ -230,10 +236,16 @@ mod pointer;
 mod readback;
 mod recipient;
 pub mod render;
+mod repeats;
+#[cfg(not(target_arch = "wasm32"))]
+mod session_end;
 mod sessions;
 #[cfg(not(target_arch = "wasm32"))]
 mod start_check;
 pub mod storage;
+#[cfg(windows)]
+mod subclass;
+mod voice_folder;
 #[cfg(not(target_arch = "wasm32"))]
 mod watch;
 #[cfg(all(
@@ -259,6 +271,7 @@ use shuyi_ui::basic::{BasicData, FONT_PNG};
 use shuyi_ui::dialogue::preview::PreviewGame;
 use shuyi_ui::frame::ConsoleSpec;
 use shuyi_ui::log::{LogFilter, LogLine};
+use shuyi_ui::settings::GameSettings;
 
 /// The sound backend, for the engine's own sound gates
 /// (the example `sound_probe`, ADR-0066). Not for games, and not covered by
@@ -280,6 +293,7 @@ pub use crate::pack_file::{
     OpenedPack, PACK_EXTENSION, PackFileError, pack_beside_program, pack_file_name,
 };
 pub use crate::recipient::recipient;
+use crate::voice_folder::VoiceFolder;
 
 /// The web has no folders to watch.
 #[cfg(target_arch = "wasm32")]
@@ -313,9 +327,9 @@ pub(crate) fn watched_layers() -> Watched {
 /// files: its files' folder [`over`](BasicGame::over) them, and its private
 /// files' folder in place of its embedded ones (ADR-0111). `None` when it
 /// named none.
-fn watched_game<A: ActionSet, T: Debug + 'static>(
-    game: &BasicGame<A, T>,
-) -> Option<BasicGame<A, T>> {
+fn watched_game<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>>(
+    game: &BasicGame<A, T, P>,
+) -> Option<BasicGame<A, T, P>> {
     let Watched { files, private } = watched_layers();
     let game = game.over(files?);
     Some(match private {
@@ -335,6 +349,7 @@ fn watched_game<A: ActionSet, T: Debug + 'static>(
 ///     height: 480,
 ///     icon: None,
 ///     vsync: true,
+///     fullscreen: false,
 /// };
 /// ```
 #[derive(Debug, Clone, Copy)]
@@ -364,6 +379,16 @@ pub struct Window {
     /// 2 and 3 frames in turn at 144 and 165; a cap that is a multiple of 60
     /// avoids it.
     pub vsync: bool,
+    /// Whether a desktop window fills the screen when it has no record of
+    /// how the player left it, as on its first start: off by default. A
+    /// record always wins, and the player's Fullscreen setting starts at
+    /// what the window opened as. Leaving fullscreen then gives the size
+    /// asked for, centred.
+    ///
+    /// Linux keeps a window, logging one line at the debug level: under
+    /// X11 the window library can't leave fullscreen again. On the web, in
+    /// a capture run and on a device with no window it does nothing.
+    pub fullscreen: bool,
 }
 
 impl Window {
@@ -378,6 +403,7 @@ impl Window {
             height,
             icon: None,
             vsync: true,
+            fullscreen: false,
         }
     }
 
@@ -393,6 +419,13 @@ impl Window {
     #[must_use]
     pub const fn with_vsync(self, vsync: bool) -> Self {
         Self { vsync, ..self }
+    }
+
+    /// The window filling the screen the first time it opens, or not
+    /// ([`fullscreen`](Self::fullscreen)): usable in a `const` item.
+    #[must_use]
+    pub const fn with_fullscreen(self, fullscreen: bool) -> Self {
+        Self { fullscreen, ..self }
     }
 
     /// A window titled `title` that opens at the console `spec` drawn
@@ -429,7 +462,9 @@ pub use shuyi_platform::WindowIcon as Icon;
 pub struct VoiceFiles {
     /// The folder beside the game, e.g. `voice`.
     pub folder: &'static str,
-    /// The script's language, whose folder is read, e.g. `en`.
+    /// The language whose folder is read, e.g. `en`, for a game that names
+    /// none (`GameData::voice_lang`); one that does plays from that
+    /// language's folder in [`folder`](Self::folder) instead.
     pub lang: &'static str,
     /// The manifest's file name in that folder, e.g. `voice.ron`.
     pub manifest: &'static str,
@@ -455,7 +490,7 @@ pub struct AppConfig {
     /// The window.
     pub window: Window,
     /// The storage's name: the folder in the OS's data folder on native
-    /// ([`storage::data_dir`]), the prefix of every `localStorage` key on
+    /// ([`storage::data_dir`]), the prefix of every key in the browser on
     /// the web ([`storage::web_prefix`]). Changing it loses every save.
     pub storage_name: &'static str,
     /// Which folder a desktop keeps the storage in: the storage's name in
@@ -516,7 +551,7 @@ impl AppConfig {
 /// opened as, for the backend.
 fn window_conf(window: &Window, storage_at: &storage::StorageAt) -> (Conf, window::Opened) {
     if !keeps_window_record() {
-        let (conf, _) = window::conf_from(window, None);
+        let (conf, _) = window::conf_from(window, None, window::Unrecorded::Windowed);
         let opened = window::Opened::unkept(&conf);
         return (conf, opened);
     }
@@ -524,8 +559,10 @@ fn window_conf(window: &Window, storage_at: &storage::StorageAt) -> (Conf, windo
         Ok(text) => (text, None),
         Err(e) => (None, Some(e)),
     };
-    let (conf, warning) = window::conf_from(window, text.as_deref());
-    let opened = window::Opened::new(&conf, text.as_deref(), warning.or(unread));
+    let first = window::Unrecorded::here();
+    let (conf, warning) = window::conf_from(window, text.as_deref(), first);
+    let mut opened = window::Opened::new(&conf, text.as_deref(), warning.or(unread));
+    opened.note = window::kept_windowed(window, first, &opened);
     (conf, opened)
 }
 
@@ -555,12 +592,13 @@ fn window_icon(icon: &Icon) -> Option<miniquad::conf::Icon> {
 
 /// Opens `window` and runs `main` in it until `main` ends: for the engine's
 /// own programs that draw without a game (the render card's capture). It
-/// opens at `window`'s size, windowed, and keeps no record of it. Not part
+/// opens at `window`'s size, windowed whatever it says, and keeps no record
+/// of it. Not part
 /// of the API: semver doesn't cover it (ADR-0119).
 #[doc(hidden)]
 pub fn open_window(window: &Window, main: impl Future<Output = ()> + 'static) {
     // What `#[macroquad::main]` expands to (macroquad_macro 0.1.8).
-    let (conf, _) = window::conf_from(window, None);
+    let (conf, _) = window::conf_from(window, None, window::Unrecorded::Windowed);
     macroquad::Window::from_config(window::macroquad_conf(conf), main);
 }
 
@@ -570,9 +608,10 @@ pub fn open_window(window: &Window, main: impl Future<Output = ()> + 'static) {
 /// shows why it can't: a wrong command line, a broken asset), and each
 /// frame after, `App` reads the keyboard and controllers, steps the game,
 /// plays its sounds, music and voices and draws its frame. Closing the
-/// window lets the game save first. A game on the short path runs with
-/// [`run_game`] instead, which makes its `AppConfig` and its `Start` of its
-/// `BasicGame`.
+/// window lets the game save first, and so does the system as it ends the
+/// session (a sign-out, a shutdown, `SIGTERM`). A game on the short path
+/// runs with [`run_game`] instead, which makes its `AppConfig` and its
+/// `Start` of its `BasicGame`.
 ///
 /// The game's context gets this build's target's facts
 /// (`shuyi_ui::PlatformFacts`): the target is `SHUYI_TARGET` when the
@@ -591,7 +630,8 @@ pub fn open_window(window: &Window, main: impl Future<Output = ()> + 'static) {
 /// On a desktop the window opens as the player left it on this computer:
 /// at its last windowed size and in its mode, kept beside the game's
 /// storage (`docs/platform-backends.md`, *The window and the cursor*). The
-/// first time, it opens at [`AppConfig::window`]'s size, windowed. The
+/// first time, it opens at [`AppConfig::window`]'s size, windowed, or
+/// filling the screen where the window asks ([`Window::fullscreen`]). The
 /// system's cursor hides over the window once the mouse has rested two
 /// seconds, and at once in fullscreen, and shows again when the mouse moves
 /// or a button is pressed, or the window loses focus (on the web too).
@@ -616,7 +656,23 @@ pub fn run_app<G: GameData>(config: AppConfig, start: Start<G>) {
     let (conf, opened) = window_conf(&config.window, &storage_at);
     // What `#[macroquad::main]` expands to (macroquad_macro 0.1.8).
     let main = run(config, start, storage_at, opened);
+    #[cfg(windows)]
+    let main = session_end::watched(main);
+    #[cfg(windows)]
+    if conf.fullscreen {
+        window::win32::open_composed();
+    }
     macroquad::Window::from_config(window::macroquad_conf(conf), main);
+}
+
+/// Logs what the opening of the window had to say.
+fn log_window(opened: &window::Opened) {
+    if let Some(warning) = &opened.warning {
+        log::warn!(target: "platform", "window: {warning}");
+    }
+    if let Some(note) = opened.note {
+        log::debug!(target: "platform", "window: {note}");
+    }
 }
 
 /// The loop of [`run_app`], in the window it opened as `opened` says, with
@@ -630,9 +686,7 @@ async fn run<G: GameData>(
     // First, inside the window: on the web the panic hook chains miniquad's,
     // which its start sets.
     let log_filter = install_log(&config, &storage_at);
-    if let Some(warning) = &opened.warning {
-        log::warn!(target: "platform", "window: {warning}");
-    }
+    log_window(&opened);
     // Read once, so every program keeps the recipient's field an overlay
     // writes, whether or not the game reads it.
     let _ = recipient();
@@ -648,27 +702,19 @@ async fn run<G: GameData>(
         capture::run(config, start, plan, facts).await;
         return;
     }
-    // Voices (game ADR-0046): none, and nothing said, without the folder.
-    let voice_dir = config
-        .voices
-        .map(|v| audio::voice::platform_voice_dir(v.folder, v.lang));
-    let mut voice_manifest = None;
-    if let (Some(voices), Some(dir)) = (&config.voices, &voice_dir) {
-        match read_voice_manifest(dir, voices.manifest).await {
-            Ok(manifest) => voice_manifest = manifest,
-            Err(e) => {
-                log::warn!(target: "audio", "no voices: {e}");
-            }
-        }
-    }
+    storage::ask_to_keep(G::PERSIST_STORAGE);
+    let voice_manifest = first_voices(config.voices).await;
     let recorded_manifest = voice_manifest.clone();
     let start = start.before_load(move |setup| setup.voice_manifest = voice_manifest);
     // What each decode allocates counts under its kind, from the load on.
     backend::tag_decodes();
+    // Dropped after everything below, so after what it logs on the way out.
+    let mut last_line = LastLine(None);
     let crash_storage = storage_at.clone();
     crash::install(config.crash, move || crash_storage.open());
     let panic_at = crash::panic_at_frame(config.crash);
     let records_play = config.crash.records_play();
+    let mut voices = VoiceFolder::new(config.voices);
     let mut platform = Macroquad::new(&mut config, facts, storage_at.clone(), &opened);
     let mut app = App::new(start);
     app.set_log_filter(log_filter);
@@ -724,15 +770,23 @@ async fn run<G: GameData>(
                 app.heap_snapshot(&mut platform)
             });
         }
-        if !platform.started() {
-            let voice_dir = voice_dir.as_deref().unwrap_or_default();
-            start_loaded(&mut app, &mut platform, &config.sounds, voice_dir).await;
+        if let Some(dir) = voices.follow(&mut app) {
+            platform.set_voice_dir(dir);
         }
+        if let Some(game) = app.game().filter(|_| !platform.started()) {
+            platform.start(game, config.sounds.music_dir, voices.dir().to_owned());
+        }
+        platform.load_waiting(&config.sounds).await;
         // Native: leaving the loop closes the window. The web page can't be
         // closed, so it keeps showing the last frame.
         if outcome == FrameOutcome::Quit && !cfg!(target_arch = "wasm32") {
             kept.save_at_quit(&app);
             platform.save_window();
+            #[cfg(not(target_arch = "wasm32"))]
+            let by_system = session_end::heard();
+            #[cfg(target_arch = "wasm32")]
+            let by_system = false;
+            last_line.0 = (app.quit_cause()).map(|cause| log_sink::End::of(cause, by_system));
             break;
         }
         pace(&mut pacer, &platform, &mut app);
@@ -740,40 +794,29 @@ async fn run<G: GameData>(
     }
 }
 
-/// Once `app`'s game has loaded, readies what plays it, with its `sounds` and
-/// its voices in `voice_dir`.
-async fn start_loaded<G: GameData>(
-    app: &mut App<G>,
-    platform: &mut Macroquad,
-    sounds: &Files<'static>,
-    voice_dir: &str,
-) {
-    #[cfg(target_arch = "wasm32")]
-    vet_sounds(app, platform, sounds).await;
-    if let Some(game) = app.game() {
-        platform.start(game, sounds, voice_dir.to_owned()).await;
-    }
+/// The text of the manifest of the voices in [`VoiceFiles::lang`]: none, and
+/// nothing said, without `files` or the folder.
+async fn first_voices(files: Option<VoiceFiles>) -> Option<String> {
+    let files = files?;
+    let dir = audio::voice::platform_voice_dir(files.folder, files.lang);
+    let manifest = read_voice_manifest(&dir, files.manifest).await;
+    manifest.unwrap_or_else(|e| {
+        log::warn!(target: "audio", "no voices: {e}");
+        None
+    })
 }
 
-/// Waits for the browser's word on the loaded game's sound files, all asked
-/// about at once (nothing before the game has loaded), those the pack brings
-/// meanwhile included: [`Macroquad::start`], right after, waits for none. The
-/// game steps nothing, so no sound it asks for is lost: each frame shows its
-/// last picture again, as the canvas starts black, and keeps the input for
-/// the game's next frame.
-#[cfg(target_arch = "wasm32")]
-async fn vet_sounds<G: GameData>(
-    app: &mut App<G>,
-    platform: &mut Macroquad,
-    sounds: &Files<'static>,
-) {
-    let Some(game) = app.game() else { return };
-    platform.ask_sounds(game, sounds);
-    while platform.sounds_pending(sounds) {
-        next_frame().await;
-        pack_file::pump();
-        platform.hold_input();
-        app.present_again(platform);
+/// Writes the log's last line as [`run`] leaves its loop, or unwinds out of
+/// it: why it ended, once it is set.
+struct LastLine(Option<log_sink::End>);
+
+impl Drop for LastLine {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            log_sink::end(log_sink::End::Panic);
+        } else if let Some(why) = self.0 {
+            log_sink::end(why);
+        }
     }
 }
 
@@ -805,6 +848,7 @@ fn frame_or_crash<G: GameData>(
         });
         crash::add_record(record.ok().flatten());
     }
+    log_sink::end(log_sink::End::Panic);
     std::process::exit(101);
 }
 
@@ -824,11 +868,13 @@ fn install_log(config: &AppConfig, storage_at: &storage::StorageAt) -> LogFilter
         (None, None::<String>)
     };
     let no_folder = dir.is_none() && !cfg!(target_arch = "wasm32");
-    let in_use = log_sink::install(
+    // A capture run writes no last line: it isn't a player's run.
+    let in_use = log_sink::install_for_run(
         config.storage_name,
         config.crash.game_version,
         dir,
         filter.as_deref(),
+        keeps_window_record(),
     );
     if no_folder {
         log::warn!(target: "platform", "no data folder, so no log file");
@@ -845,9 +891,13 @@ fn install_log(config: &AppConfig, storage_at: &storage::StorageAt) -> LogFilter
 /// paces to `app` (on the web the report goes before each frame that runs).
 fn pace<G: GameData>(pacer: &mut Pacer, platform: &Macroquad, app: &mut App<G>) {
     let (cap, serial) = platform.frame_cap();
+    let background = platform.background_cap();
     #[cfg(target_arch = "wasm32")]
-    pacing::web::set_cap(cap, serial);
-    pacer.set_cap(cap, serial);
+    pacing::web::set_cap(cap, serial, background);
+    #[cfg(target_arch = "wasm32")]
+    pacing::web::set_rest(platform.rest());
+    pacer.set_cap(cap, serial, background);
+    pacer.set_rest(platform.rest());
     if cfg!(target_arch = "wasm32") {
         return;
     }
@@ -937,7 +987,7 @@ fn answer_link<G: GameData>(link: &mut impl LinkEnd, app: &App<G>, platform: &mu
 /// #     }
 /// #     fn draw(&self, _: &Ctx<Data>, _: &mut GlyphBuffer) {}
 /// # }
-/// # const EN: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/en.ron");
+/// # const EN: &[u8] = include_bytes!("../../ui/src/basic/template_en.ron");
 /// # const ATLAS_PNG: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.png");
 /// # const ATLAS_RON: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.ron");
 /// # const KEYMAP: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/keymap.ron");
@@ -960,7 +1010,9 @@ fn answer_link<G: GameData>(link: &mut impl LinkEnd, app: &App<G>, platform: &mu
 ///     shuyi_app::run_game(game());
 /// }
 /// ```
-pub fn run_game<A: ActionSet, T: Debug + 'static>(game: BasicGame<A, T>) {
+pub fn run_game<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>>(
+    game: BasicGame<A, T, P>,
+) {
     run_game_checked(game, &[]);
 }
 
@@ -972,7 +1024,10 @@ pub fn run_game<A: ActionSet, T: Debug + 'static>(game: BasicGame<A, T>) {
 /// The book's exercises' own (ADR-0117): not part of the API, which semver
 /// doesn't cover (ADR-0119). A game that wants checks asks for them.
 #[doc(hidden)]
-pub type PageCheck<A, T> = (&'static str, fn(&BasicData<A, T>) -> Result<String, String>);
+pub type PageCheck<A, T, P = ()> = (
+    &'static str,
+    fn(&BasicData<A, T, P>) -> Result<String, String>,
+);
 
 /// [`run_game`], with checks a page may ask for (the book's exercises,
 /// ADR-0117): when the page names one ([`page::page_check`]) and its files
@@ -985,9 +1040,9 @@ pub type PageCheck<A, T> = (&'static str, fn(&BasicData<A, T>) -> Result<String,
 /// The book's exercises' own (ADR-0117): not part of the API, which semver
 /// doesn't cover (ADR-0119). A game that wants checks asks for them.
 #[doc(hidden)]
-pub fn run_game_checked<A: ActionSet, T: Debug + 'static>(
-    game: BasicGame<A, T>,
-    checks: &[PageCheck<A, T>],
+pub fn run_game_checked<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>>(
+    game: BasicGame<A, T, P>,
+    checks: &[PageCheck<A, T, P>],
 ) {
     let game = if let Some(watched) = watched_game(&game) {
         watched
@@ -1012,11 +1067,11 @@ pub fn run_game_checked<A: ActionSet, T: Debug + 'static>(
 /// The result of the check `asked` (the page's [`page::page_check`]) of
 /// `checks` on `game` as [`lay_page`] left it, once the page heard `heard`:
 /// none when the page asks for none, or heard problems.
-fn page_checked<A: ActionSet, T: Debug + 'static>(
-    game: &BasicGame<A, T>,
+fn page_checked<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>>(
+    game: &BasicGame<A, T, P>,
     heard: Option<&str>,
     asked: Option<String>,
-    checks: &[PageCheck<A, T>],
+    checks: &[PageCheck<A, T, P>],
 ) -> Option<page::CheckReport> {
     let name = asked?;
     if heard.is_some_and(|text| !text.is_empty()) {
@@ -1045,10 +1100,10 @@ const PAGE_FOLDER: &str = "files";
 /// own when its data loads with them, and what the page hears: `""` then,
 /// every problem one a line when it doesn't (and `game` plays its own
 /// files), and nothing when the page holds no file.
-fn lay_page<A: ActionSet, T: Debug + 'static>(
-    game: &BasicGame<A, T>,
+fn lay_page<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>>(
+    game: &BasicGame<A, T, P>,
     page: Result<Option<Layer>, page::PageError>,
-) -> (BasicGame<A, T>, Option<String>) {
+) -> (BasicGame<A, T, P>, Option<String>) {
     let layer = match page {
         Ok(Some(layer)) => layer,
         Ok(None) => return (*game, None),
@@ -1076,11 +1131,12 @@ fn lay_page<A: ActionSet, T: Debug + 'static>(
 /// `run_dialogue_preview(game(), Path::new("scenes"), MyPreview)`. With the
 /// `dialogue` feature, on by default.
 #[cfg(feature = "dialogue")]
-pub fn run_dialogue_preview<A, T, P>(game: BasicGame<A, T>, folder: &Path, preview: P)
+pub fn run_dialogue_preview<A, T, V, P>(game: BasicGame<A, T, P>, folder: &Path, preview: V)
 where
     A: ActionSet,
     T: Debug + 'static,
-    P: PreviewGame<BasicData<A, T>>,
+    V: PreviewGame<BasicData<A, T, P>>,
+    P: GameSettings<Theme = ()>,
 {
     let scenes = preview_folder(folder);
     let game = watched_game(&game).unwrap_or(game);
@@ -1114,7 +1170,9 @@ const BASIC_MARGIN: u16 = 16;
 /// The window of a game on the short path: its console at twice its size
 /// and a small margin, titled with its name (`AppInfo::name`), with its
 /// icon (`AppInfo::window_icon`).
-fn basic_window<A: ActionSet, T: Debug + 'static>(game: &BasicGame<A, T>) -> Window {
+fn basic_window<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>>(
+    game: &BasicGame<A, T, P>,
+) -> Window {
     Window::console(game.name(), game.console_spec(), 2, BASIC_MARGIN)
         .with_icon(game.app().window_icon)
 }
@@ -1146,7 +1204,9 @@ fn sound_left_out(_: &str) -> bool {
 /// picture, its sounds from the same bundle (those its `audio.ron` names,
 /// `BasicData::load`), and its version in its crash reports
 /// (`AppInfo::version`); no music folder, no voices and no system keyboard.
-fn basic_config<A: ActionSet, T: Debug + 'static>(game: &BasicGame<A, T>) -> AppConfig {
+fn basic_config<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>>(
+    game: &BasicGame<A, T, P>,
+) -> AppConfig {
     let sounds = Files::new(&installed_sound, &sound_shown, &sound_left_out, "music");
     let mut config = AppConfig::new(
         basic_window(game),
@@ -1215,7 +1275,7 @@ mod tests {
         let broken = Icon::new(b"not a png", b"not a png", b"not a png");
         assert!(window_icon(&broken).is_none());
         let window = Window::new("A game", 640, 480).with_icon(Some(broken));
-        let (conf, _) = window::conf_from(&window, None);
+        let (conf, _) = window::conf_from(&window, None, window::Unrecorded::Windowed);
         assert!(conf.icon.is_none());
         assert_eq!(
             (
@@ -1239,13 +1299,19 @@ mod tests {
         let window = Window::new("A game", 640, 480);
         assert!(window.vsync);
         assert_eq!(
-            window::conf_from(&window, None).0.platform.swap_interval,
+            window::conf_from(&window, None, window::Unrecorded::Windowed)
+                .0
+                .platform
+                .swap_interval,
             Some(1)
         );
         let off = NO_VSYNC;
         assert!(!off.vsync);
         assert_eq!(
-            window::conf_from(&off, None).0.platform.swap_interval,
+            window::conf_from(&off, None, window::Unrecorded::Windowed)
+                .0
+                .platform
+                .swap_interval,
             Some(0)
         );
         assert!(off.with_vsync(true).vsync);
@@ -1319,7 +1385,7 @@ mod tests {
     static TEMPLATE: &[(&str, &[u8])] = &[
         (
             "en.ron",
-            include_bytes!("../../../templates/shuyi-default/base/crates/game/files/en.ron"),
+            include_bytes!("../../ui/src/basic/template_en.ron"),
         ),
         (
             "font/atlas.png",

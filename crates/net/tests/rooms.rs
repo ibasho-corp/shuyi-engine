@@ -8,7 +8,7 @@
 use std::collections::BTreeMap;
 
 use shuyi_core::tick::{ActionId, SeatInput, TickInput, TickSim};
-use shuyi_core::{Made, SimRng};
+use shuyi_core::{HashError, Made, SimRng, StateHash};
 use shuyi_net::director::{Director, DirectorConfig};
 use shuyi_net::room::testing::{DOWN, DotEvent, Dots, DotsSim, LEFT, OUT, RIGHT, UP};
 use shuyi_net::room::wire::{ClientMsg, Frame};
@@ -21,7 +21,7 @@ use shuyi_net::{
 };
 
 /// The room's sim's hash after each of its steps, by round and step.
-type Hashes = BTreeMap<(u32, u32), u64>;
+type Hashes = BTreeMap<(u32, u32), StateHash>;
 
 /// The server: a room and the loop around it.
 struct Host {
@@ -90,8 +90,10 @@ impl Host {
             self.end.disconnect(*peer);
         }
         let sim = self.room.sim();
-        self.hashes
-            .insert((self.room.stats().round, sim.steps), sim.hash());
+        self.hashes.insert(
+            (self.room.stats().round, sim.steps),
+            sim.hash().unwrap_or_else(|e| panic!("{e}")),
+        );
     }
 }
 
@@ -206,7 +208,7 @@ impl Player {
     fn matches(&self, hashes: &Hashes) -> Option<bool> {
         let sim = self.client.sim()?;
         let room = hashes.get(&(self.client.round(), sim.steps))?;
-        Some(*room == sim.hash())
+        Some(Ok(*room) == sim.hash())
     }
 }
 
@@ -402,10 +404,12 @@ fn a_client_that_asks_a_resync_every_step_gets_its_catch_ups_spaced_then_is_let_
 
 /// Dots whose bots never act, so a round runs to its longest, and whose
 /// sim built for a client adds 1 to its hash from step 20 on: a client
-/// whose sim differs from the room's, honestly.
+/// whose sim differs from the room's, honestly; or whose sim can't be
+/// hashed.
 #[derive(Debug, Clone, Copy)]
 struct Skewed {
     client: bool,
+    sealed: bool,
 }
 
 /// A round of [`Skewed`].
@@ -413,6 +417,13 @@ struct Skewed {
 struct SkewedSim {
     dots: DotsSim,
     client: bool,
+    sealed: bool,
+}
+
+impl Skewed {
+    fn new(client: bool, sealed: bool) -> Self {
+        Self { client, sealed }
+    }
 }
 
 impl TickSim for SkewedSim {
@@ -422,9 +433,12 @@ impl TickSim for SkewedSim {
         self.dots.step(input)
     }
 
-    fn hash(&self) -> u64 {
+    fn hash(&self) -> Result<StateHash, HashError> {
+        if self.sealed {
+            return Err(HashError("sealed".to_owned()));
+        }
         let skew = u64::from(self.client && self.dots.steps >= 20);
-        self.dots.hash().wrapping_add(skew)
+        Ok(StateHash(self.dots.hash()?.0.wrapping_add(skew)))
     }
 }
 
@@ -443,6 +457,7 @@ impl RoomGame for Skewed {
         SkewedSim {
             dots: Dots.new_round(seed, round),
             client: self.client,
+            sealed: self.sealed,
         }
     }
 
@@ -459,12 +474,93 @@ impl RoomGame for Skewed {
     }
 }
 
+/// The first advance of a client of a room, each with a sim sealed or not,
+/// that neither steps nor waits, and what the room wrote at the step
+/// before it; none in the first `HASH_EVERY + 3` steps of the room.
+fn first_news(room: bool, client: bool) -> (Room<Skewed>, Vec<(Advance, Outbox)>) {
+    let me = PeerId(1);
+    let mut room = Room::new(Skewed::new(false, room), 9);
+    assert_eq!(room.join(me), Ok(Joined::Seat(0)));
+    let mut client = RoomClient::new(Skewed::new(false, client));
+    let mut news = Vec::new();
+    let mut last = Outbox::new();
+    for _ in 0..HASH_EVERY + 3 {
+        let mut out = Outbox::new();
+        room.step(&mut out);
+        for (_, frame) in &out.frames {
+            client
+                .on_frame(&frame.encode())
+                .unwrap_or_else(|e| panic!("{e:?}"));
+        }
+        if !out.failed.is_empty() {
+            last = out;
+        }
+        match client.advance() {
+            Advance::Stepped(_) | Advance::Waiting => {}
+            other => news.push((other, last.clone())),
+        }
+    }
+    (room, news)
+}
+
+#[test]
+fn a_sim_that_cant_be_hashed_ends_its_round_with_the_error_on_both_ends() {
+    let error = HashError("sealed".to_owned());
+    let (room, news) = first_news(true, true);
+    let [(advance, out)] = &news[..] else {
+        panic!("one failure: {news:?}");
+    };
+    assert_eq!(advance, &Advance::Failed(error.clone()));
+    let [failed] = &out.failed[..] else {
+        panic!("one round failed: {out:?}");
+    };
+    assert_eq!((failed.round, failed.step), (1, HASH_EVERY));
+    assert_eq!(failed.error, error);
+    assert_eq!(
+        failed.to_string(),
+        "round 1 ended at step 15: the state could not be hashed: sealed"
+    );
+    // The step goes out with no hash, never a 0, then the round's end: a
+    // draw, so no one's win.
+    let sent: Vec<&Frame> = out.frames.iter().map(|(_, frame)| frame).collect();
+    assert!(
+        matches!(
+            sent[..],
+            [
+                Frame::Step { hash: None, .. },
+                Frame::RoundOver { winner: None, .. }
+            ]
+        ),
+        "{sent:?}"
+    );
+    assert!(room.wins().iter().all(|&wins| wins == 0));
+    // Cleared with the rest.
+    let mut out = out.clone();
+    out.clear();
+    assert_eq!(out, Outbox::new());
+}
+
+#[test]
+fn a_sim_only_one_end_can_hash_never_matches() {
+    // The client's can't be: it says so, and the room plays on.
+    let (room, news) = first_news(false, true);
+    let said: Vec<&Advance> = news.iter().map(|(advance, _)| advance).collect();
+    assert_eq!(said, [&Advance::Failed(HashError("sealed".to_owned()))]);
+    assert_eq!(room.stats().step, HASH_EVERY + 3);
+    // The room's can't be: the client's sim differs from it.
+    let (_, news) = first_news(true, false);
+    assert!(
+        matches!(news[..], [(Advance::Resync(_), _)]),
+        "a step with no hash where one is due: {news:?}"
+    );
+}
+
 #[test]
 fn an_honest_client_whose_sim_differs_is_warned_at_its_catch_ups_then_let_go() {
     let me = PeerId(1);
-    let mut room = Room::new(Skewed { client: false }, 9);
+    let mut room = Room::new(Skewed::new(false, false), 9);
     assert_eq!(room.join(me), Ok(Joined::Seat(0)));
-    let mut client = RoomClient::new(Skewed { client: true });
+    let mut client = RoomClient::new(Skewed::new(true, false));
     let mut out = Outbox::new();
     let mut said = Vec::new();
     let mut let_go = false;

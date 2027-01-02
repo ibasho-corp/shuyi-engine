@@ -16,6 +16,7 @@ use shuyi_assets::lang::Lang;
 use shuyi_assets::names::Names;
 use shuyi_assets::pack::Bake;
 use shuyi_assets::palette::PaletteDef;
+use shuyi_ui::frame::console::ScaleMode;
 use shuyi_ui::input::KeymapDef;
 use shuyi_ui::input::fit::{Controls, GameControls, ScreenActions};
 use shuyi_ui::toy::Action;
@@ -30,8 +31,8 @@ use super::replay::{Record, ReplayRun, ReplayStep, turns};
 use super::session::{Dropped, Event, LogEntry, ModuleEntry, Scene, Session, Sound};
 use crate::frame_png::{Image, Script, Shot, Step};
 use crate::game::{
-    AutobalancePlan, GameArg, GameAudio, GameBake, GameLang, GameOption, GameTools, OneBitSkin,
-    PlaytestChecks, PlaytestPlan, Tunable, unsupported,
+    AutobalancePlan, DrawnScreen, GameArg, GameAudio, GameBake, GameLang, GameOption, GameTools,
+    OneBitSkin, PlaytestChecks, PlaytestLines, PlaytestPlan, Tunable, unsupported,
 };
 use shuyi_platform::script::wait_frames;
 use shuyi_ui::perf::{FrameRecord, HeapSnapshot, PerfRing};
@@ -294,9 +295,14 @@ pub struct Fake {
     /// target's, and a title screen that declares nothing), or why they
     /// don't load; `None`: it doesn't offer them.
     pub controls: Option<Result<(), String>>,
+    /// The scale its game draws; `None`: it doesn't offer it.
+    pub scale: Option<ScaleMode>,
     /// Whether the game whose controls it offers takes no controller
     /// (`GameData::takes_controller` is `false`); it takes one by default.
     pub no_controller: bool,
+    /// Whether that game takes no pointer (`GameData::takes_pointer` is
+    /// `false`); it takes one by default.
+    pub no_pointer: bool,
     /// Its one-bit skin, or why it doesn't load; `None`: it doesn't offer
     /// one.
     pub one_bit: Option<Result<OneBitSkin, String>>,
@@ -334,7 +340,9 @@ impl Default for Fake {
             wrote: Arc::new(Mutex::new(Vec::new())),
             sources: Some(SOURCES),
             controls: None,
+            scale: None,
             no_controller: false,
+            no_pointer: false,
             one_bit: None,
             lang: Ok(Lang::default()),
             font_atlas: Some(Ok(FontAtlasDef::default())),
@@ -369,6 +377,9 @@ pub struct FakePlaytest {
     pub sleep: Duration,
     /// Whether it has no checks.
     pub unchecked: bool,
+    /// Its note on the stage: with one, it has a table of each entrant's
+    /// tries in two rows too.
+    pub note: Option<&'static str>,
 }
 
 impl Default for FakePlaytest {
@@ -381,6 +392,7 @@ impl Default for FakePlaytest {
             fail: None,
             sleep: Duration::ZERO,
             unchecked: false,
+            note: None,
         }
     }
 }
@@ -433,6 +445,20 @@ impl Knob<u32> for Ease {
     fn describe(&self, step: i32) -> String {
         format!("{} easier", step.unsigned_abs())
     }
+}
+
+/// The fake's table of an entrant's tries, a row a measure, each naming the
+/// entrant's index.
+pub fn fake_table(entrant: usize, tries: &[Tried]) -> Vec<String> {
+    let total = |name: &str| {
+        tries
+            .iter()
+            .filter_map(|t| t.measures.get(name))
+            .sum::<i64>()
+    };
+    ["won", "turns"]
+        .map(|name| format!("entrant {entrant} {name}: {}", total(name)))
+        .to_vec()
 }
 
 /// The fake's checks over the entrants that play, `names`.
@@ -556,6 +582,8 @@ impl GameTools for Fake {
         } else {
             Box::new(fake_checks)
         };
+        let notes = fake.note.into_iter().map(str::to_owned).collect();
+        let lines: Option<PlaytestLines> = fake.note.map(|_| Box::new(fake_table) as PlaytestLines);
         Ok(PlaytestPlan {
             title: format!("the fake on {}", stage.unwrap_or("its stage")),
             entrants: vec![
@@ -585,6 +613,8 @@ impl GameTools for Fake {
                 Ok(one)
             }),
             summary: vec![vec![Summary::sum("won"), Summary::median("turns")]],
+            notes,
+            lines,
             keep_commands: true,
         })
     }
@@ -647,8 +677,13 @@ impl GameTools for Fake {
         let title = ScreenActions::<Action>::undeclared("title");
         let game = GameControls::new(KeymapDef::default())
             .with(title)
-            .with_controller(!self.no_controller);
+            .with_controller(!self.no_controller)
+            .with_pointer(!self.no_pointer);
         Some(Ok(Box::new(game)))
+    }
+
+    fn scale(&self) -> Option<ScaleMode> {
+        self.scale
     }
 
     fn one_bit(&self, _target: &str) -> Option<Result<OneBitSkin, String>> {
@@ -657,6 +692,12 @@ impl GameTools for Fake {
 
     fn font_atlas(&self) -> Option<Result<FontAtlasDef, String>> {
         self.font_atlas.clone()
+    }
+
+    /// One screen with nothing wrong in it.
+    fn draw_screens(&self, each: &mut dyn FnMut(DrawnScreen<'_>)) -> Option<Result<(), String>> {
+        each(DrawnScreen::new("fake"));
+        Some(Ok(()))
     }
 
     /// Its sounds, read from a copy of them kept for the rest of the test

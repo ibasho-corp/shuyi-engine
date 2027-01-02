@@ -1,5 +1,6 @@
 use super::*;
 use crate::frame::color::tests::engine_palette;
+use crate::frame::console::{ConsoleSpec, TextSize};
 use crate::frame::glyph_buffer::{Cell, Item, Layer};
 use crate::frame::text::test_font;
 use crate::text::Label;
@@ -230,4 +231,55 @@ fn the_games_panel_frame_is_laid_over_the_box_before_the_bars_and_runs() {
         "overlay",
         "the bar after the frame"
     );
+}
+
+#[test]
+fn at_a_bigger_text_size_the_text_grows_and_the_margin_stays() {
+    let mut first = item("AB", true, true);
+    first.suffix = Some(("A".to_owned(), SuffixKind::Aside));
+    let view = MenuView::new(vec![first, item("A", true, false)]);
+    let (small, _) = painted(&view);
+    let (w, h) = size_of(&view);
+    let (mut ctx, id) = ctx();
+    ctx.game.text_sizes = vec![TextSize::new("toy.size.large", 2)];
+    ctx.use_text_size(ConsoleSpec::text(40, 20));
+    let style = TextStyle::new(id);
+    let big = size(&ctx, &view, &style);
+    assert_eq!(
+        big,
+        (2 * (w - 3 * PAD) + 3 * PAD, 2 * (h - 2 * PAD) + 2 * PAD)
+    );
+    let black = Rgb::new(0, 0, 0);
+    let mut buf = GlyphBuffer::with_spec(ctx.console, Cell::new(' ', black, black))
+        .with_glyph_scale(ctx.glyph_scale());
+    paint(&ctx, &view, &mut buf, (8, 16), &style);
+    assert_eq!(buf.texts().len(), small.texts().len());
+    assert!(buf.texts().iter().all(|run| !run.cut));
+    // The second row is a line of 16 below the first.
+    let tops: Vec<i32> = buf.texts().iter().map(|run| run.rect.y).collect();
+    assert_eq!(tops, [20, 20, 36]);
+}
+
+#[test]
+fn rows_drawn_from_a_taller_fallback_are_as_high_as_it_needs_on_one_baseline() {
+    let (mut ctx, _) = ctx();
+    let (fonts, id) = test_font::fonts_falling_back(false);
+    ctx.game.fonts = fonts;
+    let style = TextStyle::new(id);
+    // A label, a suffix or a note from the accents makes every row 12 high.
+    let plain = || vec![item("A", true, true), item("A", true, false)];
+    let height = |items| size(&ctx, &MenuView::new(items), &style).1;
+    assert_eq!(height(plain()), 2 * 8 + 8);
+    let mut items = plain();
+    items[1].suffix = Some(("é".to_owned(), SuffixKind::Aside));
+    assert_eq!(height(items.clone()), 2 * 12 + 8);
+    let mut noted = plain();
+    noted[1].note = Some("é".to_owned());
+    assert_eq!(height(noted), 3 * 12 + 8);
+    // `A`, 6 high, and `é`, 7, have their feet 9 pixels into their row.
+    items[0].note = Some("A".to_owned());
+    let mut buf = GlyphBuffer::new(8, 4, Cell::new(' ', Rgb::new(0, 0, 0), Rgb::new(0, 0, 0)));
+    paint(&ctx, &MenuView::new(items), &mut buf, (0, 0), &style);
+    let feet: Vec<i32> = buf.sprites().iter().map(|s| s.dest.y + s.dest.h).collect();
+    assert_eq!(feet, [4 + 9, 4 + 12 + 9, 4 + 12 + 9, 4 + 24 + 9]);
 }

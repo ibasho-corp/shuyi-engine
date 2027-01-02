@@ -46,8 +46,9 @@ Ship only what `check --target` passes.
    cargo shuyi check --target all
    ```
 
-   For each target it checks that the frame fits its display at the
-   game's scale, the smallest text is tall enough, and every screen's
+   For each target it checks that the frame fits its display, `scale` is
+   the game's (`DEFAULT_SCALE`), the smallest text is tall enough (`capital_px`,
+   or `text_px`), and every screen's
    required actions fit its buttons, and `app` too. A problem names the
    setting to change (`targets` or `app` in `shuyi.ron`, or the keymap's
    `targets`).
@@ -62,13 +63,13 @@ Ship only what `check --target` passes.
    check the `desktop` profile) and builds nothing on an error. Then it
    writes the package into `dist/export/<target>/`: `windows` a zip,
    `linux` a `tar.gz`, `macos` a folder with one `.app` for Apple
-   silicon on macOS 14.2 and later (no Intel Macs), signed ad hoc, `web` the web build's
+   silicon on macOS 14.2 and later, signed ad hoc, `web` the web build's
    folder and its zip (step 3 first), and `playdate` a `.pdx` and its zip
    (`docs/targets/playdate.md`). Each desktop target builds on its
    own system, and a missing Rust target says its `rustup target add`.
    - Every package carries `NOTICES.txt` (step 3), and the `windows`
-     and `macos` ones `HOW-TO-OPEN.txt`: the packages aren't signed by a
-     developer, so players open them once by hand.
+     and `macos` ones `HOW-TO-OPEN.txt`: unsigned by a developer, they
+     are opened once by hand.
    - `--release` remaps the build's paths and refuses a program that
      still holds one of this machine's. On `windows` and `linux` it
      keeps `<package>.debug` beside the package: keep it for crash
@@ -83,7 +84,8 @@ Ship only what `check --target` passes.
      `cargo run` keeps the embedded files. A game of its own shape adds the
      feature, a `GameTools::bake`, and opens
      `shuyi::app::pack_beside_program(env!("CARGO_PKG_NAME"), stamp)` under
-     it (Hello, Grid's `layer` does).
+     it.
+   - A target may have its own `beside` (`export.targets.<id>`).
    - `export-report.json` beside it gives the version, the sizes, the
      check's warnings and the signing; `--run` runs the package, on its
      own system.
@@ -93,14 +95,15 @@ Ship only what `check --target` passes.
      report; exit code 0 is a pass. `--saves <folder>` gives it an old save
      to read, and `--script <file.ron>` the steps to reach it
      (`(steps: [act("Confirm")])`). It sees no picture and hears no sound.
+   - `export: (gpu: fast)` asks a two-chip laptop for the fast one (Windows,
+     Linux).
    - `exposure-report.json` beside it lists what the final package holds:
      each file with its source and SHA-256, each file of each pack, the
      debug file and the features. Before a public demo, add a `disclosure`
      part to `shuyi.ron` (`allowed_files`, `allowed_pack_entries`,
      `forbidden_paths`, `canaries`; each path whole, no patterns): what it
      doesn't allow refuses the export and removes the package. It finds what
-     is written plainly, so leave out of the build what mustn't be seen; a
-     menu that hides a level doesn't hide its file.
+     is written plainly, so leave out of the build what mustn't be seen.
    - A public demo is an edition: `shuyi.ron`'s `editions` (`public-demo`,
      `full`), built with `--edition <name>` on any target. Each names its
      `content` folder (the files its program embeds, handed to the build as
@@ -114,8 +117,12 @@ Ship only what `check --target` passes.
      its `content` folder by the tool program built with it (`cargo shuyi
      bake --content <folder>`), and the edition says
      `default_features: false`.
+   - In place of copies, the demo's folder can hold a cut list that
+     `build.rs` applies to `files/` (the `shuyi-embed` crate's
+     `Table::cut`; its `cut` module has the lines).
 
-   A release build on Windows opens no console window.
+   Windows release builds open no console. Fullscreen at
+   first: `Window::with_fullscreen(true)` (not Linux).
 
 3. **The web build.** A new game has the three things it needs (keep
    them, or add them to a game that lacks them):
@@ -131,12 +138,11 @@ Ship only what `check --target` passes.
      ),
      ```
 
-     `music` and `voice` name folders of `.ogg` tracks and voice clips
-     copied beside the page, and `features` the package's features a
-     `--<feature>` flag turns on;
+     `music` and `voice` name folders of `.ogg` files copied beside
+     the page (a `beside` one first), and `features` the package's
+     features a `--<feature>` flag turns on;
    - `crates/game/build.rs`, so the binary links with the page's JS
-     plugins (storage, controllers), which the page gives it when it
-     runs:
+     plugins (storage, controllers), which the page gives it:
 
      ```rust
      fn main() {
@@ -160,14 +166,13 @@ Ship only what `check --target` passes.
    ```
 
    It writes the page, its loaders and `<bin>.wasm` into `dist/web/`
-   (which `.gitignore` leaves out), and prints the folder and the
-   binary's size. With `wasm-opt` on `PATH` (Binaryen's) a release
-   build is made smaller too; without it the build warns, and a release
+   (git-ignored), and prints the folder and
+   size. With `wasm-opt` on `PATH` (Binaryen's) a release
+   build is smaller; without it the build warns, and a release
    `export web` fails unless `shuyi.ron`'s `export` part says
-   `wasm_opt: optional`. `cargo shuyi doctor` tries it: on Windows one that
-   `cargo install` built can load the wrong `libstdc++-6.dll`, which the
-   tools work round or explain. Serve the folder over HTTP to play it: a page opened as
-   a file doesn't load the binary.
+   `wasm_opt: optional`. `cargo shuyi doctor` tries it. Serve the folder over HTTP to play it: opened as a
+   file it doesn't load. The ship bar builds this with
+   `ship.web_release: true`.
 
    Beside the page it writes `NOTICES.txt`, which the build owes the
    works in it: the crates compiled in, the page's scripts and the
@@ -180,8 +185,7 @@ Ship only what `check --target` passes.
    notices: (texts: ["crates/game/files/font/Terminus-LICENSE.txt"]),
    ```
 
-   A crate whose license text can't be found is still listed, and the
-   build prints a warning naming it.
+   A crate with no license text found is still listed, with a warning.
 
 4. **Another target.** Add it to `shuyi.ron`'s `targets`, with its frame
    in pixels, its scale (`integer` or `fit`) and the height of its
@@ -229,7 +233,7 @@ Ship only what `check --target` passes.
 
    say what went in and prove the pack equal to its sources;
    `bake --out <file> --check` proves a pack file already made. A game made
-   with `shuyi new` bakes its English, palette and font atlas
+   with `shuyi new` bakes its English, languages, palette and font atlas
    (`BasicTools::bake`), and a release export bakes it for you (step 2).
    On the web the pack arrives while the game runs: a `BasicGame` waits for
    all of it, and a game with its own load (`Start::in_steps`) polls

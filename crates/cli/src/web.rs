@@ -5,8 +5,9 @@
 //! it shows while the game loads and when it can't (`web/shell.js`), the
 //! vendored JS loaders (`web/mq_js_bundle.js`, and `web/sapp_jsutils.js`
 //! for the JS objects some plugins hand across) and the engine's own
-//! plugins (`web/storage.js` for `localStorage`, `web/gamepad.js` for
+//! plugins (`web/storage.js` for the saves, `web/gamepad.js` for
 //! controllers, `web/mouse.js` for the mouse's side buttons,
+//! `web/lifecycle.js` for a hidden and a left page,
 //! `web/languages.js` for the system's languages,
 //! `web/page-files.js` for the files the page hands the game,
 //! and the rest). The shell is built into this tool; see
@@ -36,6 +37,7 @@ use std::process::Command;
 
 use crate::contract::paths::{emptiable, kept_below};
 use crate::export::paths;
+use crate::export::web_folders::Folders;
 use crate::notices::{self, EngineFile, Section, Work};
 use crate::project::Web;
 use crate::sha256;
@@ -45,7 +47,7 @@ use crate::wasm_opt::{self, Fault, NO_WASM_OPT, RealWasmOpt, WASM_OPT_HELP, Wasm
 /// `%WASM%`, `%WASM_BYTES%`, `%PACK%` and `%BUILD%` in it, for the game's
 /// title, its binary, the binary's size, the pack beside it (empty for a
 /// build that embeds its files) and the build's name ([`build_name`]).
-const SHELL: [(&str, &str); 13] = [
+const SHELL: [(&str, &str); 14] = [
     ("index.html", include_str!("../web/index.html")),
     ("shell.js", include_str!("../web/shell.js")),
     ("mq_js_bundle.js", include_str!("../web/mq_js_bundle.js")),
@@ -53,6 +55,7 @@ const SHELL: [(&str, &str); 13] = [
     ("storage.js", include_str!("../web/storage.js")),
     ("gamepad.js", include_str!("../web/gamepad.js")),
     ("mouse.js", include_str!("../web/mouse.js")),
+    ("lifecycle.js", include_str!("../web/lifecycle.js")),
     ("languages.js", include_str!("../web/languages.js")),
     ("sound.js", include_str!("../web/sound.js")),
     ("player-files.js", include_str!("../web/player-files.js")),
@@ -71,7 +74,7 @@ enum Origin {
 }
 
 /// Each file of [`SHELL`], by name, and where it comes from.
-const SHELL_NOTICES: [(&str, Origin); 13] = [
+const SHELL_NOTICES: [(&str, Origin); 14] = [
     ("index.html", Origin::Engine),
     ("shell.js", Origin::Engine),
     ("mq_js_bundle.js", Origin::Vendored),
@@ -79,6 +82,7 @@ const SHELL_NOTICES: [(&str, Origin); 13] = [
     ("storage.js", Origin::Engine),
     ("gamepad.js", Origin::Engine),
     ("mouse.js", Origin::Engine),
+    ("lifecycle.js", Origin::Engine),
     ("languages.js", Origin::Engine),
     ("sound.js", Origin::Engine),
     ("player-files.js", Origin::Engine),
@@ -156,6 +160,8 @@ pub struct Options {
     /// by the page before the game starts; none for a build that embeds its
     /// files.
     pub pack: Option<PathBuf>,
+    /// The folders `export.beside` gives `web.music` and `web.voice`.
+    pub(crate) folders: Folders,
 }
 
 /// The name of the pack beside the page of the web build `rules`:
@@ -357,7 +363,7 @@ pub(crate) fn package(
 ) -> Result<String, String> {
     let dist = resolved(&root.join(&rules.dist));
     let wasm_src = wasm_artifact_path(rules, target, options);
-    refuse_dist(rules, root, &dist, &wasm_src)?;
+    refuse_dist(rules, root, &options.folders, &dist, &wasm_src)?;
     let name = dist.file_name().unwrap_or_default().to_string_lossy();
     let staging = dist.with_file_name(format!("{name}.staging"));
     if staging.exists() {
@@ -404,11 +410,18 @@ pub(crate) fn is_under(path: &Path, folder: &Path) -> bool {
 /// Refuses a dist folder that replacing would destroy something in: the
 /// project, a source of the build, or a folder that is a repository or a
 /// package rather than a build's output.
-fn refuse_dist(rules: &Web, root: &Path, dist: &Path, wasm: &Path) -> Result<(), String> {
+fn refuse_dist(
+    rules: &Web,
+    root: &Path,
+    folders: &Folders,
+    dist: &Path,
+    wasm: &Path,
+) -> Result<(), String> {
     let configured = &rules.dist;
     let sources = [Some(root.to_path_buf()), Some(wasm.to_path_buf())]
         .into_iter()
-        .chain([&rules.music, &rules.voice].map(|folder| folder.as_ref().map(|f| root.join(f))));
+        .chain([&rules.music, &rules.voice].map(|folder| folder.as_ref().map(|f| root.join(f))))
+        .chain(Part::ALL.map(|part| folders.given(part).map(|f| root.join(f))));
     for source in sources.flatten() {
         if is_under(&source, dist) {
             return Err(format!(
@@ -519,11 +532,12 @@ fn fill(
     }
     notices::write(dist, &rules.title, works)?;
 
-    if let Some(music) = &rules.music {
-        copy_music(&root.join(music), &dist.join(music))?;
+    let from = |part| options.folders.from(rules, part);
+    if let (Some(to), Some(music)) = (&rules.music, from(Part::Music)) {
+        copy_music(&root.join(music), &dist.join(to))?;
     }
-    if let Some(voice) = &rules.voice {
-        copy_voice(&root.join(voice), &dist.join(voice))?;
+    if let (Some(to), Some(voice)) = (&rules.voice, from(Part::Voice)) {
+        copy_voice(&root.join(voice), &dist.join(to))?;
     }
 
     Ok(wasm.len() as u64)
@@ -548,6 +562,61 @@ fn build_name(wasm: &[u8], pack: &[u8]) -> String {
     sha256::hex(&digests)[..12].to_owned()
 }
 
+/// A folder of `shuyi.ron`'s `web` part whose files the build copies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Part {
+    /// `web.music`: the folder's own `.ogg` files.
+    Music,
+    /// `web.voice`: the `.ogg` and `.ron` files under it, folders and all.
+    Voice,
+}
+
+impl Part {
+    /// Both parts.
+    pub const ALL: [Self; 2] = [Self::Music, Self::Voice];
+
+    /// Its key in the `web` part.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Music => "music",
+            Self::Voice => "voice",
+        }
+    }
+
+    /// The folder `rules` name for it, if they name one.
+    pub fn folder(self, rules: &Web) -> Option<&str> {
+        match self {
+            Self::Music => rules.music.as_deref(),
+            Self::Voice => rules.voice.as_deref(),
+        }
+    }
+}
+
+/// The files of `dir` that a build ships for `part`, by their paths in it
+/// with `/` between folders; none if `dir` is no folder.
+pub(crate) fn folder_files(part: Part, dir: &Path) -> Result<BTreeSet<String>, String> {
+    let mut files = BTreeSet::new();
+    match part {
+        Part::Music => {
+            for entry in fs::read_dir(dir).into_iter().flatten() {
+                let path = entry
+                    .map_err(|e| format!("read {}: {e}", dir.display()))?
+                    .path();
+                if is_track(&path) {
+                    let name = path.file_name().unwrap_or_default().to_string_lossy();
+                    files.insert(name.into_owned());
+                }
+            }
+        }
+        Part::Voice => {
+            if dir.is_dir() {
+                list_voice(dir, "", &mut files)?;
+            }
+        }
+    }
+    Ok(files)
+}
+
 /// Whether `path` is a music track the web build ships.
 fn is_track(path: &Path) -> bool {
     path.is_file() && path.extension().is_some_and(|ext| ext == "ogg")
@@ -562,33 +631,33 @@ fn is_voice_file(path: &Path) -> bool {
 /// The files a build of the project at `root` makes, by their paths in the
 /// package with `/` between folders: the shell, the binary, the notices,
 /// and the music and voice files in their folders now.
-pub(crate) fn current_files(rules: &Web, root: &Path) -> Result<BTreeSet<String>, String> {
+pub(crate) fn current_files(
+    rules: &Web,
+    root: &Path,
+    folders: &Folders,
+) -> Result<BTreeSet<String>, String> {
     let mut files: BTreeSet<String> = SHELL.iter().map(|(name, _)| (*name).to_owned()).collect();
     files.insert(format!("{}.wasm", rules.bin));
     files.insert(notices::FILE.to_owned());
-    files.extend(game_files(rules, root)?);
+    files.extend(game_files(rules, root, folders)?);
     Ok(files)
 }
 
 /// The files of [`current_files`] that are the game's own: the music and
-/// voice files in their folders now.
-pub(crate) fn game_files(rules: &Web, root: &Path) -> Result<BTreeSet<String>, String> {
+/// voice files in the folders they come from now.
+pub(crate) fn game_files(
+    rules: &Web,
+    root: &Path,
+    folders: &Folders,
+) -> Result<BTreeSet<String>, String> {
     let mut files = BTreeSet::new();
-    if let Some(music) = &rules.music {
-        // A missing folder is an empty one, as `copy_music` has it.
-        for entry in fs::read_dir(root.join(music)).into_iter().flatten() {
-            let path = entry.map_err(|e| format!("read {music}: {e}"))?.path();
-            if is_track(&path) {
-                let name = path.file_name().unwrap_or_default().to_string_lossy();
-                files.insert(format!("{}/{name}", package_path(music)));
-            }
-        }
-    }
-    if let Some(voice) = &rules.voice {
-        let src = root.join(voice);
-        if src.is_dir() {
-            list_voice(&src, &package_path(voice), &mut files)?;
-        }
+    for part in Part::ALL {
+        let (Some(to), Some(from)) = (part.folder(rules), folders.from(rules, part)) else {
+            continue;
+        };
+        let to = package_path(to);
+        let found = folder_files(part, &root.join(from))?;
+        files.extend(found.into_iter().map(|name| format!("{to}/{name}")));
     }
     Ok(files)
 }
@@ -600,7 +669,11 @@ fn list_voice(dir: &Path, prefix: &str, files: &mut BTreeSet<String>) -> Result<
             .map_err(|e| format!("read {}: {e}", dir.display()))?
             .path();
         let name = path.file_name().unwrap_or_default().to_string_lossy();
-        let inner = format!("{prefix}/{name}");
+        let inner = if prefix.is_empty() {
+            name.into_owned()
+        } else {
+            format!("{prefix}/{name}")
+        };
         if path.is_dir() {
             list_voice(&path, &inner, files)?;
         } else if is_voice_file(&path) {
@@ -795,6 +868,10 @@ mod tests {
     const PADS_WEB: &str = include_str!("../../app/src/pads/web.rs");
     /// The Rust side of `web/mouse.js`: the mouse's side buttons.
     const POINTER_WEB: &str = include_str!("../../app/src/pointer/web.rs");
+    /// The Rust side of `web/lifecycle.js`: the page hidden and shown.
+    const LIFECYCLE_WEB: &str = include_str!("../../app/src/lifecycle/web.rs");
+    /// The codes `web/lifecycle.js` queues, as the app reads them.
+    const LIFECYCLE: &str = include_str!("../../app/src/lifecycle.rs");
     /// The Rust side of `web/languages.js`: the system's languages.
     const LANGUAGES_WEB: &str = include_str!("../../app/src/languages/web.rs");
     /// The Rust side of `web/storage.js`: the engine's web saves.
@@ -1062,7 +1139,7 @@ mod tests {
         let bundle = at(r#"<script src="mq_js_bundle.js?v=%BUILD%">"#);
         assert!(panel < loader && loader < global && global < bundle);
         let call = at(
-            r#"if (shuyiShell.start("%WASM%?v=%BUILD%", "%WASM_BYTES%")) shuyi_fetch_pack("%PACK%", function () { load("%WASM%?v=%BUILD%"); });"#,
+            r#"if (shuyiShell.start("%WASM%?v=%BUILD%", "%WASM_BYTES%")) shuyi_fetch_pack("%PACK%", function () { shuyi_storage_ready(function () { load("%WASM%?v=%BUILD%"); }); });"#,
         );
         assert!(at(r#"<script src="net.js?v=%BUILD%">"#) < call);
         assert_eq!(html.matches("load(").count(), 1, "the game starts once");
@@ -1218,6 +1295,7 @@ mod tests {
             ("storage.js", ""),
             ("gamepad.js", ""),
             ("mouse.js", ""),
+            ("lifecycle.js", ""),
             ("languages.js", ""),
             ("sound.js", ""),
             ("player-files.js", ""),
@@ -1701,7 +1779,7 @@ mod tests {
         fs::create_dir_all(root.join("dist/web.staging")).unwrap();
         fs::write(root.join("dist/web.staging/canary.txt"), "old").unwrap();
         package(&opt, &rules(), &root, &root.join("target"), &debug(), &[]).unwrap();
-        let mut files: Vec<String> = current_files(&rules(), &root)
+        let mut files: Vec<String> = current_files(&rules(), &root, &Folders::default())
             .unwrap()
             .into_iter()
             .collect();
@@ -1805,7 +1883,7 @@ mod tests {
         fs::write(root.join("voice/en/take.wav"), "source").unwrap();
         let opt = FakeWasmOpt(|_: &Path, _: &Path| Ok(false));
         package(&opt, &rules, &root, &root.join("target"), &debug(), &[]).unwrap();
-        let files = current_files(&rules, &root).unwrap();
+        let files = current_files(&rules, &root, &Folders::default()).unwrap();
         assert!(files.contains("audio/music/a.ogg"), "{files:?}");
         assert!(files.contains("voice/en/voice.ron"), "{files:?}");
         assert_eq!(
@@ -1970,6 +2048,58 @@ mod tests {
         let mouse = at(r#"<script src="mouse.js?v=%BUILD%">"#);
         let load = at(r#"load("%WASM%?v=%BUILD%")"#);
         assert!(bundle < mouse && mouse < load);
+    }
+
+    #[test]
+    fn lifecycle_js_provides_exactly_the_functions_the_app_imports() {
+        // A function missing on either side only shows up in the browser,
+        // as a warning and a closed tab that saves nothing.
+        let js = shell("lifecycle.js");
+        let provided: Vec<String> = identifiers_starting(js, "importObject.env.shuyi_lifecycle_")
+            .iter()
+            .map(|name| name.replace("importObject.env.", ""))
+            .collect();
+        let imported: Vec<String> = identifiers_starting(LIFECYCLE_WEB, "safe fn shuyi_lifecycle_")
+            .iter()
+            .map(|name| name.replace("safe fn ", ""))
+            .collect();
+        assert_eq!(imported, ["shuyi_lifecycle_poll"]);
+        assert_eq!(provided, imported);
+    }
+
+    #[test]
+    fn lifecycle_js_version_and_codes_match_the_app() {
+        let js = shell("lifecycle.js");
+        assert_eq!(
+            number_after(js, "var VERSION = "),
+            number_after(LIFECYCLE_WEB, "const PLUGIN_VERSION: u32 = ")
+        );
+        assert!(js.contains("version: VERSION"));
+        assert!(js.contains(r#"name: "shuyi_lifecycle""#));
+        assert!(LIFECYCLE_WEB.contains("fn shuyi_lifecycle_crate_version() -> u32"));
+        for code in ["SUSPEND", "RESUME"] {
+            assert_eq!(
+                number_after(js, &format!("var {code} = ")),
+                number_after(LIFECYCLE, &format!("const {code}: u32 = ")),
+                "{code}"
+            );
+        }
+    }
+
+    #[test]
+    fn index_html_loads_lifecycle_js_between_the_bundle_and_the_game() {
+        let html = shell("index.html");
+        let at = |needle: &str| {
+            html.find(needle)
+                .unwrap_or_else(|| panic!("index.html has `{needle}`"))
+        };
+        let bundle = at(r#"<script src="mq_js_bundle.js?v=%BUILD%">"#);
+        let lifecycle = at(r#"<script src="lifecycle.js?v=%BUILD%">"#);
+        let load = at(r#"load("%WASM%?v=%BUILD%")"#);
+        // Before the saves' plugin: a page's listeners run in the order they
+        // were added, and the save made in the event comes first.
+        let storage = at(r#"<script src="storage.js?v=%BUILD%">"#);
+        assert!(bundle < lifecycle && lifecycle < storage && storage < load);
     }
 
     #[test]
@@ -2331,7 +2461,9 @@ mod tests {
         let bundle = at(r#"<script src="mq_js_bundle.js?v=%BUILD%">"#);
         let jsutils = at(r#"<script src="sapp_jsutils.js?v=%BUILD%">"#);
         let plugin = at(r#"<script src="pack-file.js?v=%BUILD%">"#);
-        let fetch = at(r#"shuyi_fetch_pack("%PACK%", function () { load("%WASM%?v=%BUILD%"); });"#);
+        let fetch = at(
+            r#"shuyi_fetch_pack("%PACK%", function () { shuyi_storage_ready(function () { load("%WASM%?v=%BUILD%"); }); });"#,
+        );
         assert!(preload < bundle && jsutils < plugin && plugin < fetch);
         assert!(preload < at("</head>"));
         assert_eq!(html.matches("load(").count(), 1, "the game starts once");
@@ -2380,7 +2512,7 @@ mod tests {
         let build = built(&html);
         assert!(
             html.contains(&format!(
-                r#"shuyi_fetch_pack("game-app.pack?v={build}", function () {{ load("the-game.wasm?v={build}"); }});"#
+                r#"shuyi_fetch_pack("game-app.pack?v={build}", function () {{ shuyi_storage_ready(function () {{ load("the-game.wasm?v={build}"); }}); }});"#
             )),
             "{html}"
         );
@@ -2430,10 +2562,14 @@ mod tests {
             imported,
             [
                 "shuyi_storage_get",
+                "shuyi_storage_keep",
                 "shuyi_storage_key",
                 "shuyi_storage_len",
+                "shuyi_storage_move",
+                "shuyi_storage_quota",
                 "shuyi_storage_remove",
-                "shuyi_storage_set"
+                "shuyi_storage_set",
+                "shuyi_storage_used"
             ]
         );
         assert_eq!(provided, imported);
@@ -2457,7 +2593,7 @@ mod tests {
     fn storage_js_answers_the_error_codes_the_app_reads() {
         // A code that differs reads as another error, or as a length.
         let js = shell("storage.js");
-        for name in ["ABSENT", "BLOCKED", "FULL", "FAILED"] {
+        for name in ["ABSENT", "BLOCKED", "FULL", "FAILED", "LARGE", "ELSEWHERE"] {
             let in_js = js
                 .lines()
                 .find_map(|l| l.trim().strip_prefix(&format!("var {name} = ")))
@@ -2471,6 +2607,8 @@ mod tests {
                 .unwrap_or_else(|| panic!("local_storage.rs has no `{name}`"));
             assert_eq!(in_js, in_rust, "{name}");
         }
+        assert!(js.contains(r#"var MARKER = ".moved";"#));
+        assert!(LOCAL_STORAGE.contains(r#"const MARKER: &str = ".moved";"#));
     }
 
     #[test]

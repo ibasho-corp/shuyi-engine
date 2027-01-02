@@ -27,6 +27,8 @@
 //! [`Harness::start_recording`] records that run ([`session`]),
 //! and [`Harness::from_session`] plays such a record to any frame
 //! ([`play_to`](Harness::play_to)).
+//!
+//! A game that wraps the `Harness` keeps its scripts through [`Scripts`].
 
 use crate::alloc_prelude::*;
 use alloc::{format, vec};
@@ -37,6 +39,7 @@ use core::time::Duration;
 use shuyi_assets::bundle::Layer;
 use shuyi_assets::keymap::{Button, Chord, CrankDef};
 use shuyi_assets::target::TargetProfile;
+use shuyi_core::WallTime;
 use shuyi_ui::audio::{AudioRequest, Gain, MusicClock, MusicCommand};
 use shuyi_ui::frame::console::ScaleMode;
 use shuyi_ui::input::CursorShape;
@@ -62,8 +65,11 @@ use crate::session::{self, Playback, Played, SessionError, SessionRecord, Stamps
 #[cfg(feature = "std")]
 mod kept;
 mod pointer;
+mod readers;
+mod scripts;
 #[cfg(feature = "std")]
 pub use kept::assert_session;
+pub use scripts::Scripts;
 
 /// Simulated length of one frame, in seconds (60 fps): a script's frame.
 pub use crate::script::FRAME_DT;
@@ -141,7 +147,7 @@ impl FrameClock {
 ///     }
 /// }
 ///
-/// # const EN: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/en.ron");
+/// # const EN: &[u8] = include_bytes!("../../ui/src/basic/template_en.ron");
 /// # const ATLAS_PNG: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.png");
 /// # const ATLAS_RON: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/font/atlas.ron");
 /// # const KEYMAP: &[u8] = include_bytes!("../../../templates/shuyi-default/base/crates/game/files/keymap.ron");
@@ -441,6 +447,15 @@ impl<G: GameData> Harness<G> {
         self
     }
 
+    /// Hands the game the text of a voice manifest from the next frame on,
+    /// or `None` for no voices, as a backend does when the language the game
+    /// wants its voices in ([`Ctx::voice_lang`]) changes: the voice playing
+    /// stops ([`App::set_voice_manifest`]).
+    pub fn set_voice_manifest(&mut self, manifest: Option<&str>) -> &mut Self {
+        self.app.set_voice_manifest(manifest);
+        self
+    }
+
     /// Makes no music ever sound, as when the music files are missing:
     /// [`Ctx::music_clock`] stays `None`.
     pub fn without_music(&mut self) -> &mut Self {
@@ -518,6 +533,25 @@ impl<G: GameData> Harness<G> {
         self
     }
 
+    /// Presses `chord` and keeps it down, in one frame: [`up`](Self::up)
+    /// lets it go.
+    ///
+    /// # Panics
+    ///
+    /// On a chord [`Chord::parse`] rejects.
+    pub fn down(&mut self, chord: &str) -> &mut Self {
+        self.frame(&[RawInputEvent::Down(parse(chord))], FRAME_DT)
+    }
+
+    /// Lets go of `chord`'s key, in one frame.
+    ///
+    /// # Panics
+    ///
+    /// On a chord [`Chord::parse`] rejects.
+    pub fn up(&mut self, chord: &str) -> &mut Self {
+        self.frame(&[RawInputEvent::Up(parse(chord).key)], FRAME_DT)
+    }
+
     /// Holds `chord` for `seconds` of frames (so held keys repeat), then
     /// releases it in one more frame.
     ///
@@ -558,18 +592,38 @@ impl<G: GameData> Harness<G> {
     ///
     /// On an idle run of more than [`MAX_FRAMES`] frames.
     pub(crate) fn play_planned(&mut self, frames: &[Planned]) {
-        self.play_planned_each(frames, &mut |_| {});
+        // Only a click found as it plays can fail, and keys and buttons
+        // plan none.
+        let _ = self.play_planned_each(frames, &mut |_| {});
     }
 
     /// As [`play_planned`](Self::play_planned), calling `each` with the
     /// Harness after every frame.
-    pub(crate) fn play_planned_each(&mut self, frames: &[Planned], each: &mut dyn FnMut(&Self)) {
+    pub(crate) fn play_planned_each(
+        &mut self,
+        frames: &[Planned],
+        each: &mut dyn FnMut(&Self),
+    ) -> Result<(), String> {
         for planned in frames {
             match planned {
                 Planned::Events(events) => {
+                    self.follow_pointer(events);
                     self.frame(events, FRAME_DT);
                     each(self);
                 }
+                Planned::Click(click) => match self.click_place(click) {
+                    Ok((x, y)) => {
+                        let frames = click.frames(x, y, self.pointer);
+                        self.play_planned_each(&frames, each)?;
+                    }
+                    Err(e) => {
+                        if !click.lead.is_empty() {
+                            self.frame(&click.lead, FRAME_DT);
+                            each(self);
+                        }
+                        return Err(e);
+                    }
+                },
                 Planned::Idle(n) => {
                     assert!(
                         *n <= MAX_FRAMES,
@@ -580,6 +634,18 @@ impl<G: GameData> Harness<G> {
                         each(self);
                     }
                 }
+            }
+        }
+        Ok(())
+    }
+
+    /// Where the script's pointer is after `events`.
+    fn follow_pointer(&mut self, events: &[RawInputEvent]) {
+        for event in events {
+            match *event {
+                RawInputEvent::PointerMoved { x, y } => self.pointer = Some((x, y)),
+                RawInputEvent::PointerLeft => self.pointer = None,
+                _ => {}
             }
         }
     }
@@ -596,9 +662,27 @@ impl<G: GameData> Harness<G> {
     /// it: a press and a release of a crank button for each whole notch,
     /// the rest of a notch kept for the next call.
     pub fn crank(&mut self, degrees: f32) -> &mut Self {
-        let events =
-            RawInputEvent::from_crank(&mut self.crank, degrees, false, self.pad_kind, SCRIPT_PAD);
-        self.frame(&events, FRAME_DT)
+        self.crank_after(Vec::new(), degrees);
+        self
+    }
+
+    /// [`crank`](Self::crank), `events` first in its frame.
+    pub(crate) fn crank_after(&mut self, mut events: Vec<RawInputEvent>, degrees: f32) {
+        events.extend(RawInputEvent::from_crank(
+            &mut self.crank,
+            degrees,
+            false,
+            self.pad_kind,
+            SCRIPT_PAD,
+        ));
+        self.frame(&events, FRAME_DT);
+    }
+
+    /// [`drop_file`](Self::drop_file), `events` the frame's input.
+    pub(crate) fn drop_after(&mut self, events: &[RawInputEvent], name: &str, bytes: Vec<u8>) {
+        let files = vec![DroppedFile::new(name, bytes)];
+        self.platform.push_system(SystemEvent::FilesDropped(files));
+        self.frame(events, FRAME_DT);
     }
 
     /// Hands the top screen `action` from outside the keys, as a platform's
@@ -634,12 +718,25 @@ impl<G: GameData> Harness<G> {
 
     /// The system tells the game `event` (a suspend, a resume, a lost
     /// focus), in a frame of [`FRAME_DT`] with no input. A lost focus
-    /// forgets the pointer's place too, as the game does.
+    /// forgets the pointer's place too, as the game does. A suspend, a
+    /// `QuitRequested` and a `LowBattery` have the screens save
+    /// ([`Screen::stopping`](shuyi_ui::Screen::stopping)), as a quit the
+    /// script plays does: read the save from the context's storage after.
     pub fn system(&mut self, event: SystemEvent) -> &mut Self {
         if event == SystemEvent::FocusLost {
             self.pointer = None;
         }
         self.platform.push_system(event);
+        self.frame(&[], FRAME_DT)
+    }
+
+    /// The computer sleeps for `time`, then a frame of [`FRAME_DT`] with no
+    /// input comes: its screen is told the time once
+    /// ([`FrameInput::away`](shuyi_ui::FrameInput::away)), and no step runs
+    /// for it. A game suspended or paused without focus is told it in the
+    /// frame it goes on.
+    pub fn away(&mut self, time: Duration) -> &mut Self {
+        self.platform.sleep(time);
         self.frame(&[], FRAME_DT)
     }
 
@@ -1075,6 +1172,18 @@ impl<G: GameData> Harness<G> {
     pub fn set_clock(&mut self, clock: Option<PerfClock>) -> &mut Self {
         self.platform.set_clock(clock);
         self.ctx_mut().set_perf_clock(clock);
+        self
+    }
+
+    /// The system's time is `now`, and goes on with the frames: what a save
+    /// holds of when it was written ([`Ctx::wall_time`]). Set it again,
+    /// later, before the game loads the save, to test the time away
+    /// ([`Ctx::away_since`]); set it earlier for a clock set back. Until it
+    /// is set there is none, and a game was away for 0 seconds.
+    pub fn set_wall_time(&mut self, now: WallTime) -> &mut Self {
+        self.platform.set_wall_time(now);
+        self.app.take_next_wall_time();
+        self.ctx_mut().set_wall_time(Some(now));
         self
     }
 

@@ -48,8 +48,9 @@ Three more places do work that isn't needed at all:
   frames that share one scene are compared cell by cell and item by item.
   The Playdate's display does it for each frame
   (`crates/playdate/src/display.rs:252`), the headless platform for each
-  presented frame (`crates/platform/src/headless.rs:112`), and 3345 plans
-  it on every frame of every game.
+  presented frame (`crates/platform/src/headless.rs:112`), and since 3345
+  `App` does it on every frame of every game that may rest
+  (`crates/platform/src/app/rest.rs`).
 
 **The size of it, by arithmetic.** 200 sprites of one 4 MiB page in a
 backdrop's scene compare 800 MiB a frame; after this ticket, 4 MiB. How

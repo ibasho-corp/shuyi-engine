@@ -11,7 +11,7 @@ use crate::frame::glyph_buffer::Cell;
 use crate::input::state::Device;
 use crate::screen::{ScreenResult, Transition};
 use crate::toy::{
-    Action, Home, LEFT_HANDED, Menu, RIGHT_HANDED, Toy, ToyCtx, Voice, ctx, first_launch,
+    Action, Home, LEFT_HANDED, Lobby, Menu, RIGHT_HANDED, Toy, ToyCtx, Voice, ctx, first_launch,
 };
 
 fn down(key: Key) -> RawInputEvent {
@@ -330,6 +330,26 @@ fn forget_held_input_lets_go_of_what_is_held() {
     assert!(!seen[1].is_held(Action::CursorRight));
     let got = &seen[1].actions;
     assert!(got.is_empty(), "no repeat: {got:?}");
+}
+
+#[test]
+fn the_time_missed_waits_out_the_debug_pause_and_is_told_once() {
+    use shuyi_core::AwayCause::{LateFrame, Suspended};
+    let (mut game, seen) = spied();
+    game.ctx_mut().debug_tools = true;
+    game.set_away(Away::new(5, LateFrame));
+    game.frame(&[], 0.1);
+    game.ctx_mut().debug_view.set_paused(true);
+    game.set_away(Away::new(70, LateFrame));
+    game.frame(&[], 0.1);
+    game.set_away(Away::new(600, Suspended));
+    game.frame(&[], 0.1);
+    game.ctx_mut().debug_view.set_paused(false);
+    game.frame(&[], 0.1);
+    game.frame(&[], 0.1);
+    let told: Vec<_> = seen.borrow().iter().map(FrameInput::away).collect();
+    let both = Away::new(670, Suspended);
+    assert_eq!(told, [Some(Away::new(5, LateFrame)), Some(both), None]);
 }
 
 #[test]
@@ -729,6 +749,41 @@ fn the_hooks_screens_cover_the_top_screen() {
     tap(&mut game, Key::Z);
     assert_eq!(game.screens(), ["watcher", "picker"]);
     assert_eq!(*seen.borrow(), (2, 1));
+}
+
+/// A screen that counts the times it is told to save, and quits on Cancel.
+struct Saver(Rc<RefCell<u32>>);
+
+impl Screen<Toy> for Saver {
+    fn name(&self) -> &'static str {
+        "saver"
+    }
+    fn update(&mut self, _: &mut ToyCtx, input: &FrameInput<Action>) -> Transition<Toy> {
+        if input.actions.contains(&Action::Cancel) {
+            return Transition::Quit;
+        }
+        Transition::None
+    }
+    fn draw(&self, _: &ToyCtx, _: &mut GlyphBuffer) {}
+    fn stopping(&mut self, _: &mut ToyCtx) {
+        *self.0.borrow_mut() += 1;
+    }
+}
+
+/// Each time the system stops the game its screens save, and once more as
+/// it quits; nothing after that.
+#[test]
+fn a_game_told_it_stops_has_its_screens_save_until_it_quits() {
+    let saves = Rc::new(RefCell::new(0));
+    let mut game = Game::new(ctx(), Box::new(Saver(Rc::clone(&saves))), hooks());
+    game.stopping();
+    game.stopping();
+    assert_eq!(*saves.borrow(), 2);
+    game.act(Action::Cancel);
+    assert!(game.quit_requested());
+    assert_eq!(*saves.borrow(), 3);
+    game.stopping();
+    assert_eq!(*saves.borrow(), 3);
 }
 
 /// The frame that opens the debug screen doesn't reach the screen below.
@@ -1534,4 +1589,179 @@ fn a_key_let_go_keeps_the_others_down_for_their_own_release() {
     assert_eq!(keys.released(&again), []);
     keys.forget();
     assert_eq!(keys.released(&[RawInputEvent::Up(shift)]), []);
+}
+
+/// What a game that takes no pointer never hears: every pointer event and
+/// the mouse buttons that arrive as keys, and nothing else.
+#[test]
+fn without_the_pointer_each_of_its_events_is_left_out() {
+    let pointer = [
+        RawInputEvent::PointerMoved { x: 1, y: 2 },
+        RawInputEvent::PointerLeft,
+        RawInputEvent::PointerDown,
+        RawInputEvent::PointerUp,
+        RawInputEvent::Wheel(1),
+        RawInputEvent::WheelX(-1),
+        down(Key::MouseRight),
+        RawInputEvent::Up(Key::MouseMiddle),
+        down(Key::MouseBack),
+        RawInputEvent::Up(Key::MouseForward),
+    ];
+    let other = [
+        down(Key::Shift),
+        RawInputEvent::Up(Key::Z),
+        RawInputEvent::Text('a'),
+        RawInputEvent::PadDown(Button::South, PadKind::Xbox, 0),
+        RawInputEvent::PadUp(Button::South, 0),
+        RawInputEvent::PadRemoved(0),
+    ];
+    assert_eq!(super::without_pointer(&pointer), []);
+    let both: Vec<RawInputEvent> = pointer.iter().chain(&other).copied().collect();
+    assert_eq!(super::without_pointer(&both), other);
+}
+
+/// The toy's context, taking a pointer or not.
+fn pointer_ctx(takes: bool) -> ToyCtx {
+    let mut ctx = ctx();
+    ctx.game.pointer = takes;
+    ctx
+}
+
+/// In a game that takes no pointer no click of any button ends the wait for
+/// a key; a key does. The same clicks end it in a game that takes one.
+#[test]
+fn a_click_ends_the_wait_for_a_key_only_in_a_game_that_takes_a_pointer() {
+    let clicks = [
+        RawInputEvent::PointerDown,
+        down(Key::MouseRight),
+        down(Key::MouseMiddle),
+    ];
+    for click in clicks {
+        for takes in [true, false] {
+            let mut waiting = pointer_ctx(takes);
+            waiting.key_prompt = KeyPrompt::Waiting;
+            let mut game = home(waiting);
+            game.frame(&[click], 0.0);
+            let prompt = if takes {
+                KeyPrompt::Pressed
+            } else {
+                KeyPrompt::Waiting
+            };
+            assert_eq!(game.ctx().key_prompt, prompt, "{click:?} {takes}");
+            game.frame(&[down(Key::Z)], 0.0);
+            assert_eq!(game.ctx().key_prompt, KeyPrompt::Pressed);
+        }
+    }
+}
+
+/// A click on a row of an engine menu picks it and shows the hand; in a
+/// game that takes no pointer it does neither.
+#[test]
+fn a_menu_row_is_clicked_only_in_a_game_that_takes_a_pointer() {
+    for takes in [true, false] {
+        let mut game = Game::new(
+            pointer_ctx(takes),
+            Box::new(Lobby::new()),
+            GameHooks::default(),
+        );
+        game.frame(&[], 0.0);
+        let (width, height) = game.buffer().spec().px();
+        let (x, y) = (0..height)
+            .flat_map(|y| (0..width).map(move |x| (x, y)))
+            .find(|&(x, y)| CursorShape::over(game.buffer().hit_at(x, y)) == CursorShape::Hand)
+            .expect("the lobby's menu records hit areas");
+        game.frame(&[RawInputEvent::PointerMoved { x, y }], 0.0);
+        let hand = if takes {
+            CursorShape::Hand
+        } else {
+            CursorShape::Arrow
+        };
+        assert_eq!(game.cursor(), hand, "{takes}");
+        game.frame(&[RawInputEvent::PointerDown], 0.0);
+        game.frame(&[RawInputEvent::PointerUp], 0.0);
+        assert_eq!(game.screens() != ["lobby"], takes, "{:?}", game.screens());
+    }
+}
+
+/// A toy atlas with `直` in two named wide sets.
+fn two_wide_sets() -> shuyi_assets::font::FontAtlasDef {
+    let mut atlas = shuyi_assets::font::FontAtlasDef::default();
+    for (name, cell) in [("round", 2), ("square", 4)] {
+        let set = alloc::collections::BTreeMap::from([('直', cell)]);
+        atlas.wide_sets.insert(name.to_owned(), set);
+    }
+    atlas
+}
+
+#[test]
+fn the_setting_picks_the_wide_set_of_the_next_frame() {
+    use shuyi_assets::font::CellWidths;
+    let atlas = two_wide_sets();
+    let mut game = home(ctx());
+    assert!(game.ctx().wide_fonts().is_empty(), "no atlas yet");
+    game.set_widths(CellWidths::of(&atlas));
+    assert_eq!(game.ctx().wide_fonts(), ["round", "square"]);
+    // The cell the renderer would draw `直` from.
+    let drawn = |game: &Game<Toy>| atlas.wide_cell(game.buffer().widths().wide_font(), '直');
+    assert_eq!(game.buffer().widths().wide_font(), None);
+    for (name, cell) in [("square", 4), ("round", 2)] {
+        game.ctx_mut()
+            .change_settings(|s| s.game.wide = Some(name.to_owned()))
+            .unwrap();
+        game.frame(&[], 0.1);
+        assert_eq!(drawn(&game), Some(cell));
+        assert_eq!(game.ctx().widths().wide_font(), Some(name));
+        assert!(game.ctx().widths().is_wide('直'));
+    }
+    assert_eq!(game.ctx_mut().take_warnings(), Vec::<String>::new());
+}
+
+#[test]
+fn a_picked_wide_set_keeps_the_punctuation_of_each_language() {
+    use shuyi_assets::font::CellWidths;
+    use shuyi_assets::lang::LangCode;
+    let info =
+        r#"(name: "Debug", made_by: Machine, wide_font: Some("round"), wide_punctuation: true)"#;
+    let mut ctx = Ctx::new(Toy::with_debug_info(info)).unwrap();
+    ctx.debug_tools = true;
+    let mut game = home(ctx);
+    game.set_widths(CellWidths::of(&two_wide_sets()));
+    game.ctx_mut()
+        .change_settings(|s| s.game.wide = Some("square".to_owned()))
+        .unwrap();
+    // The pick stays the same while the language changes, and back.
+    let debug = LangCode::new(crate::toy::DEBUG_LANG).unwrap();
+    for (lang, wide) in [
+        (LangCode::default(), false),
+        (debug, true),
+        (LangCode::default(), false),
+    ] {
+        game.ctx_mut().lang = lang;
+        game.frame(&[], 0.1);
+        game.frame(&[], 0.1);
+        let widths = game.ctx().widths();
+        assert_eq!(widths.wide_font(), Some("square"));
+        assert_eq!(widths.is_wide('…'), wide);
+    }
+}
+
+#[test]
+fn a_set_the_atlas_lacks_draws_the_packs_own_and_warns_once() {
+    use shuyi_assets::font::CellWidths;
+    use shuyi_assets::lang::{LangCode, SourceLang};
+    let ja = LangCode::new("ja").unwrap();
+    let source = SourceLang::new(ja.clone(), "日本語").with_wide_font("round");
+    let mut ctx = Ctx::new(Toy::new().with_source_lang(source)).unwrap();
+    ctx.lang = ja;
+    let mut game = home(ctx);
+    game.set_widths(CellWidths::of(&two_wide_sets()));
+    game.ctx_mut()
+        .change_settings(|s| s.game.wide = Some("mincho".to_owned()))
+        .unwrap();
+    game.frame(&[], 0.1);
+    game.frame(&[], 0.1);
+    assert_eq!(game.buffer().widths().wide_font(), Some("round"));
+    let warnings = game.ctx_mut().take_warnings();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(warnings[0].contains(r#""mincho""#), "{warnings:?}");
 }

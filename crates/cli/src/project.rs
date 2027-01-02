@@ -12,7 +12,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
 use crate::contract::codes::{self, Code};
 
@@ -124,6 +125,8 @@ pub struct Config {
     pub check_keys: Option<CheckKeys>,
     /// `check-text`.
     pub check_text: Option<CheckText>,
+    /// `lint`'s screen split.
+    pub screen_skin: Option<ScreenSkin>,
     /// The game's rules packages, which `lint` checks are fenced: clippy's
     /// bans and no screen, device or tool crate under each (ADR-0032 §4).
     /// Written as one name (`rules: "my-game-rules"`) or a list
@@ -385,8 +388,14 @@ pub struct TargetSetting {
     /// How the frame is scaled to the display.
     pub scale: Scale,
     /// The height of the smallest text on screen, in logical pixels: the
-    /// font's cell height.
+    /// font's cell height, at the smallest text size the game offers.
     pub text_px: u16,
+    /// The height of a capital letter of that text, in logical pixels.
+    /// When given, `check --target` measures it in place of
+    /// [`text_px`](Self::text_px), as a target's sizes are a character's
+    /// height, not its cell's. It is never over `text_px`.
+    #[serde(default)]
+    pub capital_px: Option<u16>,
 }
 
 /// How a frame is scaled to a display: the frame's own placement's mode
@@ -424,6 +433,11 @@ pub struct GameProgram {
     /// package spec (`game@1.2.3`). Without a program's name, or with a
     /// spec, the package is built alone, with `-p`, as with None.
     pub workspace: Option<String>,
+    /// The cargo profile it is built with, one of the workspace's
+    /// `Cargo.toml` (`"release"`, or one of its own), for its bots to play
+    /// at speed; cargo's own, `dev`, with None. `bench` and a bake of a
+    /// content root build it with their own.
+    pub profile: Option<String>,
 }
 
 impl GameProgram {
@@ -443,6 +457,15 @@ impl GameProgram {
         self.selected(&["build"])
     }
 
+    /// It without the project's profile, for a command that builds it with
+    /// a profile of its own: cargo takes one.
+    pub(crate) fn without_profile(&self) -> Self {
+        Self {
+            profile: None,
+            ..self.clone()
+        }
+    }
+
     /// `first`, then the arguments that pick the program and its
     /// features: in its package alone, or in its whole workspace
     /// ([`Self::workspace`]), where a feature is its package's.
@@ -454,6 +477,9 @@ impl GameProgram {
         let named = self.bin.is_some() || self.example.is_some();
         let plain = !self.package.contains(['@', ':', '#', '/']);
         let workspace = self.workspace.as_ref().filter(|_| named && plain);
+        if let Some(profile) = &self.profile {
+            out.extend(["--profile".to_owned(), profile.clone()]);
+        }
         match workspace {
             Some(dir) => {
                 let manifest = format!("{}/Cargo.toml", dir.trim_end_matches(['/', '\\']));
@@ -541,6 +567,28 @@ pub struct CheckText {
     pub hint: String,
     /// What a `.name` read is told to do about it.
     pub name_hint: String,
+}
+
+/// What `lint`'s screen split reads ([`crate::screen_skin`]). Every path
+/// is from the project's root.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+#[non_exhaustive]
+pub struct ScreenSkin {
+    /// The screens' Rust source folder.
+    pub dir: String,
+    /// Files left out besides tests (a path ending in `/` leaves out a
+    /// folder).
+    pub skip: Vec<String>,
+    /// Logic files with no screen of their own.
+    pub logic: Vec<String>,
+    /// The names a logic file never says; empty means this engine's frame
+    /// types (`Rgb`, `EngineColor`, `Rect`, `BoxStyle`, `Cell`). A list
+    /// replaces them, so it repeats the ones it keeps.
+    pub names: Vec<String>,
+    /// What a finding says to do about it; empty means "move it to the
+    /// skin".
+    pub hint: String,
 }
 
 /// `font-atlas`'s rules.
@@ -749,8 +797,8 @@ pub struct ExportPart {
     pub features: Vec<String>,
     /// The files and folders copied into the package.
     pub beside: Vec<Beside>,
-    /// What one target builds instead, by its id (`playdate`): a game whose
-    /// Playdate library is a package of its own, say.
+    /// What one target builds or ships instead, by its id (`playdate`): a
+    /// game whose Playdate library is a package of its own, say.
     pub targets: BTreeMap<String, TargetExport>,
     /// Whether a release web export needs `wasm-opt` (`required` until
     /// said).
@@ -759,6 +807,21 @@ pub struct ExportPart {
     /// ADR-0118), by its path in the pack (`tiles.png`): a picture of the
     /// game's, not its text, with at least seven colors.
     pub overlay_picture: Option<String>,
+    /// Which graphics chip a laptop with two runs the game on (`any` until
+    /// said): what the Windows and Linux packages ask of it.
+    pub gpu: GpuChoice,
+}
+
+/// Which graphics chip a game asks a laptop with two to run it on.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+#[non_exhaustive]
+pub enum GpuChoice {
+    /// Whichever the system picks: nothing is asked.
+    #[default]
+    Any,
+    /// The fast one, at the cost of battery.
+    Fast,
 }
 
 /// Whether a release web export needs Binaryen's `wasm-opt`.
@@ -773,7 +836,7 @@ pub enum WasmOptRule {
     Optional,
 }
 
-/// What one target's export builds, in place of the `export` part's.
+/// What one target's export builds and ships, in place of the `export` part's.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 #[non_exhaustive]
@@ -783,13 +846,29 @@ pub struct TargetExport {
     /// The features of that package it turns on, in place of
     /// `export.features`.
     pub features: Option<Vec<String>>,
+    /// What its package ships beside the program, in place of
+    /// `export.beside`; an edition's `beside`, being the narrower choice,
+    /// wins over it. Refused on a target that ships nothing beside
+    /// (`playdate`).
+    pub beside: Option<Vec<Beside>>,
 }
 
 impl TargetExport {
     /// A target's export that builds `package` with `features`, each `None`
     /// to keep what the target would build.
     pub fn new(package: Option<String>, features: Option<Vec<String>>) -> Self {
-        Self { package, features }
+        Self {
+            package,
+            features,
+            beside: None,
+        }
+    }
+
+    /// The same, shipping `beside` in place of `export.beside`.
+    #[must_use]
+    pub fn with_beside(mut self, beside: Vec<Beside>) -> Self {
+        self.beside = Some(beside);
+        self
     }
 }
 
@@ -867,7 +946,7 @@ pub struct Edition {
     #[serde(default)]
     pub content: Option<String>,
     /// What its packages ship beside the program, in place of
-    /// `export.beside`.
+    /// `export.beside` and of a target's own list.
     #[serde(default)]
     pub beside: Option<Vec<Beside>>,
     /// What its packages may hold, in place of the project's `disclosure`
@@ -901,6 +980,12 @@ pub struct PrivateAssets {
     pub checkout: String,
     /// The file in the project's root that names the commit to build with.
     pub pin_file: String,
+    /// The folder in the project's root of the pin files of changes in
+    /// flight, if they have any: each change pins the head of its own
+    /// private branch in `<branch>.rev` (`private-assets --add`), and the
+    /// project builds with the pin file's commit merged with them all.
+    /// `None`, the default: every change edits the one pin file.
+    pub pin_dir: Option<String>,
     /// The folders of the repository a checkout made here holds (the first
     /// is the one a new clone starts with).
     pub folders: Vec<String>,
@@ -1165,7 +1250,17 @@ mod tests {
             TargetExport::new(None, Some(Vec::new()))
         );
         assert_eq!(part.targets["linux"], TargetExport::default());
-        assert!(Config::parse(r#"(export: (targets: {"playdate": (beside: [])}))"#).is_err());
+
+        let text = r#"(export: (targets: {"windows": (beside: [(path: "tools")])}))"#;
+        let part = Config::parse(text).unwrap().export.unwrap();
+        let tools = Beside {
+            path: "tools".to_owned(),
+            ..Beside::default()
+        };
+        assert_eq!(
+            part.targets["windows"],
+            TargetExport::new(None, None).with_beside(vec![tools])
+        );
     }
 
     #[test]
@@ -1215,7 +1310,7 @@ mod tests {
         let text = r#"(
     targets: {
         "desktop": (frame: (800, 512), scale: integer, text_px: 16),
-        "web": (frame: (400, 240), scale: fit, text_px: 8),
+        "web": (frame: (400, 240), scale: fit, text_px: 8, capital_px: 5),
     },
     target_profiles: "files/targets",
 )"#;
@@ -1226,9 +1321,11 @@ mod tests {
                 frame: (800, 512),
                 scale: Scale::Integer,
                 text_px: 16,
+                capital_px: None,
             }
         );
         assert_eq!(config.targets["web"].scale, Scale::Fit);
+        assert_eq!(config.targets["web"].capital_px, Some(5));
         assert_eq!(config.target_profiles.as_deref(), Some("files/targets"));
         assert!(
             Config::parse("(targets: {\"a\": (frame: (1, 1), scale: none, text_px: 1)})").is_err()
@@ -1253,7 +1350,7 @@ mod tests {
             example: Some("toy".to_owned()),
             features: args(&["toy", "x"]),
             args: args(&["--first"]),
-            workspace: None,
+            ..GameProgram::default()
         };
         assert_eq!(
             example.cargo_args("lang-status", &[]),
@@ -1344,6 +1441,39 @@ mod tests {
             unnamed.cargo_build_args(),
             args(&["build", "-p", "game", "--features", "tools,x"])
         );
+    }
+
+    #[test]
+    fn the_game_program_is_built_with_the_profile_the_project_names() {
+        let config = |profile: &str| -> Config {
+            let game = format!("(game: (package: \"tools\", example: \"t\"{profile}))");
+            Config::parse(&game).unwrap()
+        };
+        let named = config(", profile: \"bots\"").game.unwrap();
+        assert_eq!(
+            named.cargo_args("playtest", &["--brief".to_owned()]),
+            [
+                "run",
+                "--quiet",
+                "--profile",
+                "bots",
+                "-p",
+                "tools",
+                "--example",
+                "t",
+                "--",
+                "playtest",
+                "--brief"
+            ]
+        );
+        assert_eq!(
+            named.cargo_build_args()[..3],
+            ["build", "--profile", "bots"]
+        );
+        let plain = config("").game.unwrap();
+        assert_eq!(plain.profile, None);
+        let all = [plain.cargo_args("playtest", &[]), plain.cargo_build_args()].concat();
+        assert!(!all.contains(&"--profile".to_owned()), "{all:?}");
     }
 
     #[test]

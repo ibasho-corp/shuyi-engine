@@ -94,7 +94,10 @@ the player's keymap.
    the keys stand out once the palette has `key` (and `key_bg` for the
    cells behind them). Text built in code names a key with
    `key_name(ctx.help_keys(), action)` (`shuyi::ui::input::help_keys`),
-   and a help bar of such keys is `help_line_styled`. All follow the
+   and a help bar of such keys is `help_line_styled`; hints that depend on
+   the screen's state are a `HelpBar`, one text key a hint
+   (`bar.line(ctx)`), and `shuyi::prelude::text::wrap_styled` breaks a long
+   line without cutting a key. All follow the
    device the player pressed last: keys on the keyboard, the pad's own
    button names on a controller. To draw each key as a key cap (boxed,
    bold, one letter as its capital), the game's `GameData::key_caps`
@@ -159,7 +162,12 @@ the player's keymap.
 10. **The other mouse buttons and the modifiers are keys.** A keymap
     binds `MouseRight`, `MouseMiddle`, `MouseBack`, `MouseForward`,
     `Shift`, `Ctrl` and `Alt` like any key, never shifted
-    (`Shift+MouseRight` is refused). A shift-click is a click whose
+    (`Shift+MouseRight` is refused). The right button is also the
+    pointer's secondary click, with nothing bound:
+    `PointerInput::secondary_clicked` is the hit area it was pressed and
+    let go on (an item's menu). A game that binds `MouseRight` hears
+    both, the action on the press. `held` is the primary press's: with
+    a secondary click, ask `FrameInput::is_held`. A shift-click is a click whose
     `PointerInput::held` has the game's own Shift-like action, never
     a check of the Shift key. `MouseBack` and `MouseForward` go down
     only on the web and on Windows: an action bound to one has another
@@ -281,6 +289,15 @@ A screen of the game's own that shows controller help asks
 `ctx.shows_controller()`: `false` only for such a game on a target with
 a keyboard.
 
+## A game that takes no pointer
+
+A game played with keys or a controller alone says `.no_pointer()` on its
+`BasicGame`, or `fn takes_pointer(&self) -> bool { false }` in its own
+`GameData`. A click of any button, the wheel and the pointer's moves then
+never reach the game: no wait for a key ends, nothing is picked and no hand
+shows. `check --target` fails a touch-screen target with neither a keyboard
+nor a table of buttons.
+
 ## Tests
 
 - A screen's unit tests feed it a `FrameInput` of actions
@@ -293,6 +310,10 @@ a keyboard.
   `h.double_click(x, y)` and `h.hold_at(x, y, seconds)` do,
   `h.wheel(notches)` and `h.wheel_x(notches)` turn the wheel, and
   `h.cursor_shape()` is the cursor's shape in the last frame.
+  `h.down(chord)` and `h.up(chord)` hold a key; `h.click_hit(widget, item)`
+  clicks what has no words. A script (`run`, `play.ron`) has `down`, `up`,
+  `hold`, `click`, `click_text`, `click_hit`, `wheel` steps
+  (`shuyi schema run.input`).
 - A test of rebinding rebinds in the test, then presses the new key.
 
 ## Before you push input work

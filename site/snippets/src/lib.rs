@@ -18,14 +18,17 @@
 //! - [`rules`]: its rules as commands (chapter 5);
 //! - [`screens`]: its screens and the screen stack (chapter 6);
 //! - [`preview`]: a preview of its dialogue for a writer (chapter 6);
+//! - [`talk`]: a talk with a log and an auto mode (chapter 6);
 //! - [`saves`]: a save and the player's settings (chapter 7);
 //! - [`prefs`]: a setting of its own (chapter 7);
+//! - [`away`]: the time the player was away (chapter 7);
 //! - [`testing`]: bots and replays over its rules (chapter 8);
 //! - [`targets`]: its project file's targets and web build (chapter 9);
 //! - [`tools`]: the tool contract on it (chapter 10).
 
 pub mod actions;
 pub mod assets;
+pub mod away;
 pub mod frame;
 pub mod prefs;
 pub mod preview;
@@ -33,6 +36,7 @@ pub mod quick_start;
 pub mod rules;
 pub mod saves;
 pub mod screens;
+pub mod talk;
 pub mod targets;
 pub mod testing;
 pub mod tools;

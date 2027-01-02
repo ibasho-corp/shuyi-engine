@@ -525,7 +525,8 @@ fn every_short_names_game_ships_on_the_desktop_and_the_web_and_fits_them() {
             };
             let answer = crate::contract::check::targets(config, &dir, &input, None);
             assert!(answer.ok, "{short}: {answer:?}");
-            // The one problem: the placeholder id, on each target.
+            // Each target warns of the placeholder id, and that the
+            // font's capitals are under its recommended height.
             for report in &answer.result.as_ref().unwrap().targets {
                 let found: Vec<(&str, &str)> = report
                     .problems
@@ -538,7 +539,9 @@ fn every_short_names_game_ships_on_the_desktop_and_the_web_and_fits_them() {
                     })
                     .collect();
                 let id = format!("\"com.example.{krate}\"");
-                assert_eq!(found, [("app.id", id.as_str())], "{short} {name}");
+                let capitals = format!("targets.\"{}\".capital_px", report.target);
+                let want = [(capitals.as_str(), "capitals"), ("app.id", id.as_str())];
+                assert_eq!(found, want, "{short} {name}");
             }
             // With an icon, `app-info` writes the window's icons where the
             // template says, beside the code and outside `files/`.
@@ -731,6 +734,7 @@ fn the_private_part_writes_the_repository_its_ignore_line_and_its_ci_step() {
         (assets.checkout.as_str(), assets.pin_file.as_str()),
         ("private", "private.rev")
     );
+    assert_eq!(assets.pin_dir.as_deref(), Some("private.d"));
     assert_eq!(assets.folders, ["files", "docs"]);
     assert_eq!(assets.library.as_deref(), Some("library"));
     assert!(
@@ -775,6 +779,7 @@ fn the_private_part_writes_the_repository_its_ignore_line_and_its_ci_step() {
         ".gitignore",
         "private.rev",
         action,
+        ".github/workflows/private-fold.yml",
         "AGENTS.md",
         "README.md",
     ];
@@ -784,7 +789,7 @@ fn the_private_part_writes_the_repository_its_ignore_line_and_its_ci_step() {
             assert_eq!(private.files.get(path), Some(bytes), "{shown}");
         }
     }
-    assert_eq!(private.files.len(), blank.files.len() + 2);
+    assert_eq!(private.files.len(), blank.files.len() + 3);
 }
 
 /// The CI step is the base's, run when the part's action is there, and
@@ -937,7 +942,7 @@ fn no_job_of_a_tag_reads_a_cache_and_only_the_release_writes() {
         "commit Cargo.lock: run \\`cargo generate-lockfile\\` (or any build) and commit it"
     ));
     assert!(ci.contains("run: cargo clippy --workspace --all-targets --locked -- -D warnings\n"));
-    assert!(ci.contains("run: cargo test --workspace --locked\n"));
+    assert!(ci.contains("run: bash scripts/gate.sh cargo test --workspace --locked\n"));
     assert!(ci.contains("\n  workflow_call:\n"));
 }
 
@@ -1619,6 +1624,17 @@ const SEAL_STEP: &str = "Seal the package";
 /// The folder below the game's that holds the sealed files, and only them.
 const SEALED_DIR: &str = "/dist/sealed/";
 
+/// The one plain file a job with the private files may upload (ADR-0299
+/// §1): the report of a part of the playtest, by its exact path.
+const PART_REPORT: &str = "${{ runner.temp }}/playtest-part-${{ matrix.part }}.json";
+
+/// What the step that writes [`PART_REPORT`] runs: the playtest with
+/// `--part`, whose report holds no record of a try.
+const PART_REPORT_WRITTEN: [&str; 2] = [
+    "report=\"$RUNNER_TEMP/playtest-part-$PART.json\"\n",
+    " --part \"$PART/$JOBS\" --report \"$report\"'\n",
+];
+
 /// A workflow the test reads: the game it is in (its short name) or
 /// `engine`, its path there, and its YAML.
 struct Workflow {
@@ -1796,6 +1812,17 @@ fn uploads_sealed(step: &serde_norway::Value, earlier: &[serde_norway::Value]) -
     !condition.is_empty() && only_sealed && sealed_first
 }
 
+/// Whether an upload takes the report of a playtest's part and nothing
+/// else, after the step that writes it.
+fn uploads_a_parts_report(step: &serde_norway::Value, earlier: &[serde_norway::Value]) -> bool {
+    let path = text_of(step.get("with").and_then(|w| w.get("path")));
+    path == PART_REPORT
+        && earlier.last().is_some_and(|play| {
+            let run = text_of(play.get("run"));
+            PART_REPORT_WRITTEN.iter().all(|line| run.contains(line))
+        })
+}
+
 /// How one step of a job with the private files lets them out, if it does,
 /// after the job's `earlier` steps.
 fn step_leak(step: &serde_norway::Value, earlier: &[serde_norway::Value]) -> Option<String> {
@@ -1826,11 +1853,13 @@ fn step_leak(step: &serde_norway::Value, earlier: &[serde_norway::Value]) -> Opt
                 .split("||")
                 .map(str::trim)
                 .all(|c| c == NO_PRIVATE_FILES || UPLOAD_INPUTS.contains(&c));
-        return (!guarded && !uploads_sealed(step, earlier)).then(|| {
+        let kept =
+            guarded || uploads_sealed(step, earlier) || uploads_a_parts_report(step, earlier);
+        return (!kept).then(|| {
             format!(
                 "uploads an artifact, and its if: isn't {NO_PRIVATE_FILES} or one of \
-                 {UPLOAD_INPUTS:?}, nor does it take only what `{SEAL_STEP}` sealed: \
-                 `{condition}`"
+                 {UPLOAD_INPUTS:?}, nor does it take only what `{SEAL_STEP}` sealed, or \
+                 {PART_REPORT}, which the step before it wrote: `{condition}`"
             )
         });
     }
@@ -1924,6 +1953,62 @@ fn every_job_with_the_private_files_caches_no_build_and_uploads_none() {
             part.id
         );
     }
+}
+
+/// The `cargo` steps of a `ci.yml` after the private files' checkout that
+/// print to the public log: neither run through `scripts/gate.sh` nor one
+/// of those that quote no private file (ADR-0282).
+fn steps_printing_the_private_files(ci: &str) -> Vec<String> {
+    const QUOTE_NOTHING: [&str; 5] = [
+        "cargo fmt ",
+        "cargo clippy ",
+        "cargo shuyi check-leaks",
+        "cargo shuyi skills --check",
+        // Pin files, their branches and commits, which the public
+        // repository names already: what is wrong is all it says.
+        "cargo shuyi private-assets --check ",
+    ];
+    let workflow = Workflow::parse("", "ci.yml", ci.as_bytes());
+    let mut printing = Vec::new();
+    for (_, job) in workflow.jobs() {
+        let steps = steps_of(job);
+        let after = steps
+            .iter()
+            .skip_while(|step| text_of(step.get("uses")) != PRIVATE_FILES_ACTION);
+        for step in after {
+            let run = text_of(step.get("run"));
+            for line in run.lines().map(str::trim) {
+                if line.contains("cargo ")
+                    && !line.starts_with("bash scripts/gate.sh ")
+                    && !QUOTE_NOTHING.iter().any(|quiet| line.starts_with(quiet))
+                {
+                    printing.push(line.to_owned());
+                }
+            }
+        }
+    }
+    printing
+}
+
+#[test]
+fn no_gate_prints_the_private_files() {
+    let game = private_grid_game();
+    let ci = &game.files[Path::new(".github/workflows/ci.yml")];
+    let ci = String::from_utf8_lossy(ci);
+    assert_eq!(steps_printing_the_private_files(&ci), Vec::<String>::new());
+    assert!(game.files.contains_key(Path::new("scripts/gate.sh")));
+
+    // The rule bites, after the checkout only.
+    let bare = private_job("push", "      - run: cargo shuyi verify\n");
+    assert_eq!(
+        steps_printing_the_private_files(&bare),
+        ["cargo shuyi verify"]
+    );
+    let before = bare.replace("./.github/actions/private-files", "./other");
+    assert_eq!(
+        steps_printing_the_private_files(&before),
+        Vec::<String>::new()
+    );
 }
 
 /// A workflow on `on`, of one job that checks out the private files and
@@ -2094,6 +2179,40 @@ fn each_rule_on_a_job_with_the_private_files_refuses_its_leak() {
     );
 }
 
+#[test]
+fn a_job_with_the_private_files_uploads_a_parts_report_and_nothing_beside_it() {
+    let play = "      - name: Play\n        run: |\n          \
+                report=\"$RUNNER_TEMP/playtest-part-$PART.json\"\n          \
+                eval \"$COMMAND\"' --part \"$PART/$JOBS\" --report \"$report\"'\n";
+    let upload = |path: &str| {
+        format!(
+            "      - name: Upload\n        uses: actions/upload-artifact@v7\n        \
+             with:\n          path: {path}\n"
+        )
+    };
+    let kept = upload(PART_REPORT);
+    assert_kept(&private_job("workflow_call", &format!("{play}{kept}")));
+    for path in [
+        // A second path, a glob, a folder, the program.
+        format!("|\n            {PART_REPORT}\n            target/release/tools"),
+        "${{ runner.temp }}/playtest-part-*.json".to_owned(),
+        "${{ runner.temp }}".to_owned(),
+        "${{ runner.temp }}/".to_owned(),
+        "target/release/tools".to_owned(),
+    ] {
+        let steps = format!("{play}{}", upload(&path));
+        assert_refused(&private_job("workflow_call", &steps), "uploads an artifact");
+    }
+    // The report of a whole run has each try's record, and a step after the
+    // play could write another file there.
+    let whole = play.replace(" --part \"$PART/$JOBS\"", "");
+    let between = format!("{play}      - run: cp target/release/tools \"$REPORT\"\n");
+    for before in ["", &whole, &between] {
+        let steps = format!("{before}{kept}");
+        assert_refused(&private_job("workflow_call", &steps), "uploads an artifact");
+    }
+}
+
 /// The grid game with private files.
 fn private_grid_game() -> Plan {
     let mut input = private_input(Some("yes"), Some("https://github.com/o/g-assets.git"));
@@ -2136,10 +2255,7 @@ fn the_action_makes_ssh_available(action: &serde_norway::Value) -> bool {
     let keyed: Vec<usize> = steps
         .iter()
         .enumerate()
-        .filter(|(_, step)| {
-            text_of(step.get("uses")).starts_with("actions/checkout@")
-                && step.get("with").and_then(|w| w.get("ssh-key")).is_some()
-        })
+        .filter(|(_, step)| text_of(step.get("name")) == "Check out the private files")
         .map(|(i, _)| i)
         .collect();
     !keyed.is_empty()

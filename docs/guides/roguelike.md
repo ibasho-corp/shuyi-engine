@@ -2,12 +2,13 @@
 
 - **Covers:** `kind/roguelike`
 - **Status:** planned
-- **Tickets:** 2118, 2119, 2735
+- **Tickets:** 2118, 2119, 4345, 4346, 2735
 
 Floors made anew for each run from a seed, explored a turn at a time,
 with what the player can see limited by walls. A module, `shuyi-procgen`,
-holds noise in integers (ticket 2118), and will hold level generators
-over a grid (ticket 2119). An example and template, a small roguelike with
+holds noise in integers (ticket 2118) and rooms joined by corridors, with
+their repair (2119); caves and walks (4345) and weighted tables (4346)
+are to come. An example and template, a small roguelike with
 generated floors, field of view and runs from a seed (ticket 2735),
 writes this guide in full.
 

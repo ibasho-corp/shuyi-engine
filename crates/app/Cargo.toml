@@ -29,7 +29,8 @@ targets = ["x86_64-unknown-linux-gnu"]
 # plugins can declare the JS functions they import (`src/pads/web.rs`,
 # `src/storage/web.rs`, `src/page.rs`, `src/languages/web.rs` with
 # `crates/cli/web/languages.js`, `src/web_socket.rs` with
-# `crates/cli/web/net.js`, and the other web plugins', the only
+# `crates/cli/web/net.js`, `src/lifecycle/web.rs` with
+# `crates/cli/web/lifecycle.js`, and the other web plugins', the only
 # `#[allow(unsafe_code)]` with the Windows calls; game ADR-0034, and
 # game ADR-0004 rule 5: no `unsafe` outside the platform), and the page can
 # ask whether a frame is due (`src/pacing/web.rs` exports it). `cargo xtask lint-copy`
@@ -170,7 +171,7 @@ rustls-native-certs = { version = "0.8", optional = true }
 # `shlobj`, `knownfolders`, `combaseapi` and `winerror`. A crash report's
 # frames (ticket 2598): `winnt` and `libloaderapi`.
 [target.'cfg(windows)'.dependencies]
-winapi = { version = "0.3.9", features = ["winuser", "shellapi", "processthreadsapi", "shlobj", "knownfolders", "combaseapi", "winerror", "winnt", "libloaderapi"] }
+winapi = { version = "0.3.9", features = ["winuser", "wingdi", "shellapi", "processthreadsapi", "shlobj", "knownfolders", "combaseapi", "winerror", "winnt", "libloaderapi"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # Strings and bytes from the engine's own plugins (`crates/cli/web/page-files.js`,
@@ -198,6 +199,8 @@ shuyi-assets = { path = "../assets", features = ["jpeg", "webp", "qoi", "jpeg-xl
 # and on the web it needs `wasm-bindgen`.
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 tempfile = "3"
+# Ticket 2437: any list of a pad's presses and releases.
+proptest = { workspace = true }
 # The WebSocket client's tests (`tests/net.rs`): an echo server on
 # 127.0.0.1, plain and over TLS with an `rcgen` certificate, ring only.
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
@@ -231,3 +234,8 @@ required-features = ["net"]
 # runs it under Xvfb, and `web-render` in headless Chromium (ticket 2019).
 name = "render_card"
 required-features = ["capture"]
+
+[[example]]
+# A game that saves only as it stops (ticket 4633): `tests/session_end.rs`
+# ends it as the system does, in CI's `render` job, and finds its save.
+name = "stop_save"

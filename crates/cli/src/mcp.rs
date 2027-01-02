@@ -182,7 +182,7 @@ impl SceneInput {
 // (ADR-0039).
 #[non_exhaustive]
 pub struct StartInput {
-    /// The game's folder (the one holding its `shuyi.ron`, or one below
+    /// The game's folder (its `shuyi.ron`'s, or one below
     /// it), from the session's folder; the session folder's own project
     /// if none. Not needed with `link`.
     pub project: Option<String>,
@@ -192,10 +192,9 @@ pub struct StartInput {
     /// A debug build already running in its window, to attach the session
     /// to over the live link instead of starting the game headless.
     pub link: Option<StartLink>,
-    /// A session record to start from, as `run`'s: played to its end, or
-    /// the first frame this build plays differently (`ok` false, the game
-    /// kept on that frame), and `step`, `scene` and `frame_png` go on from
-    /// there; `reset` plays it again. No start options with it.
+    /// A session record to start from, as `run`'s: `step`, `scene` and
+    /// `frame_png` go on from its end, or from the first frame this build
+    /// plays differently (`ok` false); `reset` plays it again. No start options with it.
     pub session: Option<SessionInput>,
 }
 
@@ -622,9 +621,9 @@ pub struct FramePngInput {
     /// With `count` above 1, the seconds between two frames, in whole
     /// frames of 1/60 s.
     pub every: Option<f32>,
-    /// How many frames to paint, 1 to 64, the first now: the session runs
-    /// `every` idle frames between two, and stays after the last. More
-    /// than 1 answers one sheet of them, each labelled with its time.
+    /// How many frames to paint, 1 to 64, the first now, with `every` idle
+    /// frames between two: the session stays after the last. More than 1
+    /// answers one sheet of them, each labelled with its time.
     pub count: Option<u32>,
     /// The sheet's cells in a row, 1 to `count`; as square as it can be
     /// if none.
@@ -1173,13 +1172,11 @@ const VOICE: &str = "Make the game's voice clips with Qwen3-TTS, an outside prog
      setup`, which only a person runs (SH1003 says so).";
 
 /// What `docs`'s tool does.
-const DOCS: &str = "Search the engine's docs, as this server embeds them at the game's engine \
-     revision: the Learn pages (with the book's code), the skills, the examples and the problem \
-     codes' pages. `query`: words or a name (`play a sound`, `add_sprite`, `Sprite`, `SH2003`). \
-     Answers the best `limit` hits (8, up to 50), each with its kind, title, source path, \
-     section anchor, the Learn page's Markdown URL, a score and an excerpt, and the \
-     \"how do I\" rows whose task the query asks. `kinds` keeps only `learn`, `skill`, \
-     `example` or `code` hits. Call it before guessing a type's or a function's name.";
+const DOCS: &str = "Search the engine's docs at the game's engine revision: Learn pages, guides, \
+     modules, skills, examples and problem codes (`kinds` keeps some). `query`: a job in plain \
+     words, or a name (`play a sound`, `Sprite`). Answers `limit` hits (8, up to 50) \
+     and up to three \"how do I\" rows. `read` a hit's `path#anchor` to get its text. Call it \
+     before guessing a name.";
 
 /// What `changes`'s tool does.
 const CHANGES: &str = "What changed in the engine since the game's pin (the engine's commit or \
@@ -1231,20 +1228,17 @@ const CRASH: &str = "Read a crash report (`crash-<when>.ron`, from the server's 
      without it they are offsets into the program.";
 
 /// What `verify`'s tool does.
-const VERIFY: &str = "Play each scenario of `play.ron` in a fresh headless game and judge its \
-     expectations: ok only when all hold; a failure names the expectation, the value found and \
-     the frame. `guide`: the play guide as text; read it first. `complete`: the ship bar too, \
-     each part missing with its code.";
+const VERIFY: &str = "Play each scenario of `play.ron` in a fresh headless game and judge it: \
+     ok only when all hold; a failure names the expectation, the value and the frame. `guide`: \
+     the guide as text; read it first. `complete`: the ship bar too.";
 
 /// What `attach`'s tool does.
-const ATTACH: &str = "Reach a game's debug build already running in its window, over the live link \
-     (`address` and `token`: its log line `shuyi link: listening on ..., token ...`; the \
-     build runs with its `link` feature and SHUYI_LINK set). Play `steps` as a player's \
-     input (keys, pad buttons, an action by name with `act`, waits in its frames), let \
-     `frames` pass, then read its screens, frame as text, log from `log_since`, and, \
-     with `screenshot` (a PNG's path), the window's picture; with `perf_since`, its \
-     frames' records and their summary; with `perf_follow` (a file), each new frame's \
-     record written to the file for `follow_for` seconds, then their summary.";
+const ATTACH: &str = "Reach a game's debug build running in its window, over the live link \
+     (`address` and `token`, from its log line `shuyi link: listening on ..., token ...`; it \
+     runs with its `link` feature and SHUYI_LINK set). Play `steps` as player input, let \
+     `frames` pass, then read its screens, frame as text and log from `log_since`; \
+     `screenshot` (a PNG path) saves the window's picture; `perf_since` adds frames' times; \
+     `perf_follow` (a file) records them there for `follow_for` seconds.";
 
 /// What `frame_png`'s tool does.
 const FRAME_PNG: &str = "A picture of the session's frame now, as the game paints it, as an \
@@ -1278,21 +1272,19 @@ const START: &str = "Build the game's tool program and start it headless, with i
      sounds), `reset` is refused and `stop` leaves it running.";
 
 /// What `export`'s tool does.
-const EXPORT: &str = "Check the game against `target` (`windows`, `linux`, `macos`, `web`), then \
-     build and package it there: a zip, a tar.gz, a signed .app or a web folder and its zip, \
-     each with NOTICES.txt and its reports, in `out` (dist/export/<target> by default). A \
-     package that breaks shuyi.ron's `disclosure` part is removed. With `plan` (and no target), \
-     build nothing: answer what each target of shuyi.ron packages and where CI builds it. \
-     With `release` and `recipient` (an id), also make a closed build's copy for that recipient \
-     in dist/recipients/<id>/<target>, marked with their code and written in the ledger. With \
-     `detect_recipient` (a file), build nothing: say which marks a leaked copy holds and whom the \
-     ledger gave their code. A mark is circumstantial evidence, never proof.";
+const EXPORT: &str = "Check `target` (`windows`, `linux`, `macos`, `web`), then \
+     package the game: a zip, tar.gz, signed .app or web folder and zip, each with NOTICES.txt and \
+     its reports, in `out` (dist/export/<target> by default). One that breaks shuyi.ron's \
+     `disclosure` is removed. With `plan` (no target), only say what each target of \
+     shuyi.ron packages and where CI builds it. With `release` and `recipient` (an id), also \
+     make their closed build's copy in dist/recipients/<id>/<target>, marked with their code \
+     and logged. With `detect_recipient` (a file), only say which marks a \
+     leaked copy holds and whom the ledger gave their code. A mark is evidence, never proof.";
 
 /// `lint`'s description.
-const LINT: &str = "Check the game's code: keys named in code or text (check-keys), screen text as literals \
-     (check-text), and the rules crate's fence (clippy's bans on hash maps, floats, clocks, \
-     files and outside luck; no screen or device crate under it). Each finding with its \
-     file, line and code.";
+const LINT: &str = "Check the game's code: keys named in code or text, literal screen text, \
+     screens that paint in their logic, and the rules crate's fence (no hash maps, floats, clocks, \
+     files, outside luck, screen or device crates). Each with its file, line and code.";
 
 /// The `new` tool's description ([`new_description`]).
 static NEW: LazyLock<String> = LazyLock::new(new_description);
@@ -1360,10 +1352,10 @@ fn description(op: Op, session: bool) -> &'static str {
              the ones the game has on."
         }
         (Op::Add, _) => {
-            "Turn a module of the game's engine on (`module`: `physics` or `shuyi-physics`): its \
-             feature of `shuyi` in the game's Cargo.toml (it changes the project; a second call \
-             changes nothing), its skill copied into the game's skills, what it is for, an \
-             alternative already on, and any line the game's code still needs."
+            "Turn an engine module on (`module`: `physics` or `shuyi-physics`): its \
+             feature of `shuyi` in Cargo.toml (a second call is a no-op), its skill copied, \
+             what it is for, alternatives on, lines the code still needs. `rules` \
+             writes `crates/rules`."
         }
         (Op::Run, _) => {
             "Start the game headless as its start options say, play a script of keys, pad \
@@ -1377,13 +1369,11 @@ fn description(op: Op, session: bool) -> &'static str {
         (Op::Crash, _) => CRASH,
         (Op::Verify, _) => VERIFY,
         (Op::Playtest, _) => {
-            "Each of the game's named bots (its `entrants`, or the game's choice) plays `tries` \
-             tries of a `stage` (or `every_stage`) on every core; the game's checks say per bot \
-             whether it succeeded as often as its band wants (with no checks, a plain bot run, \
-             nothing is judged), and each bot's time per try, outcomes counted and the spread \
-             of its turns and measures. Each try has its commands and, if the game keeps one, \
-             its `record` for `replay`. A game that steps in time plays pilots, one a seat, \
-             each try's turns and commands its steps."
+            "The game's bots (`entrants`, or its choice) each play `tries` tries of a `stage` \
+             (or `every_stage`); its checks, if any, say whether each \
+             succeeds within its band. Answers each bot's time per try, outcomes, spread of \
+             turns and measures, the game's own lines, and each try's commands and `record` \
+             for `replay`. A tick game's bots are pilots, its turns steps."
         }
         (Op::Autobalance, _) => {
             "Change a `stage` with the game's knobs, never its bots, until each of its named \
@@ -1486,6 +1476,52 @@ fn schema_value(text: &str, project: bool) -> Value {
     schema
 }
 
+/// The words of a folded step ([`fold_steps`]): what each key takes.
+const STEP_WORDS: &str = "One key. keys, pad, act: pressed a frame each; wait: seconds; crank: \
+     degrees; drop: a file; down/up, pad_down/up, act_down/up: held till let go; click_hit: a \
+     widget's item, for no text; point, click: console pixels; wheel: notches.";
+
+/// The script's step in `schema`, one object of every key instead of a
+/// `oneOf` of one object a key: the same keys and types, without each one's
+/// `additionalProperties` and `required`, and one description for all,
+/// while [`TOOLS_LIST_BUDGET`] counts every byte. `shuyi schema` and the
+/// resource `shuyi://schema/<tool>.input` keep the whole of it.
+fn fold_steps(schema: &mut Value) {
+    let Some(step) = schema.pointer_mut("/$defs/Step") else {
+        return;
+    };
+    let Some(variants) = step.get("oneOf").and_then(Value::as_array) else {
+        return;
+    };
+    let mut names = Vec::new();
+    let mut properties = Map::new();
+    for variant in variants {
+        match variant.get("properties").and_then(Value::as_object) {
+            Some(of) => {
+                for (name, property) in of {
+                    let mut property = property.clone();
+                    compact_below(&mut property);
+                    properties.insert(name.clone(), property);
+                }
+            }
+            None => names.extend(variant.get("const").cloned()),
+        }
+    }
+    *step = json!({
+        "description": STEP_WORDS,
+        "anyOf": [
+            { "enum": names },
+            {
+                "type": "object",
+                "properties": properties,
+                "additionalProperties": false,
+                "minProperties": 1,
+                "maxProperties": 1,
+            },
+        ],
+    });
+}
+
 /// The tool of `op`, as `tools/list` lists it: its output schema
 /// compacted ([`compact`]).
 fn tool_listing(op: Op, session: bool) -> Value {
@@ -1495,6 +1531,7 @@ fn tool_listing(op: Op, session: bool) -> Value {
     tool.insert("description".to_owned(), json!(description(op, session)));
     let mut input = schema_value(&input.text, takes_project(op, session));
     headless(&mut input);
+    fold_steps(&mut input);
     tool.insert("inputSchema".to_owned(), input);
     let mut output = output_schema(op, &output.text);
     compact(&mut output);

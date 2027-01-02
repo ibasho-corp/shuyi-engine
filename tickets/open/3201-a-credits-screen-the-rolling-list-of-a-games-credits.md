@@ -122,18 +122,21 @@ None.
   `site/content/learn/book/games-and-screens.md`, *The engine's own
   screens and widgets*.
 
-**Either order with 4134:** if 4134 is done, the credits screen paints its
-Back mark (`paint_back_mark`, `BACK_WIDGET`), and a click on it does what
-Cancel does; if not, nothing to do (4134 adds the mark here with the
-others).
+**From 4134 (done, ADR-0294):** the credits screen paints its Back mark
+(a `BackMark`, `paint_back_mark`), a click on it does what Cancel does,
+and it joins the list in `crates/ui/src/screens/back/tests.rs`.
 
 **Either order with 2351:** if 2351 is done, the credits keys' English
 goes in its engine English file; if not, put it in
 `crates/ui/src/toy/en.ron` (2351 moves it with the rest).
 
-**Either order with 2371:** if 2371 is done, add `credits::onebit` in
-`WidgetLook::ONE_BIT` with its layout, picked like the other screens'
-one-bit painters; if not, nothing to do (2371 adds it with the others).
+**From 2371 (done):** the credits' painter takes a `WidgetLook`, the
+screen's own by `Ctx::widget_look()`, as `screens/options/glyph.rs` does
+(ADR-0289), with a layout for a 50 × 15 console and a one-bit snapshot. A
+painter for one bit alone only if that layout differs in structure.
+
+**Either order with 4646:** if 4646 is done, the other screens' painters
+are the pattern to follow; if not, nothing to do (Options' is).
 
 **Out (do not do):**
 - License lists, the credits pass of `check` and the credits in

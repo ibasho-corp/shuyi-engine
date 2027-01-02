@@ -44,7 +44,7 @@ use super::codes::{self, Code};
 use super::perf::{self, PerfSummary};
 use super::run::MAX_IDLE_FRAMES;
 use super::{Answer, Op};
-use crate::frame_png::{self, Step};
+use crate::frame_png::{self, STEPS_HELP, Script, Step};
 
 /// How long a connection may take.
 const CONNECT: Duration = Duration::from_secs(3);
@@ -74,20 +74,18 @@ pub struct AttachInput {
     /// The first log line to answer, by its number: 0 for every line kept,
     /// the last answer's `log_next` for the lines since.
     pub log_since: u64,
-    /// The first frame's record to answer, by its number, if wanted: 0
-    /// for every record kept, the last answer's `perf_next` for the
-    /// records since. With `perf_follow`, where the following starts.
+    /// The first frame's record to answer, by its number: 0 for all
+    /// kept, the last answer's `perf_next` for those since. With `perf_follow`, where the following starts.
     pub perf_since: Option<u64>,
-    /// A file to follow the build's frames into (from the working folder):
-    /// each new frame's record written as a line as the build runs, for
-    /// `follow_for` seconds or until the build quits.
+    /// A file (from the working folder) to write each new frame's record
+    /// into as the build runs, a line each, for `follow_for` seconds or
+    /// until it quits.
     pub perf_follow: Option<String>,
     /// How many seconds to follow, 1 to 3,600: 10 if not said.
     #[schemars(range(min = 1, max = 3600))]
     pub follow_for: Option<u32>,
-    /// Take a heap snapshot with the records: with `perf_since`, one now;
-    /// with `perf_follow`, one as the following starts and one as it ends,
-    /// and the diff between them.
+    /// Take a heap snapshot with the records: with `perf_follow`, one at
+    /// its start, one at its end, and their diff.
     pub perf_snapshot: bool,
 }
 
@@ -287,7 +285,8 @@ pub fn usage(command: &str) -> String {
          --pad \"South\"        press and release each controller button in turn\n  \
          --act Confirm        press the game's action by its key, or else its button\n  \
          --wait 0.5           let that many seconds pass, in the build's frames (60 a second)\n  \
-         --crank -30          wind the crank that many degrees in one frame\n\n\
+         --crank -30          wind the crank that many degrees in one frame\n\
+         {STEPS_HELP}\n\n\
          --frames N           then let N frames pass\n  \
          --screenshot <file>  write the window's picture there, as a PNG\n  \
          --log-since N        the log's lines from number N (the last answer's log_next)\n  \
@@ -319,6 +318,9 @@ pub fn parse_args(args: &[String]) -> Result<AttachInput, String> {
             if let Some(step) = frame_png::parse_step(arg, &text) {
                 input.steps.push(step?);
             }
+            continue;
+        }
+        if frame_png::more_step(&mut input.steps, arg, &mut value)? {
             continue;
         }
         match arg.as_str() {
@@ -812,13 +814,7 @@ pub(crate) fn played(link: &mut Connection, input: &AttachInput) -> Result<Seen,
     let steps = input.link_steps();
     let mut played = None;
     if !steps.is_empty() && status(link)?.phase != Phase::Failed {
-        let frames: u32 = steps
-            .iter()
-            .map(|s| match s {
-                Step::Wait(seconds) => wait_frames(*seconds),
-                _ => 2,
-            })
-            .sum();
+        let frames = link_frames(&steps);
         let wait = ANSWER + Duration::from_secs(u64::from(frames / 30));
         match link.answer(&Request::Play { steps }, wait)? {
             Line::Played(done) => played = Some(done),
@@ -840,6 +836,25 @@ pub(crate) fn played(link: &mut Connection, input: &AttachInput) -> Result<Seen,
         screenshot: None,
         perf: None,
     })
+}
+
+/// How many frames the link takes to play `steps`, at most: what sizes the
+/// wait for its answer.
+fn link_frames(steps: &[Step]) -> u32 {
+    let frames = steps.iter().map(|step| match step {
+        Step::Wait(seconds) => wait_frames(*seconds),
+        Step::Hold { seconds, .. } => wait_frames(*seconds).max(1).saturating_add(1),
+        Step::Click { double, .. } | Step::ClickHit { double, .. } => {
+            if *double {
+                5
+            } else {
+                3
+            }
+        }
+        _ => 2,
+    });
+    // And the frame that lets go of what is left down.
+    frames.fold(1, u32::saturating_add)
 }
 
 /// The build's log lines numbered `since` or more, over `link`.
@@ -917,6 +932,7 @@ fn screenshot(
 /// What `seen` couldn't show, `input` having asked for it.
 pub(crate) fn limits_of(input: &AttachInput, seen: &Seen) -> Vec<String> {
     let mut limits = Vec::new();
+    limits.extend(frame_png::held_limit(&Script::new(input.steps.clone())));
     let mut add = |limit: String| {
         if !limits.contains(&limit) {
             limits.push(limit);
