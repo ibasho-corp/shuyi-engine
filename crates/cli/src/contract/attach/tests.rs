@@ -15,8 +15,11 @@ fn args(items: &[&str]) -> Vec<String> {
     items.iter().map(|s| (*s).to_owned()).collect()
 }
 
+/// A folder of this call's own, named after `name`.
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("shuyi-attach-{name}-{}", std::process::id()));
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("shuyi-attach-{name}-{}-{n}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     dir
@@ -29,6 +32,11 @@ fn input(address: &str, steps: Vec<Step>) -> AttachInput {
         steps,
         ..AttachInput::default()
     }
+}
+
+#[test]
+fn two_scratch_folders_of_one_name_are_two_folders() {
+    assert_ne!(scratch("twice"), scratch("twice"));
 }
 
 #[test]

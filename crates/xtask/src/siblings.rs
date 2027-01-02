@@ -628,9 +628,12 @@ mod tests {
     struct Tree(PathBuf);
 
     impl Tree {
+        /// A folder of this call's own, named after `name`, holding `files`.
         fn new(name: &str, files: &[(&str, &str)]) -> Self {
-            let root =
-                std::env::temp_dir().join(format!("shuyi-siblings-{name}-{}", std::process::id()));
+            static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+            let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let root = std::env::temp_dir()
+                .join(format!("shuyi-siblings-{name}-{}-{n}", std::process::id()));
             let _ = fs::remove_dir_all(&root);
             for (path, text) in files {
                 let file = root.join(path);
@@ -645,6 +648,11 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn two_trees_of_one_name_are_two_folders() {
+        assert_ne!(Tree::new("twice", &[]).0, Tree::new("twice", &[]).0);
     }
 
     fn errors(name: &str, files: &[(&str, &str)]) -> Vec<String> {
