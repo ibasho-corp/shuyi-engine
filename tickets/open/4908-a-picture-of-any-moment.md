@@ -53,12 +53,14 @@ agent's own pictures reached the chat while he waited [10:28].
 4. If it never happens, fail, and list each event seen with its count.
 5. The typing step in the script's grammar, with a name-box test.
 6. `examples/snake/src/tools.rs`: give its two pilots.
-7. `docs/contract.md` and `skills/shuyi-test/SKILL.md`: one example each.
+7. MCP's `step` takes `pilot`, beside its `until` and `max_frames` (`crates/cli/src/mcp/server.rs`): the named pilot plays until `until` holds or `max_frames` have run. An unknown pilot is refused with the names there are.
+8. `docs/contract.md` and `skills/shuyi-test/SKILL.md`: one example each. The skill also says: end each finished change with one picture of it, and look at that picture for size and emptiness first; with a reference picture, take the same moment, name five differences, fix them and look again, three rounds at most.
 
 ## Acceptance criteria
 
 - [ ] `cargo shuyi frame-png ate.png --pilot lookahead --when Ate` writes the picture in Snake.
 - [ ] The same command twice gives the same bytes.
+- [ ] In Snake over MCP, `step` with `pilot: "lookahead"` and an `until` on the score is met, and the same call after `reset` gives an equal frame.
 - [ ] `--when Nothing` fails and names the events that did happen.
 - [ ] A script types a name into a name box.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

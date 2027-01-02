@@ -23,11 +23,14 @@ Answers [8:43] (a noise for everything he touches) and [22:00], [58:38] (the sou
 
 - Strike `cue`, `variants` and "Volume 80". `SfxInput` gains `cues: Vec<String>`, each `preset:id` or `preset:id:variants`: `cargo shuyi sfx coin:eat hit:bump:3 explosion:burst`.
 - All or nothing: make every text, check the new `audio.ron`, then write every file or none.
-- **One loudness:** each cue's `volume` is set so its loudest 50 ms, times the volume, is a level of 8,000 of 32,767. Past 100, write 100 and say so.
+- **One loudness:** each cue's `volume` is set so its loudest 50 ms, times the volume, is its preset's level of 32,767: 4,000 for `tick` and `blip`, 10,000 for `explosion`, 8,000 for the rest (first values). One level for all would make a tick as loud as a blast, and `tick`, `laser` and `blip` can't reach 8,000 as they are (measured 3,954, 5,690 and 7,177). When 100 isn't enough, raise the `.sfx.ron`'s own `volume` first.
+- **No two games with the same coin:** with `cues` and no seed, the seed comes from the game's id and the cue's id, and is written in the file. Today every game gets seed 0.
 - The answer gives each cue's line of code.
 - `skills/shuyi-new-game/SKILL.md`, *Sounds*: this one call in place of the two commands.
 
-**Done when**, besides the criteria below: eight sounds take 1 call, not about 24. **Guard:** a test that runs that line on a new game and then `check`.
+- The skill says: variants keep a repeated sound from grating; to choose between sounds, take different presets.
+
+**Done when**, besides the criteria below: eight sounds take 1 call, not about 24; every preset lands within 5 % of its level; `coin:eat` differs between two games and is equal twice in one. **Guard:** a test that runs that line on a new game and then `check`.
 
 ## Context
 
