@@ -596,7 +596,7 @@ mod tests {
     #[test]
     fn a_panel_with_its_legend_under_the_keys_is_laid_out_in_these_cells() {
         let (v, buf) = small(1, 48, 24);
-        let places = Places::new(&v, &buf);
+        let places = Places::new(&v, &buf, FIRST_PANEL_ROW);
         assert_eq!(places.panels, [Rect::new(0, 3, 48, 20)]);
         assert!(buf.row_text(3).starts_with('╔') && buf.row_text(3).ends_with('╗'));
         assert!(buf.row_text(10).contains("Space"), "{}", buf.row_text(10));
@@ -618,11 +618,11 @@ mod tests {
     #[test]
     fn the_keyboard_needs_a_panel_of_47_cells() {
         let (v, buf) = small(0, 47, 24);
-        assert!(Places::new(&v, &buf).keys);
+        assert!(Places::new(&v, &buf, FIRST_PANEL_ROW).keys);
         // The right arrow's cap, then the border.
         assert!(buf.row_text(8).ends_with("[→]║"), "{}", buf.row_text(8));
         let (v, buf) = small(0, 46, 24);
-        assert!(!Places::new(&v, &buf).keys);
+        assert!(!Places::new(&v, &buf, FIRST_PANEL_ROW).keys);
     }
 
     /// A legend's text goes up to the border and no further, and a line
