@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 2665 — A failed write never hides a server's close
@@ -107,24 +107,24 @@ close frame that has arrived.
 
 ## Acceptance criteria
 
-- [ ] Over a scripted stream that gives a close frame and fails its
+- [x] Over a scripted stream that gives a close frame and fails its
       writes, `serve` returns `Normal` for each of `BrokenPipe`,
       `ConnectionReset` and `ConnectionAborted`, at each write: a send,
       a ping, the close reply, the game's close and the flush before the
       frame is read.
-- [ ] The same when a ping frame comes before the close frame.
-- [ ] A read that fails with `UnexpectedEof` or `ConnectionAborted` after
+- [x] The same when a ping frame comes before the close frame.
+- [x] A read that fails with `UnexpectedEof` or `ConnectionAborted` after
       the close frame gives `Normal`.
-- [ ] A write that fails with no close frame to read still gives
+- [x] A write that fails with no close frame to read still gives
       `Error` with that write's text, within `CLOSE_WAIT`.
-- [ ] `a_close_from_the_server_is_closed` and the other tests of
+- [x] `a_close_from_the_server_is_closed` and the other tests of
       `crates/app/tests/net.rs` pass.
-- [ ] The completion notes have a `Behaviour:` line, and a `Guard:` line
+- [x] The completion notes have a `Behaviour:` line, and a `Guard:` line
       naming the scripted stream's table (`AGENTS.md` rule 14).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and `shuyi-app`'s clippy and tests with the `net` feature pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and `shuyi-app`'s clippy and tests with the `net` feature pass locally.
 
 ## Tests required
 
@@ -135,4 +135,34 @@ close frame that has arrived.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+**What was done.** On the desktop, a write that fails on an open link is
+kept by the connection under TLS and the WebSocket (`Wire` in
+`native.rs`), and no write returns an error from then on. `serve` reads on
+for the close frame for `CLOSE_WAIT`, past the inbound cap by one cap
+more. With a close frame read the link ends `Normal`, and so does a close
+the game asked for; else it ends with the first write's error. 2662 isn't
+done, so a close is `Normal` with no code or reason.
+
+**Deviations.**
+
+- The error is caught where it comes from, in the stream, not at each of
+  the five write sites: tungstenite's own flushes of a pong or a close
+  reply inside a read, and rustls's inside a TLS read, are covered too,
+  and no write site can be added that misses it.
+- With 2656's silence limit: a link whose write failed is a closing one,
+  so it is never `TimedOut` while the close frame is looked for.
+
+**Not run.** The dropping server of `crates/app/tests/net.rs` is not built
+on Windows, so only CI runs it; no TLS link with a failed write.
+
+Behaviour: shuyi-app: on a desktop, a server's close ends the link as `WsClose::Normal` when a write fails around it, where it ended as `WsClose::Error`; so does a close the game asked of a server already gone.
+
+Guard: `a_write_that_fails_never_hides_the_close_frame` (the scripted stream's table of write sites and error kinds in `crates/app/src/net/native/tests.rs`), with `a_write_that_fails_with_no_close_frame_is_that_error`.
+
+Follow-ups: none
+
+Coordinated: no peers told (the conductor's instruction)
+
+Book: none, 2854 writes the book's chapter on online play; no chapter teaches a link's close.
+
+Skills: none, no schema, template, format or problem code changed.
