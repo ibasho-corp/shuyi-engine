@@ -402,8 +402,9 @@ Before writing one, look for it here:
   and `size()` its room. `text`, `cut` and `right` (ends at a column)
   take a `PenRole` (`Text`, `Highlight`, `Hint`, `Warning`, `Off`,
   `Game(color)`), never a color; `meter`, `rule` and `focus_row(y,
-  enabled, |pen| …)` have theirs. `rect` and `buffer` are the way out,
-  for a picture.
+  enabled, |pen| …)` have theirs. `columns(y, rows, &TextColumnsView)`
+  lines up a list under headings, its focus a `Menu`'s. `rect` and
+  `buffer` are the way out, for a picture.
 - **A bar** (health, progress, a timer) is no widget: a skin draws it in
   cells with `buf.meter(rect, filled, of, full, empty)`, `full` and
   `empty` being the two `Cell`s. From two cells
