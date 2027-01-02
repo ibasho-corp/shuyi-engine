@@ -4810,6 +4810,7 @@ the renderer first and phones tested once. Nick:
 
 - **The new renderer, Vulkan and DX12 through wgpu, is in 0.3.0.**
   `D-2026-12-30.8` (platform, releases) Phones stay in 0.3.0.
+  **Revised by:** D-2027-01-02.1.
 
 What follows is the session's reading of Nick's reason, not their words: the
 renderer comes before the phone work, so that phones are tested once. 4817
@@ -4907,7 +4908,7 @@ the side-view exploration game, with 2D lights and particles moved up from
 - **By 0.4.0 a first 3D demo game is on the website's Examples page.**
   `D-2026-12-31.6` (examples, features, parking, releases)
 - **The visual novel is in 0.3.0.** `D-2026-12-31.7` (features, parking,
-  releases)
+  releases) **Revised by:** D-2027-01-02.1.
 - **0.3.0's demo is a small side-view exploration game, and 2D lights and
   particles are in 0.3.0 for it.** `D-2026-12-31.8` (examples, features,
   parking, releases)
@@ -4970,8 +4971,7 @@ eight and most tool tickets come in 0.4.0. Physics, rollback, lobbies,
 leaderboards and matchmaking come after 0.4.0.
 
 What follows is the session's reading, not Nick's words. This revises
-D-2026-12-30.8 for the phone apps and D-2026-12-31.4 to .8 for the visual
-novel. Publishing and links run on the developer's own computer and accounts,
+D-2026-12-30.8 for the phone apps and D-2026-12-31.7 for the visual novel. Publishing and links run on the developer's own computer and accounts,
 so they cost Nick nothing. The order is in [`ROADMAP.md`](ROADMAP.md).
 
 ## 2027-01-02: Steam in 0.3.0, and phones' browsers
