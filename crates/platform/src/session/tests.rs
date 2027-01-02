@@ -639,8 +639,8 @@ fn any_frame() -> impl Strategy<Value = FrameRecord> {
                 voice_manifest,
             )| {
                 FrameRecord {
-                    display,
                     dt,
+                    display,
                     system,
                     input,
                     keyboard,
