@@ -148,10 +148,7 @@ impl Arena {
             _ => Who::Bot,
         };
         let wins = session.wins().iter().enumerate();
-        let over = round.winner().map(|winner| match winner {
-            Some(seat) if you == Some(usize::from(seat)) => Won::You,
-            winner => won(winner, 0),
-        });
+        let over = round.winner().map(|winner| ended(winner, you));
         View::Room(Box::new(RoomView {
             scene: scene(round),
             you,
@@ -197,6 +194,15 @@ impl Arena {
             self.round = session.round();
             ctx.audio.play_sound(START);
         }
+    }
+}
+
+/// How the end of a round won by `winner` says it to the player in seat
+/// `you`, if they have one.
+fn ended(winner: Option<u8>, you: Option<usize>) -> Won {
+    match winner {
+        Some(seat) if you == Some(usize::from(seat)) => Won::You,
+        winner => won(winner, 0),
     }
 }
 
@@ -263,15 +269,6 @@ impl Screen<Data> for Arena {
     fn as_any(&self) -> Option<&dyn Any> {
         Some(self)
     }
-
-    fn as_any_mut(&mut self) -> Option<&mut dyn Any> {
-        Some(self)
-    }
-
-    /// A turn no step had is not ridden after what covered the room.
-    fn covered(&mut self, _: &mut Ctx<Data>) {
-        self.steps.clear();
-    }
 }
 
 /// `line` in the middle of the console, and the way back under it.
@@ -332,7 +329,7 @@ fn draw_ring(ctx: &Ctx<Data>, head: PxRect, buf: &mut GlyphBuffer) {
     const W: i32 = 2;
     let ink = ctx.palette.engine(EngineColor::Background);
     let (left, top) = (head.x - W, head.y - W);
-    let (wide, tall) = (head.w + 2 * W, head.h + 2 * W);
+    let (wide, tall) = (W + head.w + W, W + head.h + W);
     for side in [
         PxRect::new(left, top, wide, W),
         PxRect::new(left, head.y + head.h, wide, W),
@@ -384,12 +381,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_line_of_wins_fits_the_console_however_long_the_room_ran() {
+    fn a_win_is_the_players_in_their_own_seat_alone() {
+        assert_eq!(ended(Some(3), Some(3)), Won::You);
+        assert_eq!(ended(Some(3), Some(0)), Won::Seat(3));
+        assert_eq!(ended(Some(0), None), Won::Seat(0));
+        assert_eq!(ended(None, Some(3)), Won::Nobody);
+    }
+
+    /// The line over a room where every seat has `wins`, the player in
+    /// seat 3, on a console wide enough to show what wouldn't fit.
+    fn line_of(wins: u32) -> String {
         let game = crate::game();
         let ctx = game.ctx().unwrap_or_else(|e| panic!("{e}"));
         let round = (ctx.game.own).arena.clone();
         let round = crate::rules::Round::new(&round, &ctx.game.own.tuning, 1);
-        let mut seats = vec![(Who::Bot, 12_345); Trails::SEATS];
+        let mut seats = vec![(Who::Bot, wins); Trails::SEATS];
         seats[3].0 = Who::You;
         let room = RoomView {
             scene: scene(&round),
@@ -398,13 +404,21 @@ mod tests {
             watching: false,
             over: None,
         };
-        // Wider than the console, so what wouldn't fit shows.
         let blank = Cell::new(' ', Rgb::new(0, 0, 0), Rgb::new(0, 0, 0));
         let mut buf = GlyphBuffer::new(80, 15, blank);
         draw_wins(&ctx, &room, &mut buf);
-        let line: String = (0..80)
+        (0..80)
             .filter_map(|x| buf.get(x, 0).map(|cell| cell.glyph))
-            .collect();
+            .collect()
+    }
+
+    #[test]
+    fn the_line_of_wins_fits_the_console_however_long_the_room_ran() {
+        // Every win is counted up to 99.
+        let line = line_of(99);
+        assert_eq!(line.matches("99").count(), Trails::SEATS, "{line}");
+        assert!(!line.contains('+'), "{line}");
+        let line = line_of(100);
         let fits = usize::from(crate::CONSOLE.cols);
         assert_eq!(line.matches("99+").count(), Trails::SEATS, "{line}");
         assert!(line.trim_end().chars().count() <= fits, "{line}");

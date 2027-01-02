@@ -12,10 +12,12 @@ use shuyi::net::room::{Outbox, RoomGame, Seat};
 use shuyi::net::{Channel, MemoryEndpoint, MemoryNetwork, PeerId, Transport};
 use shuyi::prelude::test::Harness;
 use shuyi::prelude::{SystemEvent, UiAction};
+use shuyi::ui::log::LogLevel;
 use shuyi_cli::prelude::{BasicTools, encode_png};
 use trails::online::Host;
 use trails::online::screen::{Arena, Line, RoomView, View, Who};
 use trails::room::Trails;
+use trails::screens::{CRASH, START};
 use trails::{Data, Own};
 
 use crate::{FRAME, at_title};
@@ -138,6 +140,24 @@ fn run(h: &mut Harness<Data>, server: &Rc<RefCell<Server>>, seconds: u32) -> Vec
     lines
 }
 
+/// The lines the game logged of how its rooms ended.
+fn ends(h: &Harness<Data>) -> Vec<(LogLevel, &str)> {
+    let lines = h.log().lines().map(|l| (l.level, l.text.as_str()));
+    lines
+        .filter(|(_, text)| text.starts_with("the room is over"))
+        .collect()
+}
+
+/// How often the sound `id` was played.
+fn heard(h: &Harness<Data>, id: &str) -> usize {
+    h.sounds().iter().filter(|s| s.as_str() == id).count()
+}
+
+/// How many riders of the round `h` shows still ride.
+fn riding(h: &Harness<Data>) -> usize {
+    room(h).scene.riders.iter().filter(|r| r.riding).count()
+}
+
 /// The frame as a PNG.
 fn picture(h: &Harness<Data>) -> Vec<u8> {
     let image = BasicTools::<UiAction, Own>::picture(h, 1).unwrap_or_else(|e| panic!("{e}"));
@@ -168,16 +188,46 @@ fn from_the_title_into_a_room_until_the_server_stops_and_back() {
     let shot = h.snapshot();
     assert!(shot.contains("you 0") && shot.contains("bots"), "{shot}");
 
+    let reached = "the server is ws://127.0.0.1:7777/play";
+    assert!(h.log().lines().any(|l| l.text == reached));
+    assert_eq!(ends(&h), []);
+
     server.borrow_mut().stop();
     h.wait(0.5);
     assert_eq!(view(&h), View::Line(Line::Lost));
-    assert!(h.snapshot().contains("Lost the connection"));
+    // It reads in the middle of the console, the way back under it.
+    let shot = h.snapshot();
+    let row = |text: &str| shot.lines().position(|line| line.contains(text));
+    let middle = usize::from(trails::CONSOLE.rows) / 2;
+    assert_eq!(row("Lost the connection"), Some(middle - 1), "{shot}");
+    assert_eq!(row("back"), Some(middle + 1), "{shot}");
+    // The log says so, once.
+    let ended = ends(&h);
+    assert!(matches!(ended[..], [(LogLevel::Warn, _)]), "{ended:?}");
     h.act(UiAction::Confirm);
     assert_eq!(h.screens(), ["title"]);
     // Offline play is still there.
     h.act(UiAction::Up);
     h.act(UiAction::Confirm);
     assert_eq!(h.screens(), ["title", "arena"]);
+}
+
+#[test]
+fn a_click_on_each_line_of_the_title_starts_what_it_says() {
+    for (line, screen) in [("play online", "online"), ("ride", "arena")] {
+        // Each from the other line in focus.
+        let mut h = at_title(1);
+        if line == "ride" {
+            h.act(UiAction::Down);
+        }
+        let row = h.snapshot().lines().position(|l| l.trim() == line);
+        let row = row.unwrap_or_else(|| panic!("no line {line}"));
+        let screen_px = h.game().buffer().pixel_bounds();
+        let height = screen_px.h / i32::from(trails::CONSOLE.rows);
+        let y = i32::try_from(row).unwrap_or(0) * height + height / 2;
+        h.click(screen_px.w / 2, y);
+        assert_eq!(h.screens(), ["title", screen]);
+    }
 }
 
 #[test]
@@ -247,6 +297,7 @@ fn a_crashed_player_watches_and_then_sees_who_won() {
     let mut h = on(Server::host(&server));
     play_online(&mut h);
     run(&mut h, &server, 1);
+    assert_eq!(heard(&h, START), 1, "the round it came into");
     let (mut watched, mut over) = (false, false);
     for _ in 0..240 {
         run(&mut h, &server, 1);
@@ -263,6 +314,9 @@ fn a_crashed_player_watches_and_then_sees_who_won() {
         if shown.over.is_some() {
             over = true;
             assert!(shot.contains("the round"), "{shot}");
+            // Every crash was heard, and no start since.
+            let crashed = Trails::SEATS - riding(&h);
+            assert_eq!((heard(&h, CRASH), heard(&h, START)), (crashed, 1));
             break;
         }
     }
@@ -270,6 +324,59 @@ fn a_crashed_player_watches_and_then_sees_who_won() {
     // Between two rounds Cancel leaves at once, as offline.
     h.act(UiAction::Cancel);
     assert_eq!(h.screens(), ["title"]);
+}
+
+#[test]
+fn players_see_each_other_and_one_who_comes_too_late_watches_first() {
+    let config = DirectorConfig::new().with_rooms_max(1);
+    let server = Server::new(config, trails::made());
+    let join = || {
+        let mut h = on(Server::host(&server));
+        play_online(&mut h);
+        h
+    };
+    // Steps every player until `done`, for a round's length at most.
+    let until = |players: &mut [Harness<Data>], done: &dyn Fn(&[Harness<Data>]) -> bool| {
+        for _ in 0..240 * Trails::STEPS_PER_SECOND {
+            if done(players) {
+                return;
+            }
+            server.borrow_mut().step();
+            for h in players.iter_mut() {
+                h.wait(4.0 * FRAME);
+            }
+        }
+        panic!("it never came: {:?}", players.last().map(view));
+    };
+    let mut players = vec![join()];
+    run(&mut players[0], &server, 1);
+    // Until few bots still ride, and the player's own rider doesn't.
+    until(&mut players, &|p| {
+        room(&p[0]).watching && riding(&p[0]) <= 3
+    });
+    // A seat for each rider left, and one player more.
+    let left = riding(&players[0]);
+    players.extend((0..=left).map(|_| join()));
+    until(&mut players, &|p| {
+        matches!(view(&p[left + 1]), View::Room(_))
+    });
+    let late = &players[left + 1];
+    let shown = room(late);
+    assert_eq!((shown.you, shown.watching), (None, true), "{shown:?}");
+    assert!(shown.seats.iter().all(|(who, _)| *who != Who::You));
+    assert!(late.snapshot().contains("Watching until the next round"));
+    // The first player sees the riders the others took.
+    let count = |h: &Harness<Data>, who: Who| {
+        let seats = room(h).seats;
+        seats.iter().filter(|(w, _)| *w == who).count()
+    };
+    assert_eq!(count(&players[0], Who::You), 1);
+    assert_eq!(count(&players[0], Who::Player), left);
+    // The next round has a seat for everyone.
+    until(&mut players, &|p| room(&p[left + 1]).you.is_some());
+    let late = &players[left + 1];
+    assert_eq!(count(late, Who::You), 1);
+    assert_eq!(count(late, Who::Player), left + 1);
 }
 
 #[test]
@@ -309,6 +416,9 @@ fn a_server_of_another_build_says_so_and_is_not_asked_again() {
     assert_eq!(server.borrow().linked.len(), 1);
     assert!(h.snapshot().contains("A new version is out"));
     assert!(!h.snapshot().contains("Reload"));
+    // No fault of this game's: the log tells it, and warns of nothing.
+    let ended = ends(&h);
+    assert!(matches!(ended[..], [(LogLevel::Info, _)]), "{ended:?}");
     // In a page, loading it again brings the new build.
     h.ctx_mut().platform.target = "web".into();
     h.wait(FRAME);

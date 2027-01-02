@@ -98,17 +98,17 @@ impl Online {
         // The standard registry has no such kind: it isn't refused.
         let _ = formats.register(Ron::<ServerFile>::new());
         let server = match formats.load::<ServerFile>(bundle, ONLINE) {
-            Ok(file) => file.server,
+            Ok(file) => {
+                if let Err(why) = address::check(&file.server) {
+                    errors.push(ContentError::new(ONLINE, why));
+                }
+                file.server
+            }
             Err(found) => {
                 errors.extend(found);
                 String::new()
             }
         };
-        if !server.is_empty()
-            && let Err(why) = address::check(&server)
-        {
-            errors.push(ContentError::new(ONLINE, why));
-        }
         Self {
             server,
             host: Host::default(),
@@ -263,6 +263,29 @@ impl Link {
         match &self.step {
             Step::Open(_, session) => Some(session),
             _ => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use shuyi::prelude::Layer;
+
+    use super::*;
+
+    #[test]
+    fn the_games_own_server_is_read_and_a_malformed_one_is_told() {
+        let load = |text: &str| {
+            let files = [(ONLINE.to_owned(), text.into())].into_iter().collect();
+            let layer = Layer::owned("files".to_owned(), files).unwrap_or_else(|e| panic!("{e}"));
+            let mut errors = Vec::new();
+            let online = Online::load(&Bundle::new(vec![layer]), &mut errors);
+            (online.server, errors.len())
+        };
+        let good = r#"(server: "ws://h/play")"#;
+        assert_eq!(load(good), ("ws://h/play".to_owned(), 0));
+        for bad in [r#"(server: "h/play")"#, r#"(server: "")"#, "(", "()"] {
+            assert_eq!(load(bad).1, 1, "{bad}");
         }
     }
 }

@@ -273,7 +273,13 @@ rides in a server's room on the desktop and in a page.
 - `shuyi::net::page_is_secure()` is new in the engine (`shuyi-app`'s
   `net`, and `net.js`, now version 3).
 - Tests: `tests/online.rs`, `tests/it/online_screens.rs`, `tests/e2e.rs`,
-  and the unit tests of the address and of the line of wins.
+  and the unit tests of the address, of `server.ron` read from a folder,
+  of a malformed `files/online.ron` and of the line of wins.
+- CI's mutation run missed 30 changes on the pull request. Each now has a
+  test that fails on it, or its code is simpler and can't have it, except
+  the hand-written `Debug` of `Host` and `Link`, which
+  `.cargo/mutants.toml` leaves out with why. A `files/online.ron` with an
+  empty address is now an error too.
 
 **Size added by `online`.** Windows, release, stripped: 7,325,184 to
 9,033,728 bytes (+1,708,544, the WebSocket client and its TLS). The
@@ -316,10 +322,10 @@ live link and the release web build in the Browser pane (Chromium):
 - `page_is_secure` is outside the ticket's "in `examples/trails`": the
   game can't refuse `ws://` on an `https://` page without knowing it is
   on one, and a screen has no target `cfg!`.
-- A `ws://` source on a secure page is passed over like a malformed one,
-  so a `wss://` one after it is still used; the message shows when none
-  is left. On the site before 2618's file is there, that is "No server
-  for this page yet: it needs a wss:// one".
+- A `ws://` address found on a secure page is refused with the message,
+  never passed over for a `wss://` one after it. On the site before
+  2618's file is there, the game's own file is a `ws://` one, so the page
+  says "No server for this page yet: it needs a wss:// one".
 - `tests/e2e.rs` starts `shuyi_server::Server` over `Trails` in its own
   process, as `tests/server.rs` does and the binary's `run` does, to
   learn the port and stop it. It passed on Windows with `--ignored`; CI

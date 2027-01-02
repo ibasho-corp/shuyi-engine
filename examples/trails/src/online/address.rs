@@ -183,6 +183,13 @@ mod tests {
     }
 
     #[test]
+    fn the_longest_address_is_taken_and_one_byte_more_is_not() {
+        let of = |bytes: usize| format!("ws://h/{}", "a".repeat(bytes - 7));
+        assert_eq!(check(&of(MAX_BYTES)), Ok(()));
+        assert!(check(&of(MAX_BYTES + 1)).is_err());
+    }
+
+    #[test]
     fn what_is_passed_over_is_told() {
         let sources = Sources {
             launch: Some("play"),

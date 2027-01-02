@@ -176,7 +176,7 @@ impl Screen<Data> for Title {
     /// there is to play.
     fn actions(&self) -> Option<Vec<UiAction>> {
         let mut actions = vec![UiAction::Confirm, UiAction::Cancel];
-        if self.menu.items().len() > 1 {
+        if let [_, _, ..] = self.menu.items() {
             actions.extend([UiAction::Up, UiAction::Down]);
         }
         Some(actions)

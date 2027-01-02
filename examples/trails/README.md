@@ -27,7 +27,7 @@ cargo shuyi web --release            # from this folder: the page in dist/web/
 cargo test -p trails                 # the tests
 ```
 
-Its own code is 1,871 lines without its tests and data (`cargo xtask
+Its own code is 1,870 lines without its tests and data (`cargo xtask
 template-lines examples/trails`).
 
 ## Two speeds, one set of rules
@@ -102,8 +102,8 @@ URL (`online::address`):
    machine.
 
 One that isn't is passed over, with a line in the log. A page served over
-`https://` may open `wss://` alone, so it passes over a `ws://` one, and
-says so when no other is left.
+`https://` may open `wss://` alone: when the address found is a `ws://`
+one, the game says so and looks no further.
 
 To try it here, start the server as *Run a server* says, then:
 
