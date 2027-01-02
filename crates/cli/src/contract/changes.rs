@@ -11,9 +11,11 @@
 //! answer lists each entry past the pin, oldest first: its API lines, its
 //! `Breaking:` and `Behaviour:` lines, and its migrations, each with the
 //! call sites of its `find` strings in the game's code, data, scripts and
-//! workflows (the files of `walk`). It is ok when none of them holds
+//! workflows (the files of `walk`), and each entry with the lines of the
+//! game's `Cargo.toml` that miss a default feature (`defaults`). It is ok when none of them holds
 //! anything for the game: the game's engine is current.
 
+mod defaults;
 mod lock;
 mod walk;
 
@@ -28,6 +30,8 @@ use serde::{Deserialize, Serialize};
 
 use super::codes;
 use super::{Answer, Op};
+pub use defaults::DefaultSite;
+use defaults::Dependencies;
 use lock::Pin;
 
 /// The change feed on the engine's site ([`super::new::ENGINE_SITE`]).
@@ -184,6 +188,10 @@ pub struct Entry {
     pub behavior: Vec<Line>,
     /// Its migrations, with their call sites in the game.
     pub migrations: Vec<Migration>,
+    /// Where the game turns a crate's default features off without a
+    /// feature a `Behaviour:` line says they gained.
+    #[serde(default)]
+    pub defaults: Vec<DefaultSite>,
 }
 
 /// What `changes` answers.
@@ -1051,6 +1059,7 @@ fn range(
     to: Place,
     sources: &[walk::Source],
 ) -> (u32, Vec<Entry>) {
+    let dependencies = Dependencies::read(sources);
     let mut quiet = 0;
     let mut listed = Vec::new();
     let bottom = from.map_or(entries.len() - 1, |f| f.entry);
@@ -1093,6 +1102,7 @@ fn range(
                 .iter()
                 .map(|m| migration(m, sources))
                 .collect(),
+            defaults: dependencies.sites(&entry.behavior),
         });
     }
     (quiet, listed)
@@ -1226,6 +1236,17 @@ fn entry_text(out: &mut String, entry: &Entry) {
         for line in &entry.behavior {
             line_text(out, "Behaviour", line);
         }
+        out.push('\n');
+    }
+    for site in &entry.defaults {
+        let _ = writeln!(
+            out,
+            "- `{}:{}`: `{}` has its default features off and doesn't name `{}`, which the \
+             engine's default build now has: name it to keep that build, or leave it off",
+            site.file, site.line, site.krate, site.feature
+        );
+    }
+    if !entry.defaults.is_empty() {
         out.push('\n');
     }
     for migration in &entry.migrations {

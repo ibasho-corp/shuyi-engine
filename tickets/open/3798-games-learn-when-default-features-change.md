@@ -174,6 +174,7 @@ None.
 
 ## Progress
 - Steps 1-2: the api rule and the README's form, xtask api tests pass. Next: step 3.
+- Steps 3-4: changes/defaults.rs, schema, docs, skill, book. Next: notes, gates, PR.
 
 ## Completion notes
 
