@@ -83,11 +83,11 @@ table of tasks in other words ("save the game") points at the page for each.
 
 `cargo shuyi changes` says what changed in the engine since your game's pin, the engine's
 commit in `Cargo.lock`. It reads the change feed on the engine's website, the one
-operation that uses the network, and answers each change past the pin, oldest first: the
-API's signatures before and after, each `Breaking:` and `Behaviour:` line, and each
-migration's code before and after, with every place your code holds what it renames, by
-file, line and column, and each line of your `Cargo.toml` that turns a crate's default
-features off without a feature they gained. Run it before moving the pin: its answer is the plan, and the
+operation that uses the network, and answers each change past the pin, what you must act on
+first: each `Breaking:` line, each line of your `Cargo.toml` that turns a crate's default
+features off without a feature they gained, each migration's code before and after, with every
+place your code holds what it renames, each `Behaviour:` line, and last the API's signatures.
+`--max-bytes` keeps the first that fit. Run it before moving the pin: its answer is the plan, and the
 compiler finds the rest. `--feed <file>` reads a saved feed, with no network. A pin the
 feed doesn't hold is placed by asking GitHub, with `GITHUB_TOKEN` if set: past the feed's
 end it is `SH3022` (nothing newer is known until the site publishes), and when GitHub
