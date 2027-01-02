@@ -181,4 +181,5 @@ Game: nothing to adopt, the game's `DesktopFolder::MyGames` line stays as it is;
 Book: no change, the book has no page on the folder's move, and no public item changed
 Skills: no change, no schema, template, format a game writes or problem code changed
 Coordinated: no peers told (the conductor's instruction)
+Size: 1,664 counted lines, the marker, the order and the lock are one protocol whose tests cut it as a whole (half would lose saves), and about 180 of the lines are the old tests moved to their own file
 Follow-ups: none
