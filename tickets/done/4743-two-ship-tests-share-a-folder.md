@@ -90,6 +90,10 @@ twice but never make or remove it, so they stay: `shuyi-mcp-nowhere-<pid>`
 
 Docs: none, no item, format or rule a reader would look up changed.
 
+Sound parity: none, only the scratch folders of the gate's tests changed.
+
+Coordinated: no peers told (the conductor's instruction)
+
 Follow-ups: none
 
 Guard: `two_folders_of_one_name_are_two_folders` (verify's ship bar) and
