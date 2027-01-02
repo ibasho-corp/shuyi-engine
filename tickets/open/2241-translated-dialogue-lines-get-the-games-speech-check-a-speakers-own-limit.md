@@ -101,10 +101,9 @@ None.
   no expression or music of its own to check.
 - The box's own limits on pack lines: 2239.
 
-**Either order with 3829:** if 3829 is done, keep its box oracle green
-with a speaker's own limit (generate the per-speaker width there); if
-not, nothing to do (3829 runs its oracle with a speaker's limit if this
-is done).
+**From 3829 (done):** keep its box oracle green when adding the
+speaker's limit, and run it with that limit too
+(`crates/assets/src/dialogue/tests/longest.rs`).
 
 ## Implementation steps
 

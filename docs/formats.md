@@ -665,7 +665,9 @@ What each one reads:
   `……` and `——` are never split (narrow, they wrap as English always
   has); and never at a no-break space
   (`text::NO_BREAK_SPACE`, which joins the words of a key's name filled
-  into a text).
+  into a text). A dialogue line's rows are counted at the worst its
+  tokens can take, whichever name fills them
+  (`dialogue::lines_at_longest`).
 - **The source language's screen text** (`lang/en/ui.ron`, English
   unless the game declares another) is a map of key to text.
   A key's value can instead be `(text: "Start", max_cells: 12, note:
