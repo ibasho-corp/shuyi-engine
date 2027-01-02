@@ -215,10 +215,11 @@ proptest! {
     #[test]
     fn a_quotient_is_the_exact_one_cut(a in whole(), b in whole()) {
         prop_assume!(b != BigNum::ZERO);
-        // Both 10^80 times larger, so the quotient's digits are whole.
+        // Both 10^100 times larger, so the quotient's digits, down to 10^-95
+        // of them, are whole.
         let q = a / b;
-        let (up, unit) = (q.times_ten_to(80), BigNum::ONE.times_ten_to(q.exponent + 80));
-        let (b, a) = (Whole::of(b), Whole::of(a.times_ten_to(80)));
+        let (up, unit) = (q.times_ten_to(100), BigNum::ONE.times_ten_to(q.exponent + 100));
+        let (b, a) = (Whole::of(b), Whole::of(a.times_ten_to(100)));
         prop_assert!(Whole::of(up).times(&b).cmp(&a).is_le());
         prop_assert!(a.cmp(&Whole::of(up).plus(&Whole::of(unit)).times(&b)).is_lt());
     }

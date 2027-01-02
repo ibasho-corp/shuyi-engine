@@ -270,7 +270,7 @@ impl Decimal {
         } else {
             let zeros = (places - whole.len()).min(MAX_DECIMALS);
             fraction = "0".repeat(zeros) + &whole;
-            whole = "0".to_owned();
+            "0".clone_into(&mut whole);
         }
         fraction.truncate(MAX_DECIMALS);
         Self {

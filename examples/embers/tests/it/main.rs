@@ -48,7 +48,8 @@ fn catch_up(h: &mut Harness<Data>) -> u32 {
 /// `hearth`, so many whole seconds later.
 fn later(hearth: &Hearth, seconds: u32) -> Hearth {
     let mut hearth = hearth.clone();
-    hearth.apply(&Command::Advance(seconds * SECOND)).unwrap();
+    let advance = Command::Advance(seconds * SECOND);
+    hearth.apply(&advance).unwrap_or_else(|e| panic!("{e}"));
     hearth
 }
 

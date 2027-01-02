@@ -90,6 +90,8 @@ impl BigNum {
     }
 
     /// `magnitude` × 10^`exponent` in the one form each number has.
+    // Its two casts are of numbers held to less than their type's.
+    #[allow(clippy::cast_possible_truncation)]
     const fn normal(negative: bool, mut magnitude: u128, mut exponent: i64) -> Self {
         if magnitude == 0 {
             return Self::ZERO;
@@ -123,10 +125,10 @@ impl BigNum {
     }
 
     const fn most(negative: bool) -> Self {
-        let mantissa = (HIGH - 1) as i64;
+        let mantissa = 10i64.pow(DIGITS) - 1;
         Self {
             mantissa: if negative { -mantissa } else { mantissa },
-            exponent: Self::MAX_POWER - (DIGITS as i32 - 1),
+            exponent: Self::MAX_POWER - (DIGITS.cast_signed() - 1),
         }
     }
 
@@ -149,7 +151,7 @@ impl BigNum {
         if self.mantissa == 0 {
             return 0;
         }
-        self.exponent + (DIGITS as i32 - 1)
+        self.exponent + (DIGITS.cast_signed() - 1)
     }
 
     /// Its whole part, cut toward zero, if an `i64` holds it.

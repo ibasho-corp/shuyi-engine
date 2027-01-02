@@ -23,7 +23,7 @@ fn the_watchers_commands_replay_to_their_golden_hashes() {
     for step in run.steps.iter().step_by(500) {
         golden.check(format!("command {:05}", step.step), &step.hash);
     }
-    golden.check("end", &end);
+    golden.check("end", end);
     golden.check("embers made", hearth.made);
     golden.check("coals", hearth.coals);
     golden.assert();

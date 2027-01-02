@@ -131,7 +131,7 @@ impl Fire {
         if let Some(save) = &save {
             time.owe(save.owed + steps(ctx.away_since(save.written, LONGEST_AWAY)));
         }
-        let hearth = save.map(|save| save.hearth).unwrap_or_default();
+        let hearth = save.map_or_default(|save| save.hearth);
         Self {
             saved: hearth.clone(),
             hearth,
