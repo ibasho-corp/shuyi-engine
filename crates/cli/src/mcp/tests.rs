@@ -533,3 +533,35 @@ fn the_tool_list_stays_under_its_budget() {
         "the list is {size} bytes, its budget {TOOLS_LIST_BUDGET}: lower the budget"
     );
 }
+
+#[test]
+fn the_listed_step_is_one_object_that_still_names_every_step() {
+    let listed = tools();
+    let run = listed.iter().find(|tool| tool["name"] == "run").unwrap();
+    let step = &run["inputSchema"]["$defs"]["Step"];
+    let mut named: Vec<&str> = step["anyOf"][0]["enum"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    named.extend(
+        step["anyOf"][1]["properties"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str),
+    );
+    let [input, _] = op_schemas(Op::Run, false);
+    let whole: Value = serde_json::from_str(&input.text).unwrap();
+    let variants = whole["$defs"]["Step"]["oneOf"].as_array().unwrap();
+    assert_eq!(named.len(), variants.len());
+    for name in ["keys", "hold", "click_hit", "leave_pointer"] {
+        assert!(named.contains(&name), "{name}: {named:?}");
+    }
+    assert!(
+        !step
+            .to_string()
+            .contains("additionalProperties\":false,\"required")
+    );
+}

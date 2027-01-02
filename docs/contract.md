@@ -91,6 +91,27 @@ as Hello, Grid's `--stage` and `--seed`) go to `run`, `scene`,
 An option the game doesn't offer, one missing its value and one given a value it
 doesn't take are refused with `SH0001` on every path, MCP's `start` among them.
 
+Steps also hold and use the pointer. `{"down": "Right"}` and `{"up":
+"Right"}` hold keys until let go (`pad_down`, `pad_up`, `act_down`,
+`act_up` likewise); they take no frame but join the next one, so
+`down`, `wait`, `act`, `up` holds across the steps between. `{"hold":
+{"keys": "Right", "seconds": 0.5}}` (or `pad`, or `act`) is down for that
+long, then up. `{"point": {"x": 8, "y": 16}}` moves the pointer (console
+pixels), `{"click": {"x": 8, "y": 16}}` clicks there, `{"click_text":
+{"text": "Play"}}` clicks the words shown, and `{"click_hit": {"widget": 0,
+"item": 2}}` clicks a widget's item, for what has no text (the error for
+none lists the frame's hit areas). Each click takes `"right": true` or
+`"double": true`. `{"wheel": -1}` turns the wheel, `"leave_pointer"` moves
+the pointer off, and a drag is `point`, `"pointer_down"`, `point`,
+`"pointer_up"`. What a script leaves down, also one stopped by a step that
+can't play, is let go in one more frame, and the answer's limits name it;
+letting go of what isn't down is an error. The flags are `--down`,
+`--up`, `--hold Right:0.5` (`pad:South:0.5`, `act:Jump:0.5`),
+`--point X,Y`, `--click X,Y`, `--click-text Play`, `--click-hit 0:2`,
+`--right`, `--double`, `--wheel N`, `--pointer-down`, `--pointer-up` and
+`--leave-pointer`. The live link plays all but `click_text`; a capture
+plan all but `click_text` and `click_hit`.
+
 Every command answers `--help` and `-h`, anywhere among its arguments,
 with its usage (the one its `SH0001` carries) and exit 0, and does nothing
 else (ticket 3747).
@@ -312,6 +333,12 @@ Finds:
 - `SH2101`: `check-keys`' findings.
 - `SH2102`: `check-text`'s, every literal when there are more than
   `check_text.max_literals`, and every data name a screen reads.
+- `SH2105`: the screen split (`screen_skin: (dir, skip, logic, names,
+  hint)`): an `impl Screen`'s `draw` that is more than one call,
+  `paint(ctx, &self.view(ctx), buf);` (or `self.held.draw(ctx, buf);`),
+  and a logic file (one with a
+  screen, or in `logic`) naming a frame type (`names`, by default `Rgb`,
+  `EngineColor`, `Rect`, `BoxStyle`, `Cell`).
 - `SH2103`: `cargo clippy` read for `disallowed_types`,
   `disallowed_methods` and `float_arithmetic`, with clippy's reason and
   the column.
@@ -383,7 +410,10 @@ Starts the game headless, plays the steps, runs N frames more.
 Flags:
 
 - Steps: `--script` (or `--keys`), `--pad`, `--act`, `--wait` and
-  `--drop` ([steps](#steps)).
+  `--drop` ([steps](#steps)), and the held and pointer ones: `--down`, `--up`, `--pad-down`,
+  `--pad-up`, `--act-down`, `--act-up`, `--hold`, `--point`, `--click`,
+  `--click-text`, `--click-hit`, `--right`, `--double`, `--pointer-down`,
+  `--pointer-up`, `--leave-pointer`, `--wheel`.
 - `--frames N`: then runs N frames (1/60 s each) with no input.
 - `--perf`: measures each frame and answers a summary of the times,
   `perf`.
@@ -433,7 +463,10 @@ As `run`, with another answer.
 Flags:
 
 - Steps, `--frames`, `--session` and `--any-stamp`: as `run`'s
-  (`--script`, `--keys`, `--pad`, `--act`, `--wait`, `--drop`).
+  (`--script`, `--keys`, `--pad`, `--act`, `--wait`, `--drop`, `--down`, `--up`, `--pad-down`,
+  `--pad-up`, `--act-down`, `--act-up`, `--hold`, `--point`, `--click`,
+  `--click-text`, `--click-hit`, `--right`, `--double`, `--pointer-down`,
+  `--pointer-up`, `--leave-pointer`, `--wheel`).
 - `--path <pointer>`: answers one value of the scene's data instead, at
   that JSON Pointer (`/hero/x`).
 - `--shape`: answers its data's JSON Schema
@@ -512,7 +545,10 @@ quantized. It writes `clip.gif` in the project's folder if no
 Flags:
 
 - Steps, `--frames`: as `run`'s (`--script`, `--keys`, `--pad`, `--act`,
-  `--wait`, `--drop`).
+  `--wait`, `--drop`, `--down`, `--up`, `--pad-down`,
+  `--pad-up`, `--act-down`, `--act-up`, `--hold`, `--point`, `--click`,
+  `--click-text`, `--click-hit`, `--right`, `--double`, `--pointer-down`,
+  `--pointer-up`, `--leave-pointer`, `--wheel`).
 - `--from N`: the first frame painted, as `run` counts frames (`frames` in
   its answer); the run's first frame if it is earlier.
 - `--to N`: the last frame that may be painted; the run's last if not
@@ -567,7 +603,10 @@ Flags:
   missing is added.
 - `--a <ron>`, `--b <ron>`: its two values, each one RON value (`3`,
   `(x: 1, y: 2)`).
-- Steps (`--script`, `--keys`, `--pad`, `--act`, `--wait`, `--drop`),
+- Steps (`--script`, `--keys`, `--pad`, `--act`, `--wait`, `--drop`, `--down`, `--up`, `--pad-down`,
+  `--pad-up`, `--act-down`, `--act-up`, `--hold`, `--point`, `--click`,
+  `--click-text`, `--click-hit`, `--right`, `--double`, `--pointer-down`,
+  `--pointer-up`, `--leave-pointer`, `--wheel`),
   `--frames`, `--from`, `--to`, `--stride`, `--scale`, `--max-frames`
   and `--max-bytes`: as `clip`'s, in the input's `clip`.
 
@@ -704,6 +743,7 @@ Ok only when every scenario passed and every part held. A part that plays
 the game fails for a refused file too, as a scenario does. A failed part is
 no error of the answer: its code is the part's, and `shuyi explain`
 describes it.
+`menus` takes actions, waits and clicks, with a Confirm or a click.
 
 Refuses:
 
@@ -796,6 +836,11 @@ stage's wall time (`seconds`, to the millisecond) and `tries_played`:
 the times change with the machine, and are never part of the report.
 Each entrant's line carries the
 plan's summary items (`won 83/100 · turns median 12`, its `summary`).
+A plan may add lines of its own: `notes` on the stage, under its title,
+and each entrant's `lines`, worked out from its tries, under its line
+(`--brief` keeps both). Each is split at line breaks, and one equal to a
+stage's title fails with `SH3002`. A merge makes them again from the
+joined tries, and refuses parts whose `notes` differ.
 Every run is kept as a JSON line in a history file per stage, entrants
 and game options (`<stage>-<entrants joined by +>[-<options>].jsonl` in
 `target/playtest-history/` under the project, or `--history`'s folder),
@@ -1648,7 +1693,10 @@ Flags:
 
 - `--token <t>`: the build's token.
 - Steps: `--keys` (or `--script`), `--pad`, `--act`, `--wait` and
-  `--crank` ([steps](#steps)).
+  `--crank` ([steps](#steps)), and `--down`, `--up`, `--pad-down`,
+  `--pad-up`, `--act-down`, `--act-up`, `--hold`, `--point`, `--click`,
+  `--click-text`, `--click-hit`, `--right`, `--double`, `--pointer-down`,
+  `--pointer-up`, `--leave-pointer`, `--wheel`.
 - `--frames N`: then lets N frames pass.
 - `--screenshot <file.png>`: writes the window's picture.
 - `--log-since N`: its [log](#the-log) lines numbered N or more.

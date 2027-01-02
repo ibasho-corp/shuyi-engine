@@ -156,12 +156,14 @@ budget).
 rectangle uploaded, not width × height × 4. If not, nothing to do (4620
 changes it).
 
-**Either order with 4626:** if 4626 is done, add a `grid` frame (48 entries
-side by side, each a back, a picture, a name and a count from four
-textures, painted entry by entry: 4 draw calls besides the clear
-rectangle's), lay the sprites of `interleaved` so that each overlaps the
-one before it, which keeps its count, and set Hello, Grid's budget from the
-counts of that day. If not, nothing to do (4626 does all three).
+**From 4626 (done):** an item joins an earlier batch of its texture and
+blend when nothing drawn between them overlaps it
+(`crates/app/src/render/order.rs`, ADR-0301). So add a `grid` frame (48
+entries side by side, each a back, a picture, a name and a count from four
+textures, painted entry by entry: 4 draw calls), lay the sprites of
+`interleaved` so that each overlaps the one before it, which keeps its
+count, work out the other frames' counts with the plan in mind, and set
+Hello, Grid's budget from the counts of that day.
 
 **Either order with 3340:** if 3340 is done, time the stress example
 too. It is an example, not a game, so `cargo shuyi bench --wall` can't

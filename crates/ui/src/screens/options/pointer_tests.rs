@@ -32,13 +32,7 @@ fn painted(s: &OptionsScreen, c: &ToyCtx) -> GlyphBuffer {
 
 /// The centre pixel of the hit area of `widget`'s `item` in `buf`.
 fn centre_of(buf: &GlyphBuffer, widget: WidgetKey, item: u32) -> (i32, i32) {
-    let hit = buf
-        .hits()
-        .iter()
-        .rev()
-        .find(|h| h.widget == widget && h.item == item);
-    let hit = hit.unwrap_or_else(|| panic!("no hit {widget:?} {item}"));
-    (hit.rect.x + hit.rect.w / 2, hit.rect.y + hit.rect.h / 2)
+    (buf.hit_center(widget, item)).unwrap_or_else(|| panic!("no hit {widget:?} {item}"))
 }
 
 /// A frame of the pointer over `widget`'s `item` in `buf`: moved there,
