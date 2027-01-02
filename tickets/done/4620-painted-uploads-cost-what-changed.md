@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: in-progress
+status: done
 blocked_by: ["4183"]
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 4620 — Uploading a painted picture costs what changed in it, not the whole picture and a copy of it
@@ -123,22 +123,22 @@ the map, so dropping an entry is enough.
 
 ## Acceptance criteria
 
-- [ ] `rgba_into` equals `rgba_at` pixel by pixel for every kind, size
+- [x] `rgba_into` equals `rgba_at` pixel by pixel for every kind, size
       and mask.
-- [ ] An RGBA picture's upload is handed the picture's own slice (same
+- [x] An RGBA picture's upload is handed the picture's own slice (same
       address in a test).
-- [ ] After `atlas::insert` of a 16 × 16 sprite, the bytes handed to the
+- [x] After `atlas::insert` of a 16 × 16 sprite, the bytes handed to the
       upload are 1,024. Two inserts between frames upload their union. A
       revision the uploader missed uploads whole.
-- [ ] A picture hidden for a frame and shown again is not uploaded; one
+- [x] A picture hidden for a frame and shown again is not uploaded; one
       out of the table is dropped at the end of that frame; one hidden for
       61 frames is made again.
-- [ ] The notes have step 1's numbers, and the same measured after.
-- [ ] The render card matches the raster in the `render` and `web-render`
-      jobs.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The notes have step 1's numbers, and the same measured after.
+- [x] The render card matches the raster in the `render` and `web-render`
+      jobs (run in a window here, 15 of 15 captures; the jobs are CI's).
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -153,4 +153,60 @@ the map, so dropping an entry is enough.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+**What was done.**
+- `Painted::rgba_bytes` lends an RGBA picture's own pixels, and
+  `rgba_into` expands the other kinds through a table of the palette, or a
+  byte of bits at a time.
+- `Painted::write_rect` writes a rectangle of an RGBA picture;
+  `atlas::insert` uses it. The picture remembers its last writes
+  (`crates/ui/src/frame/painted/written.rs`), and `PaintedTextures` uploads
+  only what was written since the texture's revision.
+- A texture stays for 60 undrawn frames while the table has its picture.
+- ADR-0078 §2, §4 and §7, `docs/platform-backends.md`, the book and the
+  `shuyi-screen` skill say so.
+- The render card has a `card-part` capture: a rectangle written after the
+  card was drawn, compared with the raster's picture in the window and, in
+  CI, in the browser.
+
+**Measured** with a scratch program on a release build without LTO, in a
+window on Nick's machine while other builds ran: only the ratio of before
+and after is good. The two were run in turn, three times each; each cell is
+the range of the runs' medians, in µs.
+
+| What | Before | After |
+| --- | --- | --- |
+| `rgba_into`, 320 × 200 indexed | 122–132 | 12–15 |
+| `rgba_into`, 1024 × 1024 indexed | 2,003–2,240 | 208–215 |
+| `rgba_into`, 400 × 240 one-bit with a mask | 208–225 | 62–67 |
+| `rgba_into`, 2048 × 2048 RGBA (the upload no longer calls it) | 1,573–1,634 | 1,484–1,620 |
+| The frame that inserts a 16 × 16 sprite on a 2048 × 2048 page | 2,714–2,852 | 95–102 |
+| The frame that shows that page again after one without it | 2,852–3,022 | 27–30 |
+| The frame that changes a 320 × 200 indexed picture | 229–251 | 124–131 |
+| Their neighbours, which change nothing | 26–31 | 26–30 |
+
+Before the change was written, the inserting frame cost about 3 ms more
+than its neighbours (2,966–3,105 against 32), past step 1's 2 ms, so steps
+4 and 5 were done. What is uploaded, counted in a test: 1,024 bytes for the
+sprite; its page is 16 MiB.
+
+**Who gains today:** a game that inserts sprites while it runs, blinks an
+atlas's only sprite, or paints an indexed or one-bit picture often. The
+engine's own screens do none of these but the toy's plasma.
+
+**Deviations.**
+- A third new public method, `Painted::written_since`: the record lives in
+  `shuyi-ui` and the uploader in `shuyi-app`, which has to ask.
+- The record keeps the last 8 rectangles with their revisions, not one
+  union since a revision. Nothing tells the picture that it was uploaded,
+  so one union would grow with every insert until it was the page.
+- `write_rect` answers whether it wrote; what doesn't fit writes nothing.
+- `PaintedTextures` drops every texture when it draws a buffer of another
+  size or glyph scale. Such a buffer's table counts revisions anew (4660),
+  and a rectangle written since one of them would have been uploaded over
+  the old table's pixels.
+
+Behaviour: shuyi-app: a painted picture's texture stays on the graphics card for 60 frames after it was last drawn, while the frame's table has the picture; it went with the first frame that didn't draw it
+Book: `frame-and-skins.md` says an inserted sprite's own pixels are sent, and names `write_rect`
+Skills: `shuyi-screen` names `write_rect`
+Coordinated: no peers told (the conductor's instruction)
+Follow-ups: none

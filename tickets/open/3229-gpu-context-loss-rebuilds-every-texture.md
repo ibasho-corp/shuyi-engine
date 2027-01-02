@@ -226,9 +226,10 @@ provides, version and load-order tests are one row in `web.rs`'s plugin
 table. If not, write them as the existing plugins' are, and 3452 turns
 them into a row.
 
-**Either order with 4620:** if 4620 is done, `PaintedTextures::forget_all`
-also makes each picture's next upload a whole one, whatever rectangle it
-recorded; if not, nothing to do (clearing the entries is enough).
+**From 4620 (done):** an upload may be only the rectangle written since the
+texture's revision. Clearing the entries is enough: a picture with no
+entry is uploaded whole. `PaintedTextures::start_frame` clears them already
+when a buffer of another shape is drawn: let it call `forget_all`.
 
 **From 4185 (done):** `ImageTextures` holds the recoloured copies too, and
 remembers the last texture it gave (`last`): its `forget_all` clears both,

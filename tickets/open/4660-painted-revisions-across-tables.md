@@ -37,8 +37,16 @@ the old ones:
    `another_picture_at_the_same_revision_doesnt_repeat`
    (`crates/platform/src/app/rest/tests.rs`) does it.
 
-No engine code does the second. 4620 keeps the texture of a picture that
-isn't drawn for 60 frames, which makes the first easier to reach.
+No engine code does the second.
+
+**From 4620 (done):** the window drops every painted texture when it draws a
+buffer of another size or glyph scale (`PaintedTextures::start_frame`), so
+it no longer shows old pixels after the first way's text size change; the
+revision still comes back for any other reader of it. A revision now also
+says which part to upload (`Painted::written_since`): a picture assigned
+whole brings its own record of what was written, so the second way can
+leave old pixels around an uploaded rectangle too, not only at an equal
+revision.
 
 ## Nick input
 

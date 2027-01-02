@@ -152,9 +152,10 @@ cell filled, each row in 4 colours, so 40 × 4 rectangles and the clear
 one. If not, nothing to do (4165 adds it and lowers Hello, Grid's
 budget).
 
-**Either order with 4620:** if 4620 is done, `upload_bytes` counts the
-rectangle uploaded, not width × height × 4. If not, nothing to do (4620
-changes it).
+**From 4620 (done):** a painted picture's upload may be only the rectangle
+written since the last (`update_part` in `draw_painted`), so `upload_bytes`
+counts the bytes handed to the upload, not width × height × 4. The
+`painted` frame writes through `pixels_mut`, so it stays a whole upload.
 
 **From 4626 (done):** an item joins an earlier batch of its texture and
 blend when nothing drawn between them overlaps it
