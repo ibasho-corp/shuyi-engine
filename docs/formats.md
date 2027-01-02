@@ -2147,6 +2147,7 @@ under them. The code is `shuyi_assets::pack`; its reader builds without
   over it counts as it would over them. So a record or a save stamped
   with what made it (`shuyi_core::Made`, [ADR-0051](adr/0051-stamped-records-the-engine-version-the-games-word-and-a-fingerprint-of-the-content-and-the-tools-refuse-a-mismatch.md))
   on the loose files reads as made with the same content on the pack.
+- **One language.** A pack may carry one language (below).
 - **Targets.** `shuyi bake --target <id>` takes a target with a profile
   (the engine's in `targets/`, or the game's), passes it to the game,
   which picks the layers and kinds it bakes for it, and the pack records
@@ -2155,6 +2156,25 @@ under them. The code is `shuyi_assets::pack`; its reader builds without
   them (below). The answer names every picture dithered, for an artist to
   check, and those the target's files replaced; `--sheet <file>` draws
   each dithered picture beside its source in one PNG.
+
+### A pack in one language
+
+`shuyi bake --lang <tag>` bakes a build that carries one language: the
+bundle without the folders of the packs off the tag's chain (`pt-BR`, then
+`pt`, then the source), `lang/<tag>/` with its `files/` copies
+(`shuyi_assets::lang::folders_off_chain`, `Bundle::without`). The source
+always stays. The game names that folder (`GameBake::with_languages`).
+
+The pack's info records the tag (`PackInfo::lang`, from version 36), its
+layer says it (`Bundle::language`), and the game starts in it:
+`FirstLanguage::Fixed` from `PackInfo::lang_code`, which a game on the
+short path does by itself. Its languages are the source and the packs on the
+chain, so the language row offers only those.
+
+Its content is the fingerprint of what it carries, so it differs from the
+whole game's and from another language's pack's. A record or a save it makes
+says that content, and `shuyi replay` on the whole game refuses such a
+record as made with other content: the files differ.
 
 ### The pack a release ships
 

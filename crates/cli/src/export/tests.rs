@@ -44,6 +44,8 @@ pub(super) fn cx(name: &str, target: &str) -> ExportCx {
         wasm_opt: WasmOptRule::Required,
         gpu: crate::project::GpuChoice::default(),
         edition: None,
+        lang: None,
+        left_out: std::sync::OnceLock::new(),
     }
 }
 
@@ -906,4 +908,34 @@ fn a_release_web_export_knows_a_broken_wasm_opt_before_it_builds() {
     cx.release = false;
     assert_eq!(web::needs_wasm_opt(&cx, &machine), Ok(()));
     assert_eq!(machine.ran().len(), 0);
+}
+
+#[test]
+fn a_release_bakes_the_one_language_pack_and_says_what_it_left_out() {
+    use crate::contract::fake::{Fake, SPOKEN};
+    let mut cx = cx("packed-language", "linux");
+    cx.features = vec!["packed".to_owned()];
+    cx.release = true;
+    cx.lang = Some("ja".to_owned());
+    cx.shown = ".".to_owned();
+    let project = crate::project::Project {
+        root: cx.out.clone(),
+        config: crate::project::Config::default(),
+    };
+    assert_eq!(cx.base(), "hello-grid-0.1.0-linux-ja");
+    let game = Fake::spoken(SPOKEN);
+    cx.bake_pack(&project, Some(&game))
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    let bytes = fs::read(cx.baked_pack()).unwrap();
+    let info = shuyi_assets::pack::info(&bytes).unwrap();
+    assert_eq!(info.lang.as_deref(), Some("ja"));
+    let report = cx.report("p", Vec::new(), Signing::None, None);
+    assert_eq!(report.lang.as_deref(), Some("ja"));
+    assert_eq!(report.without, ["lang/fr", "lang/pt", "lang/pt-BR"]);
+    // A language the game has no pack for keeps its code.
+    cx.lang = Some("de".to_owned());
+    let refused = cx.bake_pack(&project, Some(&game)).unwrap_err();
+    assert_eq!(refused.code(), crate::contract::codes::LANGUAGE);
+    assert!(refused.message().contains("no pack for de"), "{refused:?}");
+    fs::remove_dir_all(&cx.out).unwrap();
 }

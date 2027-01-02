@@ -80,6 +80,7 @@ Ship only what `check --target` passes.
      game's package has a `packed` feature, as a new game's has: the
      export bakes it (step 6), proves it equal to the files, and builds the
      program with `packed`, which reads it in place of embedding them.
+     `--lang ja` makes a build with that language alone.
      `cargo run` keeps the embedded files. A game of its own shape adds the
      feature, a `GameTools::bake`, and opens
      `shuyi::app::pack_beside_program(env!("CARGO_PKG_NAME"), stamp)` under

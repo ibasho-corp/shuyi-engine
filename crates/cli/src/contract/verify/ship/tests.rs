@@ -259,6 +259,7 @@ impl GameTools for Game {
             bake: Bake::new("fixture"),
             bundle: Bundle::new(vec![layer]),
             formats: Formats::standard(),
+            languages: None,
         })
     }
 }

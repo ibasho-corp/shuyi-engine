@@ -285,6 +285,8 @@ fn the_text_says_how_big_the_pack_is_beside_its_sources() {
     let output = BakeOutput {
         errors: Vec::new(),
         pack: Some(PackMade {
+            lang: None,
+            without: Vec::new(),
             file: "p.shuyipak".to_owned(),
             target: None,
             files: 4,
@@ -377,6 +379,7 @@ fn a_load_is_timed_from_the_sources_and_from_the_pack() {
         bake,
         bundle,
         formats,
+        ..
     } = prepared(&game, None).unwrap();
     let bake = Bake::new(bake.stamp()).asset::<shuyi_assets::names::Names>("data/names");
     let baked = bake.bake(&formats, &bundle, None).unwrap();

@@ -734,6 +734,8 @@ fn playdate_cx(project: &Project, edition: &str) -> ExportCx {
             content,
             ..EditionBuild::new(edition, false)
         }),
+        lang: None,
+        left_out: std::sync::OnceLock::new(),
     }
 }
 
@@ -808,5 +810,40 @@ fn a_playdate_editions_pack_and_sounds_are_baked_from_its_own_folder_and_hold_no
         // demo's part, would not.
         assert_eq!(report.ok, edition == "public-demo", "{edition}: {report:?}");
     }
+    fs::remove_dir_all(&project.root).unwrap();
+}
+
+#[test]
+fn a_language_needs_a_build_that_ships_a_pack_and_ends_the_packages_name() {
+    let project = game("language");
+    let mut asked = input("windows", Some("public-demo"));
+    asked.lang = Some("JA".to_owned());
+    asked.release = true;
+    let of = |asked: &ExportInput| ExportCx::of(&project, &desktop::WINDOWS, asked);
+    let refused = |asked: &ExportInput| {
+        let refused = of(asked).unwrap_err();
+        assert_eq!(refused.code(), crate::contract::codes::LANGUAGE);
+        let message = refused.message();
+        assert!(message.contains("--release and a `packed` feature"), "{message}");
+    };
+    // The package has no `packed` feature.
+    refused(&asked);
+    let manifest = fs::read_to_string(project.root.join("game/Cargo.toml")).unwrap();
+    let packed = manifest.replace("packaged = []", "packaged = []\npacked = []");
+    write(&project.root.join("game/Cargo.toml"), packed.as_bytes());
+    // A debug export embeds the files.
+    asked.release = false;
+    refused(&asked);
+    asked.release = true;
+    let cx = of(&asked).unwrap();
+    assert_eq!(cx.lang.as_deref(), Some("ja"));
+    assert_eq!(cx.base(), "game-0.1.0-public-demo-windows-ja");
+    assert_eq!(
+        parse_args(&args(&["web", "--lang", "ja"])).unwrap().lang,
+        Some("ja".to_owned())
+    );
+    assert!(parse_args(&args(&["web", "--lang"])).is_err());
+    assert!(parse_args(&args(&["web", "--lang", "a", "--lang", "b"])).is_err());
+    assert!(parse_args(&args(&["--plan", "--lang", "ja"])).is_err());
     fs::remove_dir_all(&project.root).unwrap();
 }

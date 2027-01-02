@@ -1059,7 +1059,7 @@ Refuses:
 ### `bake`
 
 ```text
-shuyi bake [--target <id>] [--out <file>] [--sheet <file>] [--content <folder>] [--audio <folder>] [--check]
+shuyi bake [--target <id>] [--out <file>] [--sheet <file>] [--content <folder>] [--audio <folder>] [--check] [--lang <tag>]
 ```
 
 Bakes the game's sources into one pack
@@ -1090,6 +1090,12 @@ Flags:
   file) and proves it equal to the sources, every asset it bakes read
   equal from both and every other file the same bytes (`Bake::check`);
   with `--content`, against that folder's files.
+- `--lang <tag>` (any case, `_` for `-`): bakes a build in one language,
+  without the folders of the packs off the tag's chain
+  ([`formats.md`](formats.md#a-pack-in-one-language)), into
+  `<target or game>-<tag>.shuyipak`; `--check` then proves the pack
+  against that same reduced bundle. The answer's `lang` is the canonical
+  tag and `without` the folders left out.
 
 Answers: what went in, the sizes, how long baking and loading took. For a
 one-bit target, the pictures it dithered (`dithered`, for an artist to
@@ -1105,7 +1111,11 @@ Refuses:
   or isn't a pack of the game's stamp.
 - `SH1002`: `--content` in a project with no `game` part.
 - `SH3005`: a program that gives no answer.
-- `SH0001`: `--audio` without `--target`.
+- `SH0001`: `--audio` without `--target`; a `--lang` that isn't a tag.
+- `SH3001`: `--lang` when the game's bake names no languages' folder
+  (`GameBake::with_languages`).
+- `SH3028`: a `--lang` that isn't the source's and has no pack for it or
+  its parents; with `--check`, a pack baked for another language.
 - `SH3004`: an `--audio` folder that isn't to be emptied (see above).
   Nothing is removed until the arguments are checked, and `--check`
   removes nothing.
@@ -1115,7 +1125,7 @@ Refuses:
 ### `export`
 
 ```text
-shuyi export <windows | linux | macos | web | playdate> [--out <dir>] [--release] [--run] [--edition <name>] [--without <feature>] [--with <feature>] [--recipient <id> [--label <text>] [--signing-key <file>]]
+shuyi export <windows | linux | macos | web | playdate> [--out <dir>] [--release] [--run] [--edition <name>] [--without <feature>] [--with <feature>] [--lang <tag>] [--recipient <id> [--label <text>] [--signing-key <file>]]
 shuyi export --plan [--tag <tag>]
 shuyi export --detect-recipient <file>
 ```
@@ -1135,6 +1145,13 @@ folder with one universal `.app` signed ad hoc, `web` the web build's
 folder and its zip with `index.html` at the root. `export.targets.<target>`
 replaces the package and the features for one target, and is all the
 `playdate` target reads of the part.
+
+`--lang <tag>` makes a build in one language: its pack is baked as `bake
+--lang` bakes it, its name ends in `-<tag>` (after the edition and the
+target), and `export-report.json` gives `lang` and the folders left out
+(`without`). It needs a build that ships a pack: `--release` with a `packed`
+feature on `windows`, `linux`, `macos` and `web`, else it is refused with
+`SH3028` before anything is built; the `playdate` always ships one.
 
 Every package carries `NOTICES.txt`, the `windows` and `macos` ones
 `HOW-TO-OPEN.txt` for players, and each but `playdate`'s what
@@ -2791,7 +2808,7 @@ doesn't offer it:
 | `playtest_plan`, `playtest_stages`, `playtest_defaults` | `playtest` | a `PlaytestPlan` for a stage: a title, its entrants by name (each with a label, a mode, if it has one), named groups of them (`"all"`), the default ones, its checks over the entrants that play (a data file of `shuyi_core::bots::playtest::Check`s, or a `playtest::Targets` file by tier whose `checks` gives a stage's, keeping those whose `Check::entrants` all play), a `Sync` function playing one try of one entrant from one seed and giving a `PlayedTry` (the try, the commands applied and its record for `replay`, if it keeps one), most simply `playtest::play_try`, whose entrant gives the record from the try's seed and commands (`Entrant::record`); a tick game's plan is `PlaytestPlan::ticks`, its tries played by `playtest::play_tick_try` from `TickEntrant`s, each record a `TickRecord` in RON; and each entrant's `summary` items (`Sum`, `Spread`, `Most`, `Median`, `Max` over its measures, serde so they may live in a data file); its stages' ids, if it has several; and its own default tries, seed and turn limit, if not the engine's. A game's bot run is a plan with one entrant and no checks |
 | `autobalance_plan` | `autobalance` | an `AutobalancePlan` for a stage: a title, its entrants, groups, default entrants and checks as its `PlaytestPlan` has them, and the stage it may change, a boxed `Tunable` over the game's own stage type `S`: the stage as authored, its knobs (`shuyi_core::Knob<S>`, in the order the search tries them), a `Sync` function playing one try of one entrant from one seed on a given stage (most simply `playtest::play_try`), and one writing a changed stage to the game's files, giving the files it wrote. Its stages and tries are `playtest`'s |
 | `importers` | `import`, `patch` | `Importers::standard()` and its own formats and kinds (on the short path, `BasicTools::with_importers`) |
-| `bake` | `bake`, `check --baked` | a `GameBake`: its `Bake` (the assets it bakes and its stamp), the bundle of its sources for the target, and its formats |
+| `bake` | `bake`, `check --baked` | a `GameBake`: its `Bake` (the assets it bakes and its stamp), the bundle of its sources for the target, and its formats; `with_languages` names its languages' folder, for `--lang` |
 
 A game on the short path (a `shuyi_platform::BasicGame`) gives
 `shuyi_cli::BasicTools::new(game)`: `frame` and `frame-png`, `lang`,
