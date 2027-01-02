@@ -398,23 +398,24 @@ Before writing one, look for it here:
   `empty` being the two `Cell`s. From two cells
   wide, it never shows a bar as empty or full that isn't.
 - **A widget of your own** implements `Widget` (`measure`, `handle`,
-  `keeps`, `paint`), as the engine's do, so a screen holds both as
+  `keeps`, `paint`), so a screen holds it and the engine's as
   `Box<dyn Widget<G>>`. Give the one with the focus its frame with
   `update`, and act on the `Handled` it answers (`Unused`: the input is
   the screen's). `GameData::widget_kinds` names a game's own. The book's
-  *Writing a widget* (*The frame and skins*) has a whole one.
+  *Writing a widget* has a whole one.
 - **Where they go** (`shuyi::ui::layout`): don't add up columns and rows
   by hand. Build a tree of `Node`s (`Style::row()`, `Style::column()`,
   `with_gap`, `with_padding`, `Length::Fill` for what is left), and
   `layout_widgets(ctx, &tree, room, &[(KEY, &menu)])` gives each key's
-  `Rect` to paint in, in cells (or all in pixels, for `TextLabel`s). A
+  `Rect` to paint in, in cells (or pixels, for `TextLabel`s). A
   test checks `overflows()` is empty: nothing shrinks to fit.
-- **Which one has the focus** (`shuyi::ui::focus`), never by hand:
+- **Which one has the focus** (`shuyi::ui::focus`):
   `Focus::new(FocusMap::new(&places, nodes)?)`, a
   `FocusNode::new(KEY).keeps(widget.keeps())` each, moves by where they
   sit. The widget at `focus.at()` gets each action first; on `Unused`,
   `focus.pass(dir)`, and `focus.point(..)` before the pointer. Paint the
-  rest inactive (`PaintCtx::with_focused`). A menu above another is
+  rest inactive (`PaintCtx::with_focused`), and after each move call
+  `set_focus` on a `Button` or card. A menu above another is
   `Menu::without_wrap`. Return it from `Screen::widget_focus`, and test
   that `h.unreachable_widgets()` is empty.
 - **A letter a `TextLabel`'s font lacks** comes from the fonts
