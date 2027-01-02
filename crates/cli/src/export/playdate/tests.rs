@@ -449,7 +449,7 @@ fn the_audios_mark_stays_out_of_the_package() {
     assert!(dirs.source.join("audio/blip.wav").is_file());
     assert!(!dirs.source.join(AUDIO_MARKER).exists());
     assert!(!dirs.source.join(audio::RESAMPLED).exists());
-    assert!(resampled(&cx).is_empty());
+    assert_eq!(resampled(&cx), Vec::<TargetProblem>::new());
     assert!(!baked.exists(), "the mark goes with the folder");
     std::fs::remove_dir_all(&dir).unwrap();
 }
