@@ -880,8 +880,8 @@ fn install_log(config: &AppConfig, storage_at: &storage::StorageAt) -> LogFilter
         log::warn!(target: "platform", "no data folder, so no log file");
     }
     #[cfg(not(target_arch = "wasm32"))]
-    for line in storage::take_move_lines() {
-        log::info!(target: "storage", "{line}");
+    for (level, line) in storage::take_move_lines() {
+        log::log!(target: "storage", level, "{line}");
     }
     in_use
 }

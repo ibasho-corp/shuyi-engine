@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-02
 touches: ["crates/app/src/storage/desktop.rs"]
 ---
 
@@ -115,28 +115,28 @@ None.
 
 ## Acceptance criteria
 
-- [ ] **Guard:** a test cuts the move after each of its operations in
+- [x] **Guard:** a test cuts the move after each of its operations in
       turn (every later call fails, the rollback's too), calls `settle`
       again with a working disk, and finds every old file with its bytes
       in the folder `settle` returns. It fails on today's code.
-- [ ] The same test with a file of the player's own in the new folder,
+- [x] The same test with a file of the player's own in the new folder,
       and with an `exports/` file copied before the cut: the player's file
       is never changed or removed, and the move succeeds at the next
       start where nothing collides.
-- [ ] A cut after *done* removes no copy, whichever old files are gone.
-- [ ] A second `settle` on another thread, started while the first holds
+- [x] A cut after *done* removes no copy, whichever old files are gone.
+- [x] A second `settle` on another thread, started while the first holds
       the marker, returns the new folder with every file, and no file is
       lost.
-- [ ] A partial folder with no marker logs one warning naming both
+- [x] A partial folder with no marker logs one warning naming both
       folders; a finished move whose old file couldn't be removed logs
       none.
-- [ ] `the_first_launch_moves_every_file_and_the_second_finds_them_there`
+- [x] `the_first_launch_moves_every_file_and_the_second_finds_them_there`
       and the other tests of `desktop.rs` pass, with no marker left.
-- [ ] The completion notes have a `Behaviour:` line.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and `shuyi-app`'s clippy and tests pass locally.
+- [x] The completion notes have a `Behaviour:` line.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and `shuyi-app`'s clippy and tests pass locally.
 
 ## Tests required
 
@@ -147,4 +147,39 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+The move keeps a marker, `storage-move.txt`, in the new folder
+(`storage/desktop/marker.rs`), and `settle` reads it before it looks for
+keys. Its file calls go through a small trait (`storage/desktop/disk.rs`).
+ADR-0339 amends ADR-0109 §4.
+
+On the code as it was, the cut test failed at the first cut that left a
+copy behind (after the ninth call: the next start stayed on the old folder
+for good). Every test runs in a temporary folder of its own.
+
+Deviations:
+
+- *done* is added after the list, not written over it: a cut while
+  writing over it would lose the list with every copy made.
+- A listed copy whose old file is gone is not removed: it is the only one.
+  An old file is removed only while its copy is there with its length.
+- A marker cut short beside keys means the new folder is in use (a launch
+  that lost a race wrote it), so nothing moves.
+- A marker that can't be opened or read keeps the old folder for that
+  launch, unless only the new one has anything: after a cut in the
+  removal, the old folder may lack some saves for that one launch.
+- The ADR is a new one, as an accepted one is never edited.
+
+Unverified: a real power cut, and a Documents folder on OneDrive or on a
+file system without locks. The tests stop the calls; the order of the
+flushes is tested, not the disk's keeping of them.
+
+Guard: `a_move_cut_off_at_any_call_is_finished_at_the_next_start` stops the move at every file call; `another_start_that_moves_everything_between_any_two_calls_loses_nothing` runs a second launch between any two
+Behaviour: shuyi-app: a game with `DesktopFolder::MyGames` whose move was cut off finishes it at the next launch; while files move the new folder holds a `storage-move.txt`
+Behaviour: shuyi-app: a launch whose My Games folder lacks a save the old folder has logs one `storage` warning that names both folders
+Behaviour: shuyi-app: a second launch started while the first moves the files waits for it
+Game: nothing to adopt, the game's `DesktopFolder::MyGames` line stays as it is; its next pin brings this
+Book: no change, the book has no page on the folder's move, and no public item changed
+Skills: no change, no schema, template, format a game writes or problem code changed
+Coordinated: no peers told (the conductor's instruction)
+Size: 1,664 counted lines, the marker, the order and the lock are one protocol whose tests cut it as a whole (half would lose saves), and about 180 of the lines are the old tests moved to their own file
+Follow-ups: none

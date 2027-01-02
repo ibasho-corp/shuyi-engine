@@ -1,20 +1,41 @@
 //! Which folder a desktop keeps the storage in ([`DesktopFolder`],
 //! ADR-0109), and the move of the old storage into a new folder on the
-//! first launch that uses it.
+//! first launch that uses it (ADR-0339).
 //!
 //! The move copies every file under the old folder into the new one, each
 //! to the same place, never over a file that is there (`create_new`), and
-//! flushes each copy. Only when every copy is made are the old files
-//! removed. A copy that fails removes the copies this move made and leaves
-//! the old folder as it was, and that launch keeps the old folder. A
-//! removal that fails leaves an old file beside its copy: the next launch
-//! finds keys in the new folder and never moves again.
+//! flushes each copy. A marker in the new folder ([`marker`]) says where it
+//! is, so a move whose process ends at any call is known at the next start:
+//!
+//! 1. the marker lists every file the move will make, flushed before the
+//!    first copy. Cut off from here on, the next start removes the listed
+//!    copies and starts again: every old file is still there;
+//! 2. once every copy is flushed, the marker says *done*: the commit. Cut
+//!    off from here on, the next start uses the new folder, which is whole;
+//! 3. only then are the old files removed, and the marker last.
+//!
+//! The move holds the marker's lock all through, so a second launch waits
+//! for it and looks at the folders again. The system lets go of the lock of
+//! a process that ends, which tells a move cut off from one going on.
+//!
+//! A copy that fails removes the copies this move made and leaves the old
+//! folder as it was, and that launch keeps the old folder. A removal that
+//! fails leaves an old file beside its copy: the next launch finds keys in
+//! the new folder and never moves again.
 
-use std::fs::{self, File, OpenOptions};
+mod disk;
+mod marker;
+
+use std::collections::BTreeSet;
+use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
+use log::Level;
+
+use self::disk::{Disk, Handle, Kind, StdDisk};
+use self::marker::{DONE, MARKER, State};
 use super::DesktopFolder;
 use super::native::data_dir;
 
@@ -41,28 +62,46 @@ pub(super) fn find(name: &str, desktop: DesktopFolder) -> Option<PathBuf> {
     settle(data_dir(name), new, log)
 }
 
-/// The lines of the move, kept until the log's sink is installed, which
-/// is after the move ([`take_move_lines`]).
-static MOVE_LINES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+/// The lines of the move and their levels, kept until the log's sink is
+/// installed, which is after the move ([`take_move_lines`]).
+static MOVE_LINES: Mutex<Vec<(Level, String)>> = Mutex::new(Vec::new());
 
 /// Keeps a line of the move for the log.
-fn log(line: &str) {
+fn log(level: Level, line: &str) {
     // check-text: not player text (a line for the log)
     let mut lines = MOVE_LINES.lock().unwrap_or_else(PoisonError::into_inner);
-    lines.push(line.to_owned());
+    lines.push((level, line.to_owned()));
 }
 
 /// The lines the moves logged since the last call, oldest first.
-pub fn take_move_lines() -> Vec<String> {
+pub fn take_move_lines() -> Vec<(Level, String)> {
     let mut lines = MOVE_LINES.lock().unwrap_or_else(PoisonError::into_inner);
     std::mem::take(&mut *lines)
 }
 
+/// Where a move says what it did.
+type Log = fn(Level, &str);
+
+/// How often [`settle`] looks at the folders again after another launch
+/// moved them: more than that is no launch, and the old folder is used.
+const LOOKS: usize = 32;
+
 /// The folder to use when the storage was in `old` and belongs in `new`:
 /// `new`, once `old`'s files are moved there when `new` holds no key yet
-/// ([`holds_keys`]); `old` if the move fails, which `log` says. A `new`
-/// that holds keys is used as it is and `old` left alone.
-pub(super) fn settle(old: Option<PathBuf>, new: Option<PathBuf>, log: fn(&str)) -> Option<PathBuf> {
+/// ([`keys`]) or a move there was cut off; `old` if the move fails, which
+/// `log` says. A `new` that holds keys, with no move cut off, is used as
+/// it is and `old` left alone.
+pub(super) fn settle(old: Option<PathBuf>, new: Option<PathBuf>, log: Log) -> Option<PathBuf> {
+    settle_on(&StdDisk, old, new, log)
+}
+
+/// [`settle`], through `disk`.
+fn settle_on(
+    disk: &dyn Disk,
+    old: Option<PathBuf>,
+    new: Option<PathBuf>,
+    log: Log,
+) -> Option<PathBuf> {
     let (old, new) = match (old, new) {
         (Some(old), Some(new)) => (old, new),
         (old, new) => return new.or(old),
@@ -70,153 +109,335 @@ pub(super) fn settle(old: Option<PathBuf>, new: Option<PathBuf>, log: fn(&str)) 
     if old == new {
         return Some(new);
     }
-    match holds_keys(&new) {
-        Ok(true) => return Some(new),
-        Ok(false) => {}
-        Err(e) => {
-            log(&format!(
-                "{} can't be read ({e}); keeping {} for now",
-                new.display(),
-                old.display()
-            ));
-            return Some(old);
-        }
-    }
-    match move_files(&old, &new) {
-        Ok(Moved { files: 0, .. }) => {}
-        Ok(Moved { files, left }) => {
-            log(&format!(
-                "moved {files} files from {} to {}",
-                old.display(),
-                new.display()
-            ));
-            for (path, e) in left {
-                log(&format!(
-                    "{} was copied but not removed: {e}",
-                    path.display()
-                ));
-            }
-        }
-        Err(e) => {
-            log(&format!(
-                "the files of {} couldn't move to {} ({e}); keeping {} for now",
-                old.display(),
-                new.display(),
-                old.display()
-            ));
-            return Some(old);
-        }
-    }
-    Some(new)
-}
-
-/// Whether `dir` holds a key of a [`FileStorage`](super::FileStorage): a
-/// `.ron` file, or a `.ron.bak`. A folder that isn't there holds none.
-fn holds_keys(dir: &Path) -> io::Result<bool> {
-    let entries = match fs::read_dir(dir) {
-        Ok(entries) => entries,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(false),
-        Err(e) => return Err(e),
+    let folders = Move {
+        disk,
+        old: &old,
+        new: &new,
+        log,
     };
-    for entry in entries {
-        let name = entry?.file_name();
-        let name = name.to_string_lossy();
-        if name.ends_with(".ron") || name.ends_with(".ron.bak") {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-
-/// What a move did.
-#[derive(Debug)]
-struct Moved {
-    /// How many files moved.
-    files: usize,
-    /// The old files that were copied but couldn't be removed, and why.
-    left: Vec<(PathBuf, io::Error)>,
-}
-
-/// Moves every file under `old` to the same place under `new` (module
-/// docs): all of them, or none.
-fn move_files(old: &Path, new: &Path) -> io::Result<Moved> {
-    let mut files = Vec::new();
-    match list_files(old, Path::new(""), &mut files) {
-        Err(e) if e.kind() == io::ErrorKind::NotFound => {
-            return Ok(Moved {
-                files: 0,
-                left: Vec::new(),
-            });
-        }
-        result => result?,
-    }
-    let mut made: Vec<PathBuf> = Vec::new();
-    for file in &files {
-        let to = new.join(file);
-        if let Err(e) = copy_new(&old.join(file), &to) {
-            for copy in made.iter().rev() {
-                let _ = fs::remove_file(copy);
+    for _ in 0..LOOKS {
+        match folders.look() {
+            Ok(Look::Settled) => return Some(new),
+            Ok(Look::Again) => {}
+            Err(e) => {
+                log(
+                    Level::Info,
+                    &format!(
+                        "the files of {} couldn't move to {} ({e}); keeping {} for now",
+                        old.display(),
+                        new.display(),
+                        old.display()
+                    ),
+                );
+                return Some(old);
             }
-            return Err(io::Error::new(e.kind(), format!("{}: {e}", to.display())));
-        }
-        made.push(to);
-    }
-    let mut left = Vec::new();
-    for file in &files {
-        let from = old.join(file);
-        if let Err(e) = fs::remove_file(&from) {
-            left.push((from, e));
         }
     }
-    remove_empty_folders(old);
-    Ok(Moved {
-        files: files.len(),
-        left,
-    })
+    log(
+        Level::Warn,
+        &format!(
+            "{} keeps changing; keeping {} for now",
+            new.display(),
+            old.display()
+        ),
+    );
+    Some(old)
+}
+
+/// What one look at the folders came to.
+enum Look {
+    /// The new folder is the one to use.
+    Settled,
+    /// Another launch was moving the files: look again.
+    Again,
+}
+
+/// The two folders of a move.
+struct Move<'a> {
+    disk: &'a dyn Disk,
+    old: &'a Path,
+    new: &'a Path,
+    log: Log,
+}
+
+impl Move<'_> {
+    /// Finds which state the folders are in, and moves what is to move.
+    /// An error leaves the old folder the one to use.
+    fn look(&self) -> io::Result<Look> {
+        let path = self.new.join(MARKER);
+        let mut marker = match self.disk.open(&path) {
+            Ok(marker) => marker,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                let keys = self.keys(self.new)?;
+                if !keys.is_empty() {
+                    // Keys a move put there since have its marker by them.
+                    if self.is_there(&path)? {
+                        return Ok(Look::Again);
+                    }
+                    self.warn_of_keys_left(&keys);
+                    return Ok(Look::Settled);
+                }
+                match self.old_files() {
+                    Ok(files) if files.is_empty() => return Ok(Look::Settled),
+                    // Another launch empties the folder.
+                    Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Look::Again),
+                    files => files?,
+                };
+                self.disk.make_folder(self.new)?;
+                match self.disk.create_new(&path) {
+                    Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return Ok(Look::Again),
+                    made => made?,
+                }
+            }
+            Err(e) => return self.without_marker(e),
+        };
+        if !marker.try_lock() {
+            // Its move is going on in another launch, and is over, one way
+            // or the other, once this has the lock.
+            marker.lock()?;
+            return Ok(Look::Again);
+        }
+        // A move that ended between the two calls above took it away.
+        if !self.is_there(&path)? {
+            return Ok(Look::Again);
+        }
+        match marker.read() {
+            Ok(text) => match marker::read(&text) {
+                State::Done => {
+                    self.say("a move cut off after its last copy is finished");
+                    let _ = self.disk.remove_file(&path);
+                    return Ok(Look::Settled);
+                }
+                State::Copying(files) => {
+                    self.say("a move cut off part way starts again");
+                    self.undo(&files)?;
+                }
+                State::Unwritten => {
+                    let keys = self.keys(self.new)?;
+                    if !keys.is_empty() {
+                        let _ = self.disk.remove_file(&path);
+                        self.warn_of_keys_left(&keys);
+                        return Ok(Look::Settled);
+                    }
+                }
+            },
+            Err(e) => return self.without_marker(e),
+        }
+        self.move_files(&mut *marker, &path)?;
+        Ok(Look::Settled)
+    }
+
+    /// What to do with a marker that can't be opened or read, for `e`: the
+    /// new folder is the one to use only if the old one has nothing.
+    fn without_marker(&self, e: io::Error) -> io::Result<Look> {
+        if !self.keys(self.new)?.is_empty() && self.old_files()?.is_empty() {
+            return Ok(Look::Settled);
+        }
+        Err(e)
+    }
+
+    /// Removes the copies a move cut off had made of `files`. A copy whose
+    /// old file is gone is the only one, so it stays.
+    fn undo(&self, files: &[PathBuf]) -> io::Result<()> {
+        for file in files {
+            let copy = self.new.join(file);
+            if self.is_there(&copy)? && self.is_there(&self.old.join(file))? {
+                self.disk.remove_file(&copy)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Moves every file of the old folder to the same place in the new one
+    /// (module docs): all of them, or none. `marker` is the open marker at
+    /// `path`, and this has its lock.
+    fn move_files(&self, marker: &mut dyn Handle, path: &Path) -> io::Result<()> {
+        let mut made = Vec::new();
+        let (files, list) = match self.copy_all(marker, &mut made) {
+            Ok(copied) => copied,
+            Err(e) => {
+                self.roll_back(&made, path);
+                return Err(e);
+            }
+        };
+        // The move's commit.
+        if let Err(e) = marker.append(DONE).and_then(|()| marker.sync()) {
+            // Not done after all, and that before any copy goes. If even
+            // that fails, the copies stay: the marker says at the next
+            // start which it is.
+            marker.truncate(list).and_then(|()| marker.sync())?;
+            self.roll_back(&made, path);
+            return Err(e);
+        }
+        let mut left = Vec::new();
+        for file in &files {
+            let from = self.old.join(file);
+            if let Err(e) = self.remove_old(&from, &self.new.join(file)) {
+                left.push((from, e));
+            }
+        }
+        self.remove_empty_folders(self.old);
+        let _ = self.disk.remove_file(path);
+        if !files.is_empty() {
+            self.say(&format!(
+                "moved {} files from {} to {}",
+                files.len(),
+                self.old.display(),
+                self.new.display()
+            ));
+        }
+        for (path, e) in left {
+            self.say(&format!(
+                "{} was copied but not removed: {e}",
+                path.display()
+            ));
+        }
+        Ok(())
+    }
+
+    /// Removes the copies `made`, then the marker at `path`, which lists
+    /// them until all of them are gone.
+    fn roll_back(&self, made: &[PathBuf], path: &Path) {
+        let mut gone = true;
+        for copy in made.iter().rev() {
+            gone &= self.disk.remove_file(copy).is_ok();
+        }
+        if gone {
+            let _ = self.disk.remove_file(path);
+        }
+    }
+
+    /// Lists the old files in `marker`, then copies each: the files, and
+    /// how long the list is. The copies it made are added to `made`, one
+    /// cut short too.
+    fn copy_all(
+        &self,
+        marker: &mut dyn Handle,
+        made: &mut Vec<PathBuf>,
+    ) -> io::Result<(Vec<PathBuf>, u64)> {
+        let files = self.old_files()?;
+        for file in &files {
+            let to = self.new.join(file);
+            if self.is_there(&to)? {
+                let why = format!("{} is there already", to.display());
+                return Err(io::Error::new(io::ErrorKind::AlreadyExists, why));
+            }
+        }
+        let list = marker::list(&files)?;
+        marker.truncate(0)?;
+        marker.append(&list)?;
+        marker.sync()?;
+        for file in &files {
+            let to = self.new.join(file);
+            self.copy_new(&self.old.join(file), &to, made)
+                .map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", to.display())))?;
+        }
+        Ok((files, list.len() as u64))
+    }
+
+    /// Copies `from` to `to`, where there must be nothing yet, and flushes
+    /// it.
+    fn copy_new(&self, from: &Path, to: &Path, made: &mut Vec<PathBuf>) -> io::Result<()> {
+        if let Some(folder) = to.parent() {
+            self.disk.make_folder(folder)?;
+        }
+        let bytes = self.disk.read(from)?;
+        let mut copy = self.disk.create_new(to)?;
+        made.push(to.to_owned());
+        copy.append(&bytes)?;
+        copy.sync()
+    }
+
+    /// Removes the old file `from` if its copy `to` is there, as long as it
+    /// is: another program may have taken the copy since.
+    fn remove_old(&self, from: &Path, to: &Path) -> io::Result<()> {
+        if self.disk.len(from)? != self.disk.len(to)? {
+            return Err(io::Error::other("its copy changed"));
+        }
+        self.disk.remove_file(from)
+    }
+
+    /// Removes `dir` and the folders under it that are empty, deepest
+    /// first.
+    fn remove_empty_folders(&self, dir: &Path) {
+        for (name, kind) in self.disk.entries(dir).unwrap_or_default() {
+            if kind == Kind::Folder {
+                self.remove_empty_folders(&dir.join(name));
+            }
+        }
+        let _ = self.disk.remove_folder(dir);
+    }
+
+    /// The old folder's files, by their paths from it; none if it isn't
+    /// there.
+    fn old_files(&self) -> io::Result<Vec<PathBuf>> {
+        let mut files = Vec::new();
+        if self.is_there(self.old)? {
+            list_files(self.disk, self.old, Path::new(""), &mut files)?;
+        }
+        Ok(files)
+    }
+
+    /// The keys of a [`FileStorage`](super::FileStorage) in `dir`: its
+    /// `.ron` files and its `.ron.bak` files. A folder that isn't there
+    /// holds none.
+    fn keys(&self, dir: &Path) -> io::Result<BTreeSet<String>> {
+        let entries = match self.disk.entries(dir) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Vec::new(),
+            entries => entries?,
+        };
+        let key = |(name, _): (OsString, Kind)| {
+            let name = name.to_string_lossy();
+            let main = name.strip_suffix(".bak").unwrap_or(&name);
+            main.strip_suffix(".ron").map(str::to_owned)
+        };
+        Ok(entries.into_iter().filter_map(key).collect())
+    }
+
+    /// Warns when the old folder holds a key that is not in `keys`, those
+    /// of the new one, which no move left so: an engine before the marker
+    /// did, or the player. Neither folder can be told to be the newer, so
+    /// nothing moves.
+    fn warn_of_keys_left(&self, keys: &BTreeSet<String>) {
+        let old = self.keys(self.old).unwrap_or_default();
+        if !old.is_subset(keys) {
+            (self.log)(
+                Level::Warn,
+                &format!(
+                    "{} holds saves that aren't in {}, the folder in use",
+                    self.old.display(),
+                    self.new.display()
+                ),
+            );
+        }
+    }
+
+    fn is_there(&self, path: &Path) -> io::Result<bool> {
+        Ok(self.disk.len(path)?.is_some())
+    }
+
+    fn say(&self, line: &str) {
+        (self.log)(Level::Info, line);
+    }
 }
 
 /// Adds the files under `root.join(dir)` to `files`, by their paths from
 /// `root`; links are left where they are.
-fn list_files(root: &Path, dir: &Path, files: &mut Vec<PathBuf>) -> io::Result<()> {
-    for entry in fs::read_dir(root.join(dir))? {
-        let entry = entry?;
-        let kind = entry.file_type()?;
-        let path = dir.join(entry.file_name());
-        if kind.is_dir() {
-            list_files(root, &path, files)?;
-        } else if kind.is_file() {
-            files.push(path);
+fn list_files(
+    disk: &dyn Disk,
+    root: &Path,
+    dir: &Path,
+    files: &mut Vec<PathBuf>,
+) -> io::Result<()> {
+    for (name, kind) in disk.entries(&root.join(dir))? {
+        let path = dir.join(name);
+        match kind {
+            Kind::Folder => list_files(disk, root, &path, files)?,
+            Kind::File => files.push(path),
+            Kind::Other => {}
         }
     }
     Ok(())
-}
-
-/// Copies `from` to `to`, a file that must not exist yet, and flushes it;
-/// a copy that fails part way is removed.
-fn copy_new(from: &Path, to: &Path) -> io::Result<()> {
-    if let Some(folder) = to.parent() {
-        fs::create_dir_all(folder)?;
-    }
-    let mut source = File::open(from)?;
-    let mut copy = OpenOptions::new().write(true).create_new(true).open(to)?;
-    let copied = io::copy(&mut source, &mut copy).and_then(|_| copy.sync_all());
-    if copied.is_err() {
-        drop(copy);
-        let _ = fs::remove_file(to);
-    }
-    copied
-}
-
-/// Removes `dir` and the folders under it that are empty, deepest first.
-fn remove_empty_folders(dir: &Path) {
-    if let Ok(entries) = fs::read_dir(dir) {
-        for entry in entries.flatten() {
-            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
-                remove_empty_folders(&entry.path());
-            }
-        }
-    }
-    let _ = fs::remove_dir(dir);
 }
 
 /// The user's Documents folder: the system's known folder, wherever it was
@@ -273,154 +494,4 @@ fn known_documents() -> Option<PathBuf> {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::cell::RefCell;
-
-    use super::*;
-
-    thread_local! {
-        static LOG: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
-    }
-
-    fn catch(line: &str) {
-        LOG.with(|log| log.borrow_mut().push(line.to_owned()));
-    }
-
-    fn logged() -> Vec<String> {
-        LOG.with(RefCell::take)
-    }
-
-    /// The files under `dir` and their text, by their paths from `dir`
-    /// with `/` between folders.
-    fn tree(dir: &Path) -> Vec<(String, String)> {
-        let mut files = Vec::new();
-        if dir.exists() {
-            list_files(dir, Path::new(""), &mut files).unwrap();
-        }
-        let mut tree: Vec<_> = files
-            .iter()
-            .map(|file| {
-                let text = fs::read_to_string(dir.join(file)).unwrap();
-                (file.to_string_lossy().replace('\\', "/"), text)
-            })
-            .collect();
-        tree.sort();
-        tree
-    }
-
-    fn write(dir: &Path, file: &str, text: &str) {
-        let path = dir.join(file);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, text).unwrap();
-    }
-
-    /// An old folder with keys, backups and an export, and a new one that
-    /// isn't there yet.
-    fn places() -> (tempfile::TempDir, PathBuf, PathBuf) {
-        let tmp = tempfile::tempdir().unwrap();
-        let old = tmp.path().join("AppData").join("a-game");
-        let new = tmp.path().join("Documents").join("My Games").join("A Game");
-        write(&old, "settings.ron", "(volume: 3)");
-        write(&old, "slot-1.ron", "(gold: 2)");
-        write(&old, "slot-1.ron.bak", "(gold: 1)");
-        write(&old, "exports/slot-1.ron", "(gold: 2)");
-        (tmp, old, new)
-    }
-
-    fn the_old_files() -> Vec<(String, String)> {
-        [
-            ("exports/slot-1.ron", "(gold: 2)"),
-            ("settings.ron", "(volume: 3)"),
-            ("slot-1.ron", "(gold: 2)"),
-            ("slot-1.ron.bak", "(gold: 1)"),
-        ]
-        .map(|(file, text)| (file.to_owned(), text.to_owned()))
-        .to_vec()
-    }
-
-    #[test]
-    fn the_first_launch_moves_every_file_and_the_second_finds_them_there() {
-        let (_tmp, old, new) = places();
-        let found = settle(Some(old.clone()), Some(new.clone()), catch);
-        assert_eq!(found.as_deref(), Some(new.as_path()));
-        assert_eq!(tree(&new), the_old_files());
-        assert!(!old.exists(), "the emptied old folder is removed");
-        assert_eq!(logged().len(), 1);
-        let again = settle(Some(old.clone()), Some(new.clone()), catch);
-        assert_eq!(again.as_deref(), Some(new.as_path()));
-        assert_eq!(tree(&new), the_old_files());
-        assert_eq!(logged(), Vec::<String>::new());
-    }
-
-    #[test]
-    fn a_new_folder_with_keys_is_used_as_it_is_and_the_old_left_alone() {
-        let (_tmp, old, new) = places();
-        write(&new, "slot-1.ron.bak", "(gold: 9)");
-        let found = settle(Some(old.clone()), Some(new.clone()), catch);
-        assert_eq!(found.as_deref(), Some(new.as_path()));
-        assert_eq!(tree(&old), the_old_files());
-        assert_eq!(
-            tree(&new),
-            [("slot-1.ron.bak".to_owned(), "(gold: 9)".to_owned())]
-        );
-        assert_eq!(logged(), Vec::<String>::new());
-    }
-
-    #[test]
-    fn a_move_that_fails_keeps_the_old_folder_whole_and_writes_over_nothing() {
-        let (_tmp, old, new) = places();
-        // A file in the new folder, but no key: the move goes ahead and
-        // stops at the export of the same name.
-        write(&new, "exports/slot-1.ron", "(gold: 7)");
-        let found = settle(Some(old.clone()), Some(new.clone()), catch);
-        assert_eq!(found.as_deref(), Some(old.as_path()));
-        assert_eq!(tree(&old), the_old_files());
-        assert_eq!(
-            tree(&new),
-            [("exports/slot-1.ron".to_owned(), "(gold: 7)".to_owned())]
-        );
-        let log = logged();
-        assert_eq!(log.len(), 1);
-        assert!(log[0].contains("couldn't move"), "{log:?}");
-    }
-
-    #[test]
-    fn with_nothing_to_move_the_new_folder_is_used() {
-        let tmp = tempfile::tempdir().unwrap();
-        let old = tmp.path().join("never-made");
-        let new = tmp.path().join("new");
-        let found = settle(Some(old), Some(new.clone()), catch);
-        assert_eq!(found, Some(new.clone()));
-        assert!(!new.exists(), "nothing is made before the first write");
-        assert_eq!(logged(), Vec::<String>::new());
-    }
-
-    #[test]
-    fn a_missing_folder_falls_back_to_the_other() {
-        let a = PathBuf::from("a");
-        assert_eq!(settle(Some(a.clone()), None, catch), Some(a.clone()));
-        assert_eq!(settle(None, Some(a.clone()), catch), Some(a.clone()));
-        assert_eq!(settle(Some(a.clone()), Some(a.clone()), catch), Some(a));
-        assert_eq!(settle(None, None, catch), None);
-    }
-
-    #[test]
-    fn the_data_folder_is_the_data_dir_and_my_games_is_in_documents_on_windows() {
-        assert_eq!(
-            desktop_dir("a-game", DesktopFolder::Data),
-            data_dir("a-game")
-        );
-        let my_games = desktop_dir("a-game", DesktopFolder::MyGames("A Game"));
-        if cfg!(windows) {
-            let dir = my_games.unwrap();
-            assert!(
-                dir.ends_with(Path::new("My Games").join("A Game")),
-                "{dir:?}"
-            );
-            let documents = dir.parent().and_then(Path::parent).unwrap();
-            assert!(documents.is_dir(), "{documents:?}");
-        } else {
-            assert_eq!(my_games, data_dir("a-game"));
-        }
-    }
-}
+mod tests;
