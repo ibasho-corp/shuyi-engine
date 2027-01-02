@@ -133,9 +133,10 @@ None.
       nothing more.
 - [x] When the transport closes, the state is lost and the last sim is
       still there to draw.
-- [ ] *Not met here: 2656 is open and adds it.* When 2656 is done: when the server's way stalls and the transport
+- [ ] When 2656 is done: when the server's way stalls and the transport
       never closes, the state is lost within `PAUSE_STEPS` plus 5 seconds
       of steps.
+      (not done: 2656 is open, and adds it to this type)
 - [x] `last_winner` is right for a win, a draw and a round that ran out of
       steps.
 - [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
