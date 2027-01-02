@@ -126,7 +126,10 @@ impl Window {
                 continue;
             }
             let (revision, size) = (picture.revision(), picture.size());
-            let held = self.0.iter().find(|t| (t.0, t.1, t.2) == (id, revision, size));
+            let held = self
+                .0
+                .iter()
+                .find(|t| (t.0, t.1, t.2) == (id, revision, size));
             if let Some((.., pixels)) = held {
                 assert_eq!(pixels, picture.pixels(), "{id} r{revision}");
             }

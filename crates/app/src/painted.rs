@@ -118,8 +118,13 @@ impl<T> PaintedTextures<T> {
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
+    use std::rc::Rc;
 
-    use shuyi_ui::frame::Rgb;
+    use shuyi_ui::frame::painted::{PaintedSprite, PaintedTable};
+    use shuyi_ui::frame::transition::TransitionLook;
+    use shuyi_ui::frame::{GlyphBuffer, Layer, PxRect, Rgb};
+    use shuyi_ui::toy::{self, Action, Toy, ToyCtx};
+    use shuyi_ui::{FrameInput, Game, GameHooks, IdleMotion, Screen, Transition};
 
     use super::*;
 
@@ -198,5 +203,112 @@ mod tests {
         assert_eq!(textures.len(), 0);
         frame(&mut textures, &Painted::rgba(8, 4), &made);
         assert_eq!((textures.uploads(), made.get()), (3, 3));
+    }
+
+    /// A screen that shows the picture of a byte, made when the byte
+    /// changes: how many it made, and the byte.
+    struct Tagged(Rc<Cell<u32>>, Rc<Cell<u8>>);
+
+    impl Screen<Toy> for Tagged {
+        fn name(&self) -> &'static str {
+            "tagged"
+        }
+
+        fn update(&mut self, _: &mut ToyCtx, _: &FrameInput<Action>) -> Transition<Toy> {
+            Transition::None
+        }
+
+        fn draw(&self, _: &ToyCtx, buf: &mut GlyphBuffer) {
+            let (made, byte) = (&self.0, self.1.get());
+            let grey = Rgb::new(9, 9, 9);
+            buf.fill_rect(buf.bounds(), shuyi_ui::frame::Cell::new(' ', grey, grey));
+            buf.pictures_mut()
+                .tagged_or_insert_with(PLASMA, &[byte], || {
+                    made.set(made.get() + 1);
+                    filled(byte)
+                });
+            let whole = PxRect::new(0, 0, 2, 1);
+            let dest = PxRect::new(0, 0, 16, 16);
+            buf.add_painted(PaintedSprite::new(PLASMA, whole, dest, Layer::Over));
+        }
+    }
+
+    /// A 2 × 1 picture of `byte`s, painted once.
+    fn filled(byte: u8) -> Painted {
+        let mut picture = Painted::rgba(2, 1);
+        picture.pixels_mut().fill(byte);
+        picture
+    }
+
+    #[test]
+    fn a_fade_uploads_the_old_picture_and_the_new_one_once_each() {
+        let (made, byte) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(1)));
+        let mut ctx = toy::ctx();
+        ctx.idle_motion = IdleMotion::On;
+        let screen = Tagged(Rc::clone(&made), Rc::clone(&byte));
+        let mut game = Game::new(ctx, Box::new(screen), GameHooks::default());
+        let mut textures = PaintedTextures::new();
+        let mut draw = |game: &Game<Toy>| {
+            let pictures = game.buffer().pictures();
+            let picture = pictures.get(PLASMA).unwrap();
+            let bytes = frame(&mut textures, picture, &Cell::new(0));
+            assert_eq!(bytes, picture.pixels());
+            (bytes[0], textures.uploads())
+        };
+        assert_eq!(draw(&game), (1, 1));
+        byte.set(2);
+        let black = Rgb::new(0, 0, 0);
+        game.ctx_mut()
+            .transition_look(TransitionLook::fade(400, black));
+        let mut shown = Vec::new();
+        for _ in 0..30 {
+            game.frame(&[], 1.0 / 60.0);
+            shown.push(draw(&game));
+        }
+        assert_eq!(game.transition(), None);
+        // The old one over the first half, then the new one.
+        let first_half = shown.iter().filter(|s| s.0 == 1).count();
+        assert!(first_half > 8, "{shown:?}");
+        shown.dedup();
+        assert_eq!(shown, [(1, 2), (2, 3)]);
+        // Once for each byte, not once a frame.
+        assert_eq!(made.get(), 2);
+    }
+
+    #[test]
+    fn a_picture_taken_out_and_put_in_again_is_uploaded_again() {
+        let puts: [fn(&mut PaintedTable, Painted); 4] = [
+            |table, picture| _ = table.insert(PLASMA, picture),
+            |table, picture| _ = table.update(PLASMA, picture),
+            |table, picture| _ = table.get_or_insert_with(PLASMA, || picture),
+            |table, picture| _ = table.tagged_or_insert_with(PLASMA, b"map", || picture),
+        ];
+        for put in puts {
+            let mut textures = PaintedTextures::new();
+            let mut table = PaintedTable::default();
+            for (byte, uploads) in [(1, 1), (2, 2)] {
+                table.remove(PLASMA);
+                put(&mut table, filled(byte));
+                let picture = table.get(PLASMA).unwrap();
+                let bytes = frame(&mut textures, picture, &Cell::new(0));
+                assert_eq!((bytes[0], textures.uploads()), (byte, uploads));
+            }
+        }
+        // The fifth way in: a sub-buffer's picture, with its items.
+        let mut textures = PaintedTextures::new();
+        let grey = Rgb::new(9, 9, 9);
+        let blank = shuyi_ui::frame::Cell::new(' ', grey, grey);
+        let mut buf = GlyphBuffer::new(4, 2, blank);
+        for (byte, uploads) in [(1, 1), (2, 2)] {
+            buf.pictures_mut().remove(PLASMA);
+            let mut part = GlyphBuffer::new(4, 2, blank);
+            part.pictures_mut().insert(PLASMA, filled(byte));
+            let whole = PxRect::new(0, 0, 2, 1);
+            part.add_painted(PaintedSprite::new(PLASMA, whole, whole, Layer::Over));
+            buf.blit(&part, 0, 0);
+            let picture = buf.pictures().get(PLASMA).unwrap();
+            let bytes = frame(&mut textures, picture, &Cell::new(0));
+            assert_eq!((bytes[0], textures.uploads()), (byte, uploads));
+        }
     }
 }

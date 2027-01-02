@@ -540,12 +540,12 @@ impl PartialEq for PaintedTable {
 
 impl Eq for PaintedTable {}
 
-/// Without the floor, as its equality.
+/// Without the floor, as its equality: a `..` stands for it.
 impl fmt::Debug for PaintedTable {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("PaintedTable")
             .field("pictures", &self.pictures)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 

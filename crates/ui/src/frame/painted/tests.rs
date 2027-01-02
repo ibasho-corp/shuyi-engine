@@ -600,7 +600,7 @@ fn tables_of_the_same_pictures_are_equal_whatever_was_taken_out() {
     table.insert(map, painted(5));
     table.remove(map);
     assert_eq!(table, PaintedTable::default());
-    assert_eq!(format!("{table:?}"), "PaintedTable { pictures: {} }");
+    assert_eq!(format!("{table:?}"), "PaintedTable { pictures: {}, .. }");
     table.insert(map, painted(0));
     assert_ne!(table, PaintedTable::default());
 }

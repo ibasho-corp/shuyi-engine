@@ -4,7 +4,6 @@
 //! again.
 
 use super::{Painted, PaintedId, PaintedTable};
-use crate::prelude::*;
 use alloc::collections::BTreeMap;
 
 /// What a table had under an id an old frame's picture is shown as.
