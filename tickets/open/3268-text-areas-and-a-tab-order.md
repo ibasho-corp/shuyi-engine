@@ -43,6 +43,10 @@ None.
   where they can; a limit of lines and characters; a scroll window
   that keeps the caret visible. The text stays a `String` in the
   game's state, changed only by the screen's commands.
+- **From 3232 (done):** a `TextField` as a widget keeps its actions to
+  itself in a frame in which something was typed (its `update`). A letter
+  held down repeats its action in frames with no typed text, though, so a
+  held `w` bound to Up would move the focus: leave that out here.
 - **Next and previous:** two new `UiAction`s, `FocusNext` and
   `FocusPrevious`, bound by default to Tab and Shift-Tab in the keymap
   (rule 8; the `input-actions` skill), with no pad default (the d-pad

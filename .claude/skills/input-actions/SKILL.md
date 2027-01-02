@@ -23,7 +23,8 @@ its ticket 1106.
 - `shuyi-app`'s key and pad readers turn platform codes into the engine's
   `Key`, `Chord` and `Button`.
 - The keymap file *format* (`shuyi-assets`) and the input runtime
-  (`shuyi-ui::input`).
+  (`shuyi-ui::input`), a text box's fixed keys in its `fixed` module
+  (ADR-0337): a box that takes text holds a `TextField`.
 - Test code.
 - The rebinding screen, which captures keys through the helpers it is
   given.

@@ -264,15 +264,13 @@ None.
     - Its input line takes the typed characters (`FrameInput::text`,
       printable ASCII only, at most 120). The text-box keys from
       `input::fixed::text_key` work as in `NameBox::handle`: Done runs
-      the line, Delete deletes the last character, Cancel closes the
-      console. Actions are ignored while it types, as `NameBox::handle`
+      the line, Delete deletes the character before the caret, or the
+      selection, and Cancel closes the console. Actions are ignored while it types, as `NameBox::handle`
       ignores them, so a letter bound to an action types the letter.
-      **Either order with 3232:** if 3232 is done, the input line is a
+      **From 3232 (done):** the input line is a
       `shuyi_ui::widgets::text_field::TextField` (printable ASCII, at
-      most 120 characters, not `end_only`), which brings the caret,
-      selection, undo and paste; if not, build the line as this bullet
-      says, with `push` and `pop` as `NameBox::handle` does, and 3232
-      moves it onto `TextField`.
+      most 120 characters, not `end_only`), which brings the caret, the
+      selection and undo; 2441 brings it paste.
     - It shows the log's last lines that fit, then `> ` and the input.
     - Without a keyboard (`ctx.platform.keyboard`, from 3053, done), it
       shows one line

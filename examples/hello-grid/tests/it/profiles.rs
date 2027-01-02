@@ -107,3 +107,23 @@ fn a_profile_named_zoe_is_added_by_typing_and_kana_the_font_lacks_are_refused() 
     h.keys("Enter");
     assert_eq!(names(&h), ["Player 1", "Zoë"]);
 }
+
+/// Ticket 3232: real keys move the caret, select and delete in the name
+/// box, and the letters bound to actions are letters there.
+#[test]
+fn a_name_is_edited_in_its_middle_and_typed_over() {
+    let mut h = title(0);
+    h.keys("Down Down Enter Down Enter");
+    h.type_text("Jon");
+    h.keys("Left");
+    h.type_text("h");
+    assert_eq!(profiles(&h).typed(), Some("John"));
+    assert_eq!(caret(&h), Some(('h', 'n')), "on the letter it is before");
+    h.keys("Home Delete End");
+    h.type_text("x");
+    assert_eq!(profiles(&h).typed(), Some("ohnx"));
+    h.keys("Shift+Home");
+    h.type_text("Kai");
+    h.keys("Enter");
+    assert_eq!(names(&h), ["Player 1", "Kai"]);
+}

@@ -100,6 +100,20 @@ fn the_box_refuses_done_on_a_blank_name_and_reports_cancel() {
 }
 
 #[test]
+fn a_key_pressed_after_a_refused_done_in_the_same_frame_counts() {
+    let mut c = ctx();
+    let mut b = NameBox::new("", PROFILE);
+    let both = [Key::Enter, Key::Enter, Key::Escape];
+    assert_eq!(b.handle(&typed("", &both), &mut c), NameEvent::Cancel);
+    assert_eq!(sounds(&mut c), ["ui_cancel"; 2]);
+    // The key before it isn't done twice: one letter is deleted, not two.
+    let mut b = NameBox::new("  ", PROFILE);
+    let keys = [Key::Backspace, Key::Enter];
+    assert_eq!(b.handle(&typed("", &keys), &mut c), NameEvent::Open);
+    assert_eq!(b.name(), " ");
+}
+
+#[test]
 fn the_box_ignores_the_games_actions() {
     let mut c = ctx();
     let mut b = NameBox::new("A", PROFILE);

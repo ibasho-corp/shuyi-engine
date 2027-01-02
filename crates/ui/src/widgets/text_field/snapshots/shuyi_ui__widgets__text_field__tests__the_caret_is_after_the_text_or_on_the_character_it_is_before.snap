@@ -1,0 +1,16 @@
+---
+source: crates/ui/src/widgets/text_field/tests.rs
+expression: buf.to_snapshot(&c.palette)
+---
+............
+..John_   ..
+............
+--- colours ---
+aaaaaaaaaaaa
+aabbbbcdddaa
+aaaaaaaaaaaa
+--- legend ---
+a = fg:text bg:text
+b = fg:panel bg:focus
+c = fg:text bg:panel
+d = fg:panel bg:panel

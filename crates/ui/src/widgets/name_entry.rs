@@ -2,7 +2,8 @@
 //!
 //! On a keyboard the player **types** it ([`NameBox`]). While the box is
 //! open the game's keys do nothing (its letters are letters then); the
-//! text box's own fixed keys finish, delete and cancel ([`text_key`]).
+//! text box's own fixed keys finish, delete, cancel and move its caret: it
+//! is a [`TextField`].
 //! With a controller, or on a device with no keyboard, it is spelled on a
 //! letter grid instead ([`NameEntry`]) with the cursor and Confirm, like
 //! a console's naming screen.
@@ -46,6 +47,8 @@ pub use contract::Titled;
 
 use crate::prelude::*;
 
+use core::ops::Range;
+
 use shuyi_assets::keymap::{ActionSet, Chord, UiAction};
 use shuyi_assets::lang::{GridPage, text_width};
 
@@ -56,6 +59,7 @@ use crate::input::fixed::{TextKey, text_key};
 use crate::input::pointer::PointerInput;
 use crate::screen::FrameInput;
 use crate::widgets::grid_cursor::GridCursor;
+use crate::widgets::text_field::{FieldEvent, Filter, TextField};
 
 /// The text key of the name grid's cell that types a space.
 pub const SPACE: &str = "name_entry.grid.blank";
@@ -115,6 +119,14 @@ impl NameRules {
         let width = text_width(name, widths) + text_width(c.encode_utf8(&mut one), widths);
         kind_ok && width <= self.max_chars
     }
+
+    /// Whether a name being typed in `ctx` may be `text`: each of its
+    /// characters in turn is one the rules [allow](Self::allows) there. It
+    /// may be empty or end in a space, which a [`finished`] name may not.
+    pub fn allows_text<G: GameData>(self, ctx: &Ctx<G>, text: &str) -> bool {
+        text.char_indices()
+            .all(|(at, c)| self.allows(&text[..at], c, ctx))
+    }
 }
 
 /// Adds `c` to `name` if `rules` allow it in `ctx`.
@@ -147,7 +159,7 @@ pub enum NameEvent {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NameBox {
     /// The name typed so far.
-    name: String,
+    field: TextField,
     rules: NameRules,
 }
 
@@ -155,21 +167,21 @@ impl NameBox {
     /// The box for `name`, which the player types on from.
     pub fn new(name: &str, rules: NameRules) -> Self {
         Self {
-            name: name.to_owned(),
+            field: TextField::new(name, Filter::name(rules)),
             rules,
         }
     }
 
     /// The name typed so far.
     pub fn name(&self) -> &str {
-        &self.name
+        self.field.text()
     }
 
-    /// One frame: the characters typed, then the text box's keys. Actions
-    /// are ignored. A character the rules refuse sounds denied; typing
-    /// makes no sound. Cancel makes none either: it is the screen's. While
-    /// the box stays open it marks that it takes typed text
-    /// ([`Ctx::takes_text`]).
+    /// One frame: the characters typed, then the text box's keys
+    /// ([`TextField::handle`]). Actions are ignored. An edit the rules
+    /// refuse sounds denied; typing makes no sound. Cancel makes none
+    /// either: it is the screen's. While the box stays open it marks that
+    /// it takes typed text ([`Ctx::takes_text`]).
     pub fn handle<G: GameData>(
         &mut self,
         input: &FrameInput<G::Action>,
@@ -186,53 +198,35 @@ impl NameBox {
         chords: &[Chord],
         ctx: &mut Ctx<G>,
     ) -> NameEvent {
-        let event = self.edited(text, chords, ctx);
-        if event == NameEvent::Open {
-            ctx.takes_text();
-        }
-        event
-    }
-
-    /// [`typed`](Self::typed) without the mark.
-    fn edited<G: GameData>(
-        &mut self,
-        text: &[char],
-        chords: &[Chord],
-        ctx: &mut Ctx<G>,
-    ) -> NameEvent {
-        for &c in text {
-            if !add_char(&mut self.name, c, self.rules, ctx) {
-                ctx.audio.menu(MenuSound::Denied);
+        match self.field.typed(text, chords, ctx) {
+            FieldEvent::Open | FieldEvent::Refused => NameEvent::Open,
+            FieldEvent::Cancel => NameEvent::Cancel,
+            FieldEvent::Done => {
+                let Some(name) = finished(self.name()) else {
+                    ctx.audio.menu(MenuSound::Denied);
+                    // The keys pressed after the refused one still count.
+                    let done = |&chord: &Chord| text_key(chord) == Some(TextKey::Done);
+                    let after = chords
+                        .iter()
+                        .position(done)
+                        .map_or(chords.len(), |at| at + 1);
+                    return self.typed(&[], &chords[after..], ctx);
+                };
+                self.field = TextField::new(name, Filter::name(self.rules));
+                ctx.audio.menu(MenuSound::Select);
+                NameEvent::Done
             }
         }
-        for &chord in chords {
-            match text_key(chord) {
-                Some(TextKey::Done) => match finished(&self.name) {
-                    Some(name) => {
-                        self.name = name;
-                        ctx.audio.menu(MenuSound::Select);
-                        return NameEvent::Done;
-                    }
-                    None => ctx.audio.menu(MenuSound::Denied),
-                },
-                Some(TextKey::Delete) => {
-                    if self.name.pop().is_some() {
-                        ctx.audio.menu(MenuSound::Cancel);
-                    }
-                }
-                Some(TextKey::Cancel) => return NameEvent::Cancel,
-                None => {}
-            }
-        }
-        NameEvent::Open
     }
 
     /// What the box shows, titled `title`, for a skin to paint.
     pub fn view<G: GameData>(&self, ctx: &Ctx<G>, title: &str) -> TypingView {
         TypingView {
             title: title.to_owned(),
-            typed: self.name.clone(),
+            typed: self.name().to_owned(),
             hint: ctx.text(TYPE_HINT).to_owned(),
+            caret: self.field.caret(),
+            selection: self.field.selection(),
         }
     }
 }
@@ -535,8 +529,8 @@ fn focus_in((row, col): (usize, usize), rows: &[Vec<GridCell>]) -> (usize, usize
 
 /// The typing box.
 ///
-/// Kind 3 of ADR-0039: build it with [`TypingView::new`]. It grows a caret
-/// and a selection (3232).
+/// Kind 3 of ADR-0039: build it with [`TypingView::new`] and assign what
+/// differs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct TypingView {
@@ -546,20 +540,28 @@ pub struct TypingView {
     pub typed: String,
     /// What to do: type.
     pub hint: String,
+    /// The character of [`typed`](Self::typed) the caret is before; its
+    /// length in characters at its end.
+    pub caret: usize,
+    /// The characters of [`typed`](Self::typed) selected, if any.
+    pub selection: Option<Range<usize>>,
 }
 
 impl TypingView {
     /// The box titled `title`, with `typed` so far and the `hint` that says
-    /// what to do.
+    /// what to do, the caret after the name and nothing selected.
     pub fn new(
         title: impl Into<String>,
         typed: impl Into<String>,
         hint: impl Into<String>,
     ) -> Self {
+        let typed = typed.into();
         Self {
             title: title.into(),
-            typed: typed.into(),
+            caret: typed.chars().count(),
+            typed,
             hint: hint.into(),
+            selection: None,
         }
     }
 }

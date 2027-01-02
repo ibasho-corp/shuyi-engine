@@ -2,7 +2,7 @@
 //! `shuyi-input` skill's *The rules*): plain `Escape` backs out of the Key bindings screen's
 //! "Press a key…" and plain `Delete` empties a slot there, so neither can
 //! be bound ([`Chord::is_reserved`]); and a text box's own `Enter`,
-//! `Backspace` and `Escape`. Which action a fixed key also triggers in
+//! `Backspace` and `Escape`, and the keys that move its caret. Which action a fixed key also triggers in
 //! play is the game's data ([`ActionSet::fixed_keys`]).
 //!
 //! Generic over the game's actions.
@@ -59,6 +59,71 @@ pub fn text_key(chord: Chord) -> Option<TextKey> {
         Key::Enter => Some(TextKey::Done),
         Key::Backspace => Some(TextKey::Delete),
         Key::Escape => Some(TextKey::Cancel),
+        _ => None,
+    }
+}
+
+/// What a text box's caret keys do, and the edits a system's own shortcuts
+/// ask for. Fixed like [`TextKey`]; each that moves the caret selects what
+/// it passes over when `select` is set.
+///
+/// Kind 6 of ADR-0039: more edits may come, so a `match` on it has a `_` arm.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum EditKey {
+    /// A character to the left; with a selection it lets go of, to its start.
+    Left {
+        /// Whether what it passes over is selected.
+        select: bool,
+    },
+    /// A character to the right; with a selection it lets go of, to its end.
+    Right {
+        /// Whether what it passes over is selected.
+        select: bool,
+    },
+    /// To the start of the text.
+    Home {
+        /// Whether what it passes over is selected.
+        select: bool,
+    },
+    /// To the end of the text.
+    End {
+        /// Whether what it passes over is selected.
+        select: bool,
+    },
+    /// To the start of the word the caret is in or after.
+    WordLeft {
+        /// Whether what it passes over is selected.
+        select: bool,
+    },
+    /// To the end of the word the caret is in or before.
+    WordRight {
+        /// Whether what it passes over is selected.
+        select: bool,
+    },
+    /// Deletes the character after the caret, or the selection.
+    DeleteForward,
+    /// Deletes back to the start of the word, or the selection.
+    DeleteWordBack,
+    /// Selects the whole text.
+    SelectAll,
+    /// Takes the last step back.
+    Undo,
+    /// Does again the last step taken back.
+    Redo,
+}
+
+/// The edit the key `chord` is in a text box, if any: the left and right
+/// arrows, `Home` and `End`, selecting with Shift, and `Delete`, Shift or
+/// not. No chord gives the other edits: a [`Chord`] has no Ctrl.
+pub fn edit_key(chord: Chord) -> Option<EditKey> {
+    let select = chord.shift;
+    match chord.key {
+        Key::Left => Some(EditKey::Left { select }),
+        Key::Right => Some(EditKey::Right { select }),
+        Key::Home => Some(EditKey::Home { select }),
+        Key::End => Some(EditKey::End { select }),
+        Key::Delete => Some(EditKey::DeleteForward),
         _ => None,
     }
 }

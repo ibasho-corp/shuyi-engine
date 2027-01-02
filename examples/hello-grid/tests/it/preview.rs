@@ -223,3 +223,25 @@ fn every_control_is_an_action_of_the_games() {
     all.sort();
     assert_eq!(declared, all);
 }
+
+/// Ticket 3232: the line box has its keys before the game's actions have
+/// them: Backspace deletes a digit, though the keymap binds Cancel to it.
+#[test]
+fn keys_in_the_line_box_are_its_own_before_they_are_actions() {
+    let (mut h, _) = preview();
+    h.act(Action::Confirm);
+    open_line_box(&mut h);
+    h.type_text("12");
+    h.keys("Backspace");
+    let go_to = view(&h).go_to;
+    assert_eq!((go_to.digits.as_str(), go_to.typing), ("1", true));
+    // A letter the keymap binds to an action is a letter, and refused.
+    h.type_text("xdw");
+    let go_to = view(&h).go_to;
+    assert_eq!((go_to.digits.as_str(), go_to.typing), ("1", true));
+    // An arrow types nothing, so it steps.
+    h.keys("Up");
+    assert_eq!(view(&h).go_to.digits, "2");
+    h.keys("Escape");
+    assert!(!view(&h).go_to.typing);
+}

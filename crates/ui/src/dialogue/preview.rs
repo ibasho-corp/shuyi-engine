@@ -70,9 +70,9 @@ use super::{DialogueHooks, DialoguePlayer};
 use crate::audio::MenuSound;
 use crate::ctx::{Ctx, GameData};
 use crate::frame::glyph_buffer::GlyphBuffer;
-use crate::input::fixed::{TextKey, text_key};
 use crate::input::ui_actions;
 use crate::screen::{FrameInput, Screen, Transition};
+use crate::widgets::{FieldEvent, TextField};
 
 /// Text key ([`Ctx::text`]) of a character's switch while they are there.
 pub const HERE: &str = "preview.switch.here";
@@ -309,7 +309,7 @@ pub struct DialoguePreview<G: GameData, P: PreviewGame<G>> {
     /// The text box it is at (the last it was at, once it is over).
     text_box: usize,
     /// The line box's digits, while it is open.
-    go_to: Option<String>,
+    go_to: Option<TextField>,
 }
 
 impl<G: GameData, P: PreviewGame<G>> fmt::Debug for DialoguePreview<G, P> {
@@ -688,7 +688,7 @@ impl<G: GameData, P: PreviewGame<G>> DialoguePreview<G, P> {
                 if self.picked_scene().is_none() {
                     return ctx.audio.menu(MenuSound::Denied);
                 }
-                self.go_to = Some(String::new());
+                self.go_to = Some(TextField::digits("", MAX_DIGITS));
                 ctx.audio.menu(MenuSound::Select);
             }
             Tab::Lines => self.play_from(ctx, row - 1),
@@ -740,36 +740,27 @@ impl<G: GameData, P: PreviewGame<G>> DialoguePreview<G, P> {
     }
 
     /// One frame of the line box: typed digits, the text box's fixed keys,
-    /// and the cursor stepping the number.
+    /// and the cursor stepping the number. A key is the box's before it is
+    /// an action: Confirm and Cancel count in a frame no key went down (a
+    /// controller's), and the cursor in one nothing was typed.
     fn type_line(&mut self, ctx: &mut Ctx<G>, input: &FrameInput<G::Action>) {
+        let (keyed, typed) = (!input.pressed_chords().is_empty(), !input.text().is_empty());
         for &action in &input.actions {
             match action.ui() {
-                Some(UiAction::Up | UiAction::Right) => self.step_line(ctx, true),
-                Some(UiAction::Down | UiAction::Left) => self.step_line(ctx, false),
-                Some(UiAction::Confirm) => return self.jump(ctx),
-                Some(UiAction::Cancel) => return self.close_box(ctx),
+                Some(UiAction::Up | UiAction::Right) if !typed => self.step_line(ctx, true),
+                Some(UiAction::Down | UiAction::Left) if !typed => self.step_line(ctx, false),
+                Some(UiAction::Confirm) if !keyed => return self.jump(ctx),
+                Some(UiAction::Cancel) if !keyed => return self.close_box(ctx),
                 _ => {}
             }
         }
-        for &c in input.text() {
-            let Some(digits) = &mut self.go_to else {
-                return;
-            };
-            if c.is_ascii_digit() && digits.len() < MAX_DIGITS {
-                digits.push(c);
-            } else {
-                ctx.audio.menu(MenuSound::Denied);
-            }
-        }
-        for &chord in input.pressed_chords() {
-            match text_key(chord) {
-                Some(TextKey::Done) => return self.jump(ctx),
-                Some(TextKey::Cancel) => return self.close_box(ctx),
-                Some(TextKey::Delete) if self.go_to.as_mut().and_then(String::pop).is_some() => {
-                    ctx.audio.menu(MenuSound::Cancel);
-                }
-                Some(TextKey::Delete) | None => {}
-            }
+        let Some(digits) = &mut self.go_to else {
+            return;
+        };
+        match digits.handle(input, ctx) {
+            FieldEvent::Done => self.jump(ctx),
+            FieldEvent::Cancel => self.close_box(ctx),
+            FieldEvent::Open | FieldEvent::Refused => {}
         }
     }
 
@@ -778,13 +769,13 @@ impl<G: GameData, P: PreviewGame<G>> DialoguePreview<G, P> {
         let Some(digits) = &mut self.go_to else {
             return;
         };
-        let now: u32 = digits.parse().unwrap_or(0);
+        let now: u32 = digits.text().parse().unwrap_or(0);
         let to = if up {
             now.saturating_add(1).min(999_999)
         } else {
             now.saturating_sub(1).max(1)
         };
-        *digits = to.to_string();
+        *digits = TextField::digits(to.to_string(), MAX_DIGITS);
         ctx.audio.menu(MenuSound::Move);
     }
 
@@ -796,7 +787,7 @@ impl<G: GameData, P: PreviewGame<G>> DialoguePreview<G, P> {
 
     /// Plays the scene from the text box the line box's line falls in.
     fn jump(&mut self, ctx: &mut Ctx<G>) {
-        let line = self.go_to.take().and_then(|d| d.parse::<u32>().ok());
+        let line = self.go_to.take().and_then(|d| d.text().parse::<u32>().ok());
         let found = line.and_then(|line| {
             let parsed = self.picked_scene()?;
             let present = self.present(&parsed.scene);
@@ -855,7 +846,10 @@ impl<G: GameData, P: PreviewGame<G>> DialoguePreview<G, P> {
         view.scenes = self.scene_rows();
         view.switches = self.switch_rows(ctx);
         let mut go_to = GoToView::new(ctx.text(GO_TO).to_owned());
-        go_to.digits = self.go_to.clone().unwrap_or_default();
+        go_to.digits = self
+            .go_to
+            .as_ref()
+            .map_or_else(String::new, |d| d.text().to_owned());
         go_to.typing = self.go_to.is_some();
         view.go_to = go_to;
         view.lines = self.line_rows();

@@ -6,7 +6,7 @@ milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
-blocked_by: ["2766", "2618", "2790", "3232"]
+blocked_by: ["2766", "2618", "2790", "3232", "2441"]
 nick_input: none
 completed:
 ---
@@ -34,7 +34,7 @@ completed:
   history screen. Chat lines are a log's lines with a speaker, a channel
   and the player's text as an argument, so the panel is built on it.
 - 3232 builds `TextField`, the one editing core of every text box: a
-  caret, a selection, deletes, undo, paste, a cap, a view that scrolls to
+  caret, a selection, deletes, undo, paste (from 2441), a cap, a view that scrolls to
   keep the caret seen, and its glyph look with the frame's text caret.
   The line here is that field, not a second editor.
 - **Its editing keys are fixed keys, never actions** (3232's ADR). Typing
@@ -67,8 +67,9 @@ None.
   (3232), which does the editing and the painting, and adds only:
   - what it takes: any printable character the font draws, spaces and
     punctuation, up to a cap in characters set by the screen (delve: 200,
-    2635's). The field's own check has no `Ctx`, so the font is asked as
-    3232's `NameBox` asks it;
+    2635's). `Filter::new(cap)` asks the font itself but counts cells, a
+    wide letter two, and a check is a plain `fn` that can't hold a cap: so
+    `Filter` gains a cap in characters beside the one in cells;
   - `Submit(String)` when the field is done, `Cancelled` when it is
     cancelled; done on an empty line is `Cancelled`, never an empty
     `Submit`. While it takes typed text, no action is read;
@@ -98,7 +99,7 @@ None.
   what was submitted; 2635 and 3607 send and receive.
 - Speech bubbles over the world (2766's Out says so too).
 - A word filter (Nick's decision; 1149 for games that want one).
-- Editing itself: the caret, the deletes, paste and copy (3232 does it),
+- Editing itself: the caret and the deletes (3232), paste and copy (2441),
   and selection with the mouse (4136 does it).
 
 `ChatEntry` and `ChatStyle` are `#[non_exhaustive]`.

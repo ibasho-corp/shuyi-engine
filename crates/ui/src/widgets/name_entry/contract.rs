@@ -10,6 +10,7 @@ use super::{GridView, NameBox, NameEntry, NameEvent, TypingView};
 use crate::ctx::{Ctx, GameData};
 use crate::frame::glyph_buffer::GlyphBuffer;
 use crate::frame::hit::WidgetKey;
+use crate::prelude::*;
 use crate::text::Label;
 use crate::widgets::contract::{Handled, PaintCtx, Size, Widget, WidgetEvent, WidgetInput};
 
@@ -82,10 +83,10 @@ impl<G: GameData> Widget<G> for Titled<NameBox> {
     }
 
     fn handle(&mut self, ctx: &mut Ctx<G>, input: &WidgetInput<'_, G::Action>) -> Handled {
-        let before = self.widget.name.clone();
+        let before = self.widget.name().to_owned();
         let event = self.widget.typed(input.text, input.chords, ctx);
         let given = input.action.is_some() || !input.text.is_empty() || !input.chords.is_empty();
-        told(event, self.widget.name != before, given)
+        told(event, self.widget.name() != before, given)
     }
 
     fn keeps(&self) -> &'static [Dir] {

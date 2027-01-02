@@ -27,7 +27,7 @@ completed:
    select it, and clicks elsewhere to leave the box.
 3. *(No friction review: a missing feature.)*
 4. **The generic shape:** 3232 gives every text field one editing core
-   (`TextField`: a caret, a selection, undo, copy and paste), and its
+   (`TextField`: a caret, a selection, undo; 2441 brings copy and paste), and its
    Out says "The pointer placing the caret or dragging a selection: keys
    answer a text box, as 2409's Out says of the name box". The name box
    today takes no pointer (`NameBox`, `crates/ui/src/widgets/name_entry.rs`

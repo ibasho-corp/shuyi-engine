@@ -93,8 +93,9 @@ comments on how it feels and looks.
   - it opens a module's RON settings file;
   - it shows fields by the file's schema, with a text box per number
     and string, and a drop-down per enum (its text boxes are 3232's
-    `TextField`s: caret, selection, undo, and the platform's copy and
-    paste shortcuts, per 3232's ADR, in the window 2506 picks);
+    `TextField`s: caret, selection, undo, and, once 2441 is done
+    (either order), the platform's copy and paste shortcuts, per
+    ADR-0337, in the window 2506 picks);
   - field hints (range, step, unit, widget, asset kind, group,
     advanced, hidden) are read from the schema with
     `shuyi_cli::hints::FieldHints` (3418), and the game's own panels

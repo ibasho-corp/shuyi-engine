@@ -1,14 +1,14 @@
 ---
 id: "3232"
-title: "Text fields share one editing core: a caret, a selection, undo, and the platform's copy and paste"
+title: "Text fields share one editing core: a caret, a selection and undo"
 type: feature
 milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: ["2346", "3230"]
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 3232 — Text fields share one editing core
@@ -76,6 +76,13 @@ typed keys are the box's, not the frame's actions, and chat's box is
 ## Nick input
 
 None.
+
+## Open questions
+
+- Q1 [technical] Does the whole land in one PR? | default: split at the Split line | settled by agent: 2441 takes steps 3 to 5 of the Scope, with the key repeat
+- Q2 [technical] How does a `fn(&str) -> bool` check ask the font and the widths a name needs? | default: `Filter` asks them of the `Ctx` each edit is given, and a name's rules are a check of its own kind | settled by agent: ADR-0337 and `Filter::allows`
+- Q3 [technical] What of a saved name the rules refuse? | default: it can be deleted from, and typed in once it is allowed | settled by agent: ADR-0337 §5
+- Q4 [fact] Does `FrameInput::pressed_chords` repeat a held key? | default: no | settled by doc: crates/ui/src/input/frame.rs:341
 
 ## Scope
 
@@ -292,49 +299,49 @@ field then takes the chord edit keys only.
 
 ## Acceptance criteria
 
-- [ ] In a name box, typing "Jon", then Left, then "h" gives "John"
+- [x] In a name box, typing "Jon", then Left, then "h" gives "John"
       with the caret after the `h` (index 3).
-- [ ] Shift+Home in "John" with the caret at the end selects all four
+- [x] Shift+Home in "John" with the caret at the end selects all four
       letters; typing "K" then gives "K".
-- [ ] `DeleteWordBack` at the end of "Ann Lee" gives "Ann "; at the end
+- [x] `DeleteWordBack` at the end of "Ann Lee" gives "Ann "; at the end
       of "Ann " it gives "".
-- [ ] Home, then a space, in "Ann" is refused (`FieldEvent::Refused`,
+- [x] Home, then a space, in "Ann" is refused (`FieldEvent::Refused`,
       the Denied sound) and leaves "Ann". A space after the space in
       "Ann Lee" (caret at index 4) is refused too.
-- [ ] With `max_chars` 12, pasting 12 letters into an empty box keeps
+- [x] With `max_chars` 12, pasting 12 letters into an empty box keeps
       them, and pasting 13 is refused whole and leaves it empty.
-- [ ] Pasting "Mira\nextra" gives "Mira". Pasting "Kai!" is refused
-      whole.
-- [ ] Typing "Jon" then Undo gives "" and Redo gives "Jon". Typing
+- [ ] ~~Pasting "Mira\nextra" gives "Mira".~~ (not done: moved to 2441)
+- [x] Pasting "Kai!" is refused whole (`TextField::insert`, which a paste
+      calls).
+- [x] Typing "Jon" then Undo gives "" and Redo gives "Jon". Typing
       "Jon", Left, "h", then Undo gives "Jon" with the caret at index 2.
       A new edit after an Undo makes Redo do nothing.
-- [ ] After 65 separate steps (a caret move between each typed
+- [x] After 65 separate steps (a caret move between each typed
       letter), 64 Undos reach the text after the first step, and a 65th
       does nothing.
-- [ ] With "Lee" selected in "Ann Lee", Copy gives
-      `Harness::clipboard() == Some("Lee")` and leaves the text; Cut
-      gives the same and leaves "Ann ". Copy with no selection leaves
-      the clipboard as it was.
-- [ ] A session record of a paste plays back to the same text and
-      state hash, with no clipboard read.
-- [ ] While no box takes text, `shuyi-app` sends no `Edit` and no
-      `Pasted` event (a unit test on the shortcut function, given the
-      last frame's `typing`).
-- [ ] In the volume box, Left does nothing, pasting "37" gives 37,
+- [ ] ~~With "Lee" selected in "Ann Lee", Copy and Cut reach the
+      platform's clipboard.~~ (not done: moved to 2441)
+- [ ] ~~A session record of a paste plays back to the same text and
+      state hash, with no clipboard read.~~ (not done: moved to 2441)
+- [ ] ~~While no box takes text, `shuyi-app` sends no `Edit` and no
+      `Pasted` event.~~ (not done: moved to 2441)
+- [x] In the volume box, Left does nothing, pasting "37" gives 37,
       pasting "3a" is refused, and pasting "1000" (4 digits for 3) is
       refused. The go-to-line box takes 6 digits and refuses a 7th.
-- [ ] The name box's painted caret is on the cell after the `h` in
+- [x] The name box's painted caret is on the cell after the `h` in
       "John" (`buf.text_caret()`), and on the cell after a wide glyph
       it counts two cells.
-- [ ] The name grid, the volume box's pad stepping and the go-to-line
+- [x] The name grid, the volume box's pad stepping and the go-to-line
       box's stepping behave as before (their existing tests pass
       unchanged).
-- [ ] In the go-to-line box, a Harness test with the template's keymap
+- [x] In the go-to-line box, a Harness test with the template's keymap
       presses real keys: `1`, `2`, `Backspace` leave `1` in the box,
       still open.
-- [ ] The ADR is written and listed in `docs/adr/README.md`.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The ADR is written (its row in `docs/adr/README.md` is the
+      adr-index bot's, on `main`).
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] `gates --fast` and the touched crates' clippy and tests pass
+      locally; the full gates are CI's.
 
 ## Tests required
 
@@ -352,5 +359,33 @@ field then takes the chord edit keys only.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+`shuyi_ui::widgets::text_field::TextField` is the one editing core, a
+`Widget` with a view and a glyph painter, and the name box, the volume box
+and the dialogue preview's line box hold one. ADR-0337 records why its keys
+are fixed.
+
+Deviations:
+- Split at its Split line: the system's shortcuts, copy and paste (steps 3
+  to 5 of the Scope) are 2441, with the repeat of a held key, which comes
+  from the same place (the backend). Undo, redo, select all and the word
+  edits work through `TextField::edit`, and no key reaches them until 2441.
+  The criteria on pasting are tested on `TextField::insert`.
+- `Filter` asks the font and the cells of the `Ctx` each edit is given, as a
+  `fn(&str) -> bool` can't; `max_chars` counts cells, as `NameRules`' does.
+  A name's rules are a private kind of check.
+- A text the filter refuses from the start can be deleted from. A name saved
+  with a letter the font lacks takes no new letter until that one is gone;
+  before, it did.
+- With a selection, the caret inside the text has no cell of its own.
+- 4601 was open, so its rule on the line box's keys is built here.
+
+Breaking: none.
+Behaviour: shuyi-ui: in a name box Left, Right, Home and End move a caret (Shift selects) and Delete deletes forward, where they did nothing; a letter goes in at the caret
+Behaviour: shuyi-ui: a name saved with a character its rules refuse takes new letters only once that character is deleted
+Behaviour: shuyi-ui: the options screen's volume box, typed in, and the dialogue preview's line box mark that they take typed text (`Frame::typing`)
+Behaviour: shuyi-ui: in the dialogue preview's line box a key is the box's before it is an action, so Backspace deletes a digit where the keymap binds Cancel to it
+Game: nothing to adopt: `gh search code --repo ibasho-corp/visions-of-shuyi` for `TypingView`, `NameBox` and `NumberBox` finds `TypingView::new`, which stays, and painters that read fields that stay.
+Book: `games-and-screens.md` updated.
+Follow-ups: 2441
+Coordinated: no peers told (the conductor's instruction)
+Size: 1,650 counted lines, the half that could wait left as 2441; the rest is one core, its tests and the three boxes moved onto it, finished and tested, and no part of it lands alone

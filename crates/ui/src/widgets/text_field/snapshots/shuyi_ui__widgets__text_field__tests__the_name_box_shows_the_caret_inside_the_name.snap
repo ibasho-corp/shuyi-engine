@@ -1,0 +1,30 @@
+---
+source: crates/ui/src/widgets/text_field/tests.rs
+expression: buf.to_snapshot(&c.palette)
+---
+                                        
+ ╔═ Name ═════════════════════════════╗ 
+ ║                                    ║ 
+ ║               John                 ║ 
+ ║                                    ║ 
+ ║   Type a name on your keyboard.    ║ 
+ ║                                    ║ 
+ ╚════════════════════════════════════╝ 
+                                        
+--- colours ---
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+abbccccccbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba
+abddddddddddddddddddddddddddddddddddddba
+abddddddddddddddddddedddddddddddddddddba
+abddddddddddddddddddddddddddddddddddddba
+abdddfffffffffffffffffffffffffffffddddba
+abddddddddddddddddddddddddddddddddddddba
+abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:background bg:background
+b = fg:border bg:panel
+c = fg:highlight bg:panel
+d = fg:text bg:panel
+e = fg:panel bg:focus
+f = fg:text_dim bg:panel
