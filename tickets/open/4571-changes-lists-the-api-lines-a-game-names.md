@@ -76,7 +76,8 @@ None.
 - An ADR that amends ADR-0171 §5 and its rejected alternative, with the
   numbers of step 1.
 - **Either order with 4574** (tags that say which lines can reach a game):
-  if 4574 is done, its `[find …]` reads this index, and both amend one
+  if 4574 is done, its `[find …]` reads this index for the `*.rs` files
+  alone (3728's walk still searches the others), and both amend one
   paragraph of ADR-0171 §5; if not, nothing to do (4574 reads it).
 - **Either order with 4084:** if 4084 is done, the listed lines and the
   counts go under its `## API` heading, and its count of impls becomes part

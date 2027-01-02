@@ -244,9 +244,10 @@ fixes go to the latest release only (`D-2026-12-25.1`, `D-2026-12-25.2`).
   - **Either order with 2517:** if 2517 is done, step 6 is in; if not,
     leave step 6 out, and 2517 adds it when it lands. `check-skills` (1134) fails a skill that names an op the
     contract doesn't have.
-  - **From 3728 (done):** the skill says a migration whose call sites
-    read "not searched (this migration has no find strings)" is searched
-    for by hand, from its `before`.
+  - **From 3728 (done):** the skill says a migration whose `find` holds
+    no string (`[]`, or empty strings alone) is searched for by hand, from
+    its `before`; the text answer reads "not searched (this migration has
+    no find strings)" there.
 - **Either order with 4575:** if 4575 is done, the skill's steps run
   `cargo shuyi new --plan target/template-base` before the pin moves and
   `cargo shuyi new --update --base target/template-base` after the game
