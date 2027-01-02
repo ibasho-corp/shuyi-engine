@@ -1,5 +1,5 @@
 //! Where a game turns the default features of a crate off without a feature
-//! they gained (ticket 3798). The engine says each such gain on a
+//! they gained. The engine says each such gain on a
 //! `Behaviour:` line of one fixed form (`` default features gain `<feature>` ``,
 //! alone or followed by `: <more>`; `tickets/README.md`), which `cargo xtask
 //! api` asks for, and this reads the game's `Cargo.toml` files for it.

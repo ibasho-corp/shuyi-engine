@@ -3277,7 +3277,7 @@ fn the_examples_of_the_tickets_readme_are_the_fixed_form() {
             (true, "in-house-sound"),
         ),
         (
-            "Behaviour: shuyi-core: default features lose `bots`: name it to keep the bots",
+            "Behaviour: shuyi-core: default features lose `bots`: <more>",
             (false, "bots"),
         ),
     ] {

@@ -255,22 +255,17 @@ Behaviour: <crate>[, <crate>…]: <what a game sees change>
 
 It is for a validation loosened or tightened, a changed default, an
 error's code or text, a label or output a game might test, and a changed
-timing or order. No gate finds one, and none needs a `migration` block.
-`cargo xtask changelog` lists them in a *Behaviour changes* section
-after the breaking changes, and the game's pin review reads them from
-the PR body and the ticket's notes as it reads `Breaking:` lines.
+timing or order. No other is gated, and none needs a `migration`.
+`cargo xtask changelog` lists them after the breaking changes, and the
+game's pin review reads them as it reads `Breaking:` lines.
 
-A feature that joins or leaves a crate's default features gets one line in
-a fixed form, one line per feature, which `cargo xtask api` asks for and
-`shuyi changes` reads: it names the line of a game's `Cargo.toml` that
-turns the defaults off without the new feature (ticket 3798).
+`cargo xtask api` asks this line for each default feature gained or lost
+(ADR-0336), with only `: <more>` after it:
 
 ```text
 Behaviour: shuyi, shuyi-app: default features gain `in-house-sound`
-Behaviour: shuyi-core: default features lose `bots`: name it to keep the bots
+Behaviour: shuyi-core: default features lose `bots`: <more>
 ```
-
-Only `: <more>` may follow the feature's name.
 
 A change that breaks a reader of a ticket command's JSON answer (`tickets
 ready`, `footprint`, `conflicts` or `doubt`) raises that command's

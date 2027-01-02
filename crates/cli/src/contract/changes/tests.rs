@@ -1209,11 +1209,7 @@ fn the_examples_of_the_tickets_readme_are_read() {
             "default features gain `in-house-sound`",
             Some("in-house-sound"),
         ),
-        (
-            "shuyi-core",
-            "default features lose `bots`: name it to keep the bots",
-            None,
-        ),
+        ("shuyi-core", "default features lose `bots`: <more>", None),
     ] {
         let line = format!("\nBehaviour: {crates}: {text}\n");
         assert!(readme.contains(&line), "{line}");
