@@ -407,15 +407,14 @@ pixels. The pointer finds its rows in either look.
 
 ## Writing a widget
 
-The engine's menu, question, name boxes and pop-up are **widgets**. Each implements one
-trait, `Widget`, and so can yours. Here is a ring of seed bags:
+The engine's menu, question, name boxes and pop-up are **widgets**: each implements the
+trait `Widget`, and so can yours. Here is a ring of seed bags:
 
 {{ snippet(file="src/frame.rs", anchor="widget") }}
 
-`handle` answers `Used`, `Unused` (the input is the screen's, as Up and Down are here) or
+`handle` answers `Used`, `Unused` (the input is the screen's, as Up is here) or
 an `Event`: `Chosen` with an item's index, `Cancelled`, `Changed` or `Done`. `keeps` names
-the directions it uses itself. A click finds it by the hit areas `paint` records under its
-`key`.
+the directions it uses. A click finds it by the hit areas `paint` records under its `key`.
 
 A screen can hold its widgets as `Box<dyn Widget<G>>`. `update` gives one a whole frame's
 input, the pointer first, and stops at a choice. A widget registered by name is built from
@@ -427,30 +426,29 @@ a file's arguments:
 
 ## Rows and columns
 
-`paint_row` adds up where each widget goes. A **layout** does it, from boxes in boxes:
+`paint_row` adds up where each widget goes. A **layout** does it, by boxes:
 
 {{ snippet(file="src/frame.rs", anchor="layout") }}
 
-A `Node` is a box, and its `Style` says how it places its children (a row or a column,
-`gap`, `padding`, `align`, `justify`, `wrap`) and how long it is:
+A `Node` is a box. Its `Style` says how it places its children (a row or a column, `gap`,
+`padding`, `align`, `justify`, `wrap`) and how long it is:
 
-- `Length::Fit`, the default: as big as what it holds, a widget by its `measure`;
+- `Length::Fit`, the default: as big as its content, a widget by its `measure`;
 - `Length::Fixed(12)`: 12 units, cells for menus or pixels for `TextLabel`s;
 - `Length::Percent(50)`: half of its parent;
-- `Length::Fill`: a share of what the others leave, two with `with_grow(2)`.
+- `Length::Fill`: a share of what is left, two with `with_grow(2)`.
 
-The skin paints each widget in `places.rect(GOODS)`. A box too big is cut at its parent's
-edge, and `overflows` lists it:
+The skin paints in `places.rect(GOODS)`. A box too big is cut at its parent's edge;
+`overflows` lists it:
 
 {{ snippet(file="src/frame.rs", anchor="test_layout") }}
 
-A `Focus` moves between widgets by where they sit. The focused one gets each direction
-first; one it leaves `Unused` leads to the nearest that way, or the `neighbour` you set:
+A `Focus` moves between widgets by where they sit: a direction the focused one leaves
+`Unused` goes to the nearest there, or your `neighbour`:
 
 {{ snippet(file="src/frame.rs", anchor="focus") }}
 
-Paint the others with `with_focused(false)`. `unreachable` lists the widgets no direction
-reaches:
+Paint the others `with_focused(false)`. `unreachable` lists those no key reaches:
 
 {{ snippet(file="src/frame.rs", anchor="test_focus") }}
 
@@ -616,8 +614,8 @@ check: 1 error(s)
 A **target** is a kind of machine or place a game runs. Each target says how big its
 display is and how small its text may be, and `cargo shuyi check --target` checks the
 game's frame and scale against it ([chapter 9](@/learn/book/targets-and-export.md)). A
-one-bit display, such as the Playdate's, has only black and white, and takes each
-palette role's pattern from the game's one-bit map.
+one-bit display, such as the Playdate's, has only black and white, and takes each role's
+pattern from the game's one-bit map.
 
 ### A panel of your own
 
@@ -628,7 +626,7 @@ paints it. You say what each text is (`PenRole::Text`, `Highlight`, `Hint`, `War
 {{ snippet(file="src/frame.rs", anchor="pen") }}
 
 In black and white the box has double lines, and a seed you have run out of a `×`.
-`PenRole::Game(color)`, a color of your own, is plain text there: say what it means in a
+`PenRole::Game(color)`, a color of your own, is plain text there: say its meaning in a
 word too. For a picture, `pen.rect(x, y, w, h)` gives its cells and `pen.buffer()` the
 frame. A list of rows under headings is one call, `pen.columns(y, rows, &view)`: a
 `TextColumnsView` of each column's width and side, its focus a `Menu`'s.
