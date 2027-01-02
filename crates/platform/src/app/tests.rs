@@ -878,6 +878,23 @@ fn a_lost_focus_over_the_named_screen_opens_the_pause_menu_once() {
     assert_eq!(lose(&mut app, &mut p, 300), ["lobby"]);
 }
 
+/// Ticket 4159: the menu a lost focus opens is the one the app was given,
+/// with the game's own rows.
+#[test]
+fn a_lost_focus_opens_the_pause_menu_the_game_gave() {
+    let mut app = App::running(toy::lobby());
+    app.set_pause_on_focus_lost("lobby");
+    app.set_pause_menu(|| {
+        PauseMenu::new().with_row::<Toy>("options.title", |_| panic!("not chosen"))
+    });
+    let mut p = HeadlessPlatform::new();
+    p.push_system(SystemEvent::FocusLost);
+    let _ = app.frame(&mut p, Millis(0));
+    let menu = running(&app).screen::<PauseMenu>();
+    let items = menu.map(|m| m.view(running(&app).ctx()).menu.items.len());
+    assert_eq!(items, Some(3));
+}
+
 /// By default a game without focus runs on with its sound.
 #[test]
 fn by_default_a_game_without_focus_runs_on_with_its_sound() {
