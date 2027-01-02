@@ -1180,6 +1180,9 @@ mod tests {
         }
         // Saved at another size since the start, it is no longer whole.
         let saved = HashMap::from([(a, (128, 128))]);
-        assert_eq!(sized(&listed, &saved, &sprite(a, 20)), (None, sprite(a, 20)));
+        assert_eq!(
+            sized(&listed, &saved, &sprite(a, 20)),
+            (None, sprite(a, 20))
+        );
     }
 }

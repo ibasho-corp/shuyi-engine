@@ -690,6 +690,6 @@ mod mask_tests;
 #[cfg(test)]
 mod outline_tests;
 #[cfg(test)]
-mod tests;
-#[cfg(test)]
 mod size_tests;
+#[cfg(test)]
+mod tests;

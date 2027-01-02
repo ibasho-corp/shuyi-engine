@@ -465,15 +465,11 @@ one, with its tests, and lists the built-in formats.
 Some choices differ from one file to the next: how a picture is made one-bit, which
 palette it uses. They go in a small RON file beside it, `images/hero.png.meta`, or for a
 whole folder in its `_folder.meta`. Each holds sections named after the step that reads
-them, such as `(onebit: (dither: bayer))`, and the nearest file with a section wins. A
+them, such as `(onebit: (dither: bayer))` or `(sizes: (px: [32]))` for smaller copies,
+and the nearest file with a section wins. A
 format reads its section with `DecodeCx::import_settings`, and a typo in any settings
 file is an error with its line. The formats page says [how settings are
 found](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#import-settings).
-
-A picture drawn smaller than it is drops pixels, as every pixel-art draw does. Where an
-icon shows at several sizes, its `.meta` lists them, as `(sizes: (px: [32, 16]))`: the
-engine makes each by averaging the pixels, and a sprite of the whole picture is drawn from
-the smallest one that is big enough.
 
 ## Reloading while the game runs
 

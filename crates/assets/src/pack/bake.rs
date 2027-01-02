@@ -651,7 +651,10 @@ impl Bake {
         }
         let mut made = BTreeSet::new();
         for path in &sources {
-            if planned.get(*path).is_some_and(|k| k.iter().any(|k| k.own_format())) {
+            if planned
+                .get(*path)
+                .is_some_and(|k| k.iter().any(|k| k.own_format()))
+            {
                 continue;
             }
             match sizes::files(formats, source, path) {

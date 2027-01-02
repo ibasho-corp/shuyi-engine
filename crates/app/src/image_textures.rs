@@ -367,7 +367,10 @@ mod tests {
         // The copy, then the image it is made from.
         assert_eq!((textures.lookups(), textures.uploads()), (2, 1));
         assert_eq!(textures.texture(a, None, None, make).unwrap(), b"a.png");
-        assert_eq!(textures.texture(a, None, dimmed, make).unwrap(), b"a.png Dimmed");
+        assert_eq!(
+            textures.texture(a, None, dimmed, make).unwrap(),
+            b"a.png Dimmed"
+        );
         assert_eq!((textures.lookups(), textures.uploads()), (4, 1));
     }
 
@@ -407,7 +410,11 @@ mod tests {
                 }
                 let recolour = (action >= 2).then_some(Recolour::Dimmed);
                 let drawn = textures.texture(id, None, recolour, make).unwrap().clone();
-                assert_eq!(drawn, make(held, None, recolour).unwrap(), "{sequence}, {step}");
+                assert_eq!(
+                    drawn,
+                    make(held, None, recolour).unwrap(),
+                    "{sequence}, {step}"
+                );
                 if recolour.is_none() {
                     assert_eq!(textures.get(id), Some(&drawn), "{sequence}, {step}");
                 }

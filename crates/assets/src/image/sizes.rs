@@ -1,4 +1,4 @@
-//! A picture's smaller sizes, made ahead of the draw (ticket 3851): its
+//! A picture's smaller sizes, made ahead of the draw: its
 //! `.meta` file, or a folder's `_folder.meta`, lists them, as
 //! `(sizes: (px: [32, 16]))`, each the longer side in pixels. Each is the
 //! picture downscaled by a box filter in integers ([`downscale`]), so the
@@ -204,7 +204,12 @@ fn of(picture: &Image, side: u32) -> Image {
     Image {
         width,
         height,
-        rgba: downscale(picture.width, picture.height, &picture.rgba, (width, height)),
+        rgba: downscale(
+            picture.width,
+            picture.height,
+            &picture.rgba,
+            (width, height),
+        ),
     }
 }
 

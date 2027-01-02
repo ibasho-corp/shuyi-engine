@@ -30,7 +30,10 @@ fn bundle(mut files: Vec<(&str, Vec<u8>)>) -> Bundle {
             )
         })
         .collect();
-    Bundle::new(vec![Layer::table("base", Box::leak(files.into_boxed_slice()))])
+    Bundle::new(vec![Layer::table(
+        "base",
+        Box::leak(files.into_boxed_slice()),
+    )])
 }
 
 /// The bundle of the pack `bytes`.
@@ -52,7 +55,12 @@ fn pictures() -> Bundle {
 #[test]
 fn the_filter_takes_the_mean_of_each_rectangle() {
     // 2 × 2 into one: the see-through pixel adds no colour.
-    let board = [[255, 0, 0, 255], [0, 255, 0, 0], [0, 0, 255, 255], [9, 9, 9, 0]];
+    let board = [
+        [255, 0, 0, 255],
+        [0, 255, 0, 0],
+        [0, 0, 255, 255],
+        [9, 9, 9, 0],
+    ];
     assert_eq!(
         downscale(2, 2, board.as_flattened(), (1, 1)),
         [128, 0, 128, 128]
@@ -161,7 +169,10 @@ fn a_made_size_is_read_only_if_made_from_these_bytes() {
     let take = |source: &[u8], packed: Option<&[u8]>, side| {
         made(source, packed, side, || Ok::<_, ()>(picture.clone())).unwrap()
     };
-    assert_eq!(take(&source, Some(&packed), 4).rgba, [1, 2, 3, 4].repeat(16));
+    assert_eq!(
+        take(&source, Some(&packed), 4).rgba,
+        [1, 2, 3, 4].repeat(16)
+    );
     let remade = of(&picture, 4);
     assert_eq!(take(&source, None, 4), remade);
     // Of another source, of another side, cut short, or not one at all.
@@ -170,10 +181,7 @@ fn a_made_size_is_read_only_if_made_from_these_bytes() {
     for end in 0..packed.len() {
         assert_eq!(take(&source, Some(&packed[..end]), 4), remade, "{end}");
     }
-    assert_eq!(
-        made(&source, None, 4, || Err::<Image, _>("no")),
-        Err("no")
-    );
+    assert_eq!(made(&source, None, 4, || Err::<Image, _>("no")), Err("no"));
 }
 
 #[test]

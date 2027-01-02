@@ -21,8 +21,8 @@ fn painter(w: u32, h: u32) -> (Painter, ImageId, Image) {
             picture.set_pixel(x, y, [byte(x * 5), byte(y * 7), byte(x * y), 255]);
         }
     }
-    let table = ImageTable::new([("gem.png", ImageInfo::new(w, h))].into())
-        .with_sizes("gem.png", [32, 16]);
+    let table =
+        ImageTable::new([("gem.png", ImageInfo::new(w, h))].into()).with_sizes("gem.png", [32, 16]);
     let id = table.id("gem.png").unwrap();
     let atlas = FontAtlasDef::new(8, 16, BTreeMap::from([(' ', 0)]), 1);
     let images = BTreeMap::from([(id, picture.clone())]);
@@ -51,7 +51,12 @@ fn drawn(painter: &Painter, id: ImageId, src: PxRect, (w, h): (u32, u32), scale:
 /// `picture` with a longer side of `side`.
 fn made(picture: &Image, side: u32) -> Image {
     let ImageInfo { width, height, .. } = made_info(picture.info(), side);
-    let rgba = downscale(picture.width, picture.height, &picture.rgba, (width, height));
+    let rgba = downscale(
+        picture.width,
+        picture.height,
+        &picture.rgba,
+        (width, height),
+    );
     Image {
         width,
         height,

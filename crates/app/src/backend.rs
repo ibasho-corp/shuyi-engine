@@ -426,10 +426,12 @@ impl Macroquad {
                     let files = self.files;
                     let png = pictures::read(files, self.font_png).unwrap_or_default();
                     let read = move |path: &str| pictures::read(files, path);
-                    Renderer::with_files(look.font.clone(), &png, background, read).map(|mut made| {
-                        made.set_sizes(look.images);
-                        made
-                    })
+                    Renderer::with_files(look.font.clone(), &png, background, read).map(
+                        |mut made| {
+                            made.set_sizes(look.images);
+                            made
+                        },
+                    )
                 }
                 None => Err("the game gave no font and pictures to draw with".to_owned()),
             };
