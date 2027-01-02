@@ -76,9 +76,10 @@ None.
   is open, as the name box does.
 - **The note has a row of its own** above the list, and the list gets one
   row less. A tab with one row keeps the note under it.
-- **Either order with 3232:** if 3232 is done, the box is its `TextField`:
-  apply the rule for actions there. If not, mend `type_line`, and 3232
-  keeps the rule and its test when it moves the box.
+- **From 3232 (done):** the line box is a `TextField`, and the bullet above
+  on its keys and `takes_text` is built, with its Harness test
+  (`the_line_boxs_keys_are_its_own_before_they_are_actions` in
+  `examples/hello-grid/tests/it/preview.rs`).
 - **Either order with 4335:** if 4335 is done, the replies come from its
   cursor. If not, `DialoguePlayer` keeps the list, and 4335 moves it.
 

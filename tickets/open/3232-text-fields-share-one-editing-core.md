@@ -1,11 +1,11 @@
 ---
 id: "3232"
-title: "Text fields share one editing core: a caret, a selection, undo, and the platform's copy and paste"
+title: "Text fields share one editing core: a caret, a selection and undo"
 type: feature
 milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["2346", "3230"]
 nick_input: none
 completed:
@@ -76,6 +76,13 @@ typed keys are the box's, not the frame's actions, and chat's box is
 ## Nick input
 
 None.
+
+## Open questions
+
+- Q1 [technical] Does the whole land in one PR? | default: split at the Split line | settled by agent: 2441 takes steps 3 to 5 of the Scope, with the key repeat
+- Q2 [technical] How does a `fn(&str) -> bool` check ask the font and the widths a name needs? | default: `Filter` asks them of the `Ctx` each edit is given, and a name's rules are a check of its own kind | settled by agent: ADR-0337 and `Filter::allows`
+- Q3 [technical] What of a saved name the rules refuse? | default: it can be deleted from, and typed in once it is allowed | settled by agent: ADR-0337 §5
+- Q4 [fact] Does `FrameInput::pressed_chords` repeat a held key? | default: no | settled by doc: crates/ui/src/input/frame.rs:341
 
 ## Scope
 

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2027-01-02
-- **Related tickets:** 3232 (this), 4927 (the system's shortcuts, copy and
+- **Related tickets:** 3232 (this), 2441 (the system's shortcuts, copy and
   paste), 2346 (typed text and the IME), 3268, 3272 and 4136 (text areas,
   chat, the pointer)
 - **Extends:** ADR-0036 (a text box's fixed keys); ADR-0266 (the text
@@ -36,7 +36,7 @@ tickets (1149 and 2507) planned paste "on an action, never a key".
 3. **The platform's own shortcuts are edits too**: an `EditKey` names each
    edit (by word, select all, undo, redo), and a backend turns its system's
    shortcut into one, as only it knows whether that is Ctrl or Cmd. A screen
-   never reads a modifier. Ticket 4927 sends them, and brings copy and paste
+   never reads a modifier. Ticket 2441 sends them, and brings copy and paste
    the same way: pasted text comes in as input, so a session record replays
    it, and copied text goes out after the frame, as `Ctx::offer_file`'s file
    does. So paste is no action either, in 1149 and 2507 too.
@@ -57,7 +57,7 @@ tickets (1149 and 2507) planned paste "on an action, never a key".
 - A check must allow every start of what it allows, or it can't be typed.
 - A name saved with a letter the font no longer draws takes new letters only
   once that one is deleted.
-- Until 4927, undo, redo, select all and the word edits have no key of the
+- Until 2441, undo, redo, select all and the word edits have no key of the
   engine's: a game reaches them through `TextField::edit`.
 
 ## Alternatives considered

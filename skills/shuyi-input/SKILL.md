@@ -128,7 +128,11 @@ the player's keymap.
    changes them; the game's code never picks a key.
 5. **A key no player can rebind** (Escape cancels, in the short path's
    actions) is the action set's `fixed_keys`, data like the rest, never a
-   match on a key in a screen.
+   match on a key in a screen. A box the player types in is a
+   `widgets::TextField`, which has its own fixed keys (Enter, Escape,
+   Backspace, Delete, the left and right arrows, Home, End, and Shift to
+   select): hand it the frame (`handle`) and give no action to anything
+   else while it is open.
 6. **Held and repeated input comes from the engine's input state**, with
    the timings in the keymap file (`repeat`). A screen never times key
    presses itself.
