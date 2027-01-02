@@ -653,8 +653,8 @@ fn a_streamed_loops_scenario_fails_a_join_one_frame_wrong() {
         let silent = streamed_loop(onset, |pass| pass.extend([0, 0]));
         let lost = streamed_loop(onset, |pass| pass.truncate(pass.len() - 2));
         let doubled = streamed_loop(onset, |pass| {
-            let last = [pass[pass.len() - 2], pass[pass.len() - 1]];
-            pass.extend(last);
+            let again = [pass[pass.len() - 2], pass[pass.len() - 1]];
+            pass.extend(again);
         });
         for (what, broken) in [("silent", silent), ("lost", lost), ("doubled", doubled)] {
             let found = judge(&broken);

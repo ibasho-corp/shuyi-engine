@@ -1458,7 +1458,7 @@ mod tests {
         fs::create_dir_all(root.join("music")).unwrap();
         // One file of each extension a manifest may name there.
         let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-        let mut sounds = String::new();
+        let mut sounds = Vec::new();
         for ext in TRACK_EXTENSIONS {
             let file = match *ext {
                 "ogg" => "../tools/sound-parity/corpus/music_a.ogg".to_owned(),
@@ -1469,11 +1469,12 @@ mod tests {
                 root.join("music").join(format!("river.{ext}")),
             )
             .unwrap();
-            sounds += &format!(
+            sounds.push(format!(
                 "(id: \"{ext}\", files: [\"river.{ext}\"], volume: 60, credit: Own,
                   looped: true, streams: true),"
-            );
+            ));
         }
+        let sounds = sounds.concat();
         let manifest =
             format!("(music_fade_ms: 0, music: [], pools: [], credits: [], sounds: [{sounds}])");
         // The game's own files have no such sound, and its manifest checks.
