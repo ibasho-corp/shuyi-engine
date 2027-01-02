@@ -695,7 +695,7 @@ fn a_room_is_silent_after_its_pause_and_five_seconds_until_any_frame() {
     step_and_feed(&mut room, &mut client);
     step_and_feed(&mut room, &mut client);
     assert_eq!(client.advance(), Advance::Stepped(1));
-    assert!(client.steps_behind() == 1);
+    assert_eq!(client.steps_behind(), 1);
 }
 
 #[test]

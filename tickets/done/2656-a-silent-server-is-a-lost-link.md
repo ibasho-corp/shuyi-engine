@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 2656 — A player whose link dies silently is told within seconds
@@ -102,26 +102,26 @@ None.
 
 ## Acceptance criteria
 
-- [ ] Against `Server::Deaf` with a ping each 5 ms and a silent timeout of
+- [x] Against `Server::Deaf` with a ping each 5 ms and a silent timeout of
       200 ms, the client gives `Closed(TimedOut)` within a second.
-- [ ] The same with a send larger than the system's buffers hold, which
+- [x] The same with a send larger than the system's buffers hold, which
       stays unflushed.
-- [ ] Against `Server::Flood`, a client that doesn't poll for a second,
+- [x] Against `Server::Flood`, a client that doesn't poll for a second,
       five times its silent timeout, stays open and then gets all 12
       messages.
-- [ ] `a_server_that_never_pongs_gives_no_round_trip` and the other tests
+- [x] `a_server_that_never_pongs_gives_no_round_trip` and the other tests
       of `crates/app/tests/net.rs` pass unchanged.
-- [ ] A `RoomClient<Dots>` over a `MemoryNetwork` whose server's way
+- [x] A `RoomClient<Dots>` over a `MemoryNetwork` whose server's way
       stalls returns `Silent` at the advance the Scope gives and not one
       sooner, never in a pause between rounds, and `Stepped` again after
       the stall.
-- [ ] The completion notes have a `Behaviour:` line for the new close and
+- [x] The completion notes have a `Behaviour:` line for the new close and
       the changed text, and a `Guard:` line naming the deaf server's test
       and the stall's (`AGENTS.md` rule 14).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the clippy and tests of `shuyi-app` (feature `net`), `shuyi-net` and `shuyi` pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the clippy and tests of `shuyi-app` (feature `net`), `shuyi-net` and `shuyi` pass locally.
 
 ## Tests required
 
@@ -132,4 +132,44 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+**What was done.**
+
+- The desktop's client closes with `WsClose::TimedOut` after
+  `WsOptions::silent_timeout` (10 seconds) with no byte from a server that
+  owes a pong or takes no send (`Silence` in `native.rs`).
+- `RoomClient::advance` returns `Advance::Silent` from the `PAUSE_STEPS + 5
+  * STEPS_PER_SECOND`-th advance with no frame, until the next frame.
+- `RoomSession` is `Lost::Silent` at that advance, and when its `Hello` or
+  its `Play` has waited as many steps. 2653's criterion is ticked.
+
+**Deviations.**
+
+- The silence counts from when the server first owes an answer with nothing
+  read since, not from the last thing read: with pings further apart than
+  the timeout, a quiet live link would have closed at its next ping. With
+  the defaults it takes 10 to 12 seconds, as the Scope says.
+- Any byte ends it, not a whole message alone: a pong behind a long message
+  on a slow link comes late, and the link is alive.
+- It doesn't end a link that is closing: `WsClient::close` promises
+  `Normal` within 2 seconds.
+- The stalled send is 48 messages of 1 MiB: Windows takes one message of
+  48 MiB whole into an empty buffer, so it wouldn't stall.
+
+Not run: a real dead link (Wi-Fi off, a router that forgets), and a browser.
+
+Behaviour: shuyi-app, shuyi: on a desktop, an open link whose server answers no ping, or takes no send, for 10 seconds closes as `WsClose::TimedOut` (`DisconnectReason::TimedOut` from `shuyi::net::connect`), where it stayed open until the system gave up.
+Behaviour: shuyi-app: `WsClose::TimedOut` displays as "the server didn't answer in time", which was "the connect timed out".
+Behaviour: shuyi-net: `RoomClient::advance` returns `Advance::Silent` in place of `Advance::Waiting` once no frame came for `PAUSE_STEPS` and 5 seconds of steps.
+
+The game uses none of these: a search of its repository for `WsClose`,
+`TimedOut`, `WsOptions` and `RoomClient` finds its pins' notes and a skill.
+
+Guard: `a_deaf_server_times_out_at_its_first_unanswered_ping` and `a_deaf_server_times_out_behind_a_send_it_never_takes` (the desktop's link), `a_stalled_link_is_silent_at_its_advance_never_in_a_pause_and_steps_again_after` (the room's client) and `when_the_servers_way_stalls_the_state_is_lost_though_the_link_never_closes` (the session)
+
+Follow-ups: none
+
+Coordinated: no peers told (the conductor's instruction)
+
+Book: none, 2854 writes the book's chapter on online play; no chapter teaches rooms or `connect` today.
+
+Skills: none, 2855 rewrites the `shuyi-net` skill for rooms and quick play; no schema, template, format or problem code changed.

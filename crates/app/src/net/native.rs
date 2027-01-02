@@ -526,17 +526,11 @@ fn serve(
         match read {
             Ok(Message::Binary(bytes)) => {
                 idle = false;
-                shared
-                    .inbound
-                    .fetch_add(inbound_cost(bytes.len()), Ordering::AcqRel);
-                let _ = events.send(WsEvent::Binary(bytes.into()));
+                hand_over(bytes.into(), shared, events);
             }
             Ok(Message::Text(text)) => {
                 idle = false;
-                shared
-                    .inbound
-                    .fetch_add(inbound_cost(text.len()), Ordering::AcqRel);
-                let _ = events.send(WsEvent::Binary(text.as_bytes().to_vec()));
+                hand_over(text.as_bytes().to_vec(), shared, events);
             }
             // The server closes: no more sends, its answer goes at the next
             // flush, and the link ends at a read after it.
@@ -553,17 +547,6 @@ fn serve(
             Err(error) if is_ws_would_block(&error) => {}
             Err(error) => return ws_close(error),
         }
-        // Judged after the read, which takes what waited in the socket while
-        // the machine slept. A turn that reads nothing on purpose hears
-        // nothing, and a close has its own short waits.
-        if socket.get_mut().take_heard() || !idle || !reading {
-            silence.end();
-        } else if closing.is_none()
-            && asked.is_none()
-            && silence.is_over(pings.waiting.is_some() || unflushed.is_some())
-        {
-            return WsClose::TimedOut;
-        }
         if let Some(until) = closing {
             if Instant::now() >= until {
                 return WsClose::Normal;
@@ -572,6 +555,15 @@ fn serve(
                 thread::sleep(IDLE);
             }
             continue;
+        }
+        // Judged after the read, which takes what waited in the socket while
+        // the machine slept. A turn that reads nothing on purpose hears
+        // nothing, and a close asked for has its own short wait.
+        if socket.get_mut().take_heard() || !reading {
+            silence.end();
+        } else if silence.is_over(pings.waiting.is_some() || unflushed.is_some()) && asked.is_none()
+        {
+            return WsClose::TimedOut;
         }
         if unflushed.is_some() {
             if idle {
@@ -585,19 +577,14 @@ fn serve(
         match next_command(commands, idle) {
             Ok(Command::Send(bytes)) => {
                 let len = bytes.len();
-                match socket.write(Message::Binary(bytes.into())) {
-                    Ok(()) => unflushed = Some(len),
-                    // Written into tungstenite's buffer; the socket takes
-                    // it at a later flush.
-                    Err(error) if is_ws_would_block(&error) => unflushed = Some(len),
-                    Err(error) => return ws_close(error),
+                if let Err(close) = written(socket.write(Message::Binary(bytes.into()))) {
+                    return close;
                 }
+                unflushed = Some(len);
             }
             Ok(Command::Close) => {
-                match socket.close(None) {
-                    Ok(()) => {}
-                    Err(error) if is_ws_would_block(&error) => {}
-                    Err(error) => return ws_close(error),
+                if let Err(close) = written(socket.close(None)) {
+                    return close;
                 }
                 closing = Some(Instant::now() + CLOSE_WAIT);
             }
@@ -607,6 +594,23 @@ fn serve(
                 shared.cancelled.store(true, Ordering::Release);
             }
         }
+    }
+}
+
+/// Gives the game a message's `bytes`, counted as waiting for its `poll`.
+fn hand_over(bytes: Vec<u8>, shared: &Shared, events: &Sender<WsEvent>) {
+    shared
+        .inbound
+        .fetch_add(inbound_cost(bytes.len()), Ordering::AcqRel);
+    let _ = events.send(WsEvent::Binary(bytes));
+}
+
+/// What a write came to: a socket that is full is no error, as the message
+/// is in tungstenite's buffer and the socket takes it at a later flush.
+fn written(result: tungstenite::Result<()>) -> Result<(), WsClose> {
+    match result {
+        Err(error) if !is_ws_would_block(&error) => Err(ws_close(error)),
+        _ => Ok(()),
     }
 }
 
@@ -694,12 +698,7 @@ impl Pings {
         let Some(payload) = self.due() else {
             return Ok(());
         };
-        match socket.write(Message::Ping(payload.to_vec().into())) {
-            // Written, or into tungstenite's buffer for a later flush.
-            Ok(()) => Ok(()),
-            Err(error) if is_ws_would_block(&error) => Ok(()),
-            Err(error) => Err(ws_close(error)),
-        }
+        written(socket.write(Message::Ping(payload.to_vec().into())))
     }
 
     /// Keeps the round trip of the ping waiting in `shared`, if `payload`

@@ -82,11 +82,11 @@ None.
   the wait only when a ping could be sent: nothing unflushed and no close
   under way. Otherwise an overdue ping would make the timeout zero and
   the thread would spin.
-- **Either order with 2656:** if 2656 is done, the blocking wait's timeout
-  is also bounded by the silence's deadline (`WsOptions::silent_timeout`
-  after `Silence::since` in `native.rs`: when a ping first waited for its
-  pong, or a send was first unflushed, with no byte read after it), and time spent past the inbound cap still doesn't count; if
-  not, nothing to do (2656 adds that deadline to the wait).
+- **From 2656 (done):** the blocking wait's timeout is also bounded by the
+  silence's deadline: `WsOptions::silent_timeout` after `Silence::since`
+  (`native.rs`), set when a ping first waits for its pong or a send is
+  first unflushed, and cleared by any byte read. Time spent past the
+  inbound cap still doesn't count.
 - **Past the inbound cap** (`INBOUND_CAP`, line 38), the thread doesn't
   read: it drops readable interest on the socket, which would be
   readable at once and spin, and waits for the game's `poll` to drain

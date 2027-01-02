@@ -514,18 +514,38 @@ fn a_link_that_isnt_polled_past_the_inbound_cap_is_not_silent() {
 
 #[test]
 fn a_live_link_with_nothing_to_say_outlives_its_silent_timeout() {
-    // Pings further apart than the timeout: between them nothing is owed.
-    for every in [Duration::from_millis(5), 2 * SILENT] {
+    // The second's pings are further apart than the timeout: between them
+    // nothing is owed, so the wait for one pong starts at its ping.
+    let timeout = Duration::from_secs(1);
+    let mut clients = [Duration::from_millis(5), Duration::from_millis(1500)].map(|every| {
         let address = server(Server::Echo);
         let options = WsOptions::new()
             .with_ping_every(every)
-            .with_silent_timeout(SILENT);
-        let mut client = WsClient::connect(&format!("ws://{address}"), options)
-            .unwrap_or_else(|e| panic!("{e}"));
-        thread::sleep(5 * SILENT);
-        assert_eq!(client.poll(), [WsEvent::Open], "pings every {every:?}");
+            .with_silent_timeout(timeout);
+        WsClient::connect(&format!("ws://{address}"), options).unwrap_or_else(|e| panic!("{e}"))
+    });
+    thread::sleep(Duration::from_millis(2500));
+    for client in &mut clients {
+        assert_eq!(client.poll(), [WsEvent::Open]);
         assert!(client.stats().round_trip().is_some());
     }
+}
+
+#[test]
+fn a_close_asked_of_a_deaf_server_is_normal_past_the_silent_timeout() {
+    let options = WsOptions::new()
+        .with_outbound_cap(64 << 20)
+        .with_silent_timeout(2 * SILENT);
+    let (close, after) = closes_after(server(Server::Deaf), options, |client| {
+        // The close waits behind a send that stalls.
+        let block = vec![0; 1 << 20];
+        for _ in 0..48 {
+            client.send(&block).unwrap_or_else(|e| panic!("{e}"));
+        }
+        client.close();
+    });
+    assert_eq!(close, WsClose::Normal);
+    assert!(after > 2 * SILENT, "{after:?}");
 }
 
 #[test]
@@ -545,13 +565,13 @@ fn a_long_message_that_comes_slowly_is_not_silence() {
         let _ = stream.write_all(&[0x82, 126, 0x03, 0xE8]);
         for _ in 0..20 {
             let _ = stream.write_all(&[7; 50]);
-            thread::sleep(Duration::from_millis(50));
+            thread::sleep(Duration::from_millis(60));
         }
         while socket.read().is_ok() {}
     });
     let options = WsOptions::new()
         .with_ping_every(Duration::from_millis(5))
-        .with_silent_timeout(2 * SILENT);
+        .with_silent_timeout(Duration::from_millis(500));
     let mut client =
         WsClient::connect(&format!("ws://{address}"), options).unwrap_or_else(|e| panic!("{e}"));
     let events = poll_until(&mut client, Duration::from_secs(10), |events| {

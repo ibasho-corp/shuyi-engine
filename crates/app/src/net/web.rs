@@ -272,12 +272,14 @@ mod browser {
             let socket = WebSocket::open(url)
                 .ok_or_else(|| ConnectError::InvalidUrl(format!("the browser refused {url}")))?;
             // A browser trusts its own roots: the test roots mean nothing,
-            // and a page's WebSocket can't send a ping.
+            // and a page's WebSocket can't send a ping, nor tell a silent
+            // server by its pong.
             let WsOptions {
                 connect_timeout,
                 outbound_cap,
                 test_roots: _ignored,
                 ping_every: _cannot,
+                silent_timeout: _untold,
             } = options;
             Ok(Self(Link::new(
                 socket,
