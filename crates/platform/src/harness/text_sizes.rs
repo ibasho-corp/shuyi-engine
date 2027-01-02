@@ -17,9 +17,9 @@ use crate::alloc_prelude::*;
 /// A screen for a check to look at, and how to get to it from the start of
 /// the game.
 ///
-/// Kind 2 of ADR-0039: build it with [`Stop::new`].
+/// Kind 2 of ADR-0039: build it with [`ScreenStop::new`].
 #[non_exhaustive]
-pub struct Stop<G: GameData> {
+pub struct ScreenStop<G: GameData> {
     /// The screen's name ([`Screen::name`](shuyi_ui::Screen::name)).
     pub screen: &'static str,
     /// The script that opens it from the start.
@@ -29,7 +29,7 @@ pub struct Stop<G: GameData> {
     pub skip: fn(ConsoleSpec) -> Vec<Rect>,
 }
 
-impl<G: GameData> Stop<G> {
+impl<G: GameData> ScreenStop<G> {
     /// The screen named `screen`, opened by `reach`, every cell of it read.
     pub fn new(screen: &'static str, reach: fn(&mut Harness<G>)) -> Self {
         Self {
@@ -47,9 +47,9 @@ impl<G: GameData> Stop<G> {
     }
 }
 
-impl<G: GameData> fmt::Debug for Stop<G> {
+impl<G: GameData> fmt::Debug for ScreenStop<G> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let mut shown = f.debug_struct("Stop");
+        let mut shown = f.debug_struct("ScreenStop");
         shown.field("screen", &self.screen).finish_non_exhaustive()
     }
 }
@@ -133,12 +133,12 @@ impl fmt::Display for TextSizeProblem {
 /// stop's script leaves, the screens that show under the top one too.
 ///
 /// ```
-/// use shuyi_platform::harness::{Harness, Stop, check_text_sizes};
+/// use shuyi_platform::harness::{Harness, ScreenStop, check_text_sizes};
 /// use shuyi_ui::toy;
 ///
 /// let stops = [
-///     Stop::new("home", |_| {}),
-///     Stop::new("menu", |h| {
+///     ScreenStop::new("home", |_| {}),
+///     ScreenStop::new("menu", |h| {
 ///         h.keys("f");
 ///     }),
 /// ];
@@ -148,7 +148,7 @@ impl fmt::Display for TextSizeProblem {
 /// ```
 pub fn check_text_sizes<G: GameData>(
     start: impl Fn() -> Harness<G>,
-    stops: &[Stop<G>],
+    stops: &[ScreenStop<G>],
 ) -> Vec<TextSizeProblem> {
     let mut problems = Vec::new();
     for stop in stops {
@@ -164,7 +164,7 @@ pub fn check_text_sizes<G: GameData>(
 /// list, named `size`.
 fn look<G: GameData>(
     mut h: Harness<G>,
-    stop: &Stop<G>,
+    stop: &ScreenStop<G>,
     (picked, size): (u8, &'static str),
     problems: &mut Vec<TextSizeProblem>,
 ) {

@@ -3,7 +3,7 @@
 
 use shuyi_assets::font::{FontAtlasDef, FontTable};
 use shuyi_assets::image::{ImageInfo, ImageTable};
-use shuyi_platform::harness::{Harness, Stop, TextSizeProblem, check_text_sizes};
+use shuyi_platform::harness::{Harness, ScreenStop, TextSizeProblem, check_text_sizes};
 use shuyi_ui::frame::glyph_buffer::{GlyphBuffer, Rect};
 use shuyi_ui::frame::text::TextStyle;
 use shuyi_ui::frame::{EngineColor, Rgb};
@@ -39,12 +39,12 @@ fn toy_at(draw: fn(&ToyCtx, &mut GlyphBuffer)) -> Harness<Toy> {
 }
 
 /// The screen [`Drawn`], from the start.
-fn here() -> Stop<Toy> {
-    Stop::new("drawn", |_| {})
+fn here() -> ScreenStop<Toy> {
+    ScreenStop::new("drawn", |_| {})
 }
 
 /// What the check says of `draw` at `stop`.
-fn found(draw: fn(&ToyCtx, &mut GlyphBuffer), stop: Stop<Toy>) -> Vec<String> {
+fn found(draw: fn(&ToyCtx, &mut GlyphBuffer), stop: ScreenStop<Toy>) -> Vec<String> {
     let problems = check_text_sizes(|| toy_at(draw), &[stop]);
     problems.iter().map(ToString::to_string).collect()
 }
@@ -132,7 +132,7 @@ fn a_cut_text_run_is_found_at_the_cell_it_starts_in() {
 
 #[test]
 fn a_stop_that_ends_on_another_screen_is_found_and_not_read() {
-    let problems = check_text_sizes(|| toy_at(cut_short), &[Stop::new("menu", |_| {})]);
+    let problems = check_text_sizes(|| toy_at(cut_short), &[ScreenStop::new("menu", |_| {})]);
     let shown: Vec<String> = problems.iter().map(ToString::to_string).collect();
     let expected = [
         "menu at toy.size.normal: its script ended on drawn",
@@ -160,7 +160,7 @@ fn a_script_runs_at_the_size_it_is_looked_at_in() {
         h.ctx_mut().idle_motion = IdleMotion::On;
         h
     };
-    let stop = Stop::new("drawn", |h| {
+    let stop = ScreenStop::new("drawn", |h| {
         let (ctx, picked) = (h.ctx(), h.ctx().settings().text_size);
         assert_eq!(ctx.console.cols, [80, 40][usize::from(picked)]);
         assert_eq!(ctx.settings().text_speed, TextSpeed::Instant);

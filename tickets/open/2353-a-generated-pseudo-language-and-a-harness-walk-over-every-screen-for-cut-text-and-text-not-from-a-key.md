@@ -223,9 +223,10 @@ None.
     a look may (`AGENTS.md` rule 9).
   - **From 2301 (done):** the walk skips wide-glyph continuation cells
     (`Cell::is_continuation`).
-  - **From 4643 (done):** `Stop` is there
-    (`crates/platform/src/harness/text_sizes.rs`, built with `Stop::new`
-    and `with_skip`), its `skip` a `fn(ConsoleSpec) -> Vec<Rect>` and not
+  - **From 4643 (done):** `Stop` is there as `ScreenStop`, as
+    `shuyi_core` has a `Stop` in the same test prelude
+    (`crates/platform/src/harness/text_sizes.rs`, built with
+    `ScreenStop::new` and `with_skip`), its `skip` a `fn(ConsoleSpec) -> Vec<Rect>` and not
     a `Vec<Rect>`, as the cells change with the text size: this walk uses
     it, shares the cut finding of `check_text_sizes`, and runs at every
     offered size. The toy's and the engine screens' stops are in

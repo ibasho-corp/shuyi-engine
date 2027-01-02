@@ -43,11 +43,11 @@ next size.
   that does:
 
 ```rust
-use shuyi::platform::harness::{Stop, check_text_sizes};
+use shuyi::prelude::test::{ScreenStop, check_text_sizes};
 
 let stops = [
-    Stop::new("title", |_| {}),
-    Stop::new("options", |h| {
+    ScreenStop::new("title", |_| {}),
+    ScreenStop::new("options", |h| {
         h.keys("Down Enter");
     }),
 ];

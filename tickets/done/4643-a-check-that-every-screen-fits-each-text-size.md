@@ -150,7 +150,9 @@ What the check found at 40 columns, fixed here:
 
 Deviations:
 
-- `Stop::skip` is a `fn(ConsoleSpec) -> Vec<Rect>`, not a `Vec<Rect>`: the
+- `Stop` is named `ScreenStop`: the test prelude, where a game finds the
+  check, already has `shuyi_core`'s `Stop`.
+- `ScreenStop::skip` is a `fn(ConsoleSpec) -> Vec<Rect>`, not a `Vec<Rect>`: the
   cells of a part of the screen change with the text size. 2353 is amended.
 - Three more snapshots changed than the ticket foresaw: the toy's own
   console is 40 columns, so its options (`options_with_the_language_row`,
@@ -167,7 +169,7 @@ Behaviour: shuyi-ui: where its panels don't fit, the layout picker narrows them,
 Behaviour: shuyi-ui: a `GlyphBuffer` that watches for lost text also notes a text the engine's own painters cut
 
 No break: the additions are `Game::watch_lost_text` and the harness's
-`Stop`, `TextSizeProblem` and `check_text_sizes`.
+`ScreenStop`, `TextSizeProblem` and `check_text_sizes`.
 
 Size: 1,720 counted lines, the toy passes the check only with every screen it found fixed, and that work was finished and tested with it
 

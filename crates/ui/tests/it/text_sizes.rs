@@ -6,7 +6,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use shuyi_core::save::SaveFormat;
-use shuyi_platform::harness::{Harness, Stop, check_text_sizes};
+use shuyi_platform::harness::{Harness, ScreenStop, check_text_sizes};
 use shuyi_ui::message_log::{LogLine, MessageLog};
 use shuyi_ui::platform_facts::StoragePlace;
 use shuyi_ui::screens::key_bindings::KeyBindingsScreen;
@@ -52,7 +52,7 @@ fn push<S: Screen<Toy> + 'static>(h: &mut Harness<Toy>, make: impl FnOnce(&ToyCt
 
 /// Fails with each problem the check finds from `start`.
 #[track_caller]
-fn assert_fits(start: impl Fn() -> Harness<Toy>, stops: &[Stop<Toy>]) {
+fn assert_fits(start: impl Fn() -> Harness<Toy>, stops: &[ScreenStop<Toy>]) {
     let problems = check_text_sizes(start, stops);
     let problems: Vec<String> = problems.iter().map(ToString::to_string).collect();
     assert!(problems.is_empty(), "{}", problems.join("\n"));
@@ -61,31 +61,31 @@ fn assert_fits(start: impl Fn() -> Harness<Toy>, stops: &[Stop<Toy>]) {
 #[test]
 fn the_toys_own_screens_fit_both_sizes() {
     let stops = [
-        Stop::new("home", |_| {}),
-        Stop::new("menu", |h| {
+        ScreenStop::new("home", |_| {}),
+        ScreenStop::new("menu", |h| {
             h.keys("f");
         }),
-        Stop::new("gallery", |h| {
+        ScreenStop::new("gallery", |h| {
             h.keys("F2");
         }),
     ];
     assert_fits(|| at(toy::ctx(), Home::default()), &stops);
-    let picker = Stop::new("picker", |h| {
+    let picker = ScreenStop::new("picker", |h| {
         h.keys("f");
     });
     assert_fits(|| at(toy::first_launch(), Home::default()), &[picker]);
     let lobby = [
-        Stop::new("lobby", |_| {}),
-        Stop::new("talk", |h| {
+        ScreenStop::new("lobby", |_| {}),
+        ScreenStop::new("talk", |h| {
             h.keys("Down Down f");
         }),
     ];
     assert_fits(|| at(toy::ctx(), Lobby::new()), &lobby);
-    let field = [Stop::new("field", |_| {})];
+    let field = [ScreenStop::new("field", |_| {})];
     assert_fits(|| at(toy::ctx(), Field::glyphs()), &field);
-    let dot = [Stop::new("dot", |_| {})];
+    let dot = [ScreenStop::new("dot", |_| {})];
     assert_fits(|| at(toy::ctx(), DotStage::new()), &dot);
-    let plasma = [Stop::new("plasma", |_| {})];
+    let plasma = [ScreenStop::new("plasma", |_| {})];
     assert_fits(|| at(toy::ctx(), PlasmaStage::default()), &plasma);
 }
 
@@ -101,83 +101,96 @@ impl SaveFormat for Run {
 }
 
 /// Each engine screen's type, and its stops on the toy.
-fn engine_stops() -> Vec<(&'static str, Stop<Toy>)> {
+fn engine_stops() -> Vec<(&'static str, ScreenStop<Toy>)> {
+    let mut stops = settings_stops();
+    stops.extend(play_stops());
+    stops
+}
+
+/// The screens a player sets the game up with.
+fn settings_stops() -> Vec<(&'static str, ScreenStop<Toy>)> {
     let options = |h: &mut Harness<Toy>| push(h, |_| OptionsScreen::new(toy::option_rows));
     vec![
-        ("OptionsScreen", Stop::new("options", options)),
+        ("OptionsScreen", ScreenStop::new("options", options)),
         // Its last rows, and the question on leaving with a change.
         (
             "OptionsScreen",
-            Stop::new("options", |h| {
+            ScreenStop::new("options", |h| {
                 push(h, |_| OptionsScreen::new(toy::option_rows));
                 h.keys("Up");
             }),
         ),
         (
             "OptionsScreen",
-            Stop::new("options", |h| {
+            ScreenStop::new("options", |h| {
                 push(h, |_| OptionsScreen::new(toy::option_rows));
                 h.keys("Down Right d");
             }),
         ),
         (
             "KeyBindingsScreen",
-            Stop::new("key_bindings", |h| {
+            ScreenStop::new("key_bindings", |h| {
                 push(h, |ctx| KeyBindingsScreen::new(ctx, &toy::KEY_ROWS));
             }),
         ),
         // Its last rows, what a slot's key asks, and the controller's side.
         (
             "KeyBindingsScreen",
-            Stop::new("key_bindings", |h| {
+            ScreenStop::new("key_bindings", |h| {
                 push(h, |ctx| KeyBindingsScreen::new(ctx, &toy::KEY_ROWS));
                 h.keys("Up Up");
             }),
         ),
         (
             "KeyBindingsScreen",
-            Stop::new("key_bindings", |h| {
+            ScreenStop::new("key_bindings", |h| {
                 push(h, |ctx| KeyBindingsScreen::new(ctx, &toy::KEY_ROWS));
                 h.keys("f");
             }),
         ),
         (
             "KeyBindingsScreen",
-            Stop::new("key_bindings", |h| {
+            ScreenStop::new("key_bindings", |h| {
                 push(h, |ctx| KeyBindingsScreen::new(ctx, &toy::KEY_ROWS));
                 h.keys("Up Right");
             }),
         ),
         (
             "LayoutPickerScreen",
-            Stop::new("layout_picker", |h| {
+            ScreenStop::new("layout_picker", |h| {
                 push(h, |ctx| LayoutPickerScreen::change(ctx, &toy::LEGEND));
             }),
         ),
         (
             "LayoutPickerScreen",
-            Stop::new("layout_picker", |h| {
+            ScreenStop::new("layout_picker", |h| {
                 push(h, |ctx| LayoutPickerScreen::change(ctx, &toy::LEGEND));
                 h.keys("Down");
             }),
         ),
         (
             "ProfilesScreen",
-            Stop::new("profiles", |h| {
+            ScreenStop::new("profiles", |h| {
                 push(h, |ctx| ProfilesScreen::new(ctx).with_place());
             }),
         ),
         // What can be done to a profile.
         (
             "ProfilesScreen",
-            Stop::new("profiles", |h| {
+            ScreenStop::new("profiles", |h| {
                 push(h, |ctx| ProfilesScreen::new(ctx).with_place());
                 h.keys("f");
             }),
         ),
+    ]
+}
+
+/// The screens of a play.
+fn play_stops() -> Vec<(&'static str, ScreenStop<Toy>)> {
+    vec![
         (
             "LevelSelect",
-            Stop::new("levels", |h| {
+            ScreenStop::new("levels", |h| {
                 push(h, |_| {
                     let levels = LevelSelect::<Toy>::new(
                         |_| 30,
@@ -189,11 +202,11 @@ fn engine_stops() -> Vec<(&'static str, Stop<Toy>)> {
         ),
         (
             "PauseMenu",
-            Stop::new("pause", |h| push(h, |_| PauseMenu::new())),
+            ScreenStop::new("pause", |h| push(h, |_| PauseMenu::new())),
         ),
         (
             "RunOver",
-            Stop::new("over", |h| {
+            ScreenStop::new("over", |h| {
                 push(h, |_| {
                     let score = Label::key("over.score").with_arg("score", 3);
                     RunOver::new(Label::key("over.died")).with_line(score)
@@ -202,7 +215,7 @@ fn engine_stops() -> Vec<(&'static str, Stop<Toy>)> {
         ),
         (
             "LogHistory",
-            Stop::new("log_history", |h| {
+            ScreenStop::new("log_history", |h| {
                 let mut log = MessageLog::new();
                 for n in 1..=30 {
                     log.push(LogLine::new("toy.log.turn").with_arg("n", n));
@@ -212,24 +225,24 @@ fn engine_stops() -> Vec<(&'static str, Stop<Toy>)> {
         ),
         (
             "LanguageScreen",
-            Stop::new("language", |h| push(h, LanguageScreen::new)),
+            ScreenStop::new("language", |h| push(h, LanguageScreen::new)),
         ),
         (
             "QuestionScreen",
-            Stop::new("question", |h| {
+            ScreenStop::new("question", |h| {
                 let answers = [(true, "profile.answer.yes"), (false, "profile.answer.no")];
                 push(h, |_| QuestionScreen::new("pause.title", answers));
             }),
         ),
         (
             "SaveSlotsScreen",
-            Stop::new("save_slots", |h| {
+            ScreenStop::new("save_slots", |h| {
                 push(h, |_| SaveSlotsScreen::<Toy, Run>::load(2));
             }),
         ),
         (
             "PageHost",
-            Stop::new("page_host", |h| {
+            ScreenStop::new("page_host", |h| {
                 push(h, |_| {
                     let beside: fn(_) -> PageLayout = |console| {
                         use shuyi_ui::frame::{ConsoleSpec, Rect};
@@ -246,7 +259,7 @@ fn engine_stops() -> Vec<(&'static str, Stop<Toy>)> {
 
 #[test]
 fn every_engine_screen_fits_both_sizes() {
-    let stops: Vec<Stop<Toy>> = engine_stops().into_iter().map(|(_, stop)| stop).collect();
+    let stops: Vec<ScreenStop<Toy>> = engine_stops().into_iter().map(|(_, stop)| stop).collect();
     assert_fits(|| at(toy::ctx(), Home::default()), &stops);
 }
 
