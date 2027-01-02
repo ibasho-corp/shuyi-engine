@@ -1959,7 +1959,7 @@ What the same game, now Tarrowby Idle
 | 3885 | A game's text may be split over several files, each replaced alone |
 | 4627 (done) | A game shows fewer frames while its window hasn't the focus (split from 3043) |
 | 4628 (done) | The console's background is cleared, not painted as a rectangle over a cleared window |
-| 4629 | A frame equal to the last one is shown from a kept texture, as one quad (after 3345) |
+| 4629 (done) | A frame equal to the last one is shown from a kept texture, as one quad (after 3345) |
 | 4630 (done) | The player can turn on a line with the frame rate, in any build |
 | 4631 | The frame-rate line shows how long the graphics chip took |
 | 4632 (done) | The log of every build says how the run ended, and the next start says when one didn't |
@@ -1989,6 +1989,13 @@ nothing else waits for them:
 | 4821 | Parked: Shuyi export ios signs the app and sends it to TestFlight, from a run started by hand or by a tag |
 | 4822 | Parked: Shuyi export android puts the web build in a native Android app, signed and ready for Google Play |
 | 4823 | Parked: A game asks the system for a notification at a later time and for a light tap of the phone's motor, and permission is asked at the first use |
+
+And on 2027-01-02, from a playtest of its web build on an iPad:
+
+| Ticket | What |
+| --- | --- |
+| 4825 | A web game's sound comes back after the device's screen was off |
+| 4826 | A web game can ask for the screen to stay on while it is played |
 
 ### Requests from the game
 
@@ -2137,7 +2144,7 @@ audit.
 | 4651 (done) | A game paints a panel once for a color screen and a black and white one, with a pen that takes roles |
 | 4652 (done) | A list of rows with aligned columns and a heading, measured in cells (after 4651) |
 | 4653 | A page is built in Rust from live values, with the nodes and the painter of a `.ui.ron` (after 2330 and 4652) |
-| 3891 | A game's content loads as parts that name what they read: order, skipped checks, steps and reload come from that |
+| 3891 (done) | A game's content loads as parts that name what they read: order, skipped checks, steps and reload come from that |
 | 3892 | A data row's translatable text is declared once, for the source text and for the lookup |
 | 4901 | A game declares its own commands, and `cargo shuyi` parses, documents and runs them |
 | 4902 | One command moves a game to another engine release or commit, checks the move, and builds it on a local checkout |

@@ -5,9 +5,10 @@
 //! - **Fits.** The frame times its scale fits the display inside its safe
 //!   area. With the game's tools (`GameTools::scale`), its scale is the
 //!   one the game draws ([`game_scale`]).
-//! - **Text.** The smallest text (the font's cell height × the scale) is
-//!   at least the profile's `min_text_px` (an error) and its
-//!   `good_text_px` (a warning).
+//! - **Text.** The smallest text (the height of its capitals,
+//!   `capital_px`, or else the font's cell height, × the scale) is at
+//!   least the profile's `min_text_px` (an error) and its `good_text_px`
+//!   (a warning). `capital_px` over `text_px` is an error.
 //! - **Controls.** On every screen of the game, the required actions it
 //!   declares bind to distinct inputs of the target, in the keymap file's
 //!   table named after it ([`shuyi_ui::input::fit`]; [`controls`]). It
@@ -27,11 +28,13 @@
 //! them, or replace one by its id.
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use shuyi_assets::font::FontAtlasDef;
 use shuyi_assets::onebit::{self, Severity};
 use shuyi_assets::target::{BUILTIN, Size, TargetProfile, TargetRon};
 use shuyi_assets::{AssetPath, ContentError, DecodeCx, Format};
@@ -301,6 +304,25 @@ pub fn check_target(
     let key = format!("targets.\"{id}\"");
     let mut out = Vec::new();
     let (width, height) = setting.frame;
+    // A capital taller than its cell is a mistake: the cell is measured.
+    let mut capital = setting.capital_px;
+    if let Some(over) = capital.filter(|&px| px > setting.text_px) {
+        out.push(TargetProblem::display(
+            Level::Error,
+            TargetCheck::Text,
+            format!("{key}.capital_px"),
+            format!(
+                "capital_px {over} is over text_px {}: a capital letter isn't taller than \
+                 its cell",
+                setting.text_px
+            ),
+        ));
+        capital = None;
+    }
+    let (field, px) = match capital {
+        Some(px) => ("capital_px", px),
+        None => ("text_px", setting.text_px),
+    };
     let fixed: Vec<Option<&Size>> = if display.sizes.is_empty() {
         vec![None]
     } else {
@@ -337,13 +359,14 @@ pub fn check_target(
                 }
             }
         };
-        let shown = factor.of(setting.text_px);
+        let shown = factor.of(px);
         let on = size.map_or_else(String::new, |size| format!(" on {}", size.name()));
-        let text = format!(
-            "text {} px at scale {} is {shown} px{on}",
-            setting.text_px,
-            factor.shown()
-        );
+        let scale = factor.shown();
+        let text = if capital.is_some() {
+            format!("capitals of {px} px at scale {scale} are {shown} px{on}")
+        } else {
+            format!("text {px} px at scale {scale} is {shown} px{on}")
+        };
         let problem = if shown < u32::from(display.min_text_px) {
             Some((
                 Level::Error,
@@ -367,7 +390,7 @@ pub fn check_target(
             out.push(TargetProblem::display(
                 level,
                 TargetCheck::Text,
-                format!("{key}.text_px"),
+                format!("{key}.{field}"),
                 message,
             ));
         }
@@ -413,6 +436,27 @@ pub fn game_scale(
 /// `scale` as `shuyi.ron` writes it: its variant's name in lowercase.
 fn scale_name(scale: Scale) -> String {
     format!("{scale:?}").to_lowercase()
+}
+
+/// `check --target`'s limit when `ids`, the targets that give no
+/// `capital_px`, had their text measured by its cell's height. With the
+/// game's font `atlas`, it names how high the atlas's capitals (its `H`)
+/// are, from their ink; an atlas that records none says nothing.
+pub(crate) fn cell_limit(ids: &[&str], atlas: Option<&FontAtlasDef>) -> String {
+    let mut line = format!(
+        "{}: the smallest text is measured by its cell's height (`text_px`), not its \
+         letters': give its capitals' height as `capital_px` in {FILE}'s `targets`",
+        ids.join(", ")
+    );
+    if let Some((cell, ink)) = atlas.and_then(|a| Some((a.cell_h, a.ink.as_ref()?.capitals))) {
+        let high = ink.bottom.saturating_sub(ink.top) + 1;
+        // Writing to a `String` can't fail.
+        let _ = write!(
+            line,
+            " (the H of the game's font atlas is {high} px high in a cell of {cell})"
+        );
+    }
+    line
 }
 
 /// What the controls' check found on target `id` ([`FitProblem`]s), as

@@ -3,13 +3,15 @@
 //! registry, the bundle's layers, a player's mod laid over the game's
 //! files, and the plan reloading as its file changes.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use shuyi::assets::Formats;
+use shuyi::assets::content_parts::{ContentParts, Loaded};
 use shuyi::assets::format::AssetKind;
 use shuyi::assets::hot::Hot;
-use shuyi::assets::ron::Ron;
+use shuyi::assets::ron::{Ron, parse_ron};
 use shuyi::assets::table::{Row, RowRef, Table, TableSet};
 use shuyi::prelude::*;
 
@@ -96,6 +98,41 @@ pub fn read_tables(bundle: &Bundle) -> Result<TableSet, Vec<ContentError>> {
 }
 // ANCHOR_END: tables
 
+// ANCHOR: parts
+/// What the market pays for each crop, by its id.
+pub struct Prices(pub BTreeMap<String, u32>);
+
+/// Reads the prices, each of a crop the tables have.
+fn read_prices(bundle: &Bundle, tables: &TableSet) -> Result<Prices, Vec<ContentError>> {
+    let (file, text) = bundle.source("prices.ron").map_err(|e| vec![e])?;
+    let prices: BTreeMap<String, u32> = parse_ron(&file, &text).map_err(|e| vec![e])?;
+    let crops = tables.table::<Crop>();
+    let unknown = |id: &&String| crops.is_none_or(|crops| crops.find(id).is_none());
+    let errors: Vec<_> = prices
+        .keys()
+        .filter(unknown)
+        .map(|id| {
+            let key = format!("\"{id}\"");
+            ContentError::new(&file, format!("no crop {key}")).near(&text, &key)
+        })
+        .collect();
+    if errors.is_empty() {
+        Ok(Prices(prices))
+    } else {
+        Err(errors)
+    }
+}
+
+/// Every value of the game that reads another, in the order they need.
+pub fn read_market(bundle: &Bundle) -> Result<Loaded, Vec<ContentError>> {
+    let parts = ContentParts::new()
+        .part(read_prices)
+        .part(read_tables)
+        .build()?;
+    Ok(parts.load(bundle)?)
+}
+// ANCHOR_END: parts
+
 // ANCHOR: hot
 /// The garden's plan, reloading as its file changes. A screen reads it from
 /// the context, as it reads any module's state.
@@ -131,8 +168,6 @@ impl<G: GameData> Module<G> for HotPlan {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
-
     use shuyi::assets::hot::Reload;
     use shuyi::prelude::Layer;
 
@@ -201,6 +236,38 @@ mod tests {
             errors[0].to_string(),
             "files/crops.ron:3:32: no crop \"tomatto\""
         );
+    }
+
+    #[test]
+    fn prices_are_read_after_the_crops_and_not_checked_when_those_are_broken() {
+        let bundle = |crops: &str, prices: &str| {
+            let files = [("crops.ron", crops), ("prices.ron", prices)];
+            let files = files.map(|(path, text)| (path.to_owned(), text.as_bytes().to_vec()));
+            let layer = Layer::owned("files".to_owned(), BTreeMap::from(files)).unwrap();
+            Bundle::new(vec![layer])
+        };
+        let crops = "[(id: \"tomato\", grows_into: None)]";
+        let good = bundle(crops, "{\"tomato\": 3}");
+        let mut market = read_market(&good).unwrap();
+        assert_eq!(market.get::<Prices>().0["tomato"], 3);
+        assert!(good.replace("prices.ron", b"{\"tomato\": 4}".to_vec()));
+        let new = market.reload(&good, &["prices.ron".to_owned()]).unwrap();
+        assert!(new.has::<Prices>() && !new.has::<TableSet>());
+        assert_eq!(market.get::<Prices>().0["tomato"], 4);
+
+        let errors = |crops, prices| read_market(&bundle(crops, prices)).unwrap_err();
+        let unknown = errors(crops, "{\n\"leek\": 3}");
+        assert_eq!(unknown.len(), 1, "{unknown:?}");
+        let shown = unknown[0].to_string();
+        assert_eq!(shown, "files/prices.ron:2: no crop \"leek\"");
+        // The line of its own key, not of a key that holds its letters.
+        let inside = errors(crops, "{\n\"tomato\": 3,\n\"mat\": 2}");
+        assert_eq!(inside.len(), 1, "{inside:?}");
+        let shown = inside[0].to_string();
+        assert_eq!(shown, "files/prices.ron:3: no crop \"mat\"");
+        let broken = errors("[(id: 3)]", "{\"tomato\": 3}");
+        assert_eq!(broken.len(), 1, "{broken:?}");
+        assert_eq!(broken[0].file, "files/crops.ron");
     }
 
     // ANCHOR: layers
