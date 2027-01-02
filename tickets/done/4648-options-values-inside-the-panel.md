@@ -65,7 +65,8 @@ None.
 cells left of the panel's right border, through `GlyphBuffer::cut_text`, so
 a frame that watches for lost text hears of it. A value the cursor changes
 keeps two cells for its `►` whether or not its row is focused, so it reads
-the same either way. Tests: values of 1 to 60 cells, narrow and wide, on
+the same either way: one that fitted only without the arrow's cells is
+now cut too. Tests: values of 1 to 60 cells, narrow and wide, on
 the 100- and 40-column consoles, and a volume on 40 columns. Two snapshots
 on 40 columns changed. No docs page says how a long value is painted.
 
