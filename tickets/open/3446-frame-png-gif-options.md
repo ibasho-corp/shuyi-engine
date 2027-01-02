@@ -44,6 +44,12 @@ completed:
 
 Amended 2026-12-22 (audit): the work moved from `frame-png --gif` to `clip`, which has since gained the frame limit and one span; 4016 writes the only delta encoder.
 
+**From 4016 (done):** the encoder is `codec::encode_delta_gif`: it writes
+each changed rectangle with how many frames' time it stays, and carries a
+delay past 65,535 hundredths on with 1x1 frames (`parts`). `hold_ms` adds
+to the last change's time there, and `crop` cuts the painted frames before
+it sees them.
+
 ## Nick input
 
 None.

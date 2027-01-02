@@ -753,6 +753,7 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 | 3845 | A packed start reads no picture and no sound: the pack's index holds each picture's size, and the audio manifest is baked |
 | 4015 | The MCP server answers one-off game calls from a warm host instead of a `cargo run` per call |
 | 4016 | clip and compare encode their GIF in time proportional to what changed: no SipHash per pixel, changed-rectangle frames, and half the pictures held |
+| 4091 | clip and compare hold their frames as palette indexes while they play, so 120 frames at 1280x720 fit |
 | 4017 | A session decodes each image its pictures draw once, and tool-time PNG files encode at a fast level |
 | 4018 | A session's step costs what is new, not the session's history; a scene builds its schema only when asked |
 | 4118 (done) | fill_rect cuts sprites in place: no new item list per fill and no Vec per edge sprite |
