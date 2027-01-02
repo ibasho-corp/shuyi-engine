@@ -250,6 +250,7 @@ None.
   clause now says the bake resamples, so it scales the region.
 - Book: no change. No chapter states a sample rate, so none became wrong, and
   `assets-and-formats.md` is one word under its cap.
+- Skills: no change. No shipped skill states a sample rate.
 - Behaviour: the manifest check accepts 22.05, 24, 32 and 48 kHz sounds, and
   its message for another rate changes.
 - Follow-ups: 3895
