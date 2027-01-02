@@ -19,13 +19,20 @@ their own, and V8 gives them the count of whichever range they close, which
 is 0 after a `return`. A code line's count is the highest over its
 characters, so `} else {` and `if (x) {` count when any part of them ran.
 
+Node measures with the same V8: `js_coverage.py node <folder> <lcov>` merges
+what a test run under `NODE_V8_COVERAGE=<folder>` ran of the shell's scripts
+(`crates/cli/web`) into that lcov file (ticket 4825).
+
 Standard library only, so `test_js_coverage.py` runs without Playwright.
 """
 
 from __future__ import annotations
 
+import json
 import os
+import sys
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 # The characters a line of only punctuation is made of.
 PUNCTUATION = set("{}()[];,")
@@ -196,3 +203,45 @@ def merge_into(file: Path, coverage: Coverage) -> None:
     partial = file.with_name(file.name + ".partial")
     partial.write_text(write_lcov(merged), encoding="utf-8", newline="\n")
     os.replace(partial, file)
+
+
+# The shell's scripts, from the repository's root.
+SHELL = Path("crates/cli/web")
+
+
+def of_node(folder: Path, root: Path) -> Coverage:
+    """What the records node left in `folder` ran of the shell's scripts in `root`.
+
+    A script may be there more than once, as a test loads it in a context of
+    its own each time: its counts are summed.
+    """
+    coverage: Coverage = {}
+    names = {script.name: script for script in (root / SHELL).glob("*.js")}
+    for record in sorted(folder.glob("coverage-*.json")):
+        for script in json.loads(record.read_text(encoding="utf-8"))["result"]:
+            path = unquote(urlsplit(script["url"]).path)
+            file = names.get(path.rsplit("/", 1)[-1])
+            if file is None or not path.endswith(f"/{SHELL.as_posix()}/{file.name}"):
+                continue
+            source = file.read_bytes().decode("utf-8")
+            if spans(source, script["functions"]):
+                add(coverage, f"{SHELL.as_posix()}/{file.name}", line_hits(source, script["functions"]))
+    return coverage
+
+
+def main(args: list[str]) -> int:
+    """`node <folder> <lcov>`: fails when the run touched none of the shell's scripts."""
+    if len(args) != 3 or args[0] != "node":
+        print("usage: js_coverage.py node <NODE_V8_COVERAGE folder> <lcov file>", file=sys.stderr)
+        return 2
+    coverage = of_node(Path(args[1]), Path(__file__).resolve().parents[2])
+    if not coverage:
+        print(f"{args[1]}: no record of a script of {SHELL.as_posix()}", file=sys.stderr)
+        return 1
+    merge_into(Path(args[2]), coverage)
+    print(f"coverage: {', '.join(sorted(coverage))} into {args[2]}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,19 +1,22 @@
 // The web sound plugin under node, with nothing of a browser but fakes: `sound.js`
 // itself. The ring it hands to its worklet, its indices wrapping (ticket 3031), what
-// of the mix reaches the worklet as the context starts (ticket 3088), and the lead that
-// carries it over a late page as the device starts (ticket 2050).
+// of the mix reaches the worklet as the context starts (ticket 3088), the lead that
+// carries it over a late page as the device starts (ticket 2050), and an output that the
+// system took away brought back (ticket 4825).
 // `node ring_test.js`.
 "use strict";
 
 const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 const vm = require("node:vm");
 
 const file = path.join(__dirname, "..", "..", "crates", "cli", "web", "sound.js");
 const source = fs.readFileSync(file, "utf8");
 
-// The plugin `sound.js` adds, run with `globals` as its page.
+// The plugin `sound.js` adds, run with `globals` as its page. Named by its file, so that
+// node's coverage (`NODE_V8_COVERAGE`) says what ran of it.
 function load(globals) {
     let plugin = null;
     vm.runInNewContext(source, {
@@ -23,7 +26,7 @@ function load(globals) {
         Int16Array,
         Math,
         ...globals,
-    });
+    }, { filename: pathToFileURL(file).href });
     return plugin;
 }
 
@@ -107,12 +110,20 @@ function page({ activation = true } = {}) {
         posted: [],
         activation: { hasBeenActive: false },
         gestures: [],
+        shows: [],
+        visibility: "visible",
+        // What was asked of the context, what its `resume` does, and whether its clock
+        // stands still while it says it runs.
+        calls: [],
+        resumes: "waits",
+        frozen: false,
     };
     const memory = { buffer: new ArrayBuffer(4 + BLOCK * 4) };
     class Context {
         constructor(options) {
             this.sampleRate = options.sampleRate;
             this.state = "suspended";
+            this.currentTime = 0;
             this.changes = [];
             this.audioWorklet = { addModule: () => ({ then: (loaded) => (state.loaded = loaded) }) };
             state.context = this;
@@ -122,9 +133,30 @@ function page({ activation = true } = {}) {
         }
         connect() {}
         suspend() {
+            state.calls.push("suspend");
             this.state = "suspended";
+            return { then: () => {} };
         }
-        resume() {}
+        // Settles at once, or when `state.settle` is called, or is refused.
+        resume() {
+            state.calls.push("resume");
+            return {
+                then: (settled, refused) => {
+                    assert.strictEqual(typeof refused, "function", "a refusal is caught");
+                    if (state.resumes === "refused") {
+                        refused(new Error("refused"));
+                    } else if (state.resumes === "runs") {
+                        state.runs();
+                        settled();
+                    } else {
+                        state.settle = () => {
+                            this.state = "running";
+                            settled();
+                        };
+                    }
+                },
+            };
+        }
     }
     class Node {
         constructor() {
@@ -141,7 +173,14 @@ function page({ activation = true } = {}) {
             AudioContext: Context,
             isSecureContext: true,
             navigator: activation ? { userActivation: state.activation } : {},
-            document: { addEventListener: (type, listener) => state.gestures.push(listener) },
+            document: {
+                addEventListener: (type, listener) =>
+                    (type === "visibilitychange" ? state.shows : state.gestures).push(listener),
+                get visibilityState() {
+                    return state.visibility;
+                },
+            },
+            addEventListener: (type, listener) => state.shows.push(listener),
         },
         AudioWorkletNode: Node,
         Blob: class {},
@@ -164,9 +203,16 @@ function page({ activation = true } = {}) {
     // Time passing, the timer looking every 20 milliseconds.
     state.pass = (ms) => {
         for (let at = 0; at < ms; at += 20) {
-            state.now += 20;
-            state.tick();
+            state.step(20);
         }
+    };
+    // One look of the timer's, `ms` after the last.
+    state.step = (ms) => {
+        state.now += ms;
+        if (state.context.state === "running" && !state.frozen) {
+            state.context.currentTime += ms / 1000;
+        }
+        state.tick();
     };
     // The worklet saying it has played everything sent, as it does each block.
     state.played = () =>
@@ -178,7 +224,16 @@ function page({ activation = true } = {}) {
     };
     state.gesture = () => {
         state.activation.hasBeenActive = true;
-        state.gestures.forEach((gesture) => gesture());
+        // One key: the page hears three kinds of gesture, and a key is one of them.
+        state.gestures[0]();
+    };
+    state.shown = () => state.shows.forEach((show) => show());
+    // What was asked of the context since the last time this was read.
+    state.asked = () => state.calls.splice(0).join(" ");
+    // The system takes the output away.
+    state.lost = (to) => {
+        state.context.state = to;
+        state.context.changes.forEach((change) => change());
     };
     state.hold = (on) => env.shuyi_sound_hold(on ? 1 : 0);
     return state;
@@ -327,4 +382,215 @@ function starts(state) {
     assert.strictEqual(again.ahead, START_LEAD * BLOCK, "the start's lead after a hold");
 }
 
-console.log("the sound ring holds, and the context's start loses nothing");
+// A page whose output has played for two seconds, with nothing asked of it since.
+function playing() {
+    const state = page();
+    state.gesture();
+    state.resumes = "runs";
+    state.runs();
+    state.pass(2000);
+    state.asked();
+    return state;
+}
+
+// An output that plays is left alone: by the timer, the page's events, the gestures, and
+// a frame of two seconds after which the page reads an old clock for a moment. A hold asks for
+// one suspend, and its end for one resume.
+{
+    const state = page();
+    state.gesture();
+    assert.strictEqual(state.asked(), "resume", "the gesture starts it");
+    state.resumes = "runs";
+    state.runs();
+    state.pass(1000);
+    state.shown();
+    state.gesture();
+    state.pass(3000);
+    state.frozen = true;
+    state.step(2000);
+    state.pass(40);
+    state.gesture();
+    state.frozen = false;
+    state.pass(3000);
+    state.gesture();
+    assert.strictEqual(state.asked(), "", "a healthy output is asked nothing");
+    state.hold(true);
+    state.pass(1000);
+    state.hold(false);
+    state.shown();
+    state.pass(3000);
+    assert.strictEqual(state.asked(), "suspend resume", "a hold and its end");
+}
+
+// Interrupted with no hold: back once the page is shown, and after a key alone. A state
+// this code doesn't know is no different.
+for (const to of ["interrupted", "unheard-of"]) {
+    for (const back of ["shown", "gesture"]) {
+        const state = playing();
+        state.resumes = "refused";
+        state.lost(to);
+        state.pass(10000);
+        assert.strictEqual(state.asked(), "resume resume resume resume", "the tries end");
+        state.resumes = "runs";
+        state[back]();
+        assert.strictEqual(state.asked(), "resume", `${to}, then ${back}`);
+        assert.strictEqual(state.context.state, "running");
+    }
+}
+
+// The page's events do nothing while it is hidden, nor before it may start.
+{
+    const state = playing();
+    state.resumes = "refused";
+    state.lost("interrupted");
+    state.pass(3000);
+    state.asked();
+    state.visibility = "hidden";
+    state.shown();
+    assert.strictEqual(state.asked(), "");
+    const fresh = page();
+    fresh.shown();
+    fresh.pass(3000);
+    assert.strictEqual(fresh.asked(), "", "no resume the browser would refuse");
+}
+
+// Interrupted under a hold, its first resume refused or never settled: tried again with
+// no input, then at each gesture, and no more by itself.
+for (const resumes of ["refused", "waits"]) {
+    const state = playing();
+    state.lost("interrupted");
+    state.hold(true);
+    state.pass(5000);
+    state.asked();
+    state.resumes = resumes;
+    state.hold(false);
+    assert.strictEqual(state.asked(), "resume");
+    state.pass(240);
+    assert.strictEqual(state.asked(), "", "not before its time");
+    state.pass(20);
+    assert.strictEqual(state.asked(), "resume", "tried again with no input");
+    state.pass(5000);
+    assert.strictEqual(state.asked(), "resume resume", "a few tries, then none");
+    state.gesture();
+    state.gesture();
+    assert.strictEqual(state.asked(), "resume resume", "one at each gesture");
+}
+
+// Running with a clock that stands: suspended, and resumed a moment later, once a try.
+{
+    const state = playing();
+    state.frozen = true;
+    state.pass(240);
+    assert.strictEqual(state.asked(), "", "not judged too soon");
+    state.pass(40);
+    assert.strictEqual(state.asked(), "suspend");
+    state.gesture();
+    state.pass(200);
+    assert.strictEqual(state.asked(), "", "the moment between isn't cut short");
+    state.pass(60);
+    assert.strictEqual(state.asked(), "resume");
+    state.pass(10000);
+    assert.strictEqual(state.asked(), "suspend resume suspend resume", "the tries end");
+    state.gesture();
+    state.pass(260);
+    assert.strictEqual(state.asked(), "suspend resume", "a gesture is a try");
+    state.frozen = false;
+    state.pass(5000);
+    state.gesture();
+    assert.strictEqual(state.asked(), "", "its clock moves, so it is left alone");
+}
+
+// The wait for the output counts once from its loss: one that says it runs again, its
+// clock standing, doesn't make the mix wait anew.
+{
+    const state = playing();
+    const before = state.made;
+    state.resumes = "refused";
+    state.lost("interrupted");
+    state.pass(1900);
+    state.frozen = true;
+    state.lost("running");
+    state.pass(600);
+    assert.ok(state.made - before >= 400, `the mix caught up: ${state.made - before} blocks`);
+}
+
+// One that is lost again as soon as it plays doesn't go on for ever.
+{
+    const state = playing();
+    for (let round = 0; round < 100; round++) {
+        state.lost("interrupted");
+        state.pass(60);
+    }
+    assert.ok(state.calls.length <= 4, `${state.calls.length} tries`);
+}
+
+// A held output stays held, whatever comes, and a resume that settles late is undone.
+{
+    const state = playing();
+    state.lost("interrupted");
+    state.resumes = "waits";
+    state.hold(true);
+    state.hold(false);
+    state.hold(true);
+    state.asked();
+    state.gesture();
+    state.shown();
+    state.pass(5000);
+    assert.strictEqual(state.asked(), "", "nothing starts it while it is held");
+    state.settle();
+    assert.strictEqual(state.asked(), "suspend", "a late resume is undone");
+}
+
+// A hold between a standing context's suspend and its resume: the resume doesn't come.
+{
+    const state = playing();
+    state.frozen = true;
+    state.pass(280);
+    assert.strictEqual(state.asked(), "suspend");
+    state.hold(true);
+    state.pass(5000);
+    assert.strictEqual(state.asked(), "suspend");
+}
+
+// Ten seconds with no output: the mix waits, then goes by and is discarded, and a try or
+// a gesture doesn't make it wait again. What comes back is the sound of that moment, in
+// order, after no more than the old lead, and with the start's lead again.
+for (const how of ["interrupted", "frozen"]) {
+    const state = page();
+    // `device` says what the worklet played.
+    state.played = () => {};
+    state.gesture();
+    state.runs();
+    device(state, { ms: 2000 });
+    state.pass(2000);
+    const old = state.posted.length;
+    const before = state.made;
+    state.resumes = how === "frozen" ? "runs" : "refused";
+    if (how === "frozen") {
+        state.frozen = true;
+    } else {
+        state.lost(how);
+    }
+    state.pass(1500);
+    const waited = state.made - before;
+    assert.ok(waited <= START_LEAD, `the mix waits: ${waited} blocks`);
+    state.gesture();
+    state.pass(8500);
+    const gone = state.made - before;
+    assert.ok(gone >= 1650 && gone <= 1760, `ten seconds went by: ${gone} blocks`);
+    assert.ok(state.posted.length - old <= START_LEAD, "no more than a lead waits");
+    const asked = state.made;
+    const sent = state.posted.length;
+    state.frozen = false;
+    state.resumes = "runs";
+    state.gesture();
+    state.pass(300);
+    const { ahead } = device(state, { ms: 200 });
+    assert.strictEqual(ahead, START_LEAD * BLOCK, "the start's lead again");
+    // A standing one's restart takes a moment, whose mix goes by too.
+    const first = state.posted[sent];
+    assert.ok(first >= asked, "the sound of that moment, not an older one");
+    heard_from(state, first);
+}
+
+console.log("the sound ring holds, the context's start loses nothing, and a lost output comes back");

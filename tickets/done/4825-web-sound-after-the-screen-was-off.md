@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: sign-off
-completed:
+completed: 2027-01-02
 ---
 
 # 4825 — A web game's sound comes back after the screen was off
@@ -181,25 +181,27 @@ iPad, so nothing else shows that this worked.
 
 ## Acceptance criteria
 
-- [ ] A context that goes `interrupted` runs again after the page is shown,
+- [x] A context that goes `interrupted` runs again after the page is shown,
       and after a key press alone if no page event came.
-- [ ] A context whose first `resume()` is refused, or never settles, is
+- [x] A context whose first `resume()` is refused, or never settles, is
       tried again with no input, and again at the next key, click or touch.
-- [ ] A context that says `running` with a standing clock is suspended and
+- [x] A context that says `running` with a standing clock is suspended and
       resumed, once per try, and a running one with a moving clock never is,
       also after a frame of two seconds.
-- [ ] While held, no key, click, touch, page event or timer resumes it.
-- [ ] After ten seconds without an output, the sounds asked for in that time
+- [x] While held, no key, click, touch, page event or timer resumes it.
+- [x] After ten seconds without an output, the sounds asked for in that time
       aren't heard together when it comes back.
-- [ ] With the output running, the calls made on the context are the ones
+- [x] With the output running, the calls made on the context are the ones
       made before this ticket.
-- [ ] `check.py boot` on the examples shows no new console error.
-- [ ] The notes have the sign-off's answer, or say that no real iPad was
+- [ ] ~~`check.py boot` on the examples shows no new console error.~~
+      (not done: dropped, Playwright isn't installed here; CI's `web-render`
+      runs it. By hand, Snake's release page logged no error in Chromium.)
+- [x] The notes have the sign-off's answer, or say that no real iPad was
       tried.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -216,5 +218,63 @@ iPad, so nothing else shows that this worked.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, a `Guard:` line and a `Follow-ups:` line.)*
+**Done.** `sound.js` now starts its output again by itself. It hears the
+page shown again (`visibilitychange`, `pageshow`, `focus`) and each key,
+click and touch, and its 20 ms timer watches the context's clock. A
+context in any state but `running` and `closed` is resumed. One that says
+`running` while its clock stands for 250 ms is suspended, and resumed after
+250 ms. There are four tries over 1.75 s after the page is shown, a hold
+ends or an output that had played for a second is lost, then one at each
+gesture. Nothing starts a held output, and a resume that settles under a
+new hold is undone. While nothing plays, the mix waits two seconds from
+the loss and is then discarded, and the start's lead applies again.
+
+`index.html` no longer tracks audio contexts: the bundle makes none, and
+its handler would have resumed a held output. Its row of
+`crates/app/WORKAROUNDS.md` went with it.
+
+**Nick: no real iPad was tried**, so the cause stays likely, not proven.
+After the merge, once the site has published, open Snake's page
+(`/examples/snake/` on the engine's site) on the iPad in Safari. None of
+the published examples has music, so listen for the sound of eating. Eat
+once, turn the screen off with the top button for ten seconds, wake it and
+eat again. Do it again after the screen turns off by itself, and once in
+full screen. Say whether the sound is back, at once or after the first tap,
+and which iPadOS it is. If it isn't, the next step is a new context in
+place of the old one, as a ticket of its own.
+
+**Tried by hand** in the desktop app's Chromium, Snake's release build on
+`127.0.0.1`, before `main` at c67a3c6c8 was merged in (it changed none of these
+files), each call on the context logged and the frames driven by a script,
+as the pane was hidden:
+- left alone: no call;
+- suspended from outside: resumed after 12 ms, running after 37 ms;
+- its clock frozen for 1.2 s: suspended after 259 ms, resumed after 260 more,
+  and once more while it still stood;
+- hidden: one suspend, and no resume on a key or a `focus`;
+- shown again: one resume, and the clock moves.
+No console error. That run found a second resume in the same look as a
+restart's, which was mended.
+
+**After the first CI run:** SonarCloud gave the new code 64 % coverage, as it
+saw only what a page ran of `sound.js`. `ring_test.js` covers 124 of its 125
+new lines, so the `web-render` job now runs it too and merges what node
+measured into the same lcov (`js_coverage.py node`).
+
+**Deviations:**
+- A context that did play is tried again without a gesture also where the
+  browser lets sound start with none.
+- An output lost again within a second of playing gets no new tries of its
+  own, so a context that flaps can't make them go on for ever.
+- A gesture in the 250 ms between a suspend and its resume does nothing:
+  the resume is already coming, and straight after a suspend it may not
+  help.
+
+Behaviour: shuyi-cli: a web game's sound comes back by itself after the system took the page's audio output away (a tablet's screen turned off, another tab's sound), and the sounds asked for meanwhile are not heard together
+Behaviour: shuyi-cli: `index.html` no longer wraps `AudioContext`, so a context that a page's own script makes isn't resumed on a key, click or touch; `sound.js` starts the engine's own
+Guard: `tools/sound-parity/ring_test.js` (CI's `sound-parity` job) takes the output away in each way known, held and not; `only_sound_js_starts_the_audio_context` keeps a second starter out of the page
+Book: none, no public item changed, and no chapter speaks of the page's audio context
+Skills: none, no schema, template, format or problem code changed
+Game: nothing to adopt, `gh search code --repo ibasho-corp/visions-of-shuyi` for `AudioContext` and `sound.js` finds only its history and a list of file names, which stay
+Coordinated: no peers told (the conductor's instruction)
+Follow-ups: none

@@ -945,18 +945,15 @@ mod tests {
     }
 
     #[test]
-    fn index_html_keeps_resuming_audio_until_it_runs() {
-        // The shim must wrap `AudioContext` before the bundle creates one,
-        // and retry on every key press.
-        let html = shell("index.html");
-        let shim = html
-            .find("class TrackedAudioContext extends Base")
-            .expect("index.html wraps AudioContext");
-        let bundle = html
-            .find(r#"<script src="mq_js_bundle.js?v=%BUILD%">"#)
-            .expect("index.html loads mq_js_bundle.js");
-        assert!(shim < bundle, "wrap AudioContext before the bundle loads");
-        assert!(html.contains(r#"for (const type of ["keydown", "mousedown", "touchend"])"#));
+    fn only_sound_js_starts_the_audio_context() {
+        // It knows when the game holds the sound, which the page doesn't
+        // (ticket 4825); `tools/sound-parity/ring_test.js` tests how it does.
+        let js = shell("sound.js");
+        assert!(js.contains(r#"["keydown", "mousedown", "touchend"].forEach("#));
+        for event in ["visibilitychange", "pageshow", "focus"] {
+            assert!(js.contains(&format!("addEventListener(\"{event}\", on_shown)")));
+        }
+        assert!(!shell("index.html").contains("AudioContext"));
     }
 
     #[test]

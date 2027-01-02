@@ -700,6 +700,13 @@ jobs:
           rm -f target/web-check/js-coverage.lcov
           "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py js-tests crates/cli/web \
             --coverage target/web-check/js-coverage.lcov --out target/web-check/js-tests
+      # The sound plugin's own tests run under node (ticket 4825): the same
+      # V8 measures them, into the same lcov.
+      - name: The sound plugin's tests under node
+        run: |
+          rm -rf target/web-check/node
+          NODE_V8_COVERAGE=target/web-check/node node tools/sound-parity/ring_test.js
+          python3 tools/web-check/js_coverage.py node target/web-check/node target/web-check/js-coverage.lcov
       # As pages.yml builds them: every example whose shuyi.ron has a
       # `web` section. None shows a black frame after its first picture
       # (ticket 4173).

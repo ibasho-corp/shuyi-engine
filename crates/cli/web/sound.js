@@ -29,12 +29,21 @@
 //   on silently. The worklet's code loads from a blob: URL, which a page's own Content
 //   Security Policy has to allow in `script-src`.
 // - A timer asks for the frames that time passes and discards them until the first
-//   gesture (index.html resumes every context on one), so what plays keeps its place
-//   on the player's clock and its commands are heard.
+//   gesture (each key, click and touch resumes a context that doesn't play), so what
+//   plays keeps its place on the player's clock and its commands are heard.
 // - From the gesture the context is starting, which takes a device a moment, and the
 //   mix waits for it: a sound asked for on that gesture, or as a hold lets go, is heard
 //   whole and that moment late. A context that hasn't run within START_MS goes back to
 //   the timer, so one that never runs doesn't stop the player's clock.
+// - The system may take the output away: Safari's context goes `interrupted` as the
+//   screen turns off, or says `running` while its clock stands still and nothing is
+//   heard (WebKit bugs 281955, 263627 and 276687, ticket 4825). So a context plays only
+//   while it says `running` and its clock hasn't been seen to stand. One that doesn't is
+//   resumed, and one that stands is suspended first: at TRIES after the page is shown
+//   or an output that played is lost, then once at each key, click or touch. The mix
+//   meanwhile waits and then is discarded, as for a context that is starting, so what
+//   comes back is the sound of that moment.
+// - While Rust holds the output, nothing here starts it.
 (function () {
     "use strict";
 
@@ -54,6 +63,16 @@
     var IDLE_MS = 20;
     // How long the mix waits for a context that is starting, in milliseconds.
     var START_MS = 2000;
+    // When a context that should play is tried, in milliseconds from the page's return
+    // or the output's loss, and how long one that stood still stays suspended.
+    var TRIES = [0, 250, 750, 1750];
+    var RESTART_MS = 250;
+    // A clock stands still once this many looks in a row, over this many milliseconds,
+    // read the same time. Looks further apart than LOOK_GAP_MS don't count together: after
+    // a long frame the page may read an old time once.
+    var STILL_LOOKS = 3;
+    var STILL_MS = 250;
+    var LOOK_GAP_MS = 250;
 
     // A ring of frames for one writer and one reader, whose counters run on, wrapping
     // at 2^32, so the two are compared by their difference alone. The worklet runs it
@@ -152,6 +171,23 @@
     var starting_since = -1;
     var settling = true;
     var settle_from = -1;
+    // The context's clock as last read, when, since when it reads that, and how many
+    // looks in a row did (0 before the first).
+    var clock = 0;
+    var looked = 0;
+    var same_from = 0;
+    var same_looks = 0;
+    // Whether the clock is judged to stand, and whether it has yet to move since it was.
+    var standing = false;
+    var doubted = false;
+    // Since when the context has really played, or -1, and whether it ever has.
+    var playing_since = -1;
+    var ever_played = false;
+    // The tries under way: from when, and the next one's place in TRIES.
+    var tries_from = 0;
+    var next_try = TRIES.length;
+    // When a context suspended for standing still is resumed, or -1.
+    var restart_at = -1;
     var vets = [];
 
     // The next block of the mix, or null while Rust has no output open.
@@ -202,24 +238,156 @@
         }
     }
 
+    // Letting a context go on starts the device again, and with it the start's lead.
+    function settle_again() {
+        settling = true;
+        settle_from = -1;
+    }
+
     // Whether the page has had the gesture that lets its context run. Escape and the
-    // modifier keys aren't one, though index.html resumes on them too.
+    // modifier keys aren't one, though the page resumes on them too.
     function activated() {
         var activation = window.navigator.userActivation;
         return activation ? activation.hasBeenActive : gestured;
     }
 
-    // Before the context runs, or with none: the frames time has passed, discarded.
-    function idle() {
-        var now = performance.now();
-        if (held || (node && context.state === "running")) {
-            last_idle = now;
-            starting_since = -1;
+    // Whether the browser lets the context run: after a gesture, or as it has before.
+    function may_start() {
+        return ever_played || activated();
+    }
+
+    // Whether what is mixed now is heard, as far as the page can tell.
+    function plays() {
+        return node !== null && context.state === "running" && !doubted;
+    }
+
+    // Reads the context's clock: whether it moved since the last look, and, when it
+    // hasn't for a while, that it stands.
+    function look(now) {
+        if (held || restart_at >= 0 || !node || context.state !== "running") {
+            same_looks = 0;
+            standing = false;
+            return false;
+        }
+        var first = same_looks === 0;
+        var moved = !first && context.currentTime !== clock;
+        if (first || moved || now - looked > LOOK_GAP_MS) {
+            same_looks = 1;
+            same_from = now;
+            standing = false;
+        } else {
+            same_looks += 1;
+            if (same_looks >= STILL_LOOKS && now - same_from >= STILL_MS) {
+                standing = true;
+                doubted = true;
+            }
+        }
+        if (moved) {
+            doubted = false;
+            ever_played = true;
+            if (playing_since < 0) {
+                playing_since = now;
+            }
+        }
+        clock = context.currentTime;
+        looked = now;
+        return moved;
+    }
+
+    // A resume or a suspend may settle after a new hold: the hold wins.
+    function keep_held() {
+        if (held && context.state === "running") {
+            suspend();
+        }
+    }
+
+    // A browser may refuse either. The next try, or the next gesture, asks again.
+    function refused() {}
+
+    function suspend() {
+        context.suspend().then(null, refused);
+    }
+
+    function resume() {
+        context.resume().then(keep_held, refused);
+    }
+
+    // Starts the context unless it is held, closed or playing.
+    function mend(now) {
+        // One suspended for standing still is resumed by the timer alone: a resume
+        // right behind the suspend may change nothing.
+        if (held || restart_at >= 0 || context.state === "closed") {
             return;
         }
-        if (context && activated()) {
+        if (context.state !== "running") {
+            resume();
+        } else if (standing) {
+            standing = false;
+            same_looks = 0;
+            restart_at = now + RESTART_MS;
+            suspend();
+        }
+    }
+
+    // The tries that are due, and the resume after a suspend.
+    function try_on(now) {
+        if (held) {
+            return;
+        }
+        var due = false;
+        while (next_try < TRIES.length && now - tries_from >= TRIES[next_try]) {
+            next_try += 1;
+            due = true;
+        }
+        if (due && may_start()) {
+            mend(now);
+        }
+        // After the tries: one due at the same look would resume it twice.
+        if (restart_at >= 0 && now >= restart_at) {
+            restart_at = -1;
+            resume();
+        }
+    }
+
+    function start_tries(now) {
+        tries_from = now;
+        next_try = 0;
+        try_on(now);
+    }
+
+    // The page is back. A hold of Rust's is let go at the next frame, and tries then.
+    function on_shown() {
+        if (!held && window.document.visibilityState !== "hidden") {
+            start_tries(performance.now());
+        }
+    }
+
+    // A browser may let a context run only from inside the gesture's own event.
+    function on_gesture() {
+        gestured = true;
+        mend(performance.now());
+    }
+
+    // While the context doesn't play, or with none: the frames time has passed, discarded.
+    function idle(now, moved) {
+        if (held || (context && plays())) {
+            // One that only says it runs, as it starts, hasn't ended the wait yet.
+            if (held || moved) {
+                last_idle = now;
+                starting_since = -1;
+            }
+            return;
+        }
+        if (context && may_start()) {
             if (starting_since < 0) {
                 starting_since = now;
+                settle_again();
+                // One that played a while is tried at once. One lost again sooner has
+                // the tries it was given, so they end.
+                if (playing_since >= 0 && last_idle - playing_since >= SETTLE_MS) {
+                    start_tries(now);
+                }
+                playing_since = -1;
             }
             // Starting: the mix waits, and catches up on the clock if it gives up.
             if (now - starting_since < START_MS) {
@@ -235,10 +403,18 @@
         }
     }
 
+    function tick() {
+        var now = performance.now();
+        idle(now, context !== null && look(now));
+        if (context) {
+            try_on(now);
+        }
+    }
+
     function start_idle() {
         if (timer === null) {
             last_idle = performance.now();
-            timer = setInterval(idle, IDLE_MS);
+            timer = setInterval(tick, IDLE_MS);
         }
     }
 
@@ -254,11 +430,6 @@
         // Ahead from the first moment it runs, not from its first word: a sound played
         // on the gesture that starts the context would begin with a gap.
         top_up();
-        context.addEventListener("statechange", function () {
-            if (context.state === "running") {
-                top_up();
-            }
-        });
     }
 
     function register_plugin(importObject) {
@@ -292,18 +463,18 @@
                 return 0;
             }
             context = opened;
-            if (!window.navigator.userActivation) {
-                // A browser that doesn't say whether the page has had its gesture.
-                ["keydown", "mousedown", "touchend"].forEach(function (type) {
-                    window.document.addEventListener(
-                        type,
-                        function () {
-                            gestured = true;
-                        },
-                        true
-                    );
-                });
-            }
+            context.addEventListener("statechange", function () {
+                keep_held();
+                if (node && context.state === "running") {
+                    top_up();
+                }
+            });
+            ["keydown", "mousedown", "touchend"].forEach(function (type) {
+                window.document.addEventListener(type, on_gesture, true);
+            });
+            window.document.addEventListener("visibilitychange", on_shown);
+            window.addEventListener("pageshow", on_shown);
+            window.addEventListener("focus", on_shown);
             start_idle();
             var source = PcmRing.toString() + "\n(" + worklet_scope.toString() + ")();";
             var url = URL.createObjectURL(new Blob([source], { type: "application/javascript" }));
@@ -316,18 +487,24 @@
         importObject.env.shuyi_sound_hold = function (on) {
             var was = held;
             held = on !== 0;
-            if (context) {
-                if (held) {
-                    context.suspend();
-                } else {
-                    if (was) {
-                        // Letting go starts the device again, and with it the start's lead.
-                        settling = true;
-                        settle_from = -1;
-                    }
-                    context.resume();
-                }
+            if (!context || context.state === "closed") {
+                return;
             }
+            restart_at = -1;
+            next_try = TRIES.length;
+            if (held) {
+                playing_since = -1;
+                suspend();
+                return;
+            }
+            if (was) {
+                settle_again();
+            }
+            // Whatever it says: the hold's suspend may not have settled. Then the
+            // tries after the first, which this is.
+            resume();
+            tries_from = performance.now();
+            next_try = 1;
         };
         // Starts the browser's own decoder on a file, to learn whether it can read it.
         // A number to ask `shuyi_sound_vetted` about. It takes no gesture: an offline

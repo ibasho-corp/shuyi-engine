@@ -22,6 +22,10 @@
 //! - From the gesture the `AudioContext` is starting, and the mix waits for it: a sound
 //!   asked for on the gesture is heard whole, as late as the device is to start. One
 //!   that hasn't started within a few seconds goes back to the timer.
+//! - An output the system took away (a tablet's screen turned off) is started again by
+//!   the plugin: a few times once the page is shown, then at each key, click or touch.
+//!   The mix waits and is then discarded meanwhile, as before a start. Nothing starts
+//!   an output that is held.
 //!
 //! A panic stops the program here, since `wasm32-unknown-unknown` doesn't unwind.
 

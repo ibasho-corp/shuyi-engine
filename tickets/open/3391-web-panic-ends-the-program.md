@@ -83,8 +83,9 @@ None.
     `{ module, instance }` for bytes. Handle both.
   - `mq_js_bundle.js` stays byte for byte upstream's.
 - **The sound stops.** At `dead`, every audio context the page made is
-  closed. Suspending isn't enough: `index.html:55-62` resumes each
-  suspended context on the next key, click or touch. `next_block` in
+  closed. Suspending isn't enough: `sound.js` resumes its suspended
+  context on the next key, click or touch, and once the page is shown
+  again (4825). It leaves a closed one alone. `next_block` in
   `sound.js` already reads 0 as "no output".
 - **A trap that is no panic** writes no report, as
   `docs/crash-reports.md` (*What makes no report*) says of native, and no
