@@ -400,6 +400,8 @@ project's own `music/` folder is in every edition. A Playdate edition keeps no d
 
 The folder can hold a *cut list* instead of copies: `build.rs` hands it to the `shuyi-embed` crate's
 `Table::cut`, which leaves out and trims files of `files/`. An unmatched line fails the build.
+A game's own rule, added with `Table::cut_with`, does what the lines can't: `cut::keep_entries` trims
+a file by its entries, and `Plan::keeps_entry` asks what the list keeps of another.
 
 ## Size and speed
 

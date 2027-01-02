@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -125,3 +125,7 @@ Expected size: about 200 lines (code 40, tests 120, docs 40).
 *(Filled in by the session that completes the ticket: what was done,
 deviations, notes for Nick, and always a `Follow-ups:` line naming the
 tickets it leaves or saying `Follow-ups: none`.)*
+
+## Progress
+
+- Code, tests and docs written (`keep_entries`, `Plan::keeps_entry`); nothing compiled yet (the conductor holds the build slot). Next: build, test, gates.
