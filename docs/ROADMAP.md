@@ -1611,7 +1611,7 @@ already. In each table the tickets the audit valued most come first.
 | 4622 | Where the frame, a map's tiles and a game's storage are is said by one public type each: `console::Layout`, `glyph::Layout` and `storage::platform` go |
 | 4624 | The mixer's golden script is written once, and action_set!'s test drops the hand-written set it was compared with |
 | 4625 | A picture not drawn for a while gives its texture back when textures pass a budget, instead of every picture ever drawn staying on the GPU |
-| 4626 | A sprite joins an earlier batch of its texture and blend when nothing drawn between them overlaps it |
+| 4626 (done) | A sprite joins an earlier batch of its texture and blend when nothing drawn between them overlaps it |
 
 **Formats, loading and asset tools:**
 
@@ -2117,7 +2117,7 @@ pin moves past its engine ticket:
 | 2246 (done) | A picture set: named pictures per id | game#1222 |
 | 2247 (done) | Loader errors in one call each, across all of shuyi-assets | game#1223 |
 | 2578 (done) | `shuyi skills`: write and check a game's copy of the skill pack, and a new game's CI runs the check | game#1224 |
-| 2579 | A lint that a screen's draw only paints its view | game#1225 |
+| 2579 (done) | A lint that a screen's draw only paints its view | game#1225 |
 | 2580 (done) | Glyph stamping onto a picture, public | game#1226 |
 | 4905 | A game's own rule trims a RON file by its entries, and asks a cut list which entries it keeps | game#1401 |
 
@@ -2135,7 +2135,7 @@ audit.
 | 4649 | A test drives one screen with a rig, and `until` runs frames up to a condition |
 | 4650 | A snapshot of part of a frame, and one of its sprites alone |
 | 4651 (done) | A game paints a panel once for a color screen and a black and white one, with a pen that takes roles |
-| 4652 | A list of rows with aligned columns and a heading, measured in cells (after 4651) |
+| 4652 (done) | A list of rows with aligned columns and a heading, measured in cells (after 4651) |
 | 4653 | A page is built in Rust from live values, with the nodes and the painter of a `.ui.ron` (after 2330 and 4652) |
 | 3891 | A game's content loads as parts that name what they read: order, skipped checks, steps and reload come from that |
 | 3892 | A data row's translatable text is declared once, for the source text and for the lookup |

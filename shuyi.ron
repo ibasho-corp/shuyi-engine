@@ -18,6 +18,7 @@
             "crates/playdate/src/input.rs",
             "crates/platform/src/harness.rs",
             "crates/platform/src/script.rs",
+            "crates/platform/src/script/plan.rs",
             // The mouse's other buttons, which are keys (ADR-0213): the
             // pointer's reader, and the Harness's right click.
             "crates/app/src/pointer.rs",
