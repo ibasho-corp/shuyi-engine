@@ -214,6 +214,11 @@ iPad, so nothing else shows that this worked.
   of its own.
 - Manual, on a real iPad: the sign-off. CI can't do it.
 
+## Progress
+
+- Steps 1 to 6 done: `sound.js`, `index.html`, the ring test, the docs. Next:
+  a real Chromium on Snake's web build, then the gates.
+
 ## Completion notes
 
 *(Filled in by the session that completes the ticket: what was done,

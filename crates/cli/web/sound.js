@@ -334,10 +334,6 @@
         if (held) {
             return;
         }
-        if (restart_at >= 0 && now >= restart_at) {
-            restart_at = -1;
-            resume();
-        }
         var due = false;
         while (next_try < TRIES.length && now - tries_from >= TRIES[next_try]) {
             next_try += 1;
@@ -345,6 +341,11 @@
         }
         if (due && may_start()) {
             mend(now);
+        }
+        // After the tries: one due at the same look would resume it twice.
+        if (restart_at >= 0 && now >= restart_at) {
+            restart_at = -1;
+            resume();
         }
     }
 
