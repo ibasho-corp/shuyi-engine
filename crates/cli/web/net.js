@@ -4,7 +4,7 @@
 // (WebSocket: the constructor, binaryType, bufferedAmount, readyState, send,
 // close, and the open, message, error and close events, with CloseEvent's
 // code and reason), its TextEncoder and TextDecoder pages, and its
-// Location.search page.
+// Location.search and Location.protocol pages.
 //
 // The Rust side is crates/app/src/web_socket.rs, which declares exactly the
 // `shuyi_net_*` functions below (a test of shuyi-cli compares the two
@@ -20,7 +20,7 @@
     "use strict";
 
     // Keep equal to PLUGIN_VERSION in crates/app/src/web_socket.rs.
-    var VERSION = 2;
+    var VERSION = 3;
 
     // The most bytes of received messages waiting in one socket's queue,
     // text and binary counted together.
@@ -288,6 +288,10 @@
         // returns its length either way.
         importObject.env.shuyi_net_query = function (buffer, capacity) {
             return give(query(), buffer, capacity);
+        };
+        // 1 when the page was served over `https://`, else 0.
+        importObject.env.shuyi_net_page_secure = function () {
+            return window.location.protocol === "https:" ? 1 : 0;
         };
     }
 

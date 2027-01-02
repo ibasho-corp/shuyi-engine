@@ -5,7 +5,7 @@ type: feature
 milestone: "Engine: examples"
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["2789", "2617", "1142", "2621", "2653"]
 nick_input: none
 completed:
@@ -253,6 +253,12 @@ docs 70).
 - End to end: `tests/e2e.rs`, against `trails-server`, run in Linux CI
   only (`#[cfg_attr(not(target_os = "linux"), ignore)]` with a reason).
 - Manual: two browser tabs, recorded.
+
+## Progress
+
+- Steps 1 to 5: `src/online/`, the title's second line, the address, the
+  tests and the socket test pass. Next: the web and desktop by hand, the
+  sizes, the README, the gates.
 
 ## Completion notes
 

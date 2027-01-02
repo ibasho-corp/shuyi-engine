@@ -39,7 +39,13 @@ path = "examples/tools.rs"
 required-features = ["tools"]
 
 [features]
-default = ["window"]
+default = ["window", "online"]
+# `online`: "Play online" on the title, which rides in a server's room
+# (`trails::online`). On for the window's builds (desktop, web, Steam
+# Deck), and a toggle as the WebSocket client makes them bigger (rule 13;
+# the README says by how much): `--no-default-features --features window`
+# is the game without it.
+online = ["room", "shuyi/net", "shuyi-app?/net"]
 # `window`: the binary, which opens the game in macroquad's window.
 window = ["shuyi/app", "shuyi/system-languages"]
 # `tools`: the engine's tools for the game (`trails::tools`) and its
@@ -86,7 +92,7 @@ ignored = ["shuyi-app", "shuyi-assets"]
 # The Harness and the tools for the tests in tests/, without the window:
 # the golden test builds for WASI (ticket 2116). The room's rules are pure,
 # so they build there too (`tests/room.rs`).
-trails = { path = ".", default-features = false, features = ["tools", "room"] }
+trails = { path = ".", default-features = false, features = ["tools", "online"] }
 proptest.workspace = true
 insta.workspace = true
 # The golden table of `tests/golden.rs`.
@@ -97,7 +103,7 @@ shuyi-assets = { path = "../../crates/assets", features = ["golden", "sfx"] }
 # uses (tokio and tokio-tungstenite MIT, futures-util MIT OR Apache-2.0,
 # as 2616 checked them), so no crate enters the lock.
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
-trails = { path = ".", default-features = false, features = ["tools", "server"] }
+trails = { path = ".", default-features = false, features = ["tools", "online", "server"] }
 shuyi-server = { path = "../../crates/server" }
 tokio = { version = "1", default-features = false, features = ["rt", "net", "time", "macros"] }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }

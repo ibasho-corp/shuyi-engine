@@ -2271,6 +2271,7 @@ mod tests {
                 "shuyi_net_next_kind",
                 "shuyi_net_next_len",
                 "shuyi_net_open",
+                "shuyi_net_page_secure",
                 "shuyi_net_query",
                 "shuyi_net_query_len",
                 "shuyi_net_send",

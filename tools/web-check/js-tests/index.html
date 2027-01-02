@@ -370,6 +370,7 @@
     history.replaceState(null, "", page);
     same(net.shuyi_net_hash_len(), 0, "no hash");
     same(net.shuyi_net_query_len(), 0, "no query");
+    same(net.shuyi_net_page_secure(), 0, "this page is served over http");
   });
 
   var lifecycle = imports_of("shuyi_lifecycle");

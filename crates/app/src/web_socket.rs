@@ -16,7 +16,7 @@
 /// in `crates/cli/web/net.js` (a `shuyi-cli` test keeps them equal). Bump
 /// both when the functions below change.
 #[cfg(target_arch = "wasm32")]
-const PLUGIN_VERSION: u32 = 2;
+const PLUGIN_VERSION: u32 = 3;
 
 /// The plugin's kind of a text message (`shuyi_net_next_kind`).
 const TEXT: i32 = 0;
@@ -151,6 +151,9 @@ unsafe extern "C" {
     /// `buffer` if it fits: its length either way.
     #[cfg(feature = "net")]
     unsafe fn shuyi_net_query(buffer: *mut u8, capacity: u32) -> u32;
+    /// 1 when the page was served over `https://`, else 0.
+    #[cfg(feature = "net")]
+    safe fn shuyi_net_page_secure() -> i32;
 }
 
 /// What the JS loader calls to check the plugin's version.
@@ -276,6 +279,13 @@ pub(crate) fn page_hash() -> String {
 #[cfg(feature = "net")]
 pub(crate) fn page_query() -> String {
     read_text(shuyi_net_query_len(), query)
+}
+
+/// Whether the page was served over `https://`.
+#[cfg(target_arch = "wasm32")]
+#[cfg(feature = "net")]
+pub(crate) fn page_secure() -> bool {
+    shuyi_net_page_secure() != 0
 }
 
 /// Where a [`WebSocket`] is.

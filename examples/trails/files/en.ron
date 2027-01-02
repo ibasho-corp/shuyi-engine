@@ -11,6 +11,10 @@
     "title.name": "Trails",
     "title.subtitle": "ride, leave a wall behind you, outlast the rest",
     "title.play": "{Confirm} ride",
+    // The line not in focus, and the same two for online play.
+    "title.play_rest": "ride",
+    "title.online": "{Confirm} play online",
+    "title.online_rest": "play online",
     "title.steer": "{Cursor} turn · {Cancel} pause",
     "title.goal": "the last rider riding wins the round",
     "title.help": "{Cancel} leave",
@@ -19,6 +23,23 @@
     "arena.you": "you {wins}",
     "arena.wins": "{wins}",
     "arena.round": "Round {round}",
+
+    // Online: the line over the arena (each player, then the bots), and the
+    // lines over and instead of it.
+    "online.you": "you {wins}",
+    "online.bots": "bots",
+    "online.many": "99+",
+    "online.connecting": "Connecting",
+    "online.finding": "Finding a room",
+    "online.busy": "All rooms are full. Trying again in {seconds} s",
+    "online.new_version": "A new version is out",
+    "online.reload": "A new version is out. Reload the page",
+    "online.lost": "Lost the connection",
+    "online.insecure": "No server for this page yet: it needs a wss:// one",
+    "online.watching": "Watching until the next round",
+    "online.leave": "Leave the room?",
+    "online.leave_help": "{Confirm} leave · {Cancel} ride on",
+    "online.back": "{Cancel} back",
 
     // The end of a round, over the arena until the next starts.
     "over.you": "You win the round!",

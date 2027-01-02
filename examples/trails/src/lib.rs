@@ -20,10 +20,13 @@
 //!
 //! Online, with the feature `room`, `room::Trails` is the same rules as a
 //! room of eight seats (ADR-0155), bots in the empty ones; with `server`,
-//! the binary `trails-server` serves its rooms over WebSocket.
+//! the binary `trails-server` serves its rooms over WebSocket; and with
+//! `online`, the title's "Play online" rides in one (`online`).
 
 pub mod app_info;
 pub mod bots;
+#[cfg(feature = "online")]
+pub mod online;
 #[cfg(feature = "room")]
 pub mod room;
 pub mod rules;
@@ -71,6 +74,9 @@ pub struct Own {
     pub tuning: Tuning,
     /// The seed of the next game's luck.
     pub seed: u64,
+    /// Online play: the room's game, and how this machine reaches a server.
+    #[cfg(feature = "online")]
+    pub online: online::Online,
 }
 
 impl Own {
@@ -117,11 +123,15 @@ pub fn own(bundle: &Bundle) -> Result<Own, Vec<ContentError>> {
             "missing: the arena's cells are painted from it",
         ));
     }
+    #[cfg(feature = "online")]
+    let online = online::Online::load(bundle, &mut errors);
     match arena {
         Ok(arena) if errors.is_empty() => Ok(Own {
             arena,
             tuning,
             seed: 1,
+            #[cfg(feature = "online")]
+            online,
         }),
         _ => Err(errors),
     }
@@ -132,19 +142,28 @@ pub fn own(bundle: &Bundle) -> Result<Own, Vec<ContentError>> {
 /// its own part.
 pub type Data = BasicData<UiAction, Own>;
 
+/// What reads the game's own part from its files ([`own`]).
+pub type OwnPart = fn(&Bundle) -> Result<Own, Vec<ContentError>>;
+
 /// The game: who it is ([`app_info::APP`]), its files and its part of them,
 /// its console, its title first, and every screen it can show. Without
-/// focus it pauses ([`Background`]), and a game waits in the engine's
-/// pause menu, opened over the arena.
+/// focus a game waits in the engine's pause menu, opened over the arena;
+/// nothing else stops ([`Background`]), as a server's room rides on.
 pub fn game() -> BasicGame<UiAction, Own> {
+    game_of(own)
+}
+
+/// The game with its own part read by `own`: [`own`], or one that says how
+/// this machine plays online (`online::launch::own`, the window's).
+pub fn game_of(own: OwnPart) -> BasicGame<UiAction, Own> {
     // check-text: not player text, a folder
     BasicGame::with_own(app_info::APP, Layer::dir("files", FILES), own, |_| {
-        Box::new(screens::Title)
+        Box::new(screens::Title::new())
     })
     .console(CONSOLE)
     .screens(screens::every)
     .modules(|_| shuyi::enabled_modules())
-    .background(Background::KEEP_RUNNING.paused())
+    .background(Background::KEEP_RUNNING)
     // check-text: not player text, the screen's id
     .pause_on_focus_lost("arena")
 }

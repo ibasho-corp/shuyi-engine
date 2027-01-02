@@ -12,7 +12,8 @@
 //! roots. The game's code is the same on both.
 //!
 //! [`page_server`] reads a server's address from the page's `?server=` on
-//! the web ([`server_param`] on any query).
+//! the web ([`server_param`] on any query), and [`page_is_secure`] says
+//! whether that page may open only `wss://`.
 //!
 //! ```no_run
 //! use shuyi_app::net::{WsClient, WsEvent, WsOptions};
@@ -552,6 +553,30 @@ pub fn page_server() -> Option<String> {
     }
 }
 
+/// Whether the game runs in a page served over `https://`, from which a
+/// browser opens no plain `ws://` link: a game then needs a `wss://`
+/// server, and can say so instead of failing to connect. `false` on a
+/// desktop, which has no page.
+///
+/// ```
+/// use shuyi_app::net::page_is_secure;
+///
+/// let url = "ws://127.0.0.1:7777/play";
+/// let blocked = page_is_secure() && url.starts_with("ws://");
+/// assert!(!blocked, "a desktop links to either");
+/// ```
+#[must_use]
+pub fn page_is_secure() -> bool {
+    #[cfg(target_arch = "wasm32")]
+    {
+        crate::web_socket::page_secure()
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        false
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -581,6 +606,7 @@ mod tests {
         assert_eq!(read_server("?servers=ws://x&my_server=ws://y"), Ok(None));
         assert_eq!(server_param("?join=abc"), None);
         assert_eq!(page_server(), None, "a desktop has no page");
+        assert!(!page_is_secure(), "a desktop has no page");
     }
 
     #[test]
