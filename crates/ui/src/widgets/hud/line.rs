@@ -10,7 +10,7 @@ use super::{HudIcon, strip};
 use crate::ctx::{Ctx, GameData};
 use crate::frame::blend::Blend;
 use crate::frame::color::EngineColor;
-use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
+use crate::frame::glyph_buffer::{GlyphBuffer, Rect};
 use crate::input::help_keys::{key_name, key_styled};
 use crate::prelude::*;
 use crate::settings::Motion;
@@ -112,7 +112,7 @@ impl CounterView {
             w: self.icon.size(paint.ctx).w,
             ..rect
         };
-        self.icon.paint(paint, buf, icon, (text, false));
+        self.icon.paint(paint, buf, icon, text);
         let (x, y) = (icon.x + icon.w + 1, rect.y + (rect.h - 1) / 2);
         let room = usize::try_from(rect.x + rect.w - x).unwrap_or(0);
         let shown = buf.cut_text((x, y), &self.text, room);
@@ -262,10 +262,5 @@ impl PromptView {
         let room = usize::try_from(rect.x + rect.w - x).unwrap_or(0);
         let shown = buf.cut_text((x, rect.y), &self.text, room);
         buf.print_fg(x, rect.y, &shown, fg);
-        // The last cell is free, also after a text that was cut.
-        let end = rect.x + rect.w - 1;
-        if x + buf.text_cells(&shown) < end {
-            buf.set(end, rect.y, Cell::new(' ', bg, bg));
-        }
     }
 }

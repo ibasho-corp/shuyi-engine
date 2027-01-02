@@ -58,7 +58,8 @@ use shuyi_assets::image::Picture;
 
 use crate::ctx::{Ctx, GameData};
 use crate::frame::color::{EngineColor, Rgb};
-use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
+use crate::frame::draw::PanelFrame;
+use crate::frame::glyph_buffer::{Cell, GlyphBuffer, PxRect, Rect, cells_to_px};
 use crate::layout::Anchor;
 use crate::widgets::contract::{Handled, PaintCtx, Size, Widget, WidgetInput};
 use crate::widgets::picture;
@@ -127,24 +128,45 @@ impl HudIcon {
         Size { w, h }
     }
 
-    /// Paints it in the middle of `cells`, its glyph in `color`; its
-    /// picture is half see-through if `dim`.
+    /// Paints it in the middle of `cells`, its glyph in `color`.
     fn paint<G: GameData>(
         &self,
         paint: &PaintCtx<'_, G>,
         buf: &mut GlyphBuffer,
         cells: Rect,
-        (color, dim): (Rgb, bool),
+        color: Rgb,
     ) {
         let size = self.size(paint.ctx);
         let x = cells.x + (cells.w - size.w).max(0) / 2;
         if let Some(shown) = self.picture.filter(|_| paint.look.named_frames) {
-            picture::paint(buf, shown, (x, cells.y), cells.h, dim);
+            picture::paint(buf, shown, (x, cells.y), cells.h, false);
         } else {
             let y = cells.y + (cells.h - 1) / 2;
             buf.print_fg(x, y, self.glyph.encode_utf8(&mut [0; 4]), color);
         }
     }
+}
+
+/// Where `frame` goes around `cells`, in pixels: its outer edge, never past
+/// the buffer's, and its inner one, where its border ends. None if they are
+/// too far out to count.
+fn frame_edges(buf: &GlyphBuffer, frame: &PanelFrame, cells: Rect) -> Option<(PxRect, PxRect)> {
+    let px = cells_px(buf, cells)?;
+    let out = i32::from(frame.outset);
+    let outer = PxRect::new(px.x - out, px.y - out, px.w + 2 * out, px.h + 2 * out);
+    let outer = outer.intersect(&buf.pixel_bounds())?;
+    let side = |pixels: u32| i32::try_from(pixels * frame.slice.scale()).unwrap_or(0);
+    let edge = frame.slice.borders;
+    let (left, top) = (side(edge.left), side(edge.top));
+    let (w, h) = (left + side(edge.right), top + side(edge.bottom));
+    let inner = PxRect::new(outer.x + left, outer.y + top, outer.w - w, outer.h - h);
+    Some((outer, inner))
+}
+
+/// The pixels of `cells`.
+fn cells_px(buf: &GlyphBuffer, cells: Rect) -> Option<PxRect> {
+    let (x, y, w, h) = (cells.x, cells.y, cells.w, cells.h);
+    cells_to_px(buf.spec(), x.into(), y.into(), w.into(), h.into())
 }
 
 /// Clears `rect` to the panel's color, for an element of one line, and

@@ -20,13 +20,23 @@ fn says(text: &str) -> Label {
 
 /// `element` on a blank console of `cols` by `rows` cells, in its top left
 /// corner.
-fn painted(ctx: &ToyCtx, (cols, rows): (u16, u16), element: &impl Widget<toy::Toy>) -> GlyphBuffer {
+fn painted(ctx: &ToyCtx, size: (u16, u16), element: &impl Widget<toy::Toy>) -> GlyphBuffer {
+    painted_at(ctx, size, (0, 0), element).0
+}
+
+/// [`painted`] `at` cells in from the corner, and the cells it took.
+fn painted_at(
+    ctx: &ToyCtx,
+    (cols, rows): (u16, u16),
+    at: (i32, i32),
+    element: &impl Widget<toy::Toy>,
+) -> (GlyphBuffer, Rect) {
     let bg = ctx.palette.engine(EngineColor::Background);
     let mut buf = GlyphBuffer::with_spec(ConsoleSpec::text(cols, rows), Cell::new(' ', bg, bg));
     buf.set_widths(ctx.widths().clone());
     buf.set_key_caps(ctx.key_caps());
-    paint(ctx, &mut buf, Anchor::TopLeft, (0, 0), element);
-    buf
+    let place = paint(ctx, &mut buf, Anchor::TopLeft, at, element);
+    (buf, place)
 }
 
 fn still() -> ToyCtx {
@@ -89,7 +99,8 @@ fn a_bar_in_pieces_fills_them_in_turn() {
     assert_eq!(row(3, 11, 4), "██ ██ ██ ░░ ");
     // The cells left over go to the first pieces; a piece half full.
     assert_eq!(row(1, 12, 2), "███░░░ ░░░░░");
-    // Too narrow for its gaps: one piece.
+    // Just wide enough for its gaps, then too narrow: one piece.
+    assert_eq!(row(2, 7, 4), "█ █ ░ ░     ");
     assert_eq!(row(2, 6, 4), "███░░░      ");
     assert_eq!(row(0, 6, 0), "░░░░░░      ");
     // A bar of nothing is empty, not a panic.
@@ -246,6 +257,9 @@ fn a_cooldown_darkens_a_slot_from_the_bottom_on_a_screen_with_colors() {
     let shades: Vec<_> = buf.overlays().iter().map(|o| o.rect).collect();
     assert_eq!(shades, [PxRect::new(5, 31, 30, 8)]);
     assert_eq!(buf.row_text(1), "│ b │");
+    let buf = painted(&ctx, (5, 3), &SlotStrip::new(vec![bow.cooling(4, 4)]));
+    let shades: Vec<_> = buf.overlays().iter().map(|o| o.rect).collect();
+    assert_eq!(shades, [PxRect::new(5, 9, 30, 30)]);
 }
 
 #[test]
@@ -373,4 +387,180 @@ fn an_element_takes_no_input_and_measures_no_more_than_its_room() {
     assert_eq!(Widget::<toy::Toy>::kind(&bar), "hud_bar");
     let room = Size { w: 7, h: 0 };
     assert_eq!(bar.measure(&ctx, room), room);
+}
+
+/// An icon of `cols` by `rows` whole cells, as a picture.
+fn big(ctx: &ToyCtx, (cols, rows): (u32, u32)) -> HudIcon {
+    let mut picture = ctx.game.whole_card_frame(0, 1).slice.picture;
+    (picture.rect.w, picture.rect.h) = (cols * 8, rows * 16);
+    HudIcon::new('?').with_picture(picture)
+}
+
+/// Where `glyph` is in `buf`.
+fn find(buf: &GlyphBuffer, glyph: char) -> Vec<(i32, i32)> {
+    let Rect { w, h, .. } = buf.bounds();
+    let cells = (0..h).flat_map(|y| (0..w).map(move |x| (x, y)));
+    let is = |&(x, y): &(i32, i32)| buf.get(x, y).is_some_and(|cell| cell.glyph == glyph);
+    cells.filter(is).collect()
+}
+
+/// The one rectangle around all of `rects`.
+fn hull(rects: &[PxRect]) -> PxRect {
+    let low = |of: fn(&PxRect) -> i32| rects.iter().map(of).min().unwrap();
+    let high = |of: fn(&PxRect) -> i32| rects.iter().map(of).max().unwrap();
+    let (x, y) = (low(|r| r.x), low(|r| r.y));
+    PxRect::new(x, y, high(|r| r.x + r.w) - x, high(|r| r.y + r.h) - y)
+}
+
+#[test]
+fn a_glyph_is_in_the_middle_of_a_slot_sized_by_a_picture() {
+    let ctx = toy::ctx();
+    // (the picture's cells, the glyph's in the second box, the mark's)
+    for (size, glyph, mark) in [
+        ((6, 6), (13, 6), (13, 10)),
+        ((3, 1), (9, 4), (9, 5)),
+        ((7, 4), (15, 5), (15, 8)),
+    ] {
+        let slots = vec![Slot::new(big(&ctx, size)), Slot::new(HudIcon::new('b'))];
+        let strip = SlotStrip::new(slots).with_selected(1);
+        let (buf, place) = painted_at(&ctx, (40, 20), (2, 3), &strip);
+        let (w, h) = (size.0.cast_signed(), size.1.cast_signed());
+        assert_eq!(place, Rect::new(2, 3, 2 * (w + 2), h + 2));
+        assert_eq!(find(&buf, 'b'), [glyph], "{size:?}");
+        assert_eq!(find(&buf, '▲'), [mark], "{size:?}");
+        let picture: Vec<_> = buf.sprites().iter().map(|s| s.dest).collect();
+        assert_eq!(picture, [PxRect::new(24, 64, w * 8, h * 16)]);
+    }
+}
+
+#[test]
+fn a_line_is_as_wide_as_its_parts_and_its_text_is_level_with_a_tall_icon() {
+    let ctx = toy::ctx();
+    for (size, y) in [((2, 6), 5), ((4, 3), 4), ((1, 1), 3)] {
+        let coins = Counter::new(big(&ctx, size), 1234).view(&ctx, 0);
+        let (buf, place) = painted_at(&ctx, (30, 12), (2, 3), &coins);
+        let (w, h) = (size.0.cast_signed(), size.1.cast_signed());
+        assert_eq!(place, Rect::new(2, 3, 1 + w + 1 + 5 + 1, h));
+        assert_eq!(buf.text_at(4 + w, y, 5), "1,234");
+        assert_eq!(find(&buf, '1'), [(4 + w, y)]);
+    }
+}
+
+#[test]
+fn a_text_too_long_is_cut_at_its_elements_edge() {
+    let ctx = toy::ctx();
+    let coins = Counter::new(HudIcon::new('$'), 1_234_567).view(&ctx, 0);
+    let prompt = Prompt::new(Action::Confirm, says("Open the door")).view(&ctx);
+    let (buf, place) = painted_at(&ctx, (10, 1), (2, 0), &coins);
+    assert_eq!(place, Rect::new(2, 0, 8, 1));
+    assert_eq!(buf.row_text(0), "   $ 1,23…");
+    let (buf, place) = painted_at(&ctx, (12, 1), (2, 0), &prompt);
+    assert_eq!(place, Rect::new(2, 0, 10, 1));
+    let row = buf.row_text(0);
+    let open = format!("   {} Open", prompt.key);
+    assert!(row.starts_with(&open) && row.ends_with('…'), "{row:?}");
+}
+
+#[test]
+fn a_toasts_text_is_level_with_its_icon_and_cut_inside_its_box() {
+    let ctx = toy::ctx();
+    for (size, y) in [((2, 6), 3), ((2, 3), 2), ((2, 1), 1)] {
+        let mut toasts = Toasts::new();
+        toasts.push(
+            Toast::new(says("You found it")).with_icon(big(&ctx, size)),
+            0,
+        );
+        let view = toasts.view(&ctx, 0);
+        let buf = painted(&ctx, (14, 9), &view);
+        assert_eq!(buf.row_text(y), "│    You fo… │", "{size:?}");
+        let (buf, place) = painted_at(&ctx, (30, 12), (1, 0), &view);
+        assert_eq!(place, Rect::new(1, 0, 19, size.1.cast_signed() + 2));
+        assert_eq!(buf.text_at(6, y, 12), "You found it");
+    }
+}
+
+#[test]
+fn a_number_is_on_a_bar_only_while_it_pulses_without_colors() {
+    let ctx = one_bit();
+    let engine = |role| ctx.palette.engine(role);
+    let (text, panel) = (engine(EngineColor::Text), engine(EngineColor::Panel));
+    let mut coins = Counter::new(HudIcon::new('$'), 1);
+    coins.set(2, 10);
+    let at = |now| {
+        let buf = painted(&ctx, (6, 1), &coins.view(&ctx, now));
+        buf.get(3, 0).map(|cell| (cell.glyph, cell.fg, cell.bg))
+    };
+    assert_eq!(at(10), Some(('2', panel, text)));
+    assert_eq!(at(33), Some(('2', panel, text)));
+    assert_eq!(at(34), Some(('2', text, panel)));
+}
+
+#[test]
+fn only_a_cooling_slot_is_dimmed_and_only_colors_shade_by_the_pixel() {
+    let bow = Slot::new(HudIcon::new('b'));
+    for (ctx, shades) in [(toy::ctx(), 1), (one_bit(), 0)] {
+        let role = |role| Some(ctx.palette.engine(role));
+        let (text, hint) = (role(EngineColor::Text), role(ctx.widget_look().hint));
+        for (slot, fg, shades) in [
+            (bow, text, 0),
+            (bow.cooling(0, 3), text, 0),
+            (bow.cooling(3, 0), text, 0),
+            (bow.cooling(1, 3), hint, shades),
+        ] {
+            let buf = painted(&ctx, (5, 3), &SlotStrip::new(vec![slot]));
+            assert_eq!(buf.get(2, 1).map(|cell| cell.fg), fg, "{slot:?}");
+            assert_eq!(buf.overlays().len(), shades, "{slot:?}");
+        }
+    }
+}
+
+#[test]
+fn a_cooldown_fills_a_slot_up_to_its_frames_inner_edge() {
+    let toy = toy::ctx().game;
+    // A box of 5 by 3 cells at (2, 3): 40 by 48 pixels at (16, 48).
+    for (frame, room) in [
+        (toy.whole_card_frame(3, 1), PxRect::new(19, 51, 34, 42)),
+        (toy.whole_card_frame(2, 2), PxRect::new(20, 52, 32, 40)),
+        // Reaching out, its border ends nearer the box's edge.
+        (
+            toy.whole_card_frame(3, 1).with_outset(2),
+            PxRect::new(17, 49, 38, 46),
+        ),
+        // Thicker than a cell across, then also down: no border is drawn
+        // over the inside cells.
+        (toy.whole_card_frame(5, 2), PxRect::new(24, 58, 24, 28)),
+        (toy.whole_card_frame(6, 3), PxRect::new(24, 64, 24, 16)),
+    ] {
+        let mut ctx = toy::ctx();
+        ctx.game.frames.insert("panel".into(), frame);
+        for (left, rows) in [(4, room.h), (2, room.h / 2)] {
+            let strip = SlotStrip::new(vec![Slot::new(HudIcon::new('b')).cooling(left, 4)]);
+            let (buf, _) = painted_at(&ctx, (12, 8), (2, 3), &strip);
+            let shades: Vec<_> = buf.overlays().iter().map(|o| o.rect).collect();
+            let y = room.y + room.h - rows;
+            assert_eq!(shades, [PxRect::new(room.x, y, room.w, rows)], "{frame:?}");
+        }
+    }
+}
+
+#[test]
+fn a_bars_track_reaches_out_and_stops_at_the_buffers_edge() {
+    let mut ctx = pictures();
+    let mut frame = ctx.game.whole_card_frame(2, 1).with_outset(3);
+    (frame.slice.borders.left, frame.slice.borders.top) = (4, 5);
+    ctx.game.frames.insert(HUD_TRACK.into(), frame);
+    let bar = HudBar::new(4).with_width(6).view(&ctx, 0);
+    let parts = |at| {
+        let (buf, _) = painted_at(&ctx, (12, 4), at, &bar);
+        let sprites = buf.sprites().into_iter();
+        let (track, fill): (Vec<_>, Vec<_>) = sprites.partition(|s| s.paint == Paint::Image);
+        let dests = |of: Vec<Sprite>| of.iter().map(|s| s.dest).collect::<Vec<_>>();
+        (hull(&dests(track)), hull(&dests(fill)))
+    };
+    // 48 by 16 pixels at (16, 32), 3 more on each side.
+    let (track, fill) = (PxRect::new(13, 29, 54, 22), PxRect::new(17, 34, 48, 15));
+    assert_eq!(parts((2, 2)), (track, fill));
+    // In the corner there is no room to reach out up and left.
+    let (track, fill) = (PxRect::new(0, 0, 51, 19), PxRect::new(4, 5, 45, 12));
+    assert_eq!(parts((0, 0)), (track, fill));
 }

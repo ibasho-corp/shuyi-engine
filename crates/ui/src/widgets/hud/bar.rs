@@ -3,12 +3,11 @@
 use serde::Serialize;
 use shuyi_core::{Ease, Family, Tween};
 
+use super::frame_edges;
 use crate::ctx::{Ctx, GameData};
 use crate::frame::color::{ColorSet, EngineColor, Rgb};
 use crate::frame::draw::{PanelFrame, PanelKind, meter_fill};
-use crate::frame::glyph_buffer::{
-    Cell, GlyphBuffer, Layer, Paint, PxRect, Rect, SortKey, cells_to_px,
-};
+use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Layer, Paint, PxRect, Rect, SortKey};
 use crate::frame::slice::nine_slice_sprites;
 use crate::prelude::*;
 use crate::settings::Motion;
@@ -220,32 +219,15 @@ impl HudBarView {
         cells: Rect,
         parts: [(u32, Rgb); 2],
     ) {
-        let sides = (
-            cells.x.into(),
-            cells.y.into(),
-            cells.w.into(),
-            cells.h.into(),
-        );
-        let Some(px) = cells_to_px(buf.spec(), sides.0, sides.1, sides.2, sides.3) else {
+        let Some((outer, inside)) = frame_edges(buf, track, cells) else {
             return;
         };
-        let out = i32::from(track.outset);
-        let px = PxRect::new(px.x - out, px.y - out, px.w + 2 * out, px.h + 2 * out);
-        let side = |pixels: u32| i32::try_from(pixels * track.slice.scale()).unwrap_or(0);
-        let edge = track.slice.borders;
-        let (left, top) = (side(edge.left), side(edge.top));
-        let inside = PxRect::new(
-            px.x + left,
-            px.y + top,
-            px.w - left - side(edge.right),
-            px.h - top - side(edge.bottom),
-        );
         let mut add = |frame: &PanelFrame, dest: PxRect, color: Paint| {
             for sprite in nine_slice_sprites(&frame.slice, dest, buf.pixel_bounds(), Layer::Over) {
                 buf.add_sprite(sprite.painted(color).with_sort(SortKey::UI));
             }
         };
-        add(track, px, Paint::Image);
+        add(track, outer, Paint::Image);
         for (part, color) in parts {
             let dest = PxRect {
                 w: fill(inside.w, part, self.max),

@@ -2,13 +2,11 @@
 
 use serde::Serialize;
 
-use super::HudIcon;
+use super::{HudIcon, cells_px, frame_edges};
 use crate::ctx::{Ctx, GameData};
 use crate::frame::color::{EngineColor, Rgb};
-use crate::frame::draw::{PanelKind, meter_fill};
-use crate::frame::glyph_buffer::{
-    Cell, GlyphBuffer, Layer, Overlay, PxRect, Rect, SortKey, cells_to_px,
-};
+use crate::frame::draw::{PanelFrame, PanelKind, meter_fill};
+use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Layer, Overlay, PxRect, Rect, SortKey};
 use crate::prelude::*;
 use crate::widgets::contract::{PaintCtx, Size};
 
@@ -136,11 +134,11 @@ impl SlotStrip {
                 buf.meter(inside, slot.cooling, slot.cooldown, shade, clear);
             }
             if let Some(icon) = slot.icon {
-                icon.paint(paint, buf, inside, (color, false));
+                icon.paint(paint, buf, inside, color);
             }
             if cooling && look.named_frames {
                 let dark = ctx.palette.engine(EngineColor::Background);
-                shade(buf, slot, inside, dark);
+                shade(buf, slot, (rect, inside), boxed.frame.as_ref(), dark);
             }
             if selected {
                 let middle = rect.x + (rect.w - 1) / 2;
@@ -152,18 +150,38 @@ impl SlotStrip {
 }
 
 /// Darkens the share of `slot`'s cooldown that is left, from the bottom of
-/// the cells `inside` and the half cell around them, up to the box's line.
-fn shade(buf: &mut GlyphBuffer, slot: &Slot, inside: Rect, dark: Rgb) {
-    let (x, y, w, h) = (inside.x, inside.y, inside.w, inside.h);
-    let px = cells_to_px(buf.spec(), x.into(), y.into(), w.into(), h.into());
-    if let Some(px) = px {
-        let (cw, ch) = buf.spec().cell_px();
+/// its box up, under the glyphs: all the room inside the box's line, or its
+/// `frame`.
+fn shade(
+    buf: &mut GlyphBuffer,
+    slot: &Slot,
+    (rect, inside): (Rect, Rect),
+    frame: Option<&PanelFrame>,
+    dark: Rgb,
+) {
+    let (cw, ch) = buf.spec().cell_px();
+    let Some(cells) = cells_px(buf, inside) else {
+        return;
+    };
+    let room = if let Some(frame) = frame {
+        // A frame's border stops at the inside cells, however thick it is.
+        frame_edges(buf, frame, rect).map_or(cells, |(_, inner)| around(inner, cells))
+    } else {
+        // A line runs through the middle of its cells.
         let (dx, dy) = ((cw / 2 - 1).max(0), (ch / 2 - 1).max(0));
-        let px = PxRect::new(px.x - dx, px.y - dy, px.w + 2 * dx, px.h + 2 * dy);
-        let height = u32::try_from(px.h).unwrap_or(0);
-        let left = i32::try_from(meter_fill(height, slot.cooling, slot.cooldown)).unwrap_or(0);
-        let rect = PxRect::new(px.x, px.y + px.h - left, px.w, left);
-        let shade = Overlay::new(rect, dark, Layer::Over).with_sort(SortKey::UI);
-        buf.add_overlay(shade.with_opacity(160));
-    }
+        let (w, h) = (cells.w + 2 * dx, cells.h + 2 * dy);
+        PxRect::new(cells.x - dx, cells.y - dy, w, h)
+    };
+    let height = u32::try_from(room.h).unwrap_or(0);
+    let left = i32::try_from(meter_fill(height, slot.cooling, slot.cooldown)).unwrap_or(0);
+    let rect = PxRect::new(room.x, room.y + room.h - left, room.w, left);
+    let shade = Overlay::new(rect, dark, Layer::Under).with_sort(SortKey::UI);
+    buf.add_overlay(shade.with_opacity(160));
+}
+
+/// The smallest rectangle around both.
+fn around(a: PxRect, b: PxRect) -> PxRect {
+    let (x, y) = (a.x.min(b.x), a.y.min(b.y));
+    let (right, bottom) = ((a.x + a.w).max(b.x + b.w), (a.y + a.h).max(b.y + b.h));
+    PxRect::new(x, y, right - x, bottom - y)
 }

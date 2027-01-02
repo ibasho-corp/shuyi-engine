@@ -210,10 +210,11 @@ impl ToastsView {
             if let Some(icon) = toast.icon {
                 let cells = pen.rect(0, 0, icon.size(ctx).w, rows);
                 let color = ctx.palette.engine(EngineColor::Text);
-                icon.paint(paint, pen.buffer(), cells, (color, false));
+                icon.paint(paint, pen.buffer(), cells, color);
                 x = cells.w + 1;
             }
-            pen.cut(x, (rows - 1) / 2, w - x, PenRole::Text, &toast.text);
+            // The pen cuts it at the box's inside, wherever it starts.
+            pen.cut(x, (rows - 1) / 2, w, PenRole::Text, &toast.text);
             y += h;
         }
     }
