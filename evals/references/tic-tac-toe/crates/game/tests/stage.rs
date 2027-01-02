@@ -26,7 +26,9 @@ fn tools() -> Tools {
 
 /// The game in the Harness, on a new game seeded `seed`.
 fn on_stage(seed: u64) -> Harness<game::Data> {
-    let mut h = tools().harness_seeded(seed).unwrap_or_else(|e| panic!("{e}"));
+    let mut h = tools()
+        .harness_seeded(seed)
+        .unwrap_or_else(|e| panic!("{e}"));
     h.keys("Enter");
     h
 }

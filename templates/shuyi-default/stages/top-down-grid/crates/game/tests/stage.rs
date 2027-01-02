@@ -19,8 +19,8 @@ use shuyi::ui::frame::GizmoShape;
 use shuyi::ui::frame::color::KEY;
 use shuyi_cli::prelude::{
     CheckInput, GameTools, ImportInput, PatchInput, PatchOp, PlaytestInput, Project, Record,
-    RunInput, check, engine_profiles, import, keys, patch, playtest, replay_text, run,
-    scene, targets,
+    RunInput, check, engine_profiles, import, keys, patch, playtest, replay_text, run, scene,
+    targets,
 };
 
 /// The game's tools.
@@ -30,7 +30,9 @@ fn tools() -> Tools {
 
 /// The game in the Harness, on its stage seeded `seed`.
 fn on_stage(seed: u64) -> Harness<game::Data> {
-    let mut h = tools().harness_seeded(seed).unwrap_or_else(|e| panic!("{e}"));
+    let mut h = tools()
+        .harness_seeded(seed)
+        .unwrap_or_else(|e| panic!("{e}"));
     h.keys("Enter");
     h
 }
