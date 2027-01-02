@@ -579,12 +579,17 @@ const NOT_READ: &[(&str, &str, &str)] = &[
     (
         "crates/cli/src/contract/add/rules.rs",
         "AGENTS.md",
-        "the grid part's file, embedded from templates/, and written into a game",
+        "the rules part's file, embedded from templates/, and written into a game",
     ),
     (
         "crates/cli/src/contract/add/rules.rs",
         "CLAUDE.md",
-        "the grid part's file, embedded from templates/, and written into a game",
+        "the rules part's file, embedded from templates/, and written into a game",
+    ),
+    (
+        "crates/cli/src/template/tests.rs",
+        "CLAUDE.md",
+        "a made game's file, read in its plan, from a part of templates/",
     ),
     (
         "crates/cli/tests/it/rules.rs",

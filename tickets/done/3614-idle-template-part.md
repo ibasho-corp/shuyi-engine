@@ -158,7 +158,7 @@ with its checks and three scenarios of `play.ron`. Its rules crate counts in
 - **Later:** 4131 lists the second page's improvements in a `SlotGrid`, and
   2432 adds the guide's line on a game played with the pointer alone.
 
-Size: SIZE
+Size: 2,090 counted lines, past the split point: the second page is a second list of rows for the first page's code, and the playtest was finished and tested with the rules it times; about 1,500 of the lines are the written game
 Behaviour: shuyi-cli: `shuyi new --kind idle` writes an idle game on panels with no perspective, where it was refused as planned; `new`'s `parts` names `rules` for a grid game; `modules` gives `no_perspective` on an answer that needs none; `check-keys` passes the `Button` widget's makers
 Book: one sentence in *A turn game driven by time* (`rules-as-commands.md`) names the command
 Skills: `shuyi-new-game` picks `--kind idle` for an idle or management game
