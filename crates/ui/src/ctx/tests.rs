@@ -2,6 +2,9 @@
 //! voices, music picks, settings and profiles; and what a game gets when
 //! it leaves [`GameData`]'s defaults alone.
 
+mod failed_reads;
+mod storage_reads;
+
 use super::*;
 
 use shuyi_assets::keymap::{Button, Chord, Key, RepeatDef};

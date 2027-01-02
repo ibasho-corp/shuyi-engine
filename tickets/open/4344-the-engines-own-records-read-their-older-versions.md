@@ -106,10 +106,10 @@ None.
   2 and it keeps a refused text with code of its own: move both onto
   `upgrade` and the copy here, with fixtures of both versions; if not,
   2878 builds its version 2 on these.
-- **Either order with 4107:** if it is done, add the copy of a refused
-  list to the `profiles::load` it left, which writes nothing when the list
-  or the keys can't be listed or read; if not, 4107 keeps the copy and
-  puts these records in its model.
+- **From 4107 (done):** add the copy of a refused list to the
+  `profiles::load` it left (in `rebuild`, for `Lost::Unreadable`), which
+  writes nothing when the list or the keys can't be listed or read, and
+  the copies to its model (`crates/ui/src/ctx/tests/failed_reads.rs`).
 - The book's *How far the player got* and *Settings* sections
   (`site/content/learn/book/saves-and-settings.md`) say what happens to a
   record that doesn't read.

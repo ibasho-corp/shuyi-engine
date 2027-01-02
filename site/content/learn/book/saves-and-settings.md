@@ -70,24 +70,25 @@ function takes out of it.
 
 ### When reading fails
 
-`read` answers with a `Kept`, one of six things:
+`read` answers a `Kept`:
 
 | `Kept` | What it means |
 | ------ | ------------- |
 | `Nothing` | No save yet, as on a first run |
 | `Save(save)` | The save |
-| `Recovered(save)` | The save is damaged, and this is the one before it |
+| `Recovered(save)` | The save is damaged: the one before it, which a desktop and the Playdate keep |
 | `OtherVersion(why)` | A newer or an older version of the game wrote it |
-| `Damaged(why)` | It is damaged, and there is no good copy |
-| `Failed(why)` | The storage couldn't be read, so nobody knows what is kept |
-
-`Recovered` is the value before the last write, which a desktop and the Playdate keep.
+| `Damaged(why)` | Damaged, with no good copy |
+| `Failed(why)` | The storage couldn't be read |
 
 After any of the last four, a `write` through the same `KeptSave` is refused with
 `KeepError::WouldOverwrite`: a later read, or a newer build, may read it yet. When the
 player chooses to start over, or go on from the recovered one, call `allow_overwrite`:
 
 {{ snippet(file="src/saves.rs", anchor="test_kept") }}
+
+The engine treats its settings, keys, tips and list of profiles alike: one it couldn't
+read is never written over, and changes last until the game closes.
 
 A write can fail too: `KeepError::Storage` on a full disk, or `KeepError::Save` for a save
 your own build couldn't read back.

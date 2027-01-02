@@ -279,12 +279,12 @@ pub struct LastCrash {
 /// The newest [`fatal`](CrashReport::fatal) report in `storage` newer than
 /// the one [`OFFERED_KEY`] names; from then on it names the newest report,
 /// so each is offered or skipped once. A report that isn't fatal, or
-/// doesn't read, is skipped.
+/// doesn't read, is skipped. If the storage can't say which one was offered,
+/// none is, and nothing is written: the next launch asks again.
 pub fn offer_last_crash(storage: &mut dyn Storage) -> Option<LastCrash> {
     let offered = storage
         .read(OFFERED_KEY)
-        .ok()
-        .flatten()
+        .ok()?
         .and_then(|text| ron::from_str::<String>(&text).ok())
         .and_then(|key| report_when(&key));
     let newer: Vec<String> = report_keys(storage)

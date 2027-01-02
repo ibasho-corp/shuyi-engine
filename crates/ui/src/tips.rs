@@ -17,21 +17,27 @@ pub const TIPS_SEEN_KEY: &str = "tips_seen";
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TipsSeen {
     ids: BTreeSet<String>,
+    /// Whether what is saved couldn't be read: it is never written over.
+    unread: bool,
 }
 
 impl TipsSeen {
     /// The ids saved in `storage`; none if nothing is saved or it can't be
-    /// read (the tips then show again).
+    /// read (the tips then show again, and [`mark`](Self::mark) saves
+    /// nothing).
     pub fn load(storage: &dyn Storage) -> Self {
-        let saved = storage.read(TIPS_SEEN_KEY).ok().flatten();
+        let saved = storage.read(TIPS_SEEN_KEY);
+        let unread = saved.is_err();
         let ids = saved
+            .ok()
+            .flatten()
             .iter()
             .flat_map(|s| s.lines())
             .map(str::trim)
             .filter(|l| !l.is_empty())
             .map(str::to_owned)
             .collect();
-        Self { ids }
+        Self { ids, unread }
     }
 
     /// Whether the tip `id` was shown.
@@ -41,9 +47,10 @@ impl TipsSeen {
 
     /// Records that the tip `id` was shown and saves the list. The tip
     /// counts as seen even if saving fails (it then shows again next
-    /// launch).
+    /// launch). If [`load`](Self::load) couldn't read the list, it isn't
+    /// saved, as that would lose the ids in it.
     pub fn mark(&mut self, id: &str, storage: &mut dyn Storage) {
-        if self.ids.insert(id.to_owned()) {
+        if self.ids.insert(id.to_owned()) && !self.unread {
             let text: Vec<&str> = self.ids.iter().map(String::as_str).collect();
             storage.write(TIPS_SEEN_KEY, &text.join("\n")).ok();
         }

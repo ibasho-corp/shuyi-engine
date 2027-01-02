@@ -645,6 +645,8 @@ pub struct Ctx<G: GameData> {
     /// written. [`settings`](Self::settings) differs from it while a
     /// previewed change is neither kept nor put back.
     stored_settings: Settings<G::Settings>,
+    /// What couldn't be read, and so is never written over.
+    unread: Unread,
     /// The serial of the latest change of the frame cap in the settings
     /// ([`frame_cap_status`](Self::frame_cap_status)): 0 until one.
     frame_cap_serial: u32,
@@ -818,6 +820,21 @@ enum LayoutFrom {
     Profile,
 }
 
+/// Why each store couldn't be read when it was last loaded, if it couldn't.
+/// What it holds is unknown, so a write would lose it: until a load works,
+/// each write is refused with this error.
+#[derive(Debug, Default)]
+struct Unread {
+    settings: Option<StorageError>,
+    keys: Option<StorageError>,
+    debug_view: Option<StorageError>,
+}
+
+/// Refuses a write over what couldn't be read, with why.
+fn writable(unread: Option<&StorageError>) -> Result<(), StorageError> {
+    unread.map_or(Ok(()), |e| Err(e.clone()))
+}
+
 /// What makes the screen a game starts over at ([`Ctx::restart`]).
 type FirstScreen<G> = fn(&mut Ctx<G>) -> Box<dyn Screen<G>>;
 
@@ -856,6 +873,7 @@ impl<G: GameData> Ctx<G> {
             profiles,
             stored_settings: settings.clone(),
             settings,
+            unread: Unread::default(),
             frame_cap_serial: 0,
             pacing: None,
             awake: Awake::No,
@@ -1984,8 +2002,7 @@ impl<G: GameData> Ctx<G> {
         if self.layout == Some(layout) {
             self.refresh_keymap();
         }
-        self.storage
-            .write(KEYBINDINGS_KEY, &self.player_keys.to_ron())
+        self.write_player_keys()
     }
 
     /// The player's controller buttons (the defaults until they change
@@ -2006,21 +2023,31 @@ impl<G: GameData> Ctx<G> {
     ) -> Result<(), StorageError> {
         self.player_keys.set_pad(self.game.keymap_def(), bindings);
         self.refresh_keymap();
+        self.write_player_keys()
+    }
+
+    /// Writes the player's key bindings under [`KEYBINDINGS_KEY`], unless
+    /// those saved couldn't be read.
+    fn write_player_keys(&mut self) -> Result<(), StorageError> {
+        writable(self.unread.keys.as_ref())?;
         self.storage
             .write(KEYBINDINGS_KEY, &self.player_keys.to_ron())
     }
 
     /// Loads the player's key bindings from `storage` (repairing what it
-    /// must, with a warning per fix) and re-applies the layout in use.
+    /// must, with a warning per fix) and re-applies the layout in use. Keys
+    /// that can't be read aren't written until a load works.
     fn load_player_keys(&mut self) {
+        self.unread.keys = None;
         let (keys, warnings) = match self.storage.read(KEYBINDINGS_KEY) {
             Ok(Some(text)) => PlayerKeys::from_ron(&text, self.game.keymap_def()),
             Ok(None) => (PlayerKeys::default(), Vec::new()),
-            Err(e) => (
-                PlayerKeys::default(),
+            Err(e) => {
                 // check-text: not player text (a warning for the log)
-                vec![format!("can't be read, using the default keys: {e}")],
-            ),
+                let why = format!("can't be read, using the default keys: {e}");
+                self.unread.keys = Some(e);
+                (PlayerKeys::default(), vec![why])
+            }
         };
         self.player_keys = keys;
         for warning in warnings {
@@ -2225,13 +2252,21 @@ impl<G: GameData> Ctx<G> {
     /// if the saved value can't be read or isn't a layout the keymap file
     /// lists (the player is simply asked again).
     pub fn saved_layout(&self) -> Option<Layout> {
-        let read = |key| self.storage.read(key).ok().flatten();
+        let text = self.saved_text(SETTINGS_KEY);
+        self.layout_saved_in(text.and_then(|text| Settings::<G::Settings>::read(&text).0.layout()))
+    }
+
+    /// What is saved under `key`, if it can be read.
+    fn saved_text(&self, key: &str) -> Option<String> {
+        self.storage.read(key).ok().flatten()
+    }
+
+    /// The layout saved when the settings saved hold `in_settings`
+    /// ([`saved_layout`](Self::saved_layout)).
+    fn layout_saved_in(&self, in_settings: Option<Layout>) -> Option<Layout> {
         let known = |l: &Layout| self.game.keymap_def().has_layout(*l);
-        let in_settings = read(SETTINGS_KEY)
-            .and_then(|text| Settings::<G::Settings>::read(&text).0.layout())
-            .filter(known);
-        in_settings.or_else(|| {
-            let old = read(self.game.old_layout_key()?)?;
+        in_settings.filter(known).or_else(|| {
+            let old = self.saved_text(self.game.old_layout_key()?)?;
             Layout::from_name(old.trim()).filter(known)
         })
     }
@@ -2260,7 +2295,9 @@ impl<G: GameData> Ctx<G> {
 
     /// Lets `change` edit the settings and, if it changed anything, saves
     /// them under [`SETTINGS_KEY`]. The change applies even if saving
-    /// fails (it is then lost on quit).
+    /// fails (it is then lost on quit). Settings that couldn't be read when
+    /// the profile was loaded are never saved over: each save then fails
+    /// with that read's error, until a load of the profile works.
     pub fn change_settings(
         &mut self,
         change: impl FnOnce(&mut Settings<G::Settings>),
@@ -2365,10 +2402,14 @@ impl<G: GameData> Ctx<G> {
     /// the next serial even if it is the cap already, so the request is
     /// confirmed either way. The platform applies it from the next frame;
     /// check where it is with [`frame_cap_status`](Self::frame_cap_status).
-    /// A save that fails is logged, and the cap applies all the same.
+    /// A save that fails is logged (one refused because the settings
+    /// couldn't be read was, when they were loaded), and the cap applies all
+    /// the same.
     pub fn request_frame_cap(&mut self, cap: FrameCap) -> CapRequest {
         let serial = self.frame_cap_serial;
-        if let Err(e) = self.change_settings(|s| s.frame_cap = cap) {
+        if let Err(e) = self.change_settings(|s| s.frame_cap = cap)
+            && self.unread.settings.is_none()
+        {
             let (level, category) = (LogLevel::Warn, LogCategory::Storage);
             self.log(level, category, format!("{SETTINGS_KEY}: {e}"));
         }
@@ -2527,9 +2568,10 @@ impl<G: GameData> Ctx<G> {
         }
     }
 
-    /// Writes `settings` under [`SETTINGS_KEY`]; once written they are
-    /// what `storage` holds.
+    /// Writes `settings` under [`SETTINGS_KEY`], unless those saved couldn't
+    /// be read; once written they are what `storage` holds.
     fn write_settings(&mut self, settings: Settings<G::Settings>) -> Result<(), StorageError> {
+        writable(self.unread.settings.as_ref())?;
         self.storage.write(SETTINGS_KEY, &settings.to_ron())?;
         self.stored_settings = settings;
         Ok(())
@@ -2541,8 +2583,10 @@ impl<G: GameData> Ctx<G> {
     /// opened ([`PlatformFacts::window_mode`](crate::PlatformFacts)). A volume saved at its
     /// group's default is dropped, so it is the default. A layout saved under the
     /// game's old key is taken over ([`saved_layout`](Self::saved_layout)).
-    /// The language in use is set from them ([`lang`](Self::lang)).
+    /// The language in use is set from them ([`lang`](Self::lang)). Settings
+    /// that can't be read aren't written until a load works.
     fn load_settings(&mut self) {
+        self.unread.settings = None;
         let cap_before = self.settings.frame_cap;
         let fullscreen = self.platform.window_mode == crate::WindowMode::Fullscreen;
         let new = Settings {
@@ -2552,8 +2596,12 @@ impl<G: GameData> Ctx<G> {
         let (settings, unread) = match self.storage.read(SETTINGS_KEY) {
             Ok(Some(text)) => Settings::read_over(&text, fullscreen),
             Ok(None) => (new, Vec::new()),
-            // check-text: not player text (a warning for the log)
-            Err(e) => (new, vec![format!("can't be read: {e}")]),
+            Err(e) => {
+                // check-text: not player text (a warning for the log)
+                let why = format!("can't be read: {e}");
+                self.unread.settings = Some(e);
+                (new, vec![why])
+            }
         };
         self.settings = settings;
         for why in unread {
@@ -2570,7 +2618,7 @@ impl<G: GameData> Ctx<G> {
         self.settings
             .volumes
             .retain(|group, volume| groups.default_volume(group) != Some(volume));
-        self.settings.layout = self.saved_layout();
+        self.settings.layout = self.layout_saved_in(self.settings.layout);
         self.stored_settings = self.settings.clone();
         if self.settings.frame_cap != cap_before {
             self.next_frame_cap_serial();
@@ -2616,13 +2664,18 @@ impl<G: GameData> Ctx<G> {
 
     /// Reads the debug view's channels that are on from the computer's
     /// storage; a value that can't be read leaves them off, with a
-    /// warning.
+    /// warning, and isn't written over.
     fn load_debug_view(&mut self) {
+        self.unread.debug_view = None;
         let read = match self.storage.computer().read(DEBUG_VIEW_KEY) {
             Ok(Some(text)) => self.debug_view.read_ron(&text),
             Ok(None) => Ok(()),
-            // check-text: not player text (a warning for the log)
-            Err(e) => Err(format!("can't be read: {e}")),
+            Err(e) => {
+                // check-text: not player text (a warning for the log)
+                let why = format!("can't be read: {e}");
+                self.unread.debug_view = Some(e);
+                Err(why)
+            }
         };
         if let Err(why) = read {
             let (level, category) = (LogLevel::Warn, LogCategory::Storage);
@@ -2633,13 +2686,15 @@ impl<G: GameData> Ctx<G> {
     /// Turns the debug view's channel `id` on or off (ADR-0085) and, with
     /// debug tools on, saves the channels on under [`DEBUG_VIEW_KEY`] in
     /// the computer's storage, for the next launch. The change applies
-    /// even if saving fails. With debug tools off nothing is saved (and
+    /// even if saving fails, as it does when the channels saved couldn't be
+    /// read at the launch. With debug tools off nothing is saved (and
     /// nothing is drawn).
     pub fn set_debug_channel(&mut self, id: &str, on: bool) -> Result<(), StorageError> {
         self.debug_view.set(id, on);
         if !self.debug_tools {
             return Ok(());
         }
+        writable(self.unread.debug_view.as_ref())?;
         self.storage
             .computer_mut()
             .write(DEBUG_VIEW_KEY, &self.debug_view.to_ron())
@@ -2702,7 +2757,8 @@ impl<G: GameData> Ctx<G> {
     /// keys, and returns its id; the one in use stays. Refused (and
     /// nothing changes) for a name that's empty, too long or taken, past
     /// [`MAX_PROFILES`](profiles::MAX_PROFILES), or if the list can't be
-    /// saved.
+    /// saved, as when it couldn't be read at the launch
+    /// ([`Profiles::save`]).
     pub fn add_profile(&mut self, name: &str) -> Result<ProfileId, ProfileError> {
         let mut changed = self.profiles.clone();
         let id = changed.add(name)?;

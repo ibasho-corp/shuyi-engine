@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 4107 — A storage read that fails never lets the next write shrink the save
@@ -201,32 +201,32 @@ None.
 
 ## Acceptance criteria
 
-- [ ] The ctx model property holds over 256 cases, and fails on today's
+- [x] The ctx model property holds over 256 cases, and fails on today's
       profile list, `load_settings`, `load_player_keys`,
       `TipsSeen::load` and `load_debug_view` (checked by running it
       before the fix).
-- [ ] The crash model property holds, and fails on today's
+- [x] The crash model property holds, and fails on today's
       `offer_last_crash`.
-- [ ] A store whose read fails is not written while that profile stays
+- [x] A store whose read fails is not written while that profile stays
       loaded, and the player's changes still apply in memory.
-- [ ] A profile list that couldn't be read is byte for byte the same at
+- [x] A profile list that couldn't be read is byte for byte the same at
       the end of the launch, and adding or renaming a profile answers
       `ProfileError::Storage`.
-- [ ] The list property holds: a repeated id deleted, and an `add` to a
+- [x] The list property holds: a repeated id deleted, and an `add` to a
       list whose `next_id` is `u32::MAX`, don't panic.
-- [ ] The fixed cases above pass, and so do the tests of a move stopped
+- [x] The fixed cases above pass, and so do the tests of a move stopped
       part way (`crates/ui/src/profiles/tests.rs`), unchanged.
-- [ ] Guard (AGENTS.md rule 14): the two model properties plus the
+- [x] Guard (AGENTS.md rule 14): the two model properties plus the
       source scan, which fails when a new read of a storage in `shuyi-ui`
       or `shuyi-platform` isn't listed. A test holds that it finds the
       reads of `OFFERED_KEY` and `DEBUG_VIEW_KEY`.
-- [ ] The completion notes have a `Behaviour:` line for each change (a
+- [x] The completion notes have a `Behaviour:` line for each change (a
       store that couldn't be read is no longer written; a missing list is
       made from the profiles' keys).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -237,4 +237,54 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+Done as the Scope says. Every loss the ticket names was real: each
+property and fixed case was run on the code as it was and failed there.
+
+- The model is `crates/ui/src/ctx/tests/failed_reads.rs`, the scan
+  `storage_reads.rs` beside it: files of their own, as `tests.rs` is past
+  1,400 lines. On the old code the property stops at the profile list,
+  the first loss it meets; with the rest fixed and one store's guard
+  taken out at a time, it fails for the settings, the key bindings, the
+  debug view, the tips, the list and the missing list. A kept save
+  (`KeptSave`) passed from the start.
+- One loss more, found on the way: `load_settings` read the settings
+  twice, the second time for the layout, so a second read that failed
+  dropped the layout at the next change. One read gives both now
+  (`a_second_read_that_fails_loses_no_layout`).
+- `profiles::load` keeps its signature: the list it gives for one it
+  couldn't read holds the error, and `Profiles::save` answers it. A game
+  that calls the two itself is covered too.
+- **A refused save answers the read's error**, where the ticket left the
+  choice open. So the options screen, asked to keep a change, says it
+  isn't saved and stays open, as on a full disk; an `Ok` would have told
+  the player that the change is kept.
+- `u32::MAX` is never given as a profile's number. A damaged list that
+  holds it takes no new profile (`ProfileError::TooMany`), as the next
+  number would be one already given.
+- `FaultyStorage::failing_reads_of` is new: `failing_key` fails the
+  writes too, which hides the loss.
+- The scan holds what each read is given, in which file and how many
+  times. A pull request open now that adds a `.read(…)` to either crate
+  lists it in `READS` when it merges after this one.
+
+Size: 1,500 counted lines, two thirds of them tests: the scan lists the
+reads that the fixes leave, and the model fails without any one of them,
+so no part lands alone.
+
+Guard: `a_failed_read_never_lets_a_write_shrink_a_save` and
+`a_crash_is_offered_once_whichever_reads_of_the_marker_fail` (the models),
+and `every_read_of_a_storage_is_in_a_model_or_has_a_reason`, which fails
+on a read of a storage in `shuyi-ui` or `shuyi-platform` that isn't listed.
+
+Behaviour: shuyi-ui: settings, key bindings, seen tips or debug view channels that couldn't be read are no longer written while that profile is loaded: a change applies until the game closes, and the save answers the read's error
+Behaviour: shuyi-ui: with a list of profiles that couldn't be read, adding or renaming a profile answers `ProfileError::Storage` with the read's error, and a switch answers it too and saves no list
+Behaviour: shuyi-ui: a missing list of profiles beside the keys of a profile other than the first is made from the profiles' keys, with a warning; if the keys can't be listed, a missing or broken list stays as it is for that launch
+Behaviour: shuyi-ui: a saved list that repeats a profile's id keeps the first and drops the others with a warning, and one that holds the number `u32::MAX` takes no new profile (`ProfileError::TooMany`)
+Behaviour: shuyi-platform: a launch that can't read which crash was offered offers none, and the next launch asks again
+
+Book: *Saves and settings*, *When reading fails*, says what the engine does with its own stores.
+Skills: none, no schema, template, format or problem code changes.
+
+Coordinated: no peers told (the conductor's instruction)
+
+Follow-ups: 4663

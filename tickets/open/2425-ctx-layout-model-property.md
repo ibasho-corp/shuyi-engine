@@ -62,7 +62,7 @@ None.
   `ctx.rs`, and 4610 widens it.
 
 **Out (do not do):**
-- The storage-read failures (4107 does them, in the same
+- The storage-read failures (4107 did them, in the same
   `load_settings`).
 - Changing which layout wins unless an invariant fails (then the fix is
   in scope, with a `Behaviour:` line).

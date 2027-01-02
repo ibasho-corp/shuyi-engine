@@ -47,6 +47,8 @@ pub struct FaultyStorage {
     failing: u8,
     /// A key every read, write and delete of fails.
     key: Option<String>,
+    /// A key every read of fails, and whose writes and deletes work.
+    unread: Option<String>,
     /// How many more writes succeed before every write fails.
     budget: Option<usize>,
     /// The write (from 1) that fails, once.
@@ -76,6 +78,7 @@ impl FaultyStorage {
             error: "down".to_owned(),
             failing: 0,
             key: None,
+            unread: None,
             budget: None,
             fail_at: None,
             tried: 0,
@@ -134,6 +137,13 @@ impl FaultyStorage {
         self
     }
 
+    /// Every read of `key` fails, and its writes and deletes work: a save
+    /// that couldn't be read, which a write would replace all the same.
+    pub fn failing_reads_of(mut self, key: &str) -> Self {
+        self.unread = Some(key.to_owned());
+        self
+    }
+
     /// The first `writes` writes succeed, and every write after them
     /// fails.
     pub fn with_write_budget(mut self, writes: usize) -> Self {
@@ -181,6 +191,11 @@ impl FaultyStorage {
         StorageError::Backend(self.error.clone())
     }
 
+    /// Whether a read of `key` fails.
+    fn fails_read(&self, key: &str) -> bool {
+        self.fails(READ) || self.fails_key(key) || self.unread.as_deref() == Some(key)
+    }
+
     /// Whether an operation on `key` fails because of the key.
     fn fails_key(&self, key: &str) -> bool {
         self.key.as_deref() == Some(key)
@@ -192,7 +207,7 @@ impl FaultyStorage {
 #[warn(clippy::missing_trait_methods)]
 impl Storage for FaultyStorage {
     fn read(&self, key: &str) -> Result<Option<String>, StorageError> {
-        if self.fails(READ) || self.fails_key(key) {
+        if self.fails_read(key) {
             return Err(self.fail());
         }
         self.memory.borrow().read(key)
@@ -222,7 +237,7 @@ impl Storage for FaultyStorage {
 
     /// Fails as a read does.
     fn read_previous(&self, key: &str) -> Result<Option<String>, StorageError> {
-        if self.fails(READ) || self.fails_key(key) {
+        if self.fails_read(key) {
             return Err(self.fail());
         }
         self.memory.borrow().read_previous(key)
@@ -281,6 +296,20 @@ mod tests {
         let s = FaultyStorage::over(memory).failing_lists();
         assert_eq!(s.list(), Err(down()));
         assert_eq!(s.read("a"), Ok(Some("1".to_owned())));
+    }
+
+    #[test]
+    fn a_key_whose_reads_fail_is_written_and_deleted() {
+        let mut s = FaultyStorage::new().failing_reads_of("a");
+        for key in ["a", "b"] {
+            s.write(key, "1").unwrap();
+        }
+        assert_eq!(s.read("a"), Err(down()));
+        assert_eq!(s.read_previous("a"), Err(down()));
+        assert_eq!(s.read("b"), Ok(Some("1".to_owned())));
+        assert_eq!(s.memory().read("a"), Ok(Some("1".to_owned())));
+        s.delete("a").unwrap();
+        assert_eq!(s.memory().read("a"), Ok(None));
     }
 
     #[test]

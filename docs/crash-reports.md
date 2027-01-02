@@ -178,7 +178,8 @@ stack is walked: `crates/app/src/crash/frames.rs` (ticket 2598).
 
 The game's load gets `Setup::last_crash`: the newest report of a panic that ended
 the game (`fatal: true`) it hasn't been offered, once (the key `crash-offered`
-remembers which). It holds `when`,
+remembers which; if that key can't be read, nothing is offered until a launch
+reads it). It holds `when`,
 `message`, `location` and the report's `key`. What the player sees is the
 game's: a line on its title screen, a screen of its own, or nothing. A line in
 the game's own words might read: *The game closed unexpectedly last time. A

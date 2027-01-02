@@ -102,9 +102,11 @@ None.
   screen from the read to the writes, and call its `allow_overwrite` only
   after the copy of a refused text. 4316 left `LevelProgress::read` as it
   was: another version and a damaged text are still "none" there.
-- **Either order with 4107:** if 4107 is done, its scan of every
-  `storage.read(` lists this file: keep its entry true. If not, nothing to
-  do.
+- **From 4107 (done):** its scan of every read of a storage lists this
+  file (`READS` in `crates/ui/src/ctx/tests/storage_reads.rs`, as waiting
+  on this ticket): make its entry true, by adding the progress to the
+  model beside it (`failed_reads.rs`) or by saying why a failed read loses
+  nothing.
 
 **Out (do not do):**
 - Save slots and checkpoints: 3276 and 3611.

@@ -82,10 +82,15 @@ None.
   where `Exported` (`#[non_exhaustive]`) has `text` and `damaged`, the
   keys left out. `write_bundle` keeps its signature and still fails on a
   damaged key; its doc points to `export`.
-- **Either order with 4107:** if 4107 is done, its settings and key
-  bindings take `Damaged` as an unreadable text (the defaults, and the
-  next change is saved), not as a failed read; if not, nothing to do
-  (4107 does it).
+- **From 4107 (done):** a settings or key bindings read that fails is
+  marked in `Ctx`'s `Unread`, and nothing is saved over it. `Damaged`
+  leaves no mark there: it counts as an unreadable text (the defaults,
+  and the next change is saved), not as a failed read. Without this, a
+  settings file that isn't UTF-8 and has no backup is never saved again
+  until it is deleted by hand.
+- **Either order with 4663:** if 4663 is done, make a move into profiles
+  (`copy_old_keys`) skip an old key whose read answers `Damaged` and leave
+  it where it is; if not, 4663 does that.
 - **From 3254 (done):** the profiles screen's export
   (`ProfilesScreen::export`) writes a `SaveBundle` of
   `ProfileStore::of(…).entries(…)`: move it to `export` and have its
