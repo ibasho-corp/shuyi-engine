@@ -78,7 +78,7 @@
         ),
         (
             path: "shuyi_ui::frame::Aspect::expand",
-            why: "the columns then the rows, as `ConsoleSpec::new` and its doc say: swapped, a console meant to grow wide grows tall",
+            why: "the columns then the rows, as `ConsoleSpec` has them and its doc says: swapped, a console meant to grow wide grows tall",
         ),
     ],
 )

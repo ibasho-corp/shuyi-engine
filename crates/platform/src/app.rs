@@ -1698,10 +1698,7 @@ impl<G: GameData> App<G> {
                     recorder.reloaded();
                 }
                 if !self.cells_held {
-                    if let Some(recorder) = recorder.as_deref_mut() {
-                        recorder.display(platform.display());
-                    }
-                    fit_display(platform, game);
+                    fit_recorded(platform, game, recorder.as_deref_mut());
                 }
                 let frame = FrameAudio {
                     lists: &mut self.lists,
@@ -2279,6 +2276,18 @@ pub(crate) fn fit_display<G: GameData>(platform: &impl Platform, game: &mut Game
     let display = platform.display();
     let mode = game.ctx().scale_mode();
     game.fit_window((display.width, display.height), mode);
+}
+
+/// [`fit_display`], the display noted in the session's record.
+fn fit_recorded<G: GameData>(
+    platform: &impl Platform,
+    game: &mut Game<G>,
+    recorder: Option<&mut Recorder>,
+) {
+    if let Some(recorder) = recorder {
+        recorder.display(platform.display());
+    }
+    fit_display(platform, game);
 }
 
 /// Presents `game`'s last frame, on its background, in the window mode,
