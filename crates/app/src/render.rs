@@ -594,7 +594,7 @@ impl Renderer {
                 let whole = (scale * unit).round().max(1.0) as u32;
                 // Picked by its rectangle in console pixels, as
                 // `frame-png` picks.
-                let (side, sprite) = self.sized(sprite);
+                let (smaller, sprite) = self.sized(sprite);
                 for part in sprite.on_screen(whole) {
                     let c = part.clip;
                     #[allow(clippy::cast_precision_loss)] // physical pixels < 2^21
@@ -603,12 +603,12 @@ impl Renderer {
                         origin.1 + c.y as f32 / unit,
                         vec2(c.w as f32, c.h as f32) / unit,
                     );
-                    self.draw_sprite((&part, side), (x, y, size), (scale, unit));
+                    self.draw_sprite((&part, smaller), (x, y, size), (scale, unit));
                 }
             }
             Item::Sprite(sprite) => {
-                let (side, sprite) = self.sized(sprite);
-                self.draw_sprite((&sprite, side), (x, y, size), (scale, unit));
+                let (smaller, sprite) = self.sized(sprite);
+                self.draw_sprite((&sprite, smaller), (x, y, size), (scale, unit));
             }
             Item::Painted(painted) => self.draw_painted(painted, pictures, x, y, size),
             // One rectangle a run of whole console pixels, by
@@ -632,7 +632,7 @@ impl Renderer {
     }
 
     /// Draws the visible part of `sprite` (its `clip`) at `(x, y)`, `size`
-    /// big: the matching part of its image, or of its smaller size `side`
+    /// big: the matching part of its image, or of its smaller size `smaller`
     /// ([`sized`](Self::sized)), its texture made now if it has
     /// none yet, or a [`MISSING_COLOR`] rectangle if the image has no
     /// texture, or was saved too small for the sprite since the start
@@ -640,7 +640,7 @@ impl Renderer {
     /// ([`masks`]), a console pixel `scale` camera units of `unit` pixels.
     fn draw_sprite(
         &mut self,
-        (sprite, side): (&Sprite, Option<u32>),
+        (sprite, smaller): (&Sprite, Option<u32>),
         (x, y, size): (f32, f32, Vec2),
         (scale, unit): (f32, f32),
     ) {
@@ -661,14 +661,14 @@ impl Renderer {
         let path = sprite.image.path();
         let formats = &self.formats;
         let upload = |bytes: &[u8], packed: Option<&[u8]>, recolour| {
-            picture(formats, path, bytes, (side, packed)).map(|mut image| {
+            picture(formats, path, bytes, (smaller, packed)).map(|mut image| {
                 if let Some(recolour) = recolour {
                     recolour_pixels(&mut image, recolour);
                 }
                 texture_of(&image)
             })
         };
-        let texture = match self.images.texture(sprite.image, side, recolour, upload) {
+        let texture = match self.images.texture(sprite.image, smaller, recolour, upload) {
             Ok(texture) => texture,
             Err(missing) => {
                 match missing {

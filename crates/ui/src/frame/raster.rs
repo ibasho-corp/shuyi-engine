@@ -399,7 +399,7 @@ impl Painter {
                         let c = part.clip;
                         let at = (corner.0 + i64::from(c.x), corner.1 + i64::from(c.y));
                         let dest = (at.0, at.1, c.w.into(), c.h.into());
-                        self.draw_sprite(out, (&part, image), dest, (masks, scale));
+                        Self::draw_sprite(out, (&part, image), dest, (masks, scale));
                     }
                 }
                 Item::Painted(painted) => draw_painted(out, painted, pictures, to_px(painted.clip)),
@@ -427,7 +427,6 @@ impl Painter {
     /// of `image`, or a `MISSING_COLOR` rectangle. Its masking reads and
     /// leaves `masks`, a console pixel `scale` pixels big.
     fn draw_sprite(
-        &self,
         out: &mut Image,
         (sprite, image): (&Sprite, Option<&Image>),
         dest: (i64, i64, i64, i64),

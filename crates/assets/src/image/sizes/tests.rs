@@ -1,7 +1,7 @@
 use super::*;
 use crate::atlas::tests::png_of;
 use crate::bundle::Layer;
-use crate::image::{ImageId, ImageTable, Png};
+use crate::image::{ImageId, ImageTable};
 use crate::pack::{Bake, Pack};
 
 /// A `w` × `h` picture whose pixels all differ, some see-through.
@@ -248,7 +248,7 @@ fn golden_made_sizes() {
     let picture = marked(64, 33);
     for side in [1, 16, 31, 32, 63] {
         let made = of(&picture, side);
-        golden.check(&format!("64x33 at {side:02}"), &hash(&made.rgba));
+        golden.check(format!("64x33 at {side:02}"), hash(&made.rgba));
     }
     golden.assert();
 }
