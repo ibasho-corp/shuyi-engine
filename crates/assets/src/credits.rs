@@ -509,6 +509,7 @@ mod tests {
             volume: 100,
             credit,
             looped: false,
+            streams: false,
             group: None,
             rules: CueRules::DEFAULT,
             lengths_ms: Vec::new(),

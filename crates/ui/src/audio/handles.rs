@@ -13,6 +13,8 @@ pub(crate) const OUTSIDE_THE_STACK: usize = usize::MAX;
 /// A sound started with a handle and not yet stopped.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Handle {
+    /// Its sound cue.
+    cue: String,
     /// The depth on the screen stack of the screen that started it.
     owner: usize,
     /// Its volume, 0–1.
@@ -52,6 +54,7 @@ impl<V> AudioQueue<V> {
         }
         let volume = clamp_volume(volume);
         let handle = Handle {
+            cue: cue.to_owned(),
             owner: self.owner,
             volume,
             fade: None,
@@ -100,7 +103,8 @@ impl<V> AudioQueue<V> {
 
     /// Whether `id` was started and hasn't been stopped (a sound fading
     /// out still counts). A cue that plays once counts until it is
-    /// stopped, as the queue knows no lengths.
+    /// stopped, as the queue knows no lengths. One that streams and whose file
+    /// couldn't be opened doesn't count, from the frame after that is known.
     pub fn sound_is_live(&self, id: SoundId) -> bool {
         self.handles.contains_key(&id)
     }
@@ -202,6 +206,15 @@ impl<V> AudioQueue<V> {
     #[cfg(test)]
     pub(crate) fn owners(&self) -> Vec<(SoundId, usize)> {
         self.handles.iter().map(|(&id, h)| (id, h.owner)).collect()
+    }
+
+    /// Stops at once every sound of `cue`, one fading out too.
+    pub(super) fn end_sounds_of(&mut self, cue: &str) {
+        let handles = self.handles.iter().filter(|(_, h)| h.cue == cue);
+        let ids: Vec<SoundId> = handles.map(|(&id, _)| id).collect();
+        for id in ids {
+            self.stop_now(id);
+        }
     }
 
     fn stop_now(&mut self, id: SoundId) {

@@ -39,6 +39,14 @@
 //! ],
 //! ```
 //!
+//! A looped sound may say `streams: true` (ADR-0328): its one file is then in
+//! the music folder, opened when the cue is started and let go when it is
+//! stopped, as a track's is:
+//!
+//! ```ron
+//! (id: "river", files: ["river.ogg"], volume: 60, credit: Own, looped: true, streams: true),
+//! ```
+//!
 //! A `ducks` list lowers a group while a voice plays (ADR-0099), so the
 //! words are heard over the music: down to a position on the loudness
 //! curve over `attack_ms`, and back over `release_ms` once the voice ends
@@ -148,7 +156,9 @@ impl AudioManifest {
     /// Measures how long each sound cue's files play into its
     /// [`lengths_ms`](SoundCue::lengths_ms), each file read by `read` by
     /// its name in the manifest (`sfx/hit.wav`): for a manifest built in
-    /// code, which [`from_source`] didn't check. A file `read` doesn't
+    /// code, which [`from_source`] didn't check. A cue that
+    /// [streams](SoundCue::streams) is passed over: its file is in the music
+    /// folder, and no cap counts it. A file `read` doesn't
     /// find, or whose length can't be told ([`sound_length_ms`]), is
     /// `None`, without a word: a copy of it ends at once for the cue rules,
     /// so [`CueRules::max_copies`] and [`max_voices`](Self::max_voices)
@@ -156,7 +166,7 @@ impl AudioManifest {
     /// [`unmeasured_counted`](Self::unmeasured_counted), and refuses what
     /// it lists, as [`from_source`] refuses such a file at its line.
     pub fn measure_sounds(&mut self, read: &dyn Fn(&str) -> Bytes) {
-        for cue in self.sounds.values_mut() {
+        for cue in self.sounds.values_mut().filter(|cue| !cue.streams) {
             cue.lengths_ms = cue
                 .files
                 .iter()
@@ -178,7 +188,7 @@ impl AudioManifest {
         let all = self.max_voices.is_some();
         self.sounds
             .iter()
-            .filter(|(_, cue)| all || cue.rules.max_copies.is_some())
+            .filter(|(_, cue)| !cue.streams && (all || cue.rules.max_copies.is_some()))
             .flat_map(|(id, cue)| {
                 cue.files
                     .iter()
@@ -253,7 +263,8 @@ impl MusicSwitch {
 #[non_exhaustive]
 pub struct SoundCue {
     /// The variants, relative to `base/audio/`; one is picked at random
-    /// each time the cue plays. At least one.
+    /// each time the cue plays. At least one. The one file of a cue that
+    /// [streams](Self::streams) is in the music folder instead.
     pub files: Vec<String>,
     /// Volume in percent (0–100).
     pub volume: u8,
@@ -263,6 +274,14 @@ pub struct SoundCue {
     /// it plays once). A looped cue is started with a handle
     /// (`AudioQueue::start_sound` in `shuyi-ui`), which stops it.
     pub looped: bool,
+    /// Whether its file is opened only when the cue is started, fed in pieces
+    /// as a music track's is, and let go when it is stopped (`false`, the
+    /// file's default: it is decoded whole and kept). For a long loop, which
+    /// then costs no memory and no download until it is heard, and is heard a
+    /// little after it is asked for. Only a looped cue of one file may say it,
+    /// and that file is in the music folder itself, beside the game.
+    #[serde(default)]
+    pub streams: bool,
     /// The sound group it plays in: `None` is `ui` for a menu's cue and
     /// `sfx` for the others.
     pub group: Option<String>,
@@ -292,6 +311,7 @@ impl SoundCue {
             volume,
             credit,
             looped: false,
+            streams: false,
             group: None,
             rules: CueRules::DEFAULT,
             lengths_ms: Vec::new(),
@@ -316,6 +336,14 @@ impl SoundCue {
     #[must_use]
     pub const fn with_looped(mut self, looped: bool) -> Self {
         self.looped = looped;
+        self
+    }
+
+    /// The same cue, its file opened when it is started or not
+    /// ([`streams`](Self::streams)).
+    #[must_use]
+    pub const fn with_streams(mut self, streams: bool) -> Self {
+        self.streams = streams;
         self
     }
 
@@ -680,6 +708,8 @@ struct RawSound {
     credit: CreditRef,
     #[serde(default)]
     looped: bool,
+    #[serde(default)]
+    streams: bool,
     #[serde(default)]
     group: Option<String>,
     // The cue rules, flat on the entry: `#[serde(flatten)]` doesn't work
@@ -1163,7 +1193,10 @@ impl Check<'_> {
             self.err(format!("sound \"{id}\" has no files"));
         }
         let mut lengths_ms = Vec::with_capacity(s.files.len());
-        for f in &s.files {
+        if s.streams {
+            lengths_ms = self.stream(&id, s.looped, &s.files);
+        }
+        for f in s.files.iter().filter(|_| !s.streams) {
             let path = (self.files.sound_shown)(f);
             let mut length = None;
             if !has_extension(f, &SOUND_EXTENSIONS) && !is_sfx(f) {
@@ -1212,11 +1245,51 @@ impl Check<'_> {
             volume: s.volume,
             credit: s.credit,
             looped: s.looped,
+            streams: s.streams,
             group: s.group,
             rules,
             lengths_ms,
         };
         self.manifest.sounds.insert(id, entry);
+    }
+
+    /// Checks what a sound that streams must be: looped, and one file of the
+    /// music folder, in a track's format. Its files' lengths, where that
+    /// folder can be seen.
+    fn stream(&mut self, id: &str, looped: bool, files: &[String]) -> Vec<Option<u32>> {
+        if !looped {
+            let why = "streams: true needs looped: true; a sound played once is kept decoded";
+            self.err(format!("sound \"{id}\": {why}"));
+        }
+        if files.len() > 1 {
+            let why = format!("streams: true needs one file; it has {}", files.len());
+            self.err(format!("sound \"{id}\": {why}"));
+        }
+        let dir = self.files.music_dir;
+        let mut lengths_ms = Vec::with_capacity(files.len());
+        for f in files {
+            let mut length = None;
+            if !has_extension(f, &TRACK_EXTENSIONS) {
+                let why = "must be .ogg, .flac or .mp3, as it streams";
+                self.err(format!("sound \"{id}\": \"{f}\" {why}"));
+            } else if f.contains(['/', '\\']) {
+                // The web build ships the music folder's own files alone.
+                let why = format!("must be in {dir}/ itself, as it streams");
+                self.err(format!("sound \"{id}\": \"{f}\" {why}"));
+            } else if let Some(read) = self.files.music {
+                match read(f) {
+                    None => self.err(format!("sound \"{id}\": file {dir}/{f} not found")),
+                    Some(bytes) => {
+                        if let Some(why) = format_problem(f, &bytes) {
+                            self.err(format!("sound \"{id}\": {dir}/{f}: {why}"));
+                        }
+                        length = track_length_ms(f, &bytes);
+                    }
+                }
+            }
+            lengths_ms.push(length);
+        }
+        lengths_ms
     }
 
     fn music(&mut self, m: RawMusic) {
@@ -1764,6 +1837,87 @@ pub(crate) mod tests {
         let m = from_source("a.ron", &capped("when_full: Skip,", ""), &all_files());
         let got = m.map(|m| m.sounds.get("footfall").map(|s| s.rules.when_full));
         assert_eq!(got, Ok(Some(WhenFull::Skip)));
+    }
+
+    /// A manifest whose one sound, at line 4, has `files` and `fields`, under a
+    /// voice limit, which counts no sound that streams.
+    fn bed(files: &str, fields: &str) -> String {
+        format!(
+            "(\n    music_fade_ms: 0,\n    max_voices: 8, sounds: [\n        (id: \"rain\", \
+             files: {files}, volume: 50, credit: Own{fields}),\n    ],\n    music: [],\n    \
+             pools: [],\n    credits: [],\n)"
+        )
+    }
+
+    #[test]
+    fn a_looped_sound_of_one_file_streams_from_the_music_folder() {
+        let source = bed("[\"rain.ogg\"]", ", looped: true, streams: true");
+        let nowhere = |_: &str| None;
+        let beside = |f: &str| (f == "rain.ogg").then(|| Cow::Owned(good(f)));
+        let m = from_source("a.ron", &source, &reading(&nowhere, Some(&beside)));
+        let mut m = m.unwrap_or_else(|e| panic!("{:?}", messages(&e)));
+        let cue = SoundCue::new(vec!["rain.ogg".into()], 50, CreditRef::Own)
+            .with_looped(true)
+            .with_streams(true);
+        let measured = SoundCue {
+            lengths_ms: vec![Some(2000)],
+            ..cue.clone()
+        };
+        assert_eq!(m.sounds.get("rain"), Some(&measured));
+        // No cap counts it, so its length needn't be known, nor its file seen.
+        let unseen = from_source("a.ron", &source, &reading(&nowhere, None));
+        let unseen = unseen.unwrap_or_default();
+        assert_eq!(unseen.sounds["rain"].lengths_ms, [None]);
+        assert!(unseen.unmeasured_counted().is_empty());
+        m.measure_sounds(&nowhere);
+        assert_eq!(m.sounds.get("rain"), Some(&measured), "passed over");
+        // Left out, it is as it was.
+        let plain = bed("[\"rain.ogg\"]", ", looped: true");
+        let plain = from_source("a.ron", &plain, &all_files()).unwrap_or_default();
+        assert_eq!(plain.sounds.get("rain").map(|cue| cue.streams), Some(false));
+    }
+
+    #[test]
+    fn a_sound_that_cannot_stream_is_refused_at_its_line() {
+        let refused = |files: &str, fields: &str, why: &str| {
+            let fields = format!("{fields}, streams: true");
+            assert_eq!(
+                errors(&bed(files, &fields)),
+                [format!("a.ron:4: sound \"rain\": {why}")]
+            );
+        };
+        refused(
+            "[\"a.ogg\"]",
+            "",
+            "streams: true needs looped: true; a sound played once is kept decoded",
+        );
+        refused(
+            "[\"a.ogg\", \"b.ogg\"]",
+            ", looped: true",
+            "streams: true needs one file; it has 2",
+        );
+        refused(
+            "[\"a.wav\"]",
+            ", looped: true",
+            "\"a.wav\" must be .ogg, .flac or .mp3, as it streams",
+        );
+        refused(
+            "[\"sfx/a.ogg\"]",
+            ", looped: true",
+            "\"sfx/a.ogg\" must be in music/ itself, as it streams",
+        );
+        let source = bed("[\"a.ogg\"]", ", looped: true, streams: true");
+        let sound = |f: &str| Some(Cow::Owned(good(f)));
+        let gone = |_: &str| None;
+        assert_eq!(
+            errors_with(&source, &reading(&sound, Some(&gone))),
+            ["a.ron:4: sound \"rain\": file music/a.ogg not found"]
+        );
+        let other = |_: &str| Some(Cow::Owned(wav(2, SAMPLE_RATE, 1)));
+        assert_eq!(
+            errors_with(&source, &reading(&sound, Some(&other))),
+            ["a.ron:4: sound \"rain\": music/a.ogg: not an OGG Vorbis file"]
+        );
     }
 
     #[test]
@@ -2801,6 +2955,7 @@ pub(crate) mod tests {
                 volume: 60,
                 credit: CreditRef::Own,
                 looped: false,
+                streams: false,
                 group: None,
                 rules: CueRules::default(),
                 lengths_ms: alloc::vec![],

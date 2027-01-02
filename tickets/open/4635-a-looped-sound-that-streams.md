@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -80,6 +80,47 @@ None.
   leaves the cue as it is.
 
 **Estimated size:** about 900 lines (code 380, tests 400, docs 120).
+
+## Progress
+
+**Design** (to go in ADR-0328, whose number is reserved for this branch;
+it amends ADR-0128 §2 and touches ADR-0271 and ADR-0303 §9):
+
+- `SoundCue.streams`, its check at the cue's line, no voice cap counts it.
+  A file in a subfolder of the music folder is refused: the web build
+  copies only that folder's own files.
+- Each start with a handle opens the file through `load_music`, for that
+  handle alone. A stop drops it, or the opening under way. A start whose
+  file is there at once is at its volume at once; one that came late rises
+  over `LATE_RISE_S`, counting only time it is heard.
+- A file that can't be opened: one warning, the cue is not tried again,
+  `Audio::take_failed_sounds` says so, `App` tells
+  `AudioQueue::sound_failed`, which ends its handles and answers later
+  starts with an id that was never live (so a `SoundBed` doesn't start it
+  each frame). It lasts until the manifest is set again, a failed fetch on
+  the web too.
+- What the game then reads depends on a file, so the session record keeps
+  it (`FrameRecord::failed_sounds`, optional: the format's version stays)
+  and a playback tells it again at the same frame.
+- The Playdate clears `streams` and its export bakes the file as a sound.
+- 4177 is open, so there is nothing to do for it here.
+
+**Left**, in order:
+
+1. Clippy with `-D warnings` on the touched crates (assets, ui, platform,
+   app, playdate, cli), their whole tests, and CI's wasm32 clippy of
+   `shuyi-app`. None has been run.
+2. The sound gate has not been run with `streamed_loop_gapless`.
+   A test of the disclosure check and of the baked pack with a streamed
+   cue, if the one in `crates/cli/src/web.rs` isn't thought enough.
+3. ADR-0328, `docs/formats.md`, `docs/platform-backends.md`, the book
+   (`saves-and-settings.md`), the skills (`shuyi-new-game`, `shuyi-ship`,
+   `shuyi-import-art` where they name sound files).
+4. 4177's "Either order with 4635" and 4619's hand-over note.
+5. The gates of the conductor's `standard.txt` (`tools/exhaustive.ron`:
+   `SoundCue` and `FrameRecord` each have a new public field, so check
+   `cargo xtask api --base origin/main` for a `Breaking:` line), the
+   archive, the land and the pull request.
 
 ## Implementation steps
 

@@ -60,14 +60,20 @@ pub(super) struct Added {
     /// The cues removed and not added again, each with whether a play of it
     /// was logged.
     removed: BTreeMap<String, bool>,
+    /// The manifest's cues whose file couldn't be opened.
+    failed: BTreeSet<String>,
     /// What was refused, or played after its removal, for the log.
     problems: Vec<String>,
 }
 
 impl Added {
     /// Whether `cue` was removed, so a play of it plays nothing: the first
-    /// such play since its removal is a problem for the log.
+    /// such play since its removal is a problem for the log. So does one whose
+    /// file couldn't be opened, which the device has warned of.
     pub(super) fn silences(&mut self, cue: &str) -> bool {
+        if self.failed.contains(cue) {
+            return true;
+        }
         let Some(logged) = self.removed.get_mut(cue) else {
             return false;
         };
@@ -127,6 +133,15 @@ impl<V> AudioQueue<V> {
             samples: SharedSamples::new(samples),
         });
         Ok(())
+    }
+
+    /// The platform couldn't open the file of the manifest's sound cue `cue`,
+    /// which streams: what plays it ends, its handles no longer live, and from
+    /// now on a start of it plays nothing and its id was never live. `App`
+    /// calls it before a frame.
+    pub fn sound_failed(&mut self, cue: &str) {
+        self.end_sounds_of(cue);
+        self.added.failed.insert(cue.to_owned());
     }
 
     /// Whether `samples` may be added as `cue`.
