@@ -166,6 +166,10 @@ the engine checks that none of its own files imports `bpy`.
    by its `own` function from the bundle (`shuyi-new-game`).
 4. **Check the whole game** with `cargo shuyi check`, which loads every
    file through every validator.
+   A picture drawn at several sizes (an icon at 64, 32 and 16) lists the
+   smaller ones in `<file>.meta`, as `(sizes: (px: [32, 16]))`, so a
+   sprite of the whole picture shows an averaged copy, not every fourth
+   pixel.
 5. **Credit it.** A picture, a font or a map you didn't make goes in the
    credits file with its license (`shuyi-ship`).
 

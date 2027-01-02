@@ -910,3 +910,54 @@ fn what_a_script_leaves_down_is_said() {
         "{limit}"
     );
 }
+
+/// A 64 × 64 ring of one-pixel stripes, drawn as `frame-png` draws it at
+/// 64, 32 and 16 pixels: its own pixels, then each size its settings list
+/// (ticket 3851). Review a change with `cargo insta review`.
+#[test]
+fn a_picture_at_three_sizes_matches_its_reference() {
+    use shuyi_assets::bundle::{Bundle, Layer as Files};
+    use shuyi_assets::image::sizes::downscale;
+    use shuyi_ui::frame::{Layer, Rect, Sprite};
+    let mut rgba = Vec::new();
+    for y in 0..64_i32 {
+        for x in 0..64_i32 {
+            let from = (x - 32).pow(2) + (y - 32).pow(2);
+            let stripe = (x + y) % 2 == 0;
+            rgba.extend(match from {
+                400..=900 if stripe => [250, 200, 60, 255],
+                400..=900 => [200, 40, 50, 255],
+                _ => [0, 0, 0, 0],
+            });
+        }
+    }
+    let ring: &'static [u8] = encode_png(64, 64, &rgba).unwrap().leak();
+    let bundle = Bundle::new(vec![Files::table(
+        "base",
+        Box::leak(Box::new([
+            ("ring.png", ring),
+            ("ring.png.meta", &b"(sizes: (px: [32, 16]))"[..]),
+        ])),
+    )]);
+    let table = ImageTable::load(&bundle, &[]).unwrap();
+    let (atlas, atlas_png) = tiny_atlas();
+    let read = |path: &str| bundle.bytes(path);
+    let painter = Painter::new(atlas, &atlas_png, &table, read, CLEAR).unwrap();
+    let mut buf = GlyphBuffer::new(15, 4, Cell::new(' ', CLEAR, CLEAR));
+    let id = table.id("ring.png").unwrap();
+    for (x, side) in [(0, 64), (68, 32), (104, 16)] {
+        let (src, dest) = (Rect::new(0, 0, 64, 64), Rect::new(x, 0, side, side));
+        buf.add_sprite(Sprite::new(id, src, dest, Layer::Under));
+    }
+    let image = painter.render(&buf, 1);
+    for (left, side) in [(68, 32), (104, 16)] {
+        let made = downscale(64, 64, &rgba, (side, side));
+        // The ring's top, where it is opaque: the size's own pixels.
+        let (x, y) = (side / 2, side / 8);
+        let at = usize::try_from(4 * (y * side + x)).unwrap();
+        assert_eq!(made[at + 3], 255);
+        assert_eq!(image.pixel(left + x, y).unwrap()[..3], made[at..at + 3]);
+    }
+    let png = encode_png(image.width, image.height, &image.rgba).unwrap();
+    insta::assert_binary_snapshot!("picture_sizes.png", png);
+}

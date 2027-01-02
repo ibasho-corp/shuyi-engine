@@ -470,6 +470,11 @@ format reads its section with `DecodeCx::import_settings`, and a typo in any set
 file is an error with its line. The formats page says [how settings are
 found](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#import-settings).
 
+A picture drawn smaller than it is drops pixels, as every pixel-art draw does. Where an
+icon shows at several sizes, its `.meta` lists them, as `(sizes: (px: [32, 16]))`: the
+engine makes each by averaging the pixels, and a sprite of the whole picture is drawn from
+the smallest one that is big enough.
+
 ## Reloading while the game runs
 
 `cargo shuyi run --watch` starts the

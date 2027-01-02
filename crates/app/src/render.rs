@@ -106,6 +106,35 @@ fn shaken(fit: &Layout, (dx, dy): (i32, i32)) -> Layout {
     }
 }
 
+/// The size and the smaller sizes of each image that lists some.
+type Sizes = HashMap<ImageId, (ImageInfo, Vec<u32>)>;
+
+/// The smaller sizes `images` lists.
+fn listed_sizes(images: &ImageTable) -> Sizes {
+    images
+        .ids()
+        .filter(|&id| !images.sizes(id).is_empty())
+        .filter_map(|id| Some((id, (images.info(id)?, images.sizes(id).to_vec()))))
+        .collect()
+}
+
+/// `sprite` as it is drawn: from a smaller size of its image, with the
+/// size's longer side, or as it is. An image saved at another size since
+/// the start (`remade`) is picked for by that size.
+fn sized(
+    sizes: &Sizes,
+    remade: &HashMap<ImageId, (u16, u16)>,
+    sprite: &Sprite,
+) -> (Option<u32>, Sprite) {
+    let smaller = sizes.get(&sprite.image).and_then(|(info, made)| {
+        let info = remade
+            .get(&sprite.image)
+            .map_or(*info, |&(w, h)| ImageInfo::new(w.into(), h.into()));
+        sprite.at_size(info, made)
+    });
+    smaller.map_or((None, *sprite), |(side, sprite)| (Some(side), sprite))
+}
+
 /// Draws glyph buffers with a font atlas texture.
 pub struct Renderer {
     texture: Texture2D,
@@ -122,8 +151,9 @@ pub struct Renderer {
     /// The size of each image made again since the start, for what its
     /// sprites may show ([`src_fits`]).
     remade: HashMap<ImageId, (u16, u16)>,
-    /// The size and the smaller sizes of each image that lists some.
-    sizes: HashMap<ImageId, (ImageInfo, Vec<u32>)>,
+    /// The smaller sizes of the images that list some
+    /// ([`set_sizes`](Self::set_sizes)).
+    sizes: Sizes,
     /// The textures of the frame's painted pictures.
     painted: PaintedTextures<Texture2D>,
     /// How the frame fills the window ([`set_scale`](Self::set_scale)).
@@ -228,24 +258,12 @@ impl Renderer {
     /// A game's run calls it with its [`Look`](shuyi_platform::Look)'s
     /// images; without it every sprite draws its image itself.
     pub fn set_sizes(&mut self, images: &ImageTable) {
-        self.sizes = images
-            .ids()
-            .filter(|&id| !images.sizes(id).is_empty())
-            .filter_map(|id| Some((id, (images.info(id)?, images.sizes(id).to_vec()))))
-            .collect();
+        self.sizes = listed_sizes(images);
     }
 
-    /// `sprite` as it is drawn: from a smaller size of its image, with the
-    /// size's longer side, or as it is. An image saved at another size
-    /// since the start is picked for by that size.
+    /// `sprite` as it is drawn ([`sized`]).
     fn sized(&self, sprite: &Sprite) -> (Option<u32>, Sprite) {
-        let smaller = self.sizes.get(&sprite.image).and_then(|(info, made)| {
-            let info = self.remade.get(&sprite.image).map_or(*info, |&(w, h)| {
-                ImageInfo::new(w.into(), h.into())
-            });
-            sprite.at_size(info, made)
-        });
-        smaller.map_or((None, *sprite), |(side, sprite)| (Some(side), sprite))
+        sized(&self.sizes, &self.remade, sprite)
     }
 
     /// Sets the console background (the palette's `black`), which a
@@ -574,6 +592,9 @@ impl Renderer {
                 // scale.
                 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
                 let whole = (scale * unit).round().max(1.0) as u32;
+                // Picked by its rectangle in console pixels, as
+                // `frame-png` picks.
+                let (side, sprite) = self.sized(sprite);
                 for part in sprite.on_screen(whole) {
                     let c = part.clip;
                     #[allow(clippy::cast_precision_loss)] // physical pixels < 2^21
@@ -582,10 +603,13 @@ impl Renderer {
                         origin.1 + c.y as f32 / unit,
                         vec2(c.w as f32, c.h as f32) / unit,
                     );
-                    self.draw_sprite(&part, (x, y, size), (scale, unit));
+                    self.draw_sprite((&part, side), (x, y, size), (scale, unit));
                 }
             }
-            Item::Sprite(sprite) => self.draw_sprite(sprite, (x, y, size), (scale, unit)),
+            Item::Sprite(sprite) => {
+                let (side, sprite) = self.sized(sprite);
+                self.draw_sprite((&sprite, side), (x, y, size), (scale, unit));
+            }
             Item::Painted(painted) => self.draw_painted(painted, pictures, x, y, size),
             // One rectangle a run of whole console pixels, by
             // `frame::shape`'s rules, so the window equals `frame-png`.
@@ -608,14 +632,15 @@ impl Renderer {
     }
 
     /// Draws the visible part of `sprite` (its `clip`) at `(x, y)`, `size`
-    /// big: the matching part of its image, its texture made now if it has
+    /// big: the matching part of its image, or of its smaller size `side`
+    /// ([`sized`](Self::sized)), its texture made now if it has
     /// none yet, or a [`MISSING_COLOR`] rectangle if the image has no
     /// texture, or was saved too small for the sprite since the start
     /// (logged once per image). Its blend and masking take their material
     /// ([`masks`]), a console pixel `scale` camera units of `unit` pixels.
     fn draw_sprite(
         &mut self,
-        sprite: &Sprite,
+        (sprite, side): (&Sprite, Option<u32>),
         (x, y, size): (f32, f32, Vec2),
         (scale, unit): (f32, f32),
     ) {
@@ -633,8 +658,6 @@ impl Renderer {
             return;
         }
         let (recolour, tint) = paint_choice(sprite.paint);
-        let (side, sprite) = &self.sized(sprite);
-        let side = *side;
         let path = sprite.image.path();
         let formats = &self.formats;
         let upload = |bytes: &[u8], packed: Option<&[u8]>, recolour| {
@@ -1118,5 +1141,45 @@ mod tests {
         assert!(pixels(&formats, "a.png", &png[..20]).is_err());
         // Each side fits macroquad's `u16`: a picture is at most 4096 wide.
         assert!(u16::try_from(assets_image::MAX_SIDE).is_ok());
+    }
+
+    /// The window draws the pixels `frame-png` draws: a small size is the
+    /// box filter of the picture, as the raster's is.
+    #[test]
+    fn a_smaller_size_is_the_box_filter_of_the_picture() {
+        let formats = Formats::standard();
+        let png = fixture!("picture.png");
+        let (width, height, rgba) = pixels(&formats, "a.png", png).unwrap();
+        let (width, height) = (u32::from(width), u32::from(height));
+        let made = picture(&formats, "a.png", png, (Some(10), None)).unwrap();
+        assert_eq!((made.width, made.height), (10, 6));
+        assert_eq!(made.bytes, sizes::downscale(width, height, &rgba, (10, 6)));
+        let own = picture(&formats, "a.png", png, (None, None)).unwrap();
+        assert_eq!(own.bytes, rgba);
+        assert!(picture(&formats, "a.png", &png[..20], (Some(10), None)).is_err());
+    }
+
+    #[test]
+    fn a_whole_picture_drawn_small_takes_a_listed_size() {
+        use shuyi_ui::frame::Rect as PxRect;
+        let info = ImageInfo::new(64, 64);
+        let images = ImageTable::new([("a.png", info), ("b.png", info)].into())
+            .with_sizes("a.png", [32, 16]);
+        let listed = listed_sizes(&images);
+        assert_eq!(listed.len(), 1);
+        let (a, b) = (images.id("a.png").unwrap(), images.id("b.png").unwrap());
+        let sprite = |id, side| {
+            let (src, dest) = (PxRect::new(0, 0, 64, 64), PxRect::new(0, 0, side, side));
+            Sprite::new(id, src, dest, Layer::Under)
+        };
+        let none = HashMap::new();
+        let (side, smaller) = sized(&listed, &none, &sprite(a, 20));
+        assert_eq!((side, smaller.src), (Some(32), PxRect::new(0, 0, 32, 32)));
+        for same in [sprite(a, 64), sprite(b, 20)] {
+            assert_eq!(sized(&listed, &none, &same), (None, same));
+        }
+        // Saved at another size since the start, it is no longer whole.
+        let saved = HashMap::from([(a, (128, 128))]);
+        assert_eq!(sized(&listed, &saved, &sprite(a, 20)), (None, sprite(a, 20)));
     }
 }
