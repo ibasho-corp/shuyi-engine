@@ -45,7 +45,7 @@ there, read in the code:
 - **`UiAction` grows without breaking a game:** a new one stays out of
   `UiAction::ALL` (ADR-0036), so no keymap file must name it. A game
   gets it from an action of its own set whose `ui()` it is.
-- No toast: 4102 makes the `Toast` queue.
+- The toast is 4102's (done): `shuyi_ui::widgets::hud::Toasts`.
 
 Amended 2026-12-22 (audit): the picture goes out through `offer_file`, given a form for bytes, and not through `Storage`; it is behind a cargo feature, its key is no longer F12, and it is blocked by 4102's toast.
 

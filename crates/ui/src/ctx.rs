@@ -402,13 +402,15 @@ pub trait GameData: Debug + Sized + 'static {
     }
 
     /// The picture frame the game calls `name`, if it has one. The engine
-    /// asks for two names: [`PANEL_FRAME`] (`"panel"`) for its
+    /// asks for two names for its boxes: [`PANEL_FRAME`] (`"panel"`) for its
     /// single-lined boxes (the options, key bindings, layout picker and
     /// profiles screens' panels, the menu widget and the text box), and
     /// [`FOCUS_FRAME`] (`"focus"`) for its double-lined ones (a question's
     /// box, the name boxes, a key's choices, the layout picked, a
     /// profile's actions), which wear `"panel"` when the game has no
-    /// `"focus"` ([`Ctx::panel_frame`]). The default
+    /// `"focus"` ([`Ctx::panel_frame`]). The HUD kit asks for two more,
+    /// its bars' [`HUD_TRACK`](crate::widgets::hud::HUD_TRACK) and
+    /// [`HUD_FILL`](crate::widgets::hud::HUD_FILL). The default
     /// [`panel_look`](Self::panel_look) puts them on the boxes. None by
     /// default: the engine's lines.
     fn nine_slice(&self, name: &str) -> Option<PanelFrame> {

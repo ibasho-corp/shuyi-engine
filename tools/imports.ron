@@ -19,7 +19,7 @@
 (
     preludes: [
         // `shuyi-platform`'s prelude with `run_game` (ADR-0036 §6), and its
-        // domains: `grid`, `text`, `audio` and `test`.
+        // domains: `grid`, `text`, `hud`, `audio` and `test`.
         "shuyi::prelude",
         // A game's own crate reaches the core's prelude through `shuyi`; its
         // rules crate depends on `shuyi-core` and names it directly.

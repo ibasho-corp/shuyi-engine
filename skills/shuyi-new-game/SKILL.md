@@ -262,8 +262,8 @@ A new game names only what the engine can't read from its files:
   engine's `BasicTools` or a stage's own on top of them.
 
 A screen names what it needs from `shuyi::prelude`, and from its
-domains: `shuyi::prelude::grid` (a map), `text`, `audio` and `test` (the
-Harness). The rules crate imports `shuyi_core::prelude`, the tool program
+domains: `shuyi::prelude::grid` (a map), `text`, `hud`, `audio` and
+`test` (the Harness). The rules crate imports `shuyi_core::prelude`, the tool program
 `shuyi_cli::prelude`.
 
 ## Sounds

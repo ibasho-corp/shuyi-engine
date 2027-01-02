@@ -10,8 +10,8 @@
 //!   `std` turns the default features off);
 //! - [`prelude`]: what a game on the short path names, with
 //!   [`run_game`](prelude::run_game), and its domains (ADR-0161):
-//!   `prelude::grid`, `prelude::text`, `prelude::audio` and
-//!   `prelude::test`; the rules' is `core::prelude`;
+//!   `prelude::grid`, `prelude::text`, `prelude::hud`, `prelude::audio`
+//!   and `prelude::test`; the rules' is `core::prelude`;
 //! - [`files!`]: a folder of the game's files, embedded in the program
 //!   (with `std`);
 //! - [`action_set!`]: a game's actions, the engine's six moves and its own,
@@ -190,7 +190,7 @@ use shuyi_ui::GameData;
 use shuyi_ui::module::Module;
 
 /// What a game on the short path names (ADR-0036): `shuyi-platform`'s
-/// prelude, with its `grid`, `text`, `audio` and `test` domains
+/// prelude, with its `grid`, `text`, `hud`, `audio` and `test` domains
 /// (ADR-0161), and [`run_game`](shuyi_app::run_game), which runs it from a
 /// plain `main`.
 ///

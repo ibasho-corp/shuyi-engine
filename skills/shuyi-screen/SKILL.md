@@ -401,10 +401,10 @@ Before writing one, look for it here:
   enabled, |pen| …)` have theirs. `columns(y, rows, &TextColumnsView)`
   lines up a list under headings, its focus a `Menu`'s. `rect` and
   `buffer` are the way out, for a picture.
-- **A bar** (health, progress, a timer) is no widget: a skin draws it in
-  cells with `buf.meter(rect, filled, of, full, empty)`, `full` and
-  `empty` being the two `Cell`s. From two cells
-  wide, it never shows a bar as empty or full that isn't.
+- **Over the play** (health, a boss, coins, slots, a key's prompt,
+  toasts): `shuyi::prelude::hud`, in
+  [references/hud.md](references/hud.md). A plain bar in a skin is
+  `buf.meter(rect, filled, of, full, empty)`, the last two `Cell`s.
 - **A widget of your own** implements `Widget` (`measure`, `handle`,
   `keeps`, `paint`), as the engine's do, so a screen holds both as
   `Box<dyn Widget<G>>`. Give the one with the focus its frame with

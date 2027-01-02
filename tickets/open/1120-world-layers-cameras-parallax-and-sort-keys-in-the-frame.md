@@ -179,9 +179,9 @@ None. Our game's frames don't change.
 - **Either order with 3610:** if 3610 is done, its `stage-top-down`
   part's camera follows the mover through this ticket's `Camera`; if
   not, 3610 does.
-- **Either order with 4102:** if 4102 is done, its `EdgeMarker` takes
+- **Either order with 4661:** if 4661 is done, its `EdgeMarker` takes
   a world point through this ticket's `Camera` (a function from world
-  pixels to frame pixels, tested at a zoom of 2); if not, 4102 adds it.
+  pixels to frame pixels, tested at a zoom of 2); if not, 4661 adds it.
 
 **The viewport part: a ticket of its own.** It leaves this one before
 its code starts, in a ticket-only PR or as step 1, `blocked_by:
