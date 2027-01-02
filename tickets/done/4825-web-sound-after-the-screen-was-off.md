@@ -222,8 +222,8 @@ iPad, so nothing else shows that this worked.
 page shown again (`visibilitychange`, `pageshow`, `focus`) and each key,
 click and touch, and its 20 ms timer watches the context's clock. A
 context in any state but `running` and `closed` is resumed. One that says
-`running` while its clock stands for 250 ms is suspended and resumed 250 ms
-later. There are four tries over 1.75 s after the page is shown, a hold
+`running` while its clock stands for 250 ms is suspended, and resumed after
+250 ms. There are four tries over 1.75 s after the page is shown, a hold
 ends or an output that had played for a second is lost, then one at each
 gesture. Nothing starts a held output, and a resume that settles under a
 new hold is undone. While nothing plays, the mix waits two seconds from
@@ -249,7 +249,7 @@ files), each call on the context logged and the frames driven by a script,
 as the pane was hidden:
 - left alone: no call;
 - suspended from outside: resumed after 12 ms, running after 37 ms;
-- its clock frozen for 1.2 s: suspended after 259 ms, resumed 260 ms later,
+- its clock frozen for 1.2 s: suspended after 259 ms, resumed after 260 more,
   and once more while it still stood;
 - hidden: one suspend, and no resume on a key or a `focus`;
 - shown again: one resume, and the clock moves.
