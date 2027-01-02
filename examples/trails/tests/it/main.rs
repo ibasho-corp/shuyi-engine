@@ -6,6 +6,7 @@
 mod contract;
 mod files;
 mod focus;
+mod online_screens;
 mod playthrough;
 mod props;
 mod screens;

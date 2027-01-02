@@ -31,8 +31,9 @@ fn every_screen_is_listed_and_declares_its_actions() {
     assert_eq!(
         declared,
         [
-            ("title", Some(vec![Confirm, Cancel])),
+            ("title", Some(vec![Confirm, Cancel, Up, Down])),
             ("arena", Some(vec![Up, Down, Left, Right, Cancel])),
+            ("online", Some(vec![Up, Down, Left, Right, Confirm, Cancel])),
             ("pause", Some(vec![Up, Down, Confirm, Cancel])),
         ]
     );

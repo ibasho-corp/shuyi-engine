@@ -9,11 +9,14 @@ wins the round. You ride one of them against seven bots, round after
 round: the arrow keys turn you, a turn straight back is ignored, and the
 line over the arena counts each seat's wins. Between two rounds the arena
 says who won, and three seconds later the next round starts on its own.
-A title, the arena, and over it the engine's pause menu (Cancel).
+A title, the arena, and over it the engine's pause menu (Cancel). The
+title's second line, *play online*, rides in a server's room with other
+players (*Play online*, below).
 
-Without focus the game pauses (`BasicGame::background`), and a game that
-loses it waits in the pause menu (`BasicGame::pause_on_focus_lost`), as it
-does back from a suspend.
+A game that loses the window's focus waits in the pause menu
+(`BasicGame::pause_on_focus_lost`), as it does back from a suspend. The
+game itself keeps running (`BasicGame::background`), as a server's room
+rides on without the player.
 
 ![Trails: a round starts, and the riders lay their trails across the arena](preview.png)
 
@@ -24,7 +27,7 @@ cargo shuyi web --release            # from this folder: the page in dist/web/
 cargo test -p trails                 # the tests
 ```
 
-Its own code is 1,212 lines without its tests and data (`cargo xtask
+Its own code is 1,870 lines without its tests and data (`cargo xtask
 template-lines examples/trails`).
 
 ## Two speeds, one set of rules
@@ -33,7 +36,7 @@ The rules (`src/rules.rs`) come in two `TickSim`s:
 
 - `Round` is one round, in which **each step moves every living rider one
   cell**. Online, a room on a server steps it 15 times a second (*Run a
-  server*, below), and each client follows it (ticket 2790).
+  server*, below), and each client follows it (*Play online*, below).
 - `Offline` plays rounds on one machine, stepped 60 times a second by the
   engine's `TickDriver`, which records each step's input (seat 0's, the
   player's) in a `TickRecord`. It latches the player's last turn between
@@ -70,12 +73,53 @@ director seats each player in a room with a free seat, opening rooms up to
 its cap, and Ctrl-C stops it cleanly. `--config <file>` reads other
 settings ([`server.ron`](server.ron) writes the dev default field by
 field), and `--version` prints the build's stamp, which a client must
-match: a client of another build is refused. The client that plays it
-from the title screen is ticket 2790's, and the host it runs on 2618's.
+match: a client of another build is refused. The host it runs on is
+ticket 2618's.
 
 CI builds it for Linux on x86_64 and aarch64 (the `trails-server` job, its
 artifacts `trails-server-x86_64` and `trails-server-aarch64`), and a tag
 `trails-server-v*` attaches both to a GitHub release.
+
+## Play online
+
+*Play online* on the title asks the server for a room and takes a bot's
+seat in it, or watches until the next round when no bot is alive. The
+line over the arena counts the player's wins, then the other players',
+then the bots', and a dark ring marks the player's own rider. Cancel asks
+before it leaves, and a bot takes the seat back. The room never pauses:
+behind another window the game rides on, but a browser stops a hidden
+tab, and after five silent seconds the server gives its seat to a bot.
+
+The server's address is the first of these that is a `ws://` or `wss://`
+URL (`online::address`):
+
+1. the launch's own: `--server <url>` on a desktop, `?server=<url>` in
+   the page's address;
+2. a `server.ron` read at run time and never packed into the game,
+   `(server: "wss://…/play")`: beside the executable, or, for a page, the
+   site's `../../trails/server.ron`;
+3. `files/online.ron`, which names the server of *Run a server* on this
+   machine.
+
+One that isn't is passed over, with a line in the log. A page served over
+`https://` may open `wss://` alone: when the address found is a `ws://`
+one, the game says so and looks no further.
+
+To try it here, start the server as *Run a server* says, then:
+
+```
+cargo run -p trails                                       # the server on this machine
+cargo run -p trails -- --server ws://127.0.0.1:7777/play  # or any other
+```
+
+and for the web, serve `dist/web/` and open it with
+`?server=ws://127.0.0.1:7777/play`.
+
+It is the feature `online`, on by default with the window, and
+`--no-default-features --features window` is the game without it. It adds
+1,708,544 bytes to the stripped release build on Windows (7,325,184 to
+9,033,728: the WebSocket client and its TLS) and 91,784 to the page's
+`.wasm` (4,458,152 to 4,549,936), which uses the browser's own WebSocket.
 
 ## Its look
 
@@ -95,16 +139,19 @@ The arena is 384 × 216 pixels under the 16-pixel line of wins, inside the
 | `src/rules.rs`, `src/rules/tests.rs` | The rules, pure (no I/O, no clock, no float): the arena, a `Round`, `Offline` and the game's numbers (`Tuning`) |
 | `src/bots.rs`, `src/bots/tests.rs` | The bots, pure: the safe moves, the room a flood fill finds, the pick |
 | `src/screens.rs` | The title, the arena with its line of wins and the end of a round; the scene and the skin |
+| `src/online.rs`, `src/online/` | Online play (the feature `online`): the link to a room over the engine's `RoomSession`, the server's address (`address.rs`), its screen (`screen.rs`) and what the window's binary gives it (`launch.rs`) |
 | `src/lib.rs` | The game on the short path: its files, its own part (the arena and the numbers) and its 50 × 15 console |
 | `src/tools.rs`, `examples/tools.rs` | Its tools (`frame-png`, `lang-status`, and the tool contract's `check`, `run`, `scene`, `replay`), its look on a one-bit screen, and the tool program `shuyi` runs them in |
 | `src/main.rs` | The binary (the default `window` feature) |
 | `src/room.rs`, `src/room/tests.rs` | The room's rules, pure (the feature `room`): `Trails`, the rules as a `RoomGame` |
 | `src/bin/trails-server.rs`, `server.ron` | The server's binary (the feature `server`) and its dev settings |
-| `files/` | Embedded: the arena (`.map`), the game's numbers (`tuning.ron`), the tile, the keymap, the palette and its one-bit patterns, the English text, the two sounds (`.sfx.ron`) and the font atlas |
+| `files/` | Embedded: the arena (`.map`), the game's numbers (`tuning.ron`), the tile, the keymap, the palette and its one-bit patterns, the server's address (`online.ron`), the English text, the two sounds (`.sfx.ron`) and the font atlas |
 | `shuyi.ron` | The project file of the engine's tools |
 | `long/` | A long run, `cargo shuyi bench --long`: rounds of bots and back to the title for a million frames, its heap and sounds kept flat |
 | `tests/golden.rs`, `tests/golden/`, `tests/records/` | The golden tables: eight bots playing ten rounds, and the playthrough's record's hashes and outcome. It builds without the window (`--no-default-features`), so it runs under wasmtime too |
 | `tests/room.rs`, `tests/golden/room.ron` | A room of eight bots playing ten rounds, each the round `Round` plays from the room's seed; pure, so it runs under wasmtime too |
+| `tests/online.rs` | A director and three players over an in-memory network that loses and delays: every hash the server's, and a seat as its player comes, leaves and goes silent; pure |
+| `tests/e2e.rs` | The window's own link riding 60 steps on a server at 127.0.0.1, in CI on Linux |
 | `tests/server.rs`, `tests/server_deps.rs` | The server on 127.0.0.1 with a WebSocket client following 300 steps, another build refused; and its build's dependency tree |
 | `tests/it/` | The playthrough through actions only, its record replayed, the pause menu and the lost focus, the screens through the scene and the state, the tool contract, the rules under random input, and pictures as snapshots |
 

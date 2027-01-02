@@ -75,7 +75,7 @@ fn check_finds_each_file_a_game_lacks_one_a_line() {
     // check-text: not player text, a folder
     let empty = Layer::table("files", &[]);
     let broken = BasicGame::with_own(trails::app_info::APP, empty, trails::own, |_| {
-        Box::new(trails::screens::Title)
+        Box::new(trails::screens::Title::new())
     });
     let errors = tools_of(broken).check().unwrap_or_else(|e| panic!("{e}"));
     let files: Vec<&str> = errors.iter().map(|e| e.file.as_str()).collect();

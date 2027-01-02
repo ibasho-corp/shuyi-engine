@@ -8,14 +8,15 @@
 //! It is the backend's [`WsClient`](shuyi_app::net::WsClient): on a desktop
 //! over `tungstenite` on a thread of its own, on the web the browser's own
 //! WebSocket. [`page_server`] reads the server a web page's address names
-//! (`?server=<url>`).
+//! (`?server=<url>`), and [`page_is_secure`] whether that page may open only
+//! a `wss://` link.
 
 pub use shuyi_net::*;
 
 #[cfg(all(feature = "app", not(target_os = "wasi")))]
 pub use self::ws::{ConnectError, connect};
 #[cfg(all(feature = "app", not(target_os = "wasi")))]
-pub use shuyi_app::net::page_server;
+pub use shuyi_app::net::{page_is_secure, page_server};
 
 #[cfg(all(feature = "app", not(target_os = "wasi")))]
 mod ws {

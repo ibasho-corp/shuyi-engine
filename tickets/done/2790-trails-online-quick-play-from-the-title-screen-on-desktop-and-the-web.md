@@ -5,10 +5,10 @@ type: feature
 milestone: "Engine: examples"
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: ["2789", "2617", "1142", "2621", "2653"]
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 2790 — trails online: quick play from the title screen
@@ -208,40 +208,41 @@ docs 70).
 
 ## Acceptance criteria
 
-- [ ] In one process, a `Director<Trails>` (2615) and three of 2653's
+- [x] In one process, a `Director<Trails>` (2615) and three of 2653's
       clients over a `MemoryNetwork` with seeded loss and delay ride
       the same room, and every client's `Round` hash equals the
       server's at every checked step.
-- [ ] `examples/trails/src` names no `ClientMsg` and no `Frame` outside its
+- [x] `examples/trails/src` names no `ClientMsg` and no `Frame` outside its
       tests.
-- [ ] A client that leaves (or goes silent past 2614's timeout) is
+- [x] A client that leaves (or goes silent past 2614's timeout) is
       replaced by a bot at the next step; a client that joins takes the
       lowest bot seat with a living rider, or watches until the next
       round when none is alive.
-- [ ] Integration tests through the Harness read the scene: title →
+- [x] Integration tests through the Harness read the scene: title →
       "Finding a room" → the arena with the player's seat → "Lost the
       connection" when the server stops → the title.
-- [ ] `Busy` shows its line and retries after `retry_after_s`;
+- [x] `Busy` shows its line and retries after `retry_after_s`;
       `OtherBuild` shows its line and does not retry.
-- [ ] `online::address` picks the launch's address, then `server.ron`,
+- [x] `online::address` picks the launch's address, then `server.ron`,
       then the default, and refuses `ws://` from an `https://` page.
-- [ ] A native end-to-end test plays 60 steps against `trails-server`
+- [x] A native end-to-end test plays 60 steps against `trails-server`
       on 127.0.0.1 in Linux CI.
-- [ ] If 2618 is done: the published web build rides in a room on the
-      live server, in both browsers, and a second tab sees it.
-- [ ] Two browser tabs of the web build on a local `trails-server` ride
+- [ ] ~~If 2618 is done: the published web build rides in a room on the
+      live server, in both browsers, and a second tab sees it.~~ (not
+      done: moved to 2618)
+- [x] Two browser tabs of the web build on a local `trails-server` ride
       in one room and see each other's riders (checked by hand in the
       browser pane, as 1142's note above says; recorded in the completion
       notes).
-- [ ] The desktop and web size added by `online` is in the README and
+- [x] The desktop and web size added by `online` is in the README and
       the completion notes.
-- [ ] Offline play is unchanged: 2788's goldens and record pass, and the
+- [x] Offline play is unchanged: 2788's goldens and record pass, and the
       Playdate build has no `online`.
-- [ ] `cargo shuyi check-keys` and `check-text` pass.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass, `wasm` included.
+- [x] `cargo shuyi check-keys` and `check-text` pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass, `wasm` included.
 
 ## Tests required
 
@@ -256,5 +257,105 @@ docs 70).
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+**What was done.** Trails' title has a second line, *play online*, which
+rides in a server's room on the desktop and in a page.
+
+- `examples/trails/src/online.rs` (`Online`, `Host`, `Link`) opens the
+  transport and steps 2653's `RoomSession<Trails>` once for each
+  `SeatInput` of an `InputSteps` at 15 steps a second. `online/address.rs`
+  picks the server; `online/screen.rs` is the screen, its `View` plain
+  data; `online/launch.rs` is what the window's binary gives it: the
+  launch's address, `server.ron`, whether the page is secure, and
+  `shuyi::net::connect`. Nothing under `src/` names a `ClientMsg` or a
+  `Frame`.
+- `server.ron` is one line, `(server: "wss://<ip>/play")`; 2618 and 2619
+  now say so.
+- `shuyi::net::page_is_secure()` is new in the engine (`shuyi-app`'s
+  `net`, and `net.js`, now version 3).
+- Tests: `tests/online.rs`, `tests/it/online_screens.rs`, `tests/e2e.rs`,
+  and the unit tests of the address, of `server.ron` read from a folder,
+  of a malformed `files/online.ron` and of the line of wins.
+- CI's mutation run missed 28 changes on the pull request. Each now has a
+  test that fails on it, or its code is simpler and can't have it, except
+  the hand-written `Debug` of `Host` and `Link`, which
+  `.cargo/mutants.toml` leaves out with why. A `files/online.ron` with an
+  empty address is now an error too.
+
+**Size added by `online`.** Windows, release, stripped: 7,325,184 to
+9,033,728 bytes (+1,708,544, the WebSocket client and its TLS). The
+page's `.wasm` after `wasm-opt`: 4,458,152 to 4,549,936 (+91,784).
+
+**Seen by hand**, at 42a7db3e1 (from 2653's branch at 930c2a479, not from
+the tip of `main`), the web build again with the two fixes after it:
+`trails-server` on 127.0.0.1:7777, a debug desktop build driven over its
+live link and the release web build in the Browser pane (Chromium):
+
+- The desktop joined first: "Finding a room", then the arena. Then two
+  tabs joined. `/stats` said one room, 3 humans and 5 bots, and every
+  refusal count stayed 0.
+- At the same half second of one round, the first tab's blue rider had
+  turned up and the second tab's orange rider had turned left and up, and
+  each tab showed both trails alike, with the desktop's red rider. Each
+  marked its own rider with the ring and `you`.
+- A player out of the round read "Watching until the next round", and the
+  next round seated all three again. "Leave the room?" came up over a
+  moving room.
+- The desktop stayed in the room for 13 minutes. With the server's process stopped, both builds said "Lost the
+  connection", and the desktop went back to its title.
+- The desktop's address came from `--server`, from a `server.ron` beside
+  the executable, and, with both malformed, from the game's own file,
+  with a log line for each passed over.
+- **A hidden tab loses its seat.** Each tab lost its link 35 to 38
+  seconds after the last look at it: the pane had hidden it (a
+  `visibilitychange` was recorded), the engine suspends a hidden page,
+  and the server lets go of a player silent for 5 seconds. That is
+  2614's rule, and the README says it.
+- The pane was covered, so the browser ran no animation frames: a timer
+  in a worker called the page's own frame function 62 times a second.
+  How smooth a page is with a player in front of it was not seen, nor
+  Firefox.
+- The first pictures showed "Watching until the next round" unreadable
+  over the arena: fixed, with a picture of it in the tests.
+
+**Deviations.**
+
+- `page_is_secure` is outside the ticket's "in `examples/trails`": the
+  game can't refuse `ws://` on an `https://` page without knowing it is
+  on one, and a screen has no target `cfg!`.
+- A `ws://` address found on a secure page is refused with the message,
+  never passed over for a `wss://` one after it. On the site before
+  2618's file is there, the game's own file is a `ws://` one, so the page
+  says "No server for this page yet: it needs a wss:// one".
+- `tests/e2e.rs` starts `shuyi_server::Server` over `Trails` in its own
+  process, as `tests/server.rs` does and the binary's `run` does, to
+  learn the port and stop it. It passed on Windows with `--ignored`; CI
+  runs it on Linux.
+- `server.ron` is read with `shuyi::app::read_voice_manifest`, the
+  backend's reader of one text file on a disk or a site, whatever the
+  file, not with macroquad's loader, which trails doesn't depend on.
+- The line over the arena says "bots" once, before the bots' wins: eight
+  seats with a word each don't fit 50 cells. Past 99 wins it says "99+".
+- The player's rider has a dark ring beside the "you" of the line, as
+  its seat can be any colour.
+- `Trails`' `BasicGame::background` is now `KEEP_RUNNING` without
+  `paused()`: a paused window would be let go by the room. Offline, the
+  lost focus still opens the pause menu, which stops the round.
+- `check-text` failed on a line of 2789's `trails-server.rs` (the
+  `--version` stamp): marked as no player's text.
+- Between two rounds Cancel leaves at once, as offline.
+- The title's snapshot gains the line. The goldens and the playthrough's
+  record didn't change.
+
+Size: 2,056 counted lines, not split as the link, the address, the screen and their tests are one path from the title to a room, finished and tested together; it would split at the screen, which the title can't offer alone.
+
+Overlaps: #1339 (3295) changes `examples/trails/src/lib.rs` and its README beside this ticket's `background` line; #1313 a snapshot of trails' pause menu; #1327, #1316 and #1312 `tools/imports.ron`.
+
+Book: none, 2854 writes the book's chapter on online play and walks through this screen.
+
+Skills: none, 2855 teaches online tick games in the skill pack; no schema, template, format or problem code changed.
+
+Breaking: none. `page_is_secure` is an addition.
+
+Coordinated: no peers told (the conductor's instruction)
+
+Follow-ups: none

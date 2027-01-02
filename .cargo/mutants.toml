@@ -329,4 +329,8 @@ exclude_re = [
     # ends, so every test that loads hangs on it and the shard waits out its
     # whole timeout.
     'content_parts\.rs:\d+:\d+: replace < with <= in ContentLoad::finish',
+    # Trails' `Host` and `Link` hold closures and a transport, so their
+    # `Debug` is written by hand. No player sees it and no rule reads it: it
+    # only lets what holds them derive its own.
+    'trails/src/online\.rs:\d+:\d+: replace <impl fmt::Debug for (Host|Link)>::fmt',
 ]

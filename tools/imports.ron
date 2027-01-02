@@ -62,6 +62,7 @@
             path: "shuyi::app",
             in: [
                 "examples/hello-grid/src",
+                "examples/trails/src/online/launch.rs",
                 "templates/shuyi-default/base/crates/game/src/lib.rs",
                 "site/snippets/src/preview.rs",
                 "site/content/learn/book/assets-and-formats.md",
@@ -97,7 +98,7 @@
         ),
         (
             path: "shuyi::assets::ron",
-            in: ["examples/hello-grid/src/lib.rs", "examples/snake/src/lib.rs", "examples/trails/src/lib.rs", "site/snippets/src/assets.rs", "site/snippets/src/saves.rs", "skills/shuyi-test"],
+            in: ["examples/hello-grid/src/lib.rs", "examples/snake/src/lib.rs", "examples/trails/src/lib.rs", "examples/trails/src/online.rs", "examples/trails/src/online/address.rs", "site/snippets/src/assets.rs", "site/snippets/src/saves.rs", "skills/shuyi-test"],
             why: "the RON format a game's own file kind is read with, where it registers that kind, and a save's text read, written and checked in a test, as the saves chapter and the test skill show",
         ),
         (
@@ -201,20 +202,33 @@
             path: "shuyi::net::room",
             in: [
                 "examples/trails/src/room.rs",
+                "examples/trails/src/online.rs",
+                "examples/trails/src/online",
                 "examples/trails/src/bin/trails-server.rs",
                 "examples/trails/tests/room.rs",
+                "examples/trails/tests/online.rs",
+                "examples/trails/tests/e2e.rs",
+                "examples/trails/tests/it/online_screens.rs",
                 "examples/trails/tests/server.rs",
             ],
-            why: "a room game's rules (`RoomGame`, `RoundEnd`) and what its tests drive (a `Room`, its frames, a `RoomClient`): only a game that plays online names them, behind its own `room` feature, so no prelude of every game holds them",
+            why: "a room game's rules (`RoomGame`, `RoundEnd`) and what its tests drive (a `Room`, its frames, a `RoomClient`) or a player's screen plays over (a `RoomSession`): only a game that plays online names them, behind its own `room` feature, so no prelude of every game holds them",
         ),
         (
             path: "shuyi::net",
-            in: ["examples/hello-grid/tests/it/lockstep.rs", "site/content/learn/book/frame-and-skins.md"],
-            why: "lockstep for a turn game (`LockstepSession`, `Setup`, `Seat`, ADR-0215), its `net` debug channel (`lockstep::debug::net_gizmos`, ticket 2643), and the in-memory network with its seeded faults (`MemoryNetwork`, `Faults`) a test of it plays over (ticket 1140): only a game that plays online names them, behind the front door's `net` feature, so no prelude of every game holds them",
+            in: [
+                "examples/hello-grid/tests/it/lockstep.rs",
+                "examples/trails/src/online.rs",
+                "examples/trails/src/online",
+                "examples/trails/tests/online.rs",
+                "examples/trails/tests/e2e.rs",
+                "examples/trails/tests/it/online_screens.rs",
+                "site/content/learn/book/frame-and-skins.md",
+            ],
+            why: "the link to a server and the page's own address (`connect`, `page_server`), its director, lockstep for a turn game (`LockstepSession`, `Setup`, `Seat`, ADR-0215), its `net` debug channel (`lockstep::debug::net_gizmos`, ticket 2643), and the in-memory network with its seeded faults (`MemoryNetwork`, `Faults`) a test of it plays over (ticket 1140): only a game that plays online names them, behind the front door's `net` feature, so no prelude of every game holds them",
         ),
         (
             path: "shuyi_server",
-            in: ["examples/trails/src/bin/trails-server.rs", "examples/trails/tests/server.rs"],
+            in: ["examples/trails/src/bin/trails-server.rs", "examples/trails/tests/e2e.rs", "examples/trails/tests/server.rs"],
             why: "the server backend's start (`run`, `ServerConfig`), named by a game's server binary as a program's `main` names `shuyi::app`, behind the game's `server` feature",
         ),
         (
@@ -268,6 +282,7 @@
             in: [
                 "examples/hello-grid/src",
                 "examples/hello-grid/tests/it/onebit.rs",
+                "examples/trails/src/screens.rs",
                 "site/snippets/src/frame.rs",
                 "site/content/learn/book/assets-and-formats.md",
                 "site/content/learn/book/box-pusher/06-levels.md",
@@ -314,7 +329,7 @@
         ),
         (
             path: "shuyi::ui::log",
-            in: ["site/snippets/src/saves.rs"],
+            in: ["examples/trails/src/online.rs", "examples/trails/src/online", "site/snippets/src/saves.rs"],
             why: "a line's level and category, where the saves chapter's screen logs a save that failed as the game stops",
         ),
         (
@@ -342,6 +357,7 @@
                 "examples/hello-grid",
                 "examples/snake/src/screens.rs",
                 "examples/trails/src/screens.rs",
+                "examples/trails/src/online/screen.rs",
                 "examples/trails/tests/it/snapshot.rs",
                 "site/snippets/src/frame.rs",
                 "site/content/learn/book/actions.md",
@@ -382,6 +398,7 @@
                 "examples/snake/src/tools.rs",
                 "examples/trails/src/screens.rs",
                 "examples/trails/src/rules.rs",
+                "examples/trails/src/online/screen.rs",
                 "examples/trails/src/bots/tests.rs",
                 "site/snippets/src/rules.rs",
                 "site/content/learn/book/rules-as-commands.md",

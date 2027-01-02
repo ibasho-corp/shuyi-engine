@@ -1,5 +1,5 @@
-//! The window losing focus: the game pauses, and a game waits in its pause
-//! menu, in the tools' Harness and from the game's real start.
+//! The window losing focus: a game waits in its pause menu, and nothing else
+//! stops, as a server's room rides on without the player, in the tools' Harness and from the game's real start.
 
 use shuyi::prelude::test::Harness;
 use shuyi::prelude::{Background, SystemEvent, UiAction};
@@ -18,7 +18,6 @@ fn a_game_that_loses_focus_opens_its_pause_menu_and_doesnt_move() {
     let riders = stage(&h).offline.round().riders().to_vec();
     h.system(SystemEvent::FocusLost);
     assert_eq!(h.screens(), ["title", "arena", "pause"]);
-    assert!(h.app().is_paused());
     h.wait(1.0);
     assert_eq!(stage(&h).offline.steps(), steps);
     assert_eq!(stage(&h).offline.round().riders(), riders);
@@ -37,16 +36,15 @@ fn the_title_that_loses_focus_opens_no_menu() {
     let mut h = at_title(1);
     h.system(SystemEvent::FocusLost);
     assert_eq!(h.screens(), ["title"]);
-    assert!(h.app().is_paused());
+    assert!(!h.app().is_paused());
 }
 
 #[test]
-fn its_real_start_pauses_without_focus_and_opens_the_menu() {
+fn its_real_start_opens_the_menu_without_focus() {
     let mut h = Harness::start(trails::game().start()).unwrap_or_else(|e| panic!("{e}"));
-    assert_eq!(h.app().background(), Background::KEEP_RUNNING.paused());
+    assert_eq!(h.app().background(), Background::KEEP_RUNNING);
     h.act(UiAction::Confirm);
     assert_eq!(h.screens(), ["title", "arena"]);
     h.system(SystemEvent::FocusLost);
     assert_eq!(h.screens(), ["title", "arena", "pause"]);
-    assert!(h.app().is_paused());
 }

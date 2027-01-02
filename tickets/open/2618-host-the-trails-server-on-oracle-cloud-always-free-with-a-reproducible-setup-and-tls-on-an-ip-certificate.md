@@ -254,12 +254,16 @@ worked.
   - the caveats below.
 - **A docs-map row** for the runbook in `docs/README.md`
   (`cargo xtask check-docs` fails a Markdown file with no row).
-- **The published address:** `site/static/trails/server.ron`, holding
-  `wss://<ip>/play`. Zola serves it at the site's `/trails/server.ron`.
+- **The published address:** `site/static/trails/server.ron`, one line,
+  `(server: "wss://<ip>/play")`, the form trails reads
+  (`trails::online::address::ServerFile`). Zola serves it at the site's `/trails/server.ron`.
   - It goes there and not under `site/static/examples/trails/`, because
     `pages.yml` deletes `site/public/examples/<name>/` and copies the web
     build over it.
-  - 2790's client reads this file. 2619 reads the address from it too.
+  - **From 2790 (done):** a page at `examples/trails/` reads this file
+    at each *play online*, and a file it can't read is passed over with
+    a log line. On `https://` with no such file the game says "No server
+    for this page yet: it needs a wss:// one". 2619 reads the address from it too.
 - **CI:** a `deploy-scripts` job in `ci.yml` on every pull request, as
   it takes seconds.
   - It runs `shellcheck` on `deploy/trails/*.sh`. Pin shellcheck's
@@ -271,10 +275,9 @@ worked.
   xtask next-id adr`, written into the tickets that name "2618's ADR").
   It records the host choice, the rejected hosts with their numbers, the
   fallback, the paid exits and the caveats.
-- **Either order with 2790:** if 2790 is done, check that the published
+- **The join on the live server** (2790 is done): check that the published
   web build, opened from the site in Chromium and in Firefox, rides in a
-  room on the live server, and that a second tab sees its rider; if not,
-  nothing to do (2790 makes that check when it lands).
+  room on the live server, and that a second tab sees its rider.
 
 **Caveats the runbook and the hosting ADR state:**
 - (a) **Free terms change without notice.** Oracle halved the A1
@@ -350,7 +353,7 @@ the CI job 40, ADR 100, runbook 100).
       `wss://<ip>/play` opens with no certificate warning, and the server
       answers the bytes of a `ClientMsg::hello` of its own build (from
       its `--version` stamp) with `Welcome`.
-- [ ] If 2790 is done: the published web build rides in a room on the
+- [ ] The published web build rides in a room on the
       live server, in both browsers, and a second tab sees it.
 - [ ] `certbot renew --dry-run` passes, and the deploy hook runs in it
       (`--run-deploy-hooks`; check the flag on the day). After one
@@ -382,7 +385,7 @@ the CI job 40, ADR 100, runbook 100).
 - Manual, recorded in the completion notes: the setup run and its
   second run, the deploy, the rollback, the reboot, the forced
   renewal, the handshake from a browser page, and the web build's join
-  if 2790 is done.
+  (2790 is done).
 
 ## Completion notes
 

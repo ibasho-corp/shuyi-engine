@@ -102,8 +102,10 @@ None.
      feature, calling `shuyi_server::run` (2616). It never pulls in
      macroquad.
   7. **The client.** The `net` feature, the connection screen's states
-     (2790), and where the address comes from (`?server=`, then
-     `server.ron`, then the dev default).
+     (2790, done: `examples/trails/src/online/screen.rs`), and where the
+     address comes from (`?server=` or `--server`, then `server.ron`,
+     then the dev default: `src/online/address.rs`). A hidden browser tab
+     is suspended, so it loses its seat after five seconds.
   8. **Testing it all with no network.** Rooms, clients and the director
      over `MemoryNetwork` with seeded faults (2613, 2620), and the hash check
      every 15 steps that finds a desync.

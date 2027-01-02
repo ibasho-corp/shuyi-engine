@@ -156,8 +156,8 @@
     return text_at(OUT, Math.min(length, capacity));
   }
 
-  test("net: the plugin is shuyi_net, version 2", function () {
-    same(plugins.shuyi_net.version, 2, "version");
+  test("net: the plugin is shuyi_net, version 3", function () {
+    same(plugins.shuyi_net.version, 3, "version");
   });
 
   test("net: open dials the URL, binary as array buffers", function () {
@@ -370,6 +370,7 @@
     history.replaceState(null, "", page);
     same(net.shuyi_net_hash_len(), 0, "no hash");
     same(net.shuyi_net_query_len(), 0, "no query");
+    same(net.shuyi_net_page_secure(), 0, "this page is served over http");
   });
 
   var lifecycle = imports_of("shuyi_lifecycle");

@@ -429,9 +429,10 @@ version of the crate and update this note. It comes in Dependabot's
   text or a binary message, read what the browser holds unsent
   (`bufferedAmount`), read the next received message's length and kind (0
   text, 1 binary) and take it, read how it closed, close it, and read the
-  page's `location.hash` and `location.search`. The two files must list
+  page's `location.hash` and `location.search`, and whether it was served
+  over `https://`. The two files must list
   the same functions and the same plugin version (`VERSION` here,
-  `PLUGIN_VERSION` there, 2 since ticket 1142): `shuyi-cli`'s tests fail
+  `PLUGIN_VERSION` there, 3 since ticket 2790): `shuyi-cli`'s tests fail
   otherwise.
 - Strings cross as UTF-8 at a pointer and a length, never as
   `sapp_jsutils.js`'s objects. The Rust functions that take a pointer

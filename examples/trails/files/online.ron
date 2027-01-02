@@ -1,0 +1,4 @@
+// The server "Play online" rides on when neither the launch (`--server`, the
+// page's `?server=`) nor a `server.ron` found at run time names one: the dev
+// server, `trails-server` on this machine.
+(server: "ws://127.0.0.1:7777/play")
