@@ -113,7 +113,7 @@ None.
 - The guide `docs/guides/idle.md` names both; `kind/idle` stays `planned`
   until 3614's template part.
 
-Size: 2,586 counted lines, not split: the example is the number type's first user and its replay test, and both were finished and tested together.
+Size: 2,781 counted lines, not split: the example is the number type's first user and its replay test, and both were finished and tested together.
 Follow-ups: none.
 Breaking: none. `Arg` and `ArgRef` are `#[non_exhaustive]`.
 Behaviour: none for a game that doesn't use `BigNum`.
