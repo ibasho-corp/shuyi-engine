@@ -16,18 +16,20 @@ Example(
             replace: "never change it after.\n        id: \"io.github.someone.shuyi-ship\",",
         ),
         Cargo(args: ["shuyi", "app-info"]),
-        // The targets `shuyi.ron` lists fit as the game is.
+        // The targets `shuyi.ron` lists fit as the game is. At scale 1 the
+        // font's 10 px capitals are a warning, under the 12 px recommended.
         Shuyi(args: ["check", "--target", "all"], expect: [
             Is("/result/targets/0/target", "desktop"),
-            Is("/result/targets/0/problems", "[]"),
+            Is("/result/targets/0/problems/0/check", "text"),
+            Is("/result/targets/0/problems/0/level", "warning"),
             Is("/result/targets/1/target", "web"),
         ]),
         // The Steam Deck has no keyboard: added to the targets, it fails
         // until the keymap gives it buttons.
         Edit(
             file: "shuyi.ron",
-            find: "        \"web\": (frame: (384, 384), scale: integer, text_px: 16),\n",
-            replace: "        \"web\": (frame: (384, 384), scale: integer, text_px: 16),\n        \"steam-deck\": (frame: (384, 384), scale: integer, text_px: 16),\n",
+            find: "        \"web\": (frame: (384, 384), scale: integer, text_px: 16, capital_px: 10),\n",
+            replace: "        \"web\": (frame: (384, 384), scale: integer, text_px: 16, capital_px: 10),\n        \"steam-deck\": (frame: (384, 384), scale: integer, text_px: 16, capital_px: 10),\n",
         ),
         Shuyi(args: ["check", "--target", "all"], ok: false, expect: [
             Is("/result/targets/1/target", "steam-deck"),

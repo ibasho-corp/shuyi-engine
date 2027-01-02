@@ -2,6 +2,17 @@
 
 Valve's Steam Deck ([`targets/steam-deck.ron`](../../crates/assets/targets/steam-deck.ron)), a Linux PC: a game's `shuyi export linux` package runs there.
 
+## Text
+
+The profile's 9 px minimum and 12 px recommended are the height of a
+character, as Valve's
+[compatibility page](https://partner.steamgames.com/doc/steamdeck/compat)
+asks at 1280 × 800, not of a font's cell. `check --target steam-deck`
+measures a target's `capital_px`, the height of the smallest text's
+capitals, at the scale the frame is shown. Without it, it measures
+`text_px`, the cell, which passes a font with room above and below its
+letters. It doesn't measure small letters without a tail.
+
 ## Budgets
 
 Its row of ADR-0008 §6's table; *prov.* marks a starting guess. What the
