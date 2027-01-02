@@ -119,6 +119,10 @@ ADR-0328.
 
 Deviations and what to know:
 
+- Size: 1,521 counted lines, 21 over the limit, nearly half of them tests. The
+  last ones came with the review's fixes (the web build's music files and the
+  sound gate's check of each sample), which are part of the same feature and
+  can't land before it.
 - A file in a folder below the music folder is refused, as the web build
   copies only that folder's own files.
 - A file there at once plays at its volume at once. Only one that comes
