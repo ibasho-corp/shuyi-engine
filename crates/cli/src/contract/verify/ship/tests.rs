@@ -281,13 +281,25 @@ const PLAY: &str = r#"(
     ),
 )"#;
 
-/// A fresh folder named after `name`, holding `play` as its `play.ron`.
+/// A folder of this call's own, named after `name`, holding `play` as its
+/// `play.ron`.
 fn folder(name: &str, play: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("shuyi-ship-{name}-{}", std::process::id()));
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("shuyi-ship-{name}-{}-{n}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     fs::write(dir.join(FILE), play).unwrap();
     dir
+}
+
+#[test]
+fn two_folders_of_one_name_are_two_folders() {
+    let (first, second) = (folder("twice", "1"), folder("twice", "2"));
+    assert_ne!(first, second);
+    assert_eq!(fs::read_to_string(first.join(FILE)).unwrap(), "1");
+    let _ = fs::remove_dir_all(&first);
+    let _ = fs::remove_dir_all(&second);
 }
 
 /// `verify --complete` of `shape` with `play`, its web export answering

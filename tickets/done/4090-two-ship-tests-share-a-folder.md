@@ -5,10 +5,10 @@ type: bug
 milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
 effort: low
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 4090 — Two tests of `verify --complete` share a scratch folder
@@ -45,8 +45,8 @@ and fix them the same way.
 
 ## Acceptance criteria
 
-- [ ] Two calls of the helper with one name give two folders (a test).
-- [ ] `cargo test -p shuyi-cli --lib contract::verify` passes twenty runs in a row.
+- [x] Two calls of the helper with one name give two folders (a test).
+- [x] `cargo test -p shuyi-cli --lib contract::verify` passes twenty runs in a row.
 
 ## Tests required
 
@@ -54,4 +54,12 @@ and fix them the same way.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+A duplicate of 4743, which fixed it (2027-01-02): each call of `folder`
+now gets a folder of its own, a test holds that, and `cargo test -p
+shuyi-cli --lib contract::verify` passed 20 runs in a row. 4743's notes
+list the other helpers looked over.
+
+Follow-ups: none
+
+Guard: `two_folders_of_one_name_are_two_folders`; for the class, see 4743's
+`Guard:` line.

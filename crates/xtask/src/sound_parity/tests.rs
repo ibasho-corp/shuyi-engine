@@ -1334,10 +1334,20 @@ fn a_gap_in_a_platforms_own_runs_fails_it() {
 
 /// A new folder for a test called `name`.
 fn empty_folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("xtask-sound-gate-{name}-{}", std::process::id()));
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!(
+        "xtask-sound-gate-{name}-{}-{n}",
+        std::process::id()
+    ));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("{e}"));
     dir
+}
+
+#[test]
+fn two_empty_folders_of_one_name_are_two_folders() {
+    assert_ne!(empty_folder("twice"), empty_folder("twice"));
 }
 
 fn status_of<'a>(cells: &'a [Value], check: &str) -> &'a str {

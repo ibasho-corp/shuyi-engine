@@ -87,6 +87,10 @@ None.
   folder, and a step after them fails, listing the names, on anything left
   in it. Folders of crates out of scope are an allowed list, each with
   why.
+- **From 4743 (done):** two calls of one helper with one name shared a
+  folder within a process, so a `Scratch`'s name is its own for each call,
+  not only for each process (a counter beside the process id). The four
+  helpers 4743 gave a counter move onto `Scratch` like the others.
 - **Either order with 3546:** if 3546 is done, convert what it left (it
   builds no `Scratch`); if not, nothing more to do (3546 does argv, git
   and its runners only).
