@@ -1631,6 +1631,6 @@ fn a_voice_at_another_rate_is_what_resample_makes() {
     let mut mixer = Mixer::new(Config::new(44_100, Channels::Stereo, 1));
     let sound = pcm(22_050, Channels::Mono, samples.clone());
     play(&mut mixer, sound, Params::new());
-    let mixed = left(&render(&mut mixer, 1_000));
-    assert_eq!(mixed, resample(&samples, Channels::Mono, 22_050, 44_100));
+    let heard = left(&render(&mut mixer, 1_000));
+    assert_eq!(heard, resample(&samples, Channels::Mono, 22_050, 44_100));
 }

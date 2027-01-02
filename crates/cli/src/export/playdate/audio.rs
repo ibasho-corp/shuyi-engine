@@ -9,6 +9,7 @@
 //! new conversion never reuses an old file.
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -309,7 +310,8 @@ pub fn bake(jobs: &[Job], cache: &Path, into: &Path) -> Result<(), String> {
             write(&cached, &adpcm_wav(&samples))?;
         }
         if let Ok(from) = fs::read_to_string(&rate) {
-            resampled += &format!("{}: {from} Hz to {SAMPLE_RATE} Hz\n", job.name);
+            // Writing to a `String` can't fail.
+            let _ = writeln!(resampled, "{}: {from} Hz to {SAMPLE_RATE} Hz", job.name);
         }
         let to = into.join(&job.out);
         if let Some(dir) = to.parent() {

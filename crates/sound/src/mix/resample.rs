@@ -266,7 +266,8 @@ mod tests {
             };
             prop_assert_eq!(out.len(), expected);
             for (i, &value) in out.iter().enumerate() {
-                let at = (i as u64 * u64::from(from) / u64::from(to)) as usize;
+                let at = i as u64 * u64::from(from) / u64::from(to);
+                let at = usize::try_from(at).unwrap();
                 let (a, b) = (samples[at], samples[(at + 1).min(frames - 1)]);
                 prop_assert!(value >= a.min(b) && value <= a.max(b), "frame {}", i);
             }

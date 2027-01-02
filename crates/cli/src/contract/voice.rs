@@ -339,14 +339,7 @@ pub fn make(
             error = Some((codes::TOOLCHAIN, format!("{}: {e}", job.file)));
             break;
         }
-        // Kept whatever it is, as desktop play takes any rate: said, so a
-        // model that writes another is noticed.
-        let problem = fs::read(&file)
-            .ok()
-            .and_then(|bytes| format_problem(&job.file, &bytes));
-        if let Some(why) = problem {
-            limits.push(format!("{}: {why}", job.file));
-        }
+        limits.extend(unplayable(&job.file, &file));
         made.clips.insert(job.file.clone(), now);
         output.made.push(MadeClip {
             file: job.file.clone(),
@@ -393,6 +386,14 @@ pub fn make(
             answer
         }
     }
+}
+
+/// Why the engine can't play the clip `name`, just written to `file`, if it
+/// can't. It is kept all the same, as desktop play takes any rate: this is so
+/// that a model that writes another is noticed.
+fn unplayable(name: &str, file: &Path) -> Option<String> {
+    let why = format_problem(name, &fs::read(file).ok()?)?;
+    Some(format!("{name}: {why}"))
 }
 
 /// Runs `program` for `job`, whose voice's sample is `sample`, writing its
