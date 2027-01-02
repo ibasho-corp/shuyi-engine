@@ -120,7 +120,7 @@ fn a_thirteenth_picture_goes_on_a_second_sheet_and_the_next_run_removes_both() {
     assert_eq!(size(&dir.join("out/changed-2.png")), (20, 34));
     assert!(made.report().contains("13 s22"));
 
-    assert!(drawn(&project, &[]).sheets.is_empty());
+    assert_eq!(drawn(&project, &[]).sheets, Vec::<String>::new());
     assert!(!dir.join("out/changed.png").exists());
     assert!(!dir.join("out/changed-2.png").exists());
 }

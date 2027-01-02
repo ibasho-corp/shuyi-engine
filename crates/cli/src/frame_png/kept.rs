@@ -105,7 +105,7 @@ pub fn shot_options(project: &Project, name: &str, game: &[GameOption]) -> Resul
 /// A part of `shuyi.ron` naming pictures, each written as `<name>.png` in
 /// one folder: `shots`, and `frame-png --gallery`'s `gallery`.
 pub(crate) struct Part<'a> {
-    /// As the errors give it (`shuyi.ron's `shots``).
+    /// As the errors give it, the part and its file.
     pub name: &'a str,
     /// The folder its pictures go to.
     pub folder: &'a str,
