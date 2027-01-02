@@ -9,12 +9,14 @@
 const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 const vm = require("node:vm");
 
 const file = path.join(__dirname, "..", "..", "crates", "cli", "web", "sound.js");
 const source = fs.readFileSync(file, "utf8");
 
-// The plugin `sound.js` adds, run with `globals` as its page.
+// The plugin `sound.js` adds, run with `globals` as its page. Named by its file, so that
+// node's coverage (`NODE_V8_COVERAGE`) says what ran of it.
 function load(globals) {
     let plugin = null;
     vm.runInNewContext(source, {
@@ -24,7 +26,7 @@ function load(globals) {
         Int16Array,
         Math,
         ...globals,
-    });
+    }, { filename: pathToFileURL(file).href });
     return plugin;
 }
 

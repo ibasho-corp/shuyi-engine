@@ -7,12 +7,13 @@ Run from the repository's root:
 
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from js_coverage import code_lines, line_hits, lines, merge_into, read_lcov, spans, utf16_length, write_lcov
+from js_coverage import code_lines, line_hits, lines, main, merge_into, of_node, read_lcov, spans, utf16_length, write_lcov
 
 BRANCH = """\
 function pick(x) {
@@ -158,6 +159,35 @@ class Lcov(unittest.TestCase):
                 with self.assertRaises(OSError):
                     merge_into(file, {"a.js": {2: 1}, "b.js": {1: 1}})
             self.assertEqual(file.read_text(encoding="utf-8"), before)
+
+
+class Node(unittest.TestCase):
+    def record(self, folder: Path, name: str, scripts: list[tuple[str, list[dict]]]) -> None:
+        result = [{"scriptId": "1", "url": url, "functions": functions} for url, functions in scripts]
+        (folder / name).write_text(json.dumps({"result": result}), encoding="utf-8")
+
+    def test_the_shells_scripts_are_summed_and_others_left_out(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "a root"
+            shell = root / "crates" / "cli" / "web"
+            shell.mkdir(parents=True)
+            (shell / "sound.js").write_text("a();\nb();\n", encoding="utf-8", newline="\n")
+            ran = [{"ranges": [{"startOffset": 0, "endOffset": 10, "count": 1}]}]
+            half = [{"ranges": [{"startOffset": 0, "endOffset": 10, "count": 1}, {"startOffset": 5, "endOffset": 10, "count": 0}]}]
+            other_text = [{"ranges": [{"startOffset": 0, "endOffset": 7, "count": 1}]}]
+            sound = "file:///C:/a%20root/crates/cli/web/sound.js"
+            folder = Path(temporary) / "node"
+            folder.mkdir()
+            self.record(folder, "coverage-1.json", [(sound, ran), (sound, half), (sound, other_text)])
+            self.record(folder, "coverage-2.json", [("file:///C:/elsewhere/sound.js", ran), ("node:fs", ran)])
+            self.assertEqual(of_node(folder, root), {"crates/cli/web/sound.js": {1: 2, 2: 1}})
+
+    def test_a_run_that_touched_no_script_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            lcov = Path(folder) / "js.lcov"
+            self.assertEqual(main(["node", folder, str(lcov)]), 1)
+            self.assertFalse(lcov.exists())
+            self.assertEqual(main([]), 2)
 
 
 if __name__ == "__main__":

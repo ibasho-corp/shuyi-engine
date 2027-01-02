@@ -731,7 +731,8 @@ turns V8's ranges, which count UTF-16 units, into a count a line, and
 merges each run into one lcov file, its paths from the repository's root
 (`crates/cli/web/net.js`). A script counts only when its name and its
 bytes are those of a file of this folder. The job writes
-`target/web-check/js-coverage.lcov` from `js-tests`, the examples' boots
+`target/web-check/js-coverage.lcov` from `js-tests`, the sound plugin's tests
+under node (`NODE_V8_COVERAGE`, then `js_coverage.py node`), the examples' boots
 and the packed export's, and hands it to the `coverage` job, whose
 SonarCloud scan reads it (`sonar.javascript.lcov.reportPaths`). The two
 vendored files are left out of the measure (`sonar.coverage.exclusions`);

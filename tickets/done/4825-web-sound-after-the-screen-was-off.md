@@ -256,6 +256,11 @@ as the pane was hidden:
 No console error. That run found a second resume in the same look as a
 restart's, which was mended.
 
+**After the first CI run:** SonarCloud gave the new code 64 % coverage, as it
+saw only what a page ran of `sound.js`. `ring_test.js` covers 124 of its 125
+new lines, so the `web-render` job now runs it too and merges what node
+measured into the same lcov (`js_coverage.py node`).
+
 **Deviations:**
 - A context that did play is tried again without a gesture also where the
   browser lets sound start with none.
