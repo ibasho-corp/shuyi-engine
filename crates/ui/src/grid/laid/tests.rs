@@ -245,7 +245,7 @@ fn pictures_on_the_ground_keep_their_order_and_take_the_maps_light() {
     let painter = Pictures(Picture { image, rect });
     let mut scene = plains();
     scene.look.light = "dusk".to_owned();
-    let dusk = *kit.lights.get("dusk").unwrap();
+    let dusk = kit.lights.get("dusk").unwrap();
     let lit = |skin: &dyn GridSkin<Piece>| {
         let mut before = blank();
         skin.paint(&kit.looks(), &scene, AREA, &NoUnits, &mut before);
@@ -278,7 +278,7 @@ fn only_what_the_step_adds_is_laid_down() {
     let mut buf = GlyphBuffer::new(4, 2, Cell::new(' ', UNIT, UNIT));
     buf.add_overlay(menu);
     let before = buf.clone();
-    assert!(buf.lay_down(Paint::Image, |_| {}).is_empty());
+    assert_eq!(buf.lay_down(Paint::Image, |_| {}), Vec::<PxRect>::new());
     assert_eq!(buf, before);
     let low = Overlay::new(Rect::new(8, 8, 8, 8), TREE, Layer::Over);
     let laid = buf.lay_down(Paint::Image, |buf| {

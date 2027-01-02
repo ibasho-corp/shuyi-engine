@@ -231,6 +231,14 @@ What it shows is plain data, and a skin paints it:
   unit, then `pieces::paint(grid, &looks, buf, PieceOptions::new())`. It
   does the row order, the walk's offset, the outline and the cut under
   the unit above. A bar over them takes `SortKey::EFFECTS`.
+- What stands on the ground and is no unit (a tall tree, crops): the
+  painter's `paint_ground`, by `pieces::paint` or as cells. A range or a
+  flash tints it, and everything else is painted over it.
+- What is over the whole map (birds, a cloud's shadow) is a value of
+  your own type in the scene: `scene.with_map(sky)`. The painter reads
+  `scene.map` in each step: `impl UnitPainter<Piece, Sky> for Painter`,
+  under a `dyn GridSkin<Piece, Sky>` if you keep the skin in one. A test
+  reads `scene.map` too.
 - With `scene.more` set (`MapEdges::of_view`), `GlyphStyle::with_edges`
   marks each side the map goes on past with an arrow (`SpriteSkin`'s
   pictures: `with_edge_marks`). `with_outline` draws a line round the

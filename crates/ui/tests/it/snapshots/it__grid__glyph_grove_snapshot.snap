@@ -1,0 +1,70 @@
+---
+source: crates/ui/tests/it/grid.rs
+expression: "grove(|_| Grove::glyphs()).snapshot()"
+---
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+          .,.,.,.,.,~~.,.,.,.,          
+          .,.,.,.,.,~~.,.,.,.,          
+          .,.,.,.,.,==.,/\.,.,          
+          .,.,y,.,/\~~.,||.,.,          
+          .,.,.,f,||~~.,.,.,.,          
+          .,.,.,.,.,~~.,.,.,.,          
+          .,:.:..,.,~~.,.,.,.,          
+          .,.,:..,.,~~.,.,.,.,          
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+--- colours ---
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaabbccccccbbddbbbbbbbbaaaaaaaaaa
+aaaaaaaaaaccccccccccddbbbbbbbbaaaaaaaaaa
+aaaaaaaaaacccccccccceebbffbbbbaaaaaaaaaa
+aaaaaaaaaaccccgccchhddbbffbbbbaaaaaaaaaa
+aaaaaaaaaaccccccibhhddbbbbbbbbaaaaaaaaaa
+aaaaaaaaaaccccccccccddbbbbbbbbaaaaaaaaaa
+aaaaaaaaaabbjjjjccbbddbbbbbbbbaaaaaaaaaa
+aaaaaaaaaabbbbjjbbbbddbbbbbbbbaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:text bg:panel
+b = fg:grass_fg bg:grass_bg
+c = fg:grass_fg bg:#3269b4
+d = fg:water_fg bg:water_bg
+e = fg:bridge_fg bg:#4967b7
+f = fg:#287832 bg:grass_bg
+g = fg:piece bg:#3269b4
+h = fg:#287832 bg:#3269b4
+i = fg:piece bg:grass_bg
+j = fg:text bg:#5f54ae
+--- overlays ---
+over  113,158 14x2  piece
+over  129,174 14x2  piece
+over  100,122 3x2  #dc9628
+over  150,156 3x2  #dc9628
+over  200,186 3x2  #dc9628
+over  111,144 3x1  #ffe500 sort=300,0,0
+over  111,144 1x3  #ffe500 sort=300,0,0
+over  125,144 3x1  #ffe500 sort=300,0,0
+over  127,144 1x3  #ffe500 sort=300,0,0
+over  111,157 3x1  #ffe500 sort=300,0,0
+over  111,155 1x3  #ffe500 sort=300,0,0
+over  125,157 3x1  #ffe500 sort=300,0,0
+over  127,155 1x3  #ffe500 sort=300,0,0

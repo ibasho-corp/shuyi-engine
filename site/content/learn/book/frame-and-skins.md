@@ -228,6 +228,12 @@ Pictures taller than a tile are painted by `grid::pieces`: your `UnitPainter` ma
 calls `pieces::paint`. Each stands on its tile, its head over the tile above but not over
 a unit there. They are keyed in `UNITS`.
 
+A tree or a field's crops stand on the ground and are no unit. Paint them in the
+painter's `paint_ground`, with `pieces::paint` too: a range then tints them with their
+tiles, and the path, the units and the cursor go over them. What drifts over the whole
+map (leaves, birds) is plain data of your own in the scene: `scene.with_map(sky)`, which
+an `impl UnitPainter<Piece, Sky>` reads as `scene.map` in each of its steps.
+
 The sprite skin paints the ground from a tileset's terrain tiles: a picture for each
 terrain, and layers over them (a shore round a pond, a bridge that turns to cross the
 water) picked from the tiles around, so a map names only its terrain. A game writes them

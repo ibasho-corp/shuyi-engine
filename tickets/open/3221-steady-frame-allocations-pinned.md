@@ -430,10 +430,10 @@ music and text runs.**
     (`draw_terrain`): 4636 did it, since a game measured them at 16% of
     its one-bit idle map.
   - **After 4636:** take the counts here with its table in place.
-  - **Either order with 4639:** if 4639 is done, a tile with nothing to
-    tint may still have a picture its `paint_ground` put there, which stays
-    as painted; if not, keep the ground's pictures and their tint two
-    steps, which 4639 puts its own between.
+  - **From 4639 (done):** a tile with nothing to tint may still have
+    something its painter's `paint_ground` laid on it
+    (`crates/ui/src/grid/laid.rs`), which stays as painted: skip only the
+    tint, in `paint_tints`, after the `Laid` step.
   State counts, never a factor for the whole frame: Hello, Grid's heaviest
   frame is 394,501 instructions of a 20,000,000 budget
   (`docs/targets/desktop.md`, about line 309).
