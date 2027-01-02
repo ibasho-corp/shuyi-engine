@@ -44,6 +44,7 @@
         (
             path: "shuyi::platform::AppInfo",
             in: [
+                "examples/embers/src/app_info.rs",
                 "templates/shuyi-default/base/crates/game/src/app_info.rs",
                 "examples/hello-grid/src/app_info.rs",
                 "examples/snake/src/app_info.rs",
@@ -193,7 +194,7 @@
         ),
         (
             path: "shuyi_assets::golden",
-            in: ["examples/hello-grid/tests/golden.rs", "examples/snake/tests/golden.rs", "examples/trails/tests/golden.rs", "examples/trails/tests/room.rs", "site/content/learn/book/testing.md"],
+            in: ["examples/embers/tests/golden.rs", "examples/hello-grid/tests/golden.rs", "examples/snake/tests/golden.rs", "examples/trails/tests/golden.rs", "examples/trails/tests/room.rs", "site/content/learn/book/testing.md"],
             why: "the golden table, behind the assets' `golden` feature a game's golden test turns on",
         ),
         // Online play (ticket 2789, ADR-0155).
@@ -266,6 +267,7 @@
         (
             path: "shuyi::ui::widgets",
             in: [
+                "examples/embers/src/screens.rs",
                 "examples/hello-grid/src",
                 "examples/hello-grid/tests/it/onebit.rs",
                 "site/snippets/src/frame.rs",
@@ -320,6 +322,7 @@
         (
             path: "shuyi::ui::storage",
             in: [
+                "examples/embers/src/screens.rs",
                 "examples/hello-grid/tests/it/options.rs",
                 "examples/hello-grid/tests/it/settings.rs",
                 "site/snippets/src/away.rs",
@@ -392,6 +395,7 @@
         (
             path: "shuyi::ui::timed_turns",
             in: [
+                "examples/embers/src/screens.rs",
                 "site/content/learn/book/rules-as-commands.md",
                 "skills/shuyi-test/SKILL.md",
             ],
@@ -495,7 +499,7 @@
         // exercise.
         (
             path: "shuyi_cli::frame_png",
-            in: ["examples/hello-grid", "examples/snake/tests/it/files.rs", "examples/trails/tests/it/files.rs", "site/content/learn/book/testing.md", "skills/shuyi-ship"],
+            in: ["examples/embers/tests/it/main.rs", "examples/hello-grid", "examples/snake/tests/it/files.rs", "examples/trails/tests/it/files.rs", "site/content/learn/book/testing.md", "skills/shuyi-ship"],
             why: "`frame-png`'s own functions (and its preview's and its kept shots' checks) (its arguments and its run), which the tests of the tools call; its scripts and shots are in `shuyi_cli::prelude`",
         ),
         (

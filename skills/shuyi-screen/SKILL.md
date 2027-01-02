@@ -160,7 +160,8 @@ impl About {
 with the player's own key for it. Never format a number by hand: style
 it in the text (`{gold, number, ::compact-short}`, `{left, duration}`),
 or call `ctx.number(gold, NumberStyle::Integer)` and
-`ctx.duration(left)` (every style: the engine's `docs/formats.md`).
+`ctx.duration(left)` (every style: the engine's `docs/formats.md`). A
+`shuyi_core::BigNum`, an idle game's number past `i64`, goes in as is.
 
 The skin paints the view into the `GlyphBuffer`, a console of glyph
 cells: `fill_rect`, `draw_box`, `print` (it returns how many cells it

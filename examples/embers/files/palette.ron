@@ -1,0 +1,17 @@
+// Embers' colors by name: the engine's, which its screens and widgets draw
+// with.
+{
+    "text": "#e4e4dc",
+    "text_dim": "#8a8a80",
+    "panel": "#16161c",
+    "border": "#5a5a6e",
+    "highlight": "#ff9a3c",
+    "warning": "#ff7a5a",
+    "focus": "#ffb45a",
+    "background": "#0a0a0e",
+    "accent": "#a0e07a",
+    "bright": "#ffffff",
+    // A key's name in a hint ("{Confirm} play"): no `key_bg`, so the
+    // cells behind it stay the line's.
+    "key": "#c8a0ff",
+}

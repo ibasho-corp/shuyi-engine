@@ -119,6 +119,8 @@ is a module, turned on as a feature of `shuyi`
 the screens most games need: a title, options, key rebinding, a short scene, and a bot test
 (`cargo run -p hello-grid`). Its README says which part of the engine does what.
 [Snake](examples/snake/README.md) and [Trails](examples/trails/README.md) run in real time on a grid.
+[Embers](examples/embers/README.md) is an idle game: numbers that outgrow 64 bits, and a fire
+that burns while you are away.
 
 ## Working on the engine
 

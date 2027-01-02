@@ -1,0 +1,41 @@
+// Embers' English: every screen's text by key. A `{name}` that is an
+// action's name shows the player's key for it ({Confirm}).
+{
+    // The keys and layouts the engine names.
+    "keys.not_mapped": "! not mapped",
+    "keys.arrows": "arrows",
+    "keys.chord_join": "+",
+    "layout.arrows": "Arrows",
+
+    // The title.
+    "title.name": "Embers",
+    "title.subtitle": "a fire that burns while you are away",
+    "title.play": "{Confirm} tend the fire",
+    "title.help": "{Cancel} leave",
+
+    // The lines over the menu.
+    "fire.embers": "{embers, number, ::compact-short} embers",
+    "fire.rate": "{rate, number, ::compact-short} a second",
+    "fire.coals": "{coals, plural, =0 {no coals yet} one {# coal} other {{coals, number, ::compact-short} coals}}",
+
+    // The menu, and what each row does.
+    "fire.stoke": "Stoke the fire",
+    "fire.stoke.note": "An ember for each coal, and one more",
+    "fire.match": "Matches: {count, number, ::compact-short} (next {price, number, ::compact-short})",
+    "fire.match.note": "Each makes an ember a second",
+    "fire.campfire": "Campfires: {count, number, ::compact-short} (next {price, number, ::compact-short})",
+    "fire.campfire.note": "Each lights a match a second",
+    "fire.kiln": "Kilns: {count, number, ::compact-short} (next {price, number, ::compact-short})",
+    "fire.kiln.note": "Each builds a campfire a second",
+    "fire.furnace": "Furnaces: {count, number, ::compact-short} (next {price, number, ::compact-short})",
+    "fire.furnace.note": "Each bakes a kiln a second",
+    "fire.bellows": "Bellows: {count} (next {price, number, ::compact-short})",
+    "fire.bellows.note": "Twice the embers from every match",
+    "fire.bank": "Bank the fire for {gain, number, ::compact-short} coals",
+    "fire.bank.note": "Start again, hotter by every coal",
+
+    // The last line.
+    "fire.help": "{Cursor} choose · {Confirm} buy · {Cancel} leave",
+    "fire.away": "While you were away: {percent, number, ::percent}",
+    "fire.not_saved": "Couldn't save: this fire lasts until you leave",
+}

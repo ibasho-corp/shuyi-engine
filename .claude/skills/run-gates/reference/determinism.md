@@ -9,8 +9,8 @@ Their tests have `golden` in their names. They run:
 - natively in the `test` job, on x64 (Windows, Linux) and ARM64 (macOS);
 - on wasm32 under wasmtime in the `determinism` job, with every unit and
   integration test of `shuyi-core`, `shuyi-assets`, `shuyi-ui`,
-  `shuyi-platform` and `shuyi-sound`, and Hello, Grid's and Snake's
-  `golden` tests.
+  `shuyi-platform` and `shuyi-sound`, and Hello, Grid's, Snake's
+  and Embers' `golden` tests.
 
 A table's test that fails prints the rows that moved and the new table.
 Bless it, which runs the golden tests, writes each table they print and
@@ -42,6 +42,7 @@ export CARGO_TARGET_WASM32_WASIP1_RUNNER="wasmtime run --dir=$PWD::$PWD --env=CI
 cargo test --target wasm32-wasip1 --locked --no-fail-fast --lib --tests -p shuyi-core -p shuyi-assets -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-script -p shuyi-net -p shuyi-procgen -p shuyi-ecs -p shuyi-alloc-count -- --nocapture
 cargo test --target wasm32-wasip1 --locked --no-fail-fast -p hello-grid --no-default-features --test golden -- --nocapture
 cargo test --target wasm32-wasip1 --locked --no-fail-fast -p snake --no-default-features --test golden -- --nocapture
+cargo test --target wasm32-wasip1 --locked --no-fail-fast -p embers --no-default-features --test golden -- --nocapture
 cargo test --target wasm32-wasip1 --locked --no-fail-fast -p trails --no-default-features --test golden --test room -- --nocapture
 cargo test --target wasm32-wasip1 --no-fail-fast --manifest-path research/ecs/Cargo.toml --features hecs,bevy,own -- --nocapture   # the ECS research harness (ticket 2904), outside the workspace: no --locked
 ```
