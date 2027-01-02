@@ -65,7 +65,10 @@ None: the default look doesn't change.
   `crates/ui/src/grid/path.rs:104`) would fall under every standing
   picture. The sprite skin keys it `SortKey::band(150)`, between the units
   and the effects, only when the scene places a standing picture, so no
-  other frame changes.
+  other frame changes. **From 3250 (done):** `grid::pieces` keys its
+  pieces in `UNITS`, so a piece's head covers the arrowhead too. Key it
+  also when the painter added an item in the `UNITS` band, and test it
+  with the toy's `Tall`.
 - **The contract with a game's painter**, in `UnitPainter`'s docs and the
   book: in a map with standing pictures, a unit is keyed
   `SortKey::UNITS` by its foot, and what lies over units (bars, marks) goes
@@ -83,10 +86,10 @@ None: the default look doesn't change.
 - Checking a map's names against its look (2290 does it).
 - The rules: a placed picture never blocks a tile.
 
-**Either order with 3250:** if 3250 is done, its pieces' items are keyed
-`SortKey::UNITS` by their foot, with `order` for its "pieces between two
-tiles come last" rule, and a test shows a piece behind and one in front of
-a standing picture; if not, nothing to do (3250 keys them so).
+**From 3250 (done):** its pieces' items are keyed `SortKey::UNITS` by
+the row of their feet, with `order` for its "pieces between two tiles come
+last" rule. A test here shows a piece behind and one in front of a
+standing picture.
 
 **Estimated size:** about 450 lines (code 130, tests 230, docs 90).
 
