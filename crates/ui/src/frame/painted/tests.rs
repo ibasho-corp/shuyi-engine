@@ -718,6 +718,22 @@ fn a_rectangle_that_doesnt_fit_writes_nothing() {
 }
 
 #[test]
+fn a_rectangle_writes_its_own_pixels_and_no_others() {
+    let mut picture = Painted::rgba(5, 4);
+    let bytes: Vec<u8> = (1..=24).collect();
+    assert!(picture.write_rect(Rect::new(2, 1, 3, 2), &bytes));
+    for (x, y) in (0..4).flat_map(|y| (0..5).map(move |x| (x, y))) {
+        let wanted = if x >= 2 && (1..3).contains(&y) {
+            let first = u8::try_from(((y - 1) * 3 + x - 2) * 4).unwrap() + 1;
+            [first, first + 1, first + 2, first + 3]
+        } else {
+            [0; 4]
+        };
+        assert_eq!(picture.rgba_at(x, y), wanted, "{x}, {y}");
+    }
+}
+
+#[test]
 fn rectangles_written_since_a_revision_are_joined() {
     let mut picture = Painted::rgba(64, 4);
     let mut dot = |x| {

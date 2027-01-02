@@ -773,11 +773,19 @@ fn a_sprite_inserted_into_an_atlas_is_drawn_on_the_next_frame() {
     atlas::show(&sprites, buf.pictures_mut());
     let at = |x| Rect::new(x, 2, 4, 4);
     let red = atlas::sprite(&sprites, "red", at(2), Layer::Over).unwrap();
+    let page = red.picture;
     buf.add_painted(red);
     let first = painter.render(&buf, 1);
     // The next frame, a sprite added while the game runs.
+    let shown = buf.pictures().get(page).unwrap().revision();
     let blue = Image::filled(4, 4, Rgb::new(0, 0, 255));
-    atlas::insert(&mut sprites, buf.pictures_mut(), "blue", &blue).unwrap();
+    let placed = atlas::insert(&mut sprites, buf.pictures_mut(), "blue", &blue).unwrap();
+    // Its own pixels alone are written, not the page's.
+    let side = |v: u32| i32::try_from(v).unwrap();
+    let r = placed.rect;
+    let written = buf.pictures().get(page).unwrap().written_since(shown);
+    let own = Rect::new(side(r.x), side(r.y), side(r.w), side(r.h));
+    assert_eq!(written, Some(own));
     buf.add_painted(atlas::sprite(&sprites, "blue", at(10), Layer::Over).unwrap());
     let next = painter.render(&buf, 1);
     insta::assert_snapshot!(format!(
