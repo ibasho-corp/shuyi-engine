@@ -33,9 +33,9 @@ It keeps `--json` whole, so the MCP answer stays as large. 4084 sends "call
 sites for API lines" to 3728, whose scope doesn't have them. So no ticket
 does this.
 
-The op has what it needs: `walk::sources` already reads the game's `*.rs`
-and `Cargo.toml` files (`:853`), and uses them only for the migrations'
-`find` strings.
+The op has what it needs: `walk::sources` already reads the game's code,
+data, scripts and workflows (ADR-0334), and uses them only for the
+migrations' `find` strings.
 
 **This changes a decision.** ADR-0171 §5 says API lines carry no call
 sites, since a search for a removed item's name "would guess", and leaves

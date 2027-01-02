@@ -1161,7 +1161,7 @@ fn a_find_string_matches_at_word_boundaries() {
     assert_eq!(columns("Timer::new(", "Timer::new(60)"), [1]);
     assert_eq!(columns("Timer::new(", "CropTimer::new(60)"), [0_u32; 0]);
     assert_eq!(columns(".entry(", "agent.entry(k)"), [6]);
-    assert_eq!(columns("PadKind", "PadKinds PadKind2 PadKind_ (PadKind)"), [30]);
+    assert_eq!(columns("PadKind", "PadKinds PadKind2 PadKind_ (PadKind)"), [29]);
     // A match that starts inside a refused one is still found.
     assert_eq!(columns("a.a", "xa.a.a"), [4]);
 }

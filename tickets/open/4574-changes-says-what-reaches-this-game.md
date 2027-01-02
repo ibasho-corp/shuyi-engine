@@ -82,9 +82,9 @@ None.
   - *searched*: `[find …]`, with each place found, or none, by 3728's word
     rule in the files `walk.rs` lists;
   - *unknown*: everything else, `[tool text]` in a group of its own.
-- **The words are exact.** No hit reads "searched for `X` in your Rust and
-  Cargo.toml files: no hit", never "can't reach this game": two breaks in the
-  ledger were in a shell script.
+- **The words are exact.** No hit reads "searched for `X` in your code,
+  data, scripts and workflows: no hit", never "can't reach this game":
+  two breaks in the ledger were in a shell script.
 - **Nothing is dropped.** The text lists the lines that may reach the game
   first, in 4084's order, then one line for each reason with its tickets'
   ids. `ok` ignores only the lines that can't reach.

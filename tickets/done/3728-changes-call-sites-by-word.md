@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
 effort: low
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 3728 — `shuyi changes` says when a migration has no find strings, matches a find string at word boundaries, and searches a game's scripts and data too
@@ -127,25 +127,25 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A migration with no `find` (absent, or `[""]`) renders `Call
+- [x] A migration with no `find` (absent, or `[""]`) renders `Call
       sites: not searched …`; one with `find` and no site renders
       `Call sites: none in this game's code, data, scripts and
       workflows.`.
-- [ ] In a fixture game with `scripts/check.sh` holding 3361's string and
+- [x] In a fixture game with `scripts/check.sh` holding 3361's string and
       `files/en.ron` holding 2576's, each is found with its line, as is
       a string in `.github/workflows/`. A string only in a `.md` file or
       under `.claude/` isn't.
-- [ ] `call_sites("Plan {", …)` finds `let p = Plan {`, `Plan {` at a
+- [x] `call_sites("Plan {", …)` finds `let p = Plan {`, `Plan {` at a
       line's start and `Plan {x` (the `find` ends in `{`, punctuation),
       and not `AttackPlan {` or `my_Plan {`.
-- [ ] `call_sites("Timer::new(", …)` finds `Timer::new(60)` and not
+- [x] `call_sites("Timer::new(", …)` finds `Timer::new(60)` and not
       `CropTimer::new(60)`.
-- [ ] A `find` string starting with punctuation (`.entry(`) matches
+- [x] A `find` string starting with punctuation (`.entry(`) matches
       `agent.entry(` as before.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -156,3 +156,25 @@ None.
 
 ## Completion notes
 
+`shuyi changes` now says a migration with no `find` string wasn't
+searched, matches a `find` string at word boundaries, and searches the
+game's scripts, data and workflows too. ADR-0334 amends ADR-0171 §1.
+
+"Up to 1 MB" is 1,000,000 bytes. Code sites (`*.rs`, `*.toml`) come
+before the others across all of a migration's `find` strings.
+
+The done tickets' `find` strings were read once: none looks to sit in a
+file kind the walk leaves out. One of 2262's spans two lines, which the
+line-by-line search never matches: ticket 4926.
+
+Behaviour: shuyi-cli: `changes`'s text says a migration with no `find` string was not searched, and one with no site names what was searched (code, data, scripts and workflows).
+Behaviour: shuyi-cli: `changes` matches a `find` string at word boundaries, so it no longer names an item whose name only ends or starts the same way.
+Behaviour: shuyi-cli: `changes` also searches `ron`, `dlg`, `map`, `sh`, `ps1`, `yml`, `yaml`, `js`, `html` and every `toml` file up to 1 MB, in `.github/` and `.cargo/` too, code sites first.
+
+Book: none, the book doesn't describe `changes`'s search.
+
+Skills: none, no schema's shape, template, format or problem code changes, and no shipped skill quotes this answer.
+
+Game: nothing to adopt, the game reads the answer as text and gets the new lines at its next pin move.
+
+Follow-ups: 4926
