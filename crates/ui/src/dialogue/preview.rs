@@ -849,8 +849,7 @@ impl<G: GameData, P: PreviewGame<G>> DialoguePreview<G, P> {
         go_to.digits = self
             .go_to
             .as_ref()
-            .map(|d| d.text().to_owned())
-            .unwrap_or_default();
+            .map_or_else(String::new, |d| d.text().to_owned());
         go_to.typing = self.go_to.is_some();
         view.go_to = go_to;
         view.lines = self.line_rows();
