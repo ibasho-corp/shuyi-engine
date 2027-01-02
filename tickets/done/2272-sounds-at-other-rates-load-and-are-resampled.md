@@ -248,7 +248,8 @@ None.
 - **2234's note:** done, as every format's message comes from
   `rate_problem`. **3239:** open, nothing to do there. **3334:** open; its
   clause now says the bake resamples, so it scales the region.
-- Book: `assets-and-formats.md` says which rates a sound file may have.
+- Book: no change. No chapter states a sample rate, so none became wrong, and
+  `assets-and-formats.md` is one word under its cap.
 - Behaviour: the manifest check accepts 22.05, 24, 32 and 48 kHz sounds, and
   its message for another rate changes.
 - Coordinated: no peers told (the conductor's instruction).

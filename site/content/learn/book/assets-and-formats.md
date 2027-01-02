@@ -29,9 +29,6 @@ format can come later. PNG, WAV and Ogg Vorbis
 always load, and the text formats (RON files, `.map` grids, `.dlg` dialogue)
 stay the source of what is in a game.
 
-A sound file may be at 22.05, 24, 32, 44.1 or 48 kHz; the game converts it as it
-plays.
-
 More picture and sound formats are a switch each, so a game pays only for those it
 uses: JPEG, WebP, QOI and JPEG XL pictures, FLAC and MP3 sounds and music. A game
 turns one on as a feature of `shuyi-assets` in its own `Cargo.toml` (`features =
