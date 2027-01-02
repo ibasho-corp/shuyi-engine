@@ -340,7 +340,7 @@ live link and the release web build in the Browser pane (Chromium):
 - The title's snapshot gains the line. The goldens and the playthrough's
   record didn't change.
 
-Size: SIZE counted lines, not split as the screens, the address and their tests are one path from the title to a room, finished and tested together; the tests are over half of it.
+Size: 2,056 counted lines, not split as the link, the address, the screen and their tests are one path from the title to a room, finished and tested together; it would split at the screen, which the title can't offer alone.
 
 Overlaps: #1339 (3295) changes `examples/trails/src/lib.rs` and its README beside this ticket's `background` line; #1313 a snapshot of trails' pause menu; #1327, #1316 and #1312 `tools/imports.ron`.
 
