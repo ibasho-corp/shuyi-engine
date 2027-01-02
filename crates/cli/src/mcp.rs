@@ -1180,13 +1180,12 @@ const DOCS: &str = "Search the engine's docs at the game's engine revision: Lear
 
 /// What `changes`'s tool does.
 const CHANGES: &str = "What changed in the engine since the game's pin (the engine's commit or \
-     release in its Cargo.lock, the first one from the server's folder up; or `from`, a sha or \
-     `X.Y.Z`) up to the newest (or `to`), from the change feed on the engine's site (`feed`: a \
-     file or a URL instead). Each entry past the pin, oldest first: its public API's lines \
-     changed, removed and added, its Breaking and Behaviour lines, and its migrations, each \
-     with every call site of its `find` strings in the game's files (file, line and column); \
-     quiet entries are counted. Call it before moving the game's engine pin: its answer is the \
-     plan. Ok when nothing is new. Needs no game.";
+     release in the first Cargo.lock from the server's folder up; or `from`, a sha or `X.Y.Z`) up \
+     to the newest (or `to`), from the change feed on the engine's site (or `feed`, a file or URL). \
+     Each entry past the pin, oldest first: its API lines, Breaking and Behaviour lines, and \
+     migrations, each with every call site of its `find` strings in the game's files (file, line, \
+     column); quiet entries are counted. Call it before moving the pin: its answer is the plan. \
+     Ok when nothing is new. Needs no game.";
 
 /// What `replay`'s tool does.
 const REPLAY: &str = "Re-run a record (a file in the game's folder) by the game's rules: a state \

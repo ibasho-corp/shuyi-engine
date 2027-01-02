@@ -3271,19 +3271,19 @@ fn default_changes_are_the_features_added_and_removed() {
 #[test]
 fn the_examples_of_the_tickets_readme_are_the_fixed_form() {
     let readme = include_str!("../../../../tickets/README.md").replace("\r\n", "\n");
-    for (line, read) in [
-        (
-            "Behaviour: shuyi, shuyi-app: default features gain `in-house-sound`",
-            (true, "in-house-sound"),
-        ),
-        (
-            "Behaviour: shuyi-core: default features lose `bots`: <more>",
-            (false, "bots"),
-        ),
-    ] {
-        assert!(readme.contains(&format!("\n{line}\n")), "{line}");
-        assert_eq!(default_form(line), Some(read), "{line}");
-    }
+    // `shuyi changes`' reader is tested on the same file.
+    let examples = include_str!("../../../cli/src/contract/changes/default_lines.txt");
+    let read: Vec<_> = examples
+        .lines()
+        .map(|line| {
+            assert!(readme.contains(&format!("\n{line}\n")), "{line}");
+            default_form(line)
+        })
+        .collect();
+    assert_eq!(
+        read,
+        [Some((true, "in-house-sound")), Some((false, "bots"))]
+    );
     for prose in [
         "Behaviour: shuyi: a game that turns the default features off plays on quad-snd",
         "Behaviour: shuyi: default features gain in-house-sound",

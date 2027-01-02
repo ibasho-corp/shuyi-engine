@@ -94,7 +94,11 @@ impl Dependencies {
                     // A version alone keeps the default features.
                     continue;
                 };
-                if dependency.get("workspace").and_then(|w| w.as_bool()) == Some(true) {
+                if dependency
+                    .get("workspace")
+                    .and_then(toml_edit::Item::as_bool)
+                    == Some(true)
+                {
                     if let Some(shared) = workspace.get_mut(key) {
                         shared.features.extend(features(dependency));
                     }

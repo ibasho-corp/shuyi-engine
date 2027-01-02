@@ -1198,23 +1198,15 @@ fn the_text_says_a_migration_with_no_find_string_was_not_searched() {
 
 #[test]
 fn the_examples_of_the_tickets_readme_are_read() {
-    let readme = fs::read_to_string(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tickets/README.md"),
-    )
-    .unwrap()
-    .replace("\r\n", "\n");
-    for (crates, text, gained) in [
-        (
-            "shuyi, shuyi-app",
-            "default features gain `in-house-sound`",
-            Some("in-house-sound"),
-        ),
-        ("shuyi-core", "default features lose `bots`: <more>", None),
-    ] {
-        let line = format!("\nBehaviour: {crates}: {text}\n");
-        assert!(readme.contains(&line), "{line}");
-        assert_eq!(defaults::gained(text), gained, "{text}");
-    }
+    // `xtask`'s test holds `tickets/README.md` to the same lines.
+    let said: Vec<Option<&str>> = include_str!("default_lines.txt")
+        .lines()
+        .map(|line| {
+            let mut parts = line.splitn(3, ": ");
+            defaults::gained(parts.nth(2).unwrap())
+        })
+        .collect();
+    assert_eq!(said, [Some("in-house-sound"), None]);
     assert_eq!(
         defaults::gained("default features gain `a`: more"),
         Some("a")
@@ -1331,7 +1323,7 @@ fn a_workspaces_dependency_is_the_site_unless_a_member_adds_the_feature() {
 }
 
 #[test]
-fn the_answer_and_its_text_name_the_manifests_line_a_gained_feature_misses() {
+fn a_missed_default_feature_is_named() {
     let dir = game("defaults", Some(&git(&sha("b2"))));
     let mut feed: serde_json::Value = serde_json::from_str(FIXTURE).unwrap();
     feed["entries"][0]["behaviour"]
