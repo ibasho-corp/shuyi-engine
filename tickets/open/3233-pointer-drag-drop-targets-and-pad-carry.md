@@ -127,12 +127,12 @@ becomes a `Hit::draggable` that follows `PointerInput::drag`, in place
 of its own held-press tracking; if not, nothing to do (4135 builds the
 thumb on the drag when it lands).
 
-**Either order with 2355:** if 2355 is done, the pad's carried item
-moves between drop targets by `FocusMap` (where they sit), and 2355's
-reachability check also checks that every drop target can be reached
-while carrying; if not, the cursor keys step through the drop targets
-in the order the frame recorded them (Up or Left back, Down or Right
-on, no wrap), and 2355 moves that onto `FocusMap`.
+**From 2355 (done, ADR-0327):** the pad's carried item moves between
+drop targets by `FocusMap` (`shuyi_ui::focus`, where they sit), and
+`FocusMap::unreachable` also checks that every drop target can be
+reached while carrying. A `FocusMap` is built from a `Layout`'s
+rectangles, so drop targets that no layout places need a constructor
+from rectangles.
 
 **Estimated size:** about 1,450 lines (code 620, tests 580, docs 250).
 

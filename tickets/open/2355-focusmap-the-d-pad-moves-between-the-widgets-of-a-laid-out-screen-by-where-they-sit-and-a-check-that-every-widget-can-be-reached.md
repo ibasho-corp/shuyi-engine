@@ -75,8 +75,8 @@ None.
 ## Open questions
 
 - Q1 [technical] Part 8 splits parts 4 and 6 off at 600 changed lines. Does it still hold? | default: no: it is older than `cargo xtask pr-size`, and the Harness test the criteria ask for reads both parts, which are about 60 lines of code; the split is at 1,500 counted lines, as for every ticket | settled by agent: part 8, rewritten
-- Q2 [technical] Does `unreachable` follow the way back? It can take the place of a direction that leads elsewhere, so a walk over `next` alone would call a widget reached that no player reaches. | default: yes, it moves as `Focus::pass` does, so play and the check agree | settled by agent: ADR-0326 §3
-- Q3 [technical] What does a neighbour set by hand do while it has an empty rectangle, and `rebuild` when the focused one is cut off? | default: it is passed over, and the focus goes to `first()`, as a node with no room never has the focus | settled by agent: ADR-0326 §2
+- Q2 [technical] Does `unreachable` follow the way back? It can take the place of a direction that leads elsewhere, so a walk over `next` alone would call a widget reached that no player reaches. | default: yes, it moves as `Focus::pass` does, so play and the check agree | settled by agent: ADR-0327 §3
+- Q3 [technical] What does a neighbour set by hand do while it has an empty rectangle, and `rebuild` when the focused one is cut off? | default: it is passed over, and the focus goes to `first()`, as a node with no room never has the focus | settled by agent: ADR-0327 §2
 - Q4 [fact] Is 3233, 2322 or 2330 done? | default: no | settled by doc: tickets/open holds all three; the *if not* branches hold
 
 ## Scope

@@ -1,4 +1,4 @@
-# ADR-0326: Focus between widgets comes from the layout, and a check finds the widget no direction reaches
+# ADR-0327: Focus between widgets comes from the layout, and a check finds the widget no direction reaches
 
 - **Status:** Accepted
 - **Date:** 2027-01-01
