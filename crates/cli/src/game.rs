@@ -1147,7 +1147,10 @@ mod tests {
             languages: None,
         };
         assert_eq!(format!("{made:?}"), format!("{literal:?}"));
-        assert_eq!(made.with_languages("lang").languages.as_deref(), Some("lang"));
+        assert_eq!(
+            made.with_languages("lang").languages.as_deref(),
+            Some("lang")
+        );
     }
 
     #[test]

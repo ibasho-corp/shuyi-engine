@@ -824,7 +824,10 @@ fn a_language_needs_a_build_that_ships_a_pack_and_ends_the_packages_name() {
         let refused = of(asked).unwrap_err();
         assert_eq!(refused.code(), crate::contract::codes::LANGUAGE);
         let message = refused.message();
-        assert!(message.contains("--release and a `packed` feature"), "{message}");
+        assert!(
+            message.contains("--release and a `packed` feature"),
+            "{message}"
+        );
     };
     // The package has no `packed` feature.
     refused(&asked);

@@ -333,7 +333,11 @@ fn for_language(
     let source = &lang.source_lang().code;
     if code != source && lang.chain(code).len() == 1 {
         let mut known = vec![source.to_string()];
-        known.extend(lang.codes().filter(|tag| *tag != source).map(ToString::to_string));
+        known.extend(
+            lang.codes()
+                .filter(|tag| *tag != source)
+                .map(ToString::to_string),
+        );
         return Err((
             codes::LANGUAGE,
             format!(

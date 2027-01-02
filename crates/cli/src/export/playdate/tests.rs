@@ -330,7 +330,10 @@ fn a_build_in_one_language_names_it_in_its_pdxinfo_pack_and_folder() {
     let mut part = AppPart::new("Moon Garden", "com.example.moon-garden");
     part.publisher = "Example Games".to_owned();
     let mut built = cx(true);
-    assert_eq!(info_of(&built, &part, false), pdxinfo(&part, "1.2.0", false));
+    assert_eq!(
+        info_of(&built, &part, false),
+        pdxinfo(&part, "1.2.0", false)
+    );
     assert_eq!(bake_input(&built).lang, None);
     built.lang = Some("zh-Hans".to_owned());
     assert_eq!(

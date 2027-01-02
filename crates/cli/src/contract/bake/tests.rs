@@ -854,11 +854,18 @@ fn a_bake_refuses_a_language_it_cant_make_a_build_in() {
     let answer = on_the_command_line(&game, &dir, &["--lang", "7"]);
     assert_eq!(answer["code"], codes::WRONG_ARGUMENTS.0, "{answer}");
     assert!(
-        answer["error"].as_str().unwrap().starts_with("--lang `7`: "),
+        answer["error"]
+            .as_str()
+            .unwrap()
+            .starts_with("--lang `7`: "),
         "{answer}"
     );
     let answer = bake(&game, &project(&dir), &in_lang("de"));
-    assert_eq!(answer.code.as_deref(), Some(codes::LANGUAGE.0), "{answer:?}");
+    assert_eq!(
+        answer.code.as_deref(),
+        Some(codes::LANGUAGE.0),
+        "{answer:?}"
+    );
     assert_eq!(
         answer.error.as_deref(),
         Some("no pack for de or its parents; the game's languages are en, fr, ja, pt, pt-BR")
@@ -894,11 +901,18 @@ fn a_check_in_one_language_proves_its_pack_and_refuses_anothers() {
     assert!(answer.ok, "{answer:?}");
     let refused = |tag: Option<&str>| {
         let answer = bake(&game, &project(&dir), &input(tag, true));
-        assert_eq!(answer.code.as_deref(), Some(codes::LANGUAGE.0), "{answer:?}");
+        assert_eq!(
+            answer.code.as_deref(),
+            Some(codes::LANGUAGE.0),
+            "{answer:?}"
+        );
         answer.error.unwrap()
     };
     let said = refused(Some("fr"));
-    assert!(said.starts_with("g.pack was baked for `ja`, not `fr`"), "{said}");
+    assert!(
+        said.starts_with("g.pack was baked for `ja`, not `fr`"),
+        "{said}"
+    );
     let said = refused(None);
     assert!(
         said.starts_with("g.pack was baked for `ja`, not every language"),
@@ -906,6 +920,9 @@ fn a_check_in_one_language_proves_its_pack_and_refuses_anothers() {
     );
     assert!(bake(&game, &project(&dir), &input(Some("fr"), false)).ok);
     let said = refused(Some("ja"));
-    assert!(said.starts_with("g.pack was baked for `fr`, not `ja`"), "{said}");
+    assert!(
+        said.starts_with("g.pack was baked for `fr`, not `ja`"),
+        "{said}"
+    );
     fs::remove_dir_all(&dir).unwrap();
 }

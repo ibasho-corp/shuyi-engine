@@ -621,7 +621,7 @@ impl Bundle {
     #[must_use]
     pub fn without(mut self, dirs: Vec<String>) -> Self {
         self.without
-            .extend(dirs.iter().map(|dir| folder(dir).to_owned()));
+            .extend(dirs.into_iter().map(|dir| folder(&dir).to_owned()));
         self
     }
 

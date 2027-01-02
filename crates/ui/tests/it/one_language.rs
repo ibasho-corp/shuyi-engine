@@ -35,9 +35,17 @@ fn load(bundle: Bundle) -> Data {
 
 #[test]
 fn a_game_on_its_one_language_pack_starts_in_it_and_offers_what_shipped() {
-    let sources = || Bundle::new(vec![Layer::table("files", GOOD), Layer::table("files", PACKS)]);
+    let sources = || {
+        Bundle::new(vec![
+            Layer::table("files", GOOD),
+            Layer::table("files", PACKS),
+        ])
+    };
     let whole = load(sources());
-    assert_eq!(whole.first_language(), shuyi_ui::settings::FirstLanguage::System);
+    assert_eq!(
+        whole.first_language(),
+        shuyi_ui::settings::FirstLanguage::System
+    );
     let japanese = code("ja");
     let without = folders_off_chain(LANG_DIR, whole.lang(), &japanese);
     assert_eq!(without, ["lang/fr"]);

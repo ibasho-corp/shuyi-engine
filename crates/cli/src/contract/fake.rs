@@ -334,14 +334,26 @@ pub static SPOKEN: &[(&str, &[u8])] = &[
     ("data/palette.ron", br##"{"black": "#000000"}"##),
     ("en.ron", br#"{"title": "Moon"}"#),
     ("images/a.png", b"not really a picture"),
-    ("lang/fr/lang.ron", br#"(name: "Francais", made_by: Machine)"#),
+    (
+        "lang/fr/lang.ron",
+        br#"(name: "Francais", made_by: Machine)"#,
+    ),
     ("lang/fr/ui.ron", b"[]"),
     ("lang/ja/files/images/a.png", b"its picture"),
-    ("lang/ja/lang.ron", br#"(name: "Nihongo", made_by: Machine)"#),
+    (
+        "lang/ja/lang.ron",
+        br#"(name: "Nihongo", made_by: Machine)"#,
+    ),
     ("lang/ja/ui.ron", b"[]"),
-    ("lang/pt-BR/lang.ron", br#"(name: "Portugues do Brasil", made_by: Machine)"#),
+    (
+        "lang/pt-BR/lang.ron",
+        br#"(name: "Portugues do Brasil", made_by: Machine)"#,
+    ),
     ("lang/pt-BR/ui.ron", b"[]"),
-    ("lang/pt/lang.ron", br#"(name: "Portugues", made_by: Machine)"#),
+    (
+        "lang/pt/lang.ron",
+        br#"(name: "Portugues", made_by: Machine)"#,
+    ),
     ("lang/pt/ui.ron", b"[]"),
 ];
 

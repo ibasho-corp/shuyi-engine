@@ -320,8 +320,7 @@ the system's, else the one the game is written in: `GameData::first_language` an
 `FirstLanguage::System`. `FirstLanguage::Source` always starts in the game's own
 language, and `FirstLanguage::Fixed(tag)` in one. `OptionRow::language()` is its row,
 each language shown by its own name ("Português"), and every screen changes at once.
-A build can carry one language: `cargo shuyi export windows --release --lang ja` leaves the
-other languages out and starts in Japanese.
+`export --lang ja` builds Japanese alone.
 Restore defaults keeps it, so nobody is switched to a language they can't read.
 
 Three settings are for players who need the screen to move or flash less:
