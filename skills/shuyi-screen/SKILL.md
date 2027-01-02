@@ -336,17 +336,10 @@ Before writing one, look for it here:
   (`result.and_then(ScreenResult::take::<RunChoice>)`). Their text keys
   go in `files/en.ron`: `pause.title`, `pause.resume`, `pause.quit`,
   `pause.help`, `over.again`, `over.title`, `over.help` (the help lines
-  name the keys as `{confirm}` and `{cancel}`). To open the pause menu
-  when the window loses focus during a run, name the stage:
-  `BasicGame::pause_on_focus_lost("stage")`.
-  A row of the game's own (Options, say) goes between Resume and back
-  to the title: `PauseMenu::new().with_row("pause.options", open)`,
-  `open` a `fn(&mut Ctx<G>) -> Box<dyn Screen<G>>`; Cancel there comes
-  back to the row. Say the rows in one function, call it where the stage
-  pushes the menu, and give it to `.pause_menu(the_fn)` so a lost focus
-  opens the same menu. Both overlays darken the run under them by half
-  (`OVERLAY_DARKENING`); `.with_darkening(percent)` on either sets it,
-  0 off.
+  name the keys as `{confirm}` and `{cancel}`). Lost focus pauses:
+  `BasicGame::pause_on_focus_lost("stage")`. Own rows:
+  `.with_row(key, open)`, that menu's `fn` to `.pause_menu`.
+  Dimming: `.with_darkening(percent)`.
 - **Levels** (`shuyi::ui::screens::levels`): `LevelSelect::new(count,
   open)` lists every level (`count`, a `fn(&Ctx<G>) -> usize`), those
   past the furthest reached disabled, and opens one with `open` (a
