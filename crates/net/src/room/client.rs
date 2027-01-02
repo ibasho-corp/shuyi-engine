@@ -39,6 +39,13 @@ pub enum Advance {
     /// No step applied: the buffer fills, or the client waits for its
     /// catch-up.
     Waiting,
+    /// In place of [`Waiting`](Self::Waiting), when the room is silent: the
+    /// client has had its first catch-up, and no frame came for
+    /// [`PAUSE_STEPS`](RoomGame::PAUSE_STEPS) and 5 seconds of advances. A
+    /// room sends a step at each of its own, except in its pause, so the
+    /// server or the link to it is most likely gone, even if the transport
+    /// hasn't said so. The next frame ends it.
+    Silent,
     /// The client's sim differs from the room's, or more than
     /// [`FAR_BEHIND`] steps wait: these are the bytes of a
     /// [`ClientMsg::Resync`], for the game to send to the room on the
@@ -97,6 +104,11 @@ pub enum Advance {
 ///   their frames. A step past them is dropped with every frame after it,
 ///   and the next `advance` resyncs as after a mismatch: the catch-up
 ///   reaches the room's step at once.
+/// - **Silent:** once the steps that wait are applied and no frame came for
+///   longer than a room's pause explains, `advance` returns
+///   [`Advance::Silent`] until one does. It counts advances, not time: a
+///   web page that is hidden and not stepped doesn't take its own pause for
+///   the server's.
 /// - **Desynced:** the client counts its resyncs in each round, of both
 ///   kinds, as the room counts them (its join's catch-up left out). Its
 ///   [`CATCH_UPS`]-th returns [`Advance::Desynced`] in place of
@@ -152,9 +164,16 @@ pub struct RoomClient<G: RoomGame> {
     held: Vec<ActionId>,
     /// The advances since anything was sent.
     quiet: u32,
+    /// The advances since a frame came.
+    unheard: u32,
 }
 
 impl<G: RoomGame> RoomClient<G> {
+    /// The steps with nothing from the server after which it is silent: the
+    /// room's pause, which sends none, and 5 seconds.
+    pub(super) const SILENCE: u32 =
+        G::PAUSE_STEPS.saturating_add(G::STEPS_PER_SECOND.saturating_mul(5));
+
     /// A client of a room of `game`, with no sim until its catch-up.
     pub fn new(game: G) -> Self {
         let () = Checked::<G>::FITS;
@@ -176,6 +195,7 @@ impl<G: RoomGame> RoomClient<G> {
             over: None,
             held: Vec::new(),
             quiet: 0,
+            unheard: 0,
         }
     }
 
@@ -195,6 +215,7 @@ impl<G: RoomGame> RoomClient<G> {
 
     /// Takes a frame, as [`on_frame`](Self::on_frame) says.
     pub(super) fn take(&mut self, frame: Frame) {
+        self.unheard = 0;
         match frame {
             Frame::Joined {
                 place,
@@ -245,13 +266,14 @@ impl<G: RoomGame> RoomClient<G> {
     pub fn advance(&mut self) -> Advance {
         self.events.clear();
         self.quiet = self.quiet.saturating_add(1);
+        self.unheard = self.unheard.saturating_add(1);
         if self.closed {
             return Advance::Closed;
         }
         match self.hold {
             Hold::Free => {}
             Hold::FarBehind => return self.resync(),
-            Hold::Stopped => return Advance::Waiting,
+            Hold::Stopped => return self.wait(),
         }
         self.apply_news();
         if !self.flowing && self.steps >= BUFFER {
@@ -259,7 +281,7 @@ impl<G: RoomGame> RoomClient<G> {
         }
         if !self.flowing || self.steps == 0 {
             self.flowing = false;
-            return Advance::Waiting;
+            return self.wait();
         }
         let take = if self.steps > BUFFER { 2 } else { 1 };
         for _ in 0..take {
@@ -356,6 +378,15 @@ impl<G: RoomGame> RoomClient<G> {
     pub fn leave(&mut self) -> Vec<u8> {
         self.quiet = 0;
         ClientMsg::Leave.encode()
+    }
+
+    /// What an advance that applies nothing returns.
+    fn wait(&self) -> Advance {
+        if self.sim.is_some() && self.unheard >= Self::SILENCE {
+            Advance::Silent
+        } else {
+            Advance::Waiting
+        }
     }
 
     /// Forgets the last steps' events: nothing was applied since.

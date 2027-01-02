@@ -1,6 +1,6 @@
 //! `RoomSession`s against a `Director` of `Dots` rooms over the in-memory
 //! network: riding together on a bad network, waiting for a full server,
-//! being refused and being cut off.
+//! being refused, being cut off, and a server that falls silent.
 
 use std::collections::BTreeMap;
 
@@ -283,4 +283,31 @@ fn when_the_link_closes_the_state_is_lost_and_the_last_sim_stays() {
         world.step(still);
     }
     assert_eq!(world.players[0].session.sim(), kept.as_ref());
+}
+
+#[test]
+fn when_the_servers_way_stalls_the_state_is_lost_though_the_link_never_closes() {
+    let mut world = World::new(MemoryNetwork::new(), DirectorConfig::new(), Dots.made(), 1);
+    for _ in 0..12 {
+        world.step(still);
+    }
+    assert!(in_a_room(world.state(0)));
+    // Every send of the server draws a stall, longer than the test.
+    world
+        .net
+        .set_faults(Faults::none().with_stall(1_000, 10_000));
+    let heard = |world: &World| world.players[0].end.stats().messages_in();
+    // The last step, which heard the server, is the first of the count.
+    let (mut last, mut unheard) = (heard(&world), 1);
+    while !world.state(0).is_over() {
+        world.step(still);
+        if heard(&world) > last {
+            (last, unheard) = (heard(&world), 0);
+        }
+        unheard += 1;
+        assert!(world.net.steps() < 200, "{:?}", world.state(0));
+    }
+    assert_eq!(*world.state(0), SessionState::Lost(Lost::Silent));
+    assert_eq!(unheard, Dots::PAUSE_STEPS + 5 * Dots::STEPS_PER_SECOND);
+    assert!(world.players[0].session.sim().is_some());
 }

@@ -133,10 +133,10 @@ None.
       nothing more.
 - [x] When the transport closes, the state is lost and the last sim is
       still there to draw.
-- [ ] When 2656 is done: when the server's way stalls and the transport
+- [x] When 2656 is done: when the server's way stalls and the transport
       never closes, the state is lost within `PAUSE_STEPS` plus 5 seconds
       of steps.
-      (not done: 2656 is open, and adds it to this type)
+      (done by 2656, which adds the silence to this type)
 - [x] `last_winner` is right for a win, a draw and a round that ran out of
       steps.
 - [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
@@ -180,8 +180,8 @@ None.
 - A watcher's input isn't sent: the room drops it, and a set held since
   then would never have reached the seat the next round gives.
 - A message refused with `SendError::Full` waits and goes later, in order.
-- The criterion on 2656 isn't ticked: 2656 is open, and adds the silence
-  to this type. Its text, 1145's, 2790's and 2855's now name the type.
+- The criterion on 2656 was left to 2656, which added the silence
+  to this type and ticked it. Its text, 1145's, 2790's and 2855's now name the type.
 
 Found, not changed: in a pause after a one-step round, `RoomClient` holds
 that step and the round's end until the next round's first step. That is

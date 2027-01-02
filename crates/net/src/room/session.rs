@@ -63,6 +63,12 @@ pub enum Lost {
     Closing,
     /// The server sent bytes that are no message.
     Broken(WireError),
+    /// Nothing came from the server for
+    /// [`PAUSE_STEPS`](RoomGame::PAUSE_STEPS) and 5 seconds of steps, in a
+    /// room ([`Advance::Silent`]) or in answer to the session's hello or its
+    /// asking for a room. The transport may not have noticed: close the
+    /// link.
+    Silent,
 }
 
 /// Something wrong that a [`RoomSession`] plays on through, for a game to
@@ -99,6 +105,8 @@ pub enum SessionWarning {
 /// - **The server is the first peer the transport links.** Hand the
 ///   session its transport before polling it elsewhere: the `Connected`
 ///   event is what it greets on.
+/// - **A silent server is lost** ([`Lost::Silent`]), counted in steps, even
+///   when the transport never says that the link is gone.
 /// - **Over is over** ([`SessionState::is_over`]): a session refused, lost
 ///   or left does nothing more.
 ///
@@ -146,6 +154,8 @@ pub struct RoomSession<G: RoomGame> {
     unsent: VecDeque<Vec<u8>>,
     /// What the last update warned of.
     warning: Option<SessionWarning>,
+    /// The steps the last `Hello` or `Play` has waited for its answer.
+    unanswered: u32,
 }
 
 impl<G: RoomGame> RoomSession<G> {
@@ -159,6 +169,7 @@ impl<G: RoomGame> RoomSession<G> {
             state: SessionState::Connecting,
             unsent: VecDeque::new(),
             warning: None,
+            unanswered: 0,
         }
     }
 
@@ -252,6 +263,7 @@ impl<G: RoomGame> RoomSession<G> {
     /// Asks for a room.
     fn ask<T: Transport + ?Sized>(&mut self, transport: &mut T) {
         self.state = SessionState::Finding;
+        self.unanswered = 0;
         self.send(transport, ClientMsg::Play.encode());
     }
 
@@ -309,12 +321,23 @@ impl<G: RoomGame> RoomSession<G> {
                 self.send(transport, bytes);
             }
             Advance::Failed(error) => self.warning = Some(SessionWarning::Failed(error)),
+            Advance::Silent => {
+                self.state = SessionState::Lost(Lost::Silent);
+                return;
+            }
             Advance::Stepped(_) | Advance::Waiting | Advance::Closed => {}
         }
         match self.client.place() {
             Some(Joined::Seat(seat)) => self.state = SessionState::Riding { seat },
             Some(Joined::Watching) => self.state = SessionState::Watching,
             None => {}
+        }
+        if self.state == SessionState::Finding {
+            self.unanswered = self.unanswered.saturating_add(1);
+            if self.unanswered >= RoomClient::<G>::SILENCE {
+                self.state = SessionState::Lost(Lost::Silent);
+                return;
+            }
         }
         // The room drops a watcher's input: one sent then would pass for
         // the held set the seat starts with.

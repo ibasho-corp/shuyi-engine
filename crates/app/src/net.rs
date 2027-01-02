@@ -60,6 +60,7 @@ pub struct WsOptions {
     outbound_cap: usize,
     test_roots: Vec<Vec<u8>>,
     ping_every: Duration,
+    silent_timeout: Duration,
 }
 
 impl WsOptions {
@@ -69,9 +70,12 @@ impl WsOptions {
     pub const DEFAULT_OUTBOUND_CAP: usize = 1 << 20;
     /// Between two pings of [`WsOptions::new`]: 2 seconds.
     pub const DEFAULT_PING_EVERY: Duration = Duration::from_secs(2);
+    /// The silent timeout of [`WsOptions::new`]: 10 seconds.
+    pub const DEFAULT_SILENT_TIMEOUT: Duration = Duration::from_secs(10);
 
     /// The defaults: a connect timeout of 5 seconds, an outbound cap of
-    /// 1 MiB, only the system's trusted roots, and a ping every 2 seconds.
+    /// 1 MiB, only the system's trusted roots, a ping every 2 seconds, and
+    /// a silent timeout of 10 seconds.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -79,6 +83,7 @@ impl WsOptions {
             outbound_cap: Self::DEFAULT_OUTBOUND_CAP,
             test_roots: Vec::new(),
             ping_every: Self::DEFAULT_PING_EVERY,
+            silent_timeout: Self::DEFAULT_SILENT_TIMEOUT,
         }
     }
 
@@ -120,6 +125,23 @@ impl WsOptions {
         self
     }
 
+    /// How long an open link may be silent while the server owes an answer:
+    /// past it the client closes with [`WsClose::TimedOut`]. A ping that
+    /// waits for its pong starts the count, or a send the socket doesn't
+    /// take, and any byte from the server starts it afresh. A live server
+    /// answers each ping, so with the defaults a dead link closes 10 to 12
+    /// seconds after the last byte.
+    ///
+    /// Keep it well above the slowest round trip and the time the largest
+    /// send takes to leave. [`Duration::MAX`] never closes. On the web it
+    /// does nothing, as a page can't ping: there a room's client notices a
+    /// silent room (`shuyi_net::room::Advance::Silent`).
+    #[must_use]
+    pub fn with_silent_timeout(mut self, timeout: Duration) -> Self {
+        self.silent_timeout = timeout;
+        self
+    }
+
     /// How long the connect may take.
     pub fn connect_timeout(&self) -> Duration {
         self.connect_timeout
@@ -138,6 +160,11 @@ impl WsOptions {
     /// Between two pings.
     pub fn ping_every(&self) -> Duration {
         self.ping_every
+    }
+
+    /// How long an open link may be silent.
+    pub fn silent_timeout(&self) -> Duration {
+        self.silent_timeout
     }
 }
 
@@ -169,7 +196,9 @@ pub enum WsClose {
     /// web, any connect that fails before it opens: the browser doesn't say
     /// why.
     Refused,
-    /// The connect took longer than [`WsOptions::connect_timeout`].
+    /// The server didn't answer in time: the connect took longer than
+    /// [`WsOptions::connect_timeout`], or an open link was silent for
+    /// [`WsOptions::silent_timeout`].
     TimedOut,
     /// The network or the TLS failed, in its own words.
     Error(String),
@@ -180,7 +209,7 @@ impl fmt::Display for WsClose {
         match self {
             Self::Normal => f.write_str("closed"),
             Self::Refused => f.write_str("the server refused the connection"),
-            Self::TimedOut => f.write_str("the connect timed out"),
+            Self::TimedOut => f.write_str("the server didn't answer in time"),
             Self::Error(error) => f.write_str(error),
         }
     }

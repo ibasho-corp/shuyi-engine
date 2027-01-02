@@ -400,3 +400,68 @@ fn the_seats_the_wins_and_the_last_winner_are_the_rooms() {
     assert_eq!(session.wins(), wins);
     assert_eq!(session.last_winner(), Some(RoundEnd::Won(3)));
 }
+
+/// Dots' pause and five seconds of its steps.
+const SILENCE: u32 = 3 + 5 * 15;
+
+/// Updates until the session is lost to silence, at the `SILENCE`-th with
+/// nothing from the server, `already` of them past.
+fn falls_silent(session: &mut RoomSession<Dots>, wire: &mut Wire, already: u32) {
+    let before = session.state().clone();
+    for n in already + 1..SILENCE {
+        idle(session, wire);
+        assert_eq!(*session.state(), before, "step {n}");
+    }
+    wire.sent();
+    idle(session, wire);
+    assert_eq!(*session.state(), SessionState::Lost(Lost::Silent));
+    assert_eq!(wire.sent(), []);
+}
+
+#[test]
+fn a_hello_or_a_play_with_no_answer_is_lost_and_each_waits_its_own_time() {
+    let (mut session, mut wire) = (RoomSession::new(Dots), Wire::default());
+    wire.events.push(NetEvent::Connected(SERVER));
+    idle(&mut session, &mut wire);
+    falls_silent(&mut session, &mut wire, 1);
+
+    let (mut session, mut wire) = (RoomSession::new(Dots), Wire::default());
+    wire.events.push(NetEvent::Connected(SERVER));
+    for _ in 1..SILENCE {
+        idle(&mut session, &mut wire);
+    }
+    // Welcomed at the last step: the `Play` has all its time.
+    wire.frame(&Frame::Welcome);
+    idle(&mut session, &mut wire);
+    falls_silent(&mut session, &mut wire, 1);
+}
+
+#[test]
+fn a_busy_wait_longer_than_the_silence_is_no_silence() {
+    let (mut session, mut wire) = finding();
+    wire.frame(&Frame::Refused {
+        why: Refusal::Busy { retry_after_s: 20 },
+    });
+    for _ in 0..20 * Dots::STEPS_PER_SECOND {
+        idle(&mut session, &mut wire);
+        assert!(matches!(session.state(), SessionState::Busy { .. }));
+    }
+    idle(&mut session, &mut wire);
+    assert_eq!(*session.state(), SessionState::Finding);
+    falls_silent(&mut session, &mut wire, 1);
+}
+
+#[test]
+fn a_silent_room_is_lost_riding_or_watching_and_its_last_sim_stays() {
+    for place in [Joined::Seat(2), Joined::Watching] {
+        let (mut session, mut wire) = placed(place);
+        let before = sim(&session);
+        falls_silent(&mut session, &mut wire, 1);
+        assert_eq!(sim(&session), before);
+        // Over: a frame that comes late changes nothing.
+        wire.frame(&joined(place, 4));
+        idle(&mut session, &mut wire);
+        assert_eq!(*session.state(), SessionState::Lost(Lost::Silent));
+        assert_eq!(sim(&session), before);
+    }
+}
