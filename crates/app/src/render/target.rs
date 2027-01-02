@@ -209,6 +209,16 @@ impl Stretch {
         set_camera(&target.camera());
         clear_background(clear);
         paint(&target);
+        self.show_placed(placed, dpi);
+    }
+
+    /// Stretches the picture the target holds into `placed`'s rectangle of
+    /// the window, divided by `dpi`: the end of [`draw`](Self::draw), or the
+    /// whole of a frame equal to the one drawn last.
+    pub(super) fn show_placed(&mut self, placed: Placement, dpi: f32) {
+        if placed.w == 0 || placed.h == 0 {
+            return;
+        }
         view::set_window_camera();
         #[allow(clippy::cast_precision_loss)] // whole pixels of a window
         let params = DrawTextureParams {
@@ -239,18 +249,30 @@ impl Stretch {
         target
     }
 
+    /// Gives the target back, if it isn't `size` pixels big.
+    pub(super) fn keep_only(&mut self, size: Option<(u32, u32)>) {
+        self.target = self.target.take().filter(|t| Some(t.size()) == size);
+    }
+
+    /// Whether [`show`](Self::show) shows the target as it is: not where
+    /// the driver refused the opaque material.
+    pub(super) fn shows_as_is(&mut self) -> bool {
+        if self.opaque == Opaque::NotYet {
+            self.opaque = opaque_material().map_or(Opaque::Refused, Opaque::Made);
+        }
+        matches!(self.opaque, Opaque::Made(_))
+    }
+
     /// Draws the target's texture at `at` with `params`, on the camera set,
     /// as it is: every pixel opaque and none blended, so a see-through
     /// item drawn into the target shows the colour it blended to there,
     /// whatever alpha it left. The one draw of a target's
     /// texture. Nothing before a target is made.
     pub(super) fn show(&mut self, at: (f32, f32), params: DrawTextureParams) {
+        self.shows_as_is();
         let Some(target) = &self.target else {
             return;
         };
-        if self.opaque == Opaque::NotYet {
-            self.opaque = opaque_material().map_or(Opaque::Refused, Opaque::Made);
-        }
         if let Opaque::Made(material) = &self.opaque {
             gl_use_material(material);
         }

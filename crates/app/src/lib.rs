@@ -236,6 +236,7 @@ mod pointer;
 mod readback;
 mod recipient;
 pub mod render;
+mod repeats;
 #[cfg(not(target_arch = "wasm32"))]
 mod session_end;
 mod sessions;
