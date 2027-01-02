@@ -314,7 +314,8 @@ impl MessageLog {
     }
 
     /// The newest `most` rows it shows `width` cells wide, oldest first:
-    /// each line wrapped, and fewer rows if it has no more.
+    /// each line wrapped, with the game's empty rows between the rows of
+    /// one line ([`Ctx::line_spacing`]), and fewer rows if it has no more.
     pub(crate) fn newest_rows<G: GameData>(
         &self,
         ctx: &Ctx<G>,
@@ -323,13 +324,15 @@ impl MessageLog {
         most: usize,
     ) -> Vec<LogRow> {
         let mut rows = VecDeque::new();
+        let spacing = ctx.line_spacing();
         for entry in self.entries.iter().rev() {
             if rows.len() >= most {
                 break;
             }
             let color = entry.line.color.clone();
             let color = color.unwrap_or(LogColor::Engine(EngineColor::Bright));
-            for text in entry.text(ctx).wrap(width, widths).into_iter().rev() {
+            let lines = entry.text(ctx).wrap(width, widths);
+            for text in spacing.spread(lines, StyledText::new).into_iter().rev() {
                 rows.push_front(LogRow {
                     text,
                     color: color.clone(),

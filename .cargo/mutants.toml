@@ -140,6 +140,10 @@ exclude_re = [
     # the others of both (ADR-0284).
     'replace GameData::named_themes -> Vec<&str> with vec!\[\]',
     'replace GameData::named_theme -> Option<&PaletteDef> with None',
+    # So are the defaults of `GameData::wide_font`, no pick, and
+    # `GameData::line_spacing`, no rows between lines (ticket 4638).
+    "replace GameData::wide_font -> Option<&'a str> with None",
+    'replace GameData::line_spacing -> LineSpacing with Default::default\(\)',
     # So is the default `Screen::debug_readout` (ADR-0153).
     'replace Screen::debug_readout -> Vec<String> with vec!\[\]',
     # So is the default `Controls::listed` (controls that list no keys).
