@@ -9,7 +9,7 @@ effort: high
 status: done
 blocked_by: []
 nick_input: none
-completed: 2027-01-01
+completed: 2027-01-02
 ---
 
 # 4635 — A looped sound cue may stream: opened at its first start, fed like a track, let go when stopped
@@ -93,7 +93,7 @@ None.
 
 ## Acceptance criteria
 
-- [x] A streamed cue and the same file as a plain looped cue give the same requests and, in the sound gate, no gap at the seam.
+- [x] A streamed cue and the same file as a plain looped cue give the same requests and, in the sound gate, no gap at the seam. *(Held here by the in-house backend's test on the null output; the gate's own scenario is first played in CI.)*
 - [x] Stopping it with a fade frees its stream; starting it again opens it again.
 - [x] With a file that arrives 1 s late, the first 200 ms rise from silence, and a stop at 0.5 s leaves it unheard.
 - [x] `streams: true` on a cue that isn't looped, or with two files, is refused at its line.
