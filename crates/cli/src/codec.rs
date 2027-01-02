@@ -1068,7 +1068,7 @@ mod tests {
     }
 
     /// The byte budget of a mostly still clip: its first picture's, and
-    /// 2 KiB for each frame that changes (ticket 4016).
+    /// 2 KiB for each frame that changes.
     #[test]
     fn a_mostly_still_clip_costs_what_changes_in_it() {
         // 256 by 256, its pixels one of 16 greys in no order, so a whole
@@ -1100,7 +1100,7 @@ mod tests {
     }
 
     /// `encode_gif`'s bytes are `frame-png --gif`'s: a change of how it
-    /// finds colours keeps every one of them (ticket 4016).
+    /// finds colours keeps every one of them.
     #[test]
     fn a_whole_frame_gif_keeps_its_bytes() {
         let shape = |mut image: Image| {
