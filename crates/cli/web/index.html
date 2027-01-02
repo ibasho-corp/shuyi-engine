@@ -94,34 +94,6 @@
   var register_plugin;
 </script>
 <script>
-  // Browsers keep audio off until a key press or click counts as the
-  // player's gesture (Escape and modifier keys don't). The bundle's own
-  // unlock gives up after the first key either way, so the music could
-  // stay silent for good (ticket 0224). Track every AudioContext the bundle
-  // makes and resume it on each key press, click or touch until it runs.
-  (function () {
-    const Base = window.AudioContext || window.webkitAudioContext;
-    if (!Base) return;
-    const contexts = [];
-    class TrackedAudioContext extends Base {
-      constructor(...args) {
-        super(...args);
-        contexts.push(this);
-      }
-    }
-    window.AudioContext = TrackedAudioContext;
-    window.webkitAudioContext = TrackedAudioContext;
-    const resume = () => {
-      for (const context of contexts) {
-        if (context.state === "suspended") context.resume();
-      }
-    };
-    for (const type of ["keydown", "mousedown", "touchend"]) {
-      document.addEventListener(type, resume, true);
-    }
-  })();
-</script>
-<script>
   // The mouse's other buttons are the game's keys (2415, ADR-0213): no
   // browser menu on a right click over the canvas, and no leaving the page
   // on the back and forward buttons, which a browser acts on as they come
