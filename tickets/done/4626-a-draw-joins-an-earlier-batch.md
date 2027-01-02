@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: ["4185"]
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 4626 — A sprite joins an earlier batch of its texture and blend when nothing drawn between them overlaps it
@@ -138,24 +138,24 @@ budget if its count fell. If not, 3341 does all three.
 
 ## Acceptance criteria
 
-- [ ] In the plan's tests, 48 entries side by side, each a back, a picture,
+- [x] In the plan's tests, 48 entries side by side, each a back, a picture,
       a name and a count from four textures, painted entry by entry, are 4
       batches and not 192.
-- [ ] A draw that overlaps one drawn after the batch it would join doesn't
+- [x] A draw that overlaps one drawn after the batch it would join doesn't
       join it, and nothing crosses a fence.
-- [ ] A matching batch one place past the limit isn't joined, and one at
+- [x] A matching batch one place past the limit isn't joined, and one at
       the limit is.
-- [ ] A frame with a grid, overlapping sprites of several textures, added
+- [x] A frame with a grid, overlapping sprites of several textures, added
       and multiplied items and a mask matches the raster, which draws in the
       plain order, in the `render` and `web-render` jobs.
-- [ ] A steady frame's plan allocates nothing after its first frame.
-- [ ] The completion notes give step 7's numbers and the machine, and the
+- [x] A steady frame's plan allocates nothing after its first frame.
+- [x] The completion notes give step 7's numbers and the machine, and the
       constants' comments say where they come from.
-- [ ] No snapshot, golden table or public API listing changes.
-- [ ] The ADR is written and linked from ADR-0196.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] No snapshot, golden table or public API listing changes.
+- [x] The ADR is written and linked from ADR-0196.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -169,4 +169,59 @@ budget if its count fell. If not, 3341 does all three.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+`crates/app/src/render/order.rs` plans each layer, and `draw_items` draws
+in that order (ADR-0301). The console is cut into squares, each keeping the
+last batch that drew in it; an item joins the last batch like it unless a
+later one drew in the item's squares.
+
+**The picture is the same:** a test draws random frames (every kind of item,
+paint, blend and mask, mirrored, stretched, clipped, half-step panels) in
+the frame's order and in the plan's with the raster, at scales 1 to 3 and as
+a backdrop's scene at 2 and at half size, and compares every pixel. With the
+overlap rule broken on purpose, it fails. A painted picture is uploaded
+once a frame, before its first draw, so an exchange never shows another
+revision. The render card gains `card-order` for the `render` and
+`web-render` jobs.
+
+**Step 7's numbers**, the plan's median time a layer in the release
+profile, on an Intel Core Ultra 9 275HX (WebAssembly: in wasmtime, the
+least of three runs of 1,000):
+
+| Layer | Batches before | After | Native | WebAssembly |
+| --- | ---: | ---: | ---: | ---: |
+| A page and 48 entries of 8 items, 320 × 180 | 193 | 5 | 7 µs | 9 µs |
+| The same, 1280 × 720 | 193 | 5 | 28 µs | not run |
+| The same, 1920 × 1080 (squares of 8 pixels) | 193 | 77 | 17 µs | not run |
+| 3,600 tiles of one sheet, then 200 units of 7 | 201 | 19 | 40 µs | not run |
+| 4,000 items apart, a texture each | 4,000 | 4,000 | 135 µs | 259 µs |
+| 4,000 items of 8 pixels, a texture each | 4,000 | 4,000 | 113 µs | 272 µs |
+| 4,000 items in one place, two textures | 4,000 | 4,000 | 66 µs | 148 µs |
+
+A tile map from one sheet alone is one batch and makes no plan.
+
+**Not measured: `paint_us`.** It needs a window, and none could be opened on
+the machine used. From 4185's table (1,000 added sprites, 1,000 calls made
+one: paint 436 to 217 µs, frame 12.4 to 4.2 ms), the grid's 188 calls fewer
+are worth about 41 µs of paint and 1.5 ms of the frame, against 7 to 28 µs
+for its plan. That is worked out, not timed.
+
+**Deviations:**
+- One map of the last batch in each square, not a map for each batch: its
+  cost doesn't grow with the batches looked at.
+- Squares of 4 pixels, not 8: at 8 the grid on a console 320 wide stayed at
+  101 batches. They double on a console past 1280 × 720.
+- A second limit, on the squares a layer's items take, for a frame of many
+  big items.
+- A gizmo is a fence: gizmos are drawn last as it is.
+- 3341 isn't done, so its example and Hello, Grid's budget are left to it,
+  and its ticket now says what holds.
+
+No break: no public item, snapshot or golden value changed. The game's code
+names neither the renderer nor draw calls (`gh search code --repo
+ibasho-corp/visions-of-shuyi` for `shuyi_app::render` and `draw_calls`: no
+hit).
+
+Follow-ups: none
+Book: none, no chapter speaks of what drawing a frame costs, and a game writes nothing differently.
+Skills: none, no schema, template, format or problem code changed.
+Coordinated: none told, as the conductor of this course asked.
