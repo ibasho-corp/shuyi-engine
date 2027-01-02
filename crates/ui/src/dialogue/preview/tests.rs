@@ -793,7 +793,7 @@ fn a_switch_that_takes_the_text_box_away_plays_from_the_start() {
 /// A game may put an action on a digit or on a key the line box edits with:
 /// the box has it first.
 #[test]
-fn a_key_is_the_line_boxs_before_it_is_an_action() {
+fn the_line_box_has_a_key_before_an_action_does() {
     let (mut game, _, _, mut p) = preview(&[("gate.dlg", GATE)]);
     let ctx = game.ctx_mut();
     press(&mut p, ctx, &[Action::Confirm]);
