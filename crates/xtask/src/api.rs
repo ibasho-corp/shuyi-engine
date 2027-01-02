@@ -11,7 +11,9 @@
 //! CI's `api:` label on the PR. With `--pr-branch` too, a change to the
 //! public API that changes no file of the book needs a `Book:` line in the
 //! PR's ticket (ticket 2815), and one that changes no file of the skill
-//! pack a `Skills:` line (ticket 2877). A change to the contract's schemas that
+//! pack a `Skills:` line (ticket 2877), and each feature a crate's default
+//! features gain or lose needs a `Behaviour:` line of one fixed form, which
+//! `shuyi changes` reads (ticket 3798). A change to the contract's schemas that
 //! breaks a client raises its `VERSION` by exactly one over the base's,
 //! and any other leaves it ([`contract`], ticket 2052, ADR-0151); each such
 //! break is a finding of `shuyi-cli`, and needs its `Breaking:` line.
@@ -53,7 +55,7 @@
 //! Every `git`, `cargo` and `rustup` call goes through [`Runner`], which the
 //! tests fake.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -62,7 +64,7 @@ use std::process::Command;
 use crate::contract;
 use crate::docs_rules::{waived, ways};
 use crate::layers::{is_engine, is_shipped};
-use crate::tickets::{Pr, PrKind, breaking_lines};
+use crate::tickets::{Pr, PrKind, behaviour_lines, breaking_lines};
 
 /// The features a crate's public API is checked with. There is no "each
 /// tool's own default": the listing's (the default features) and the semver
@@ -487,6 +489,10 @@ pub struct CrateApi {
     pub outside: Vec<(String, String)>,
     /// Why no semver check ran on it, for a crate of [`UNCHECKED`].
     pub unchecked: Option<&'static str>,
+    /// The features its default features gained since the base.
+    pub defaults_gained: Vec<String>,
+    /// Those they lost.
+    pub defaults_lost: Vec<String>,
     /// The head's constructors of its structs and enums (ticket 3503); the
     /// check judges those of `#[non_exhaustive]` and `private` types (3556).
     pub constructors: Vec<constructors::Constructor>,
@@ -523,6 +529,8 @@ impl CrateApi {
             findings,
             outside: Vec::new(),
             unchecked: None,
+            defaults_gained: Vec::new(),
+            defaults_lost: Vec::new(),
             constructors: constructors::constructors(head),
             types: exhaustive::types(head),
         }
@@ -642,7 +650,8 @@ pub fn run(root: &Path, options: &Options, runner: &dyn Runner) -> Outcome {
     let skills = pr
         .zip(changed.as_ref().and_then(|changed| changed.as_ref().ok()))
         .map(|(pr, changed)| skills_rule(&crates, &pr, changed, &|id| done_ticket(root, id)));
-    let mut errors: Vec<String> = [&verdict, &book, &skills]
+    let defaults = pr.and_then(|pr| defaults_rule(&crates, &pr, &|id| done_ticket(root, id)));
+    let mut errors: Vec<String> = [&verdict, &book, &skills, &defaults]
         .into_iter()
         .filter_map(|verdict| match verdict {
             Some(Verdict::Fail(why)) => Some(why.clone()),
@@ -664,6 +673,7 @@ pub fn run(root: &Path, options: &Options, runner: &dyn Runner) -> Outcome {
     errors.extend(exhaustive::error(&unlisted));
     let mut summary = summary(&base, &crates, &warnings, verdict.as_ref(), book.as_ref());
     summary.push_str(&skills_section(skills.as_ref()));
+    summary.push_str(&defaults_section(defaults.as_ref()));
     summary.push_str(&constructors::section(&problems));
     summary.push_str(&exhaustive::section(&unlisted));
     Outcome {
@@ -834,9 +844,11 @@ fn compare_crates(root: &Path, runner: &dyn Runner) -> Result<Vec<CrateApi>, Str
             let head_features = &head_package.features;
             let head = listing(root, krate, head_features, &target_dir, runner)?;
             let outside = unlisted_outside(name, &head, &head_package.outside);
+            let mut defaults = (Vec::new(), Vec::new());
             let mut api = match in_base.get(name) {
                 None => CrateApi::new(name, None, &head, Vec::new()),
                 Some(base_package) => {
+                    defaults = default_changes(&base_package.defaults, &head_package.defaults);
                     let base_features = &base_package.features;
                     let base = listing(&base_root, krate, base_features, &base_target_dir, runner)?;
                     let findings = if unchecked(name).is_some() {
@@ -850,6 +862,7 @@ fn compare_crates(root: &Path, runner: &dyn Runner) -> Result<Vec<CrateApi>, Str
             };
             api.outside = outside;
             api.unchecked = unchecked(name);
+            (api.defaults_gained, api.defaults_lost) = defaults;
             Ok(api)
         })
         .collect()
@@ -957,6 +970,8 @@ pub fn check_catalog(members: &HashSet<String>, catalog: &[ApiCrate]) -> Result<
 struct Package {
     /// The features it has.
     features: HashSet<String>,
+    /// What its `default` feature turns on.
+    defaults: Vec<String>,
     /// Its normal dependencies that are no engine crate, as paths (`-` as
     /// `_`, or the name it renames one to); in the head, with the crates
     /// they reach too ([`reached_outside`]).
@@ -985,6 +1000,13 @@ fn packages(dir: &Path, runner: &dyn Runner) -> Result<HashMap<String, Package>,
                 .flat_map(serde_json::Map::keys)
                 .cloned()
                 .collect();
+            let defaults = package["features"]["default"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(serde_json::Value::as_str)
+                .map(str::to_owned)
+                .collect();
             let mut outside: Vec<String> = package["dependencies"]
                 .as_array()
                 .into_iter()
@@ -1001,7 +1023,11 @@ fn packages(dir: &Path, runner: &dyn Runner) -> Result<HashMap<String, Package>,
             outside.dedup();
             Some((
                 package["name"].as_str()?.to_string(),
-                Package { features, outside },
+                Package {
+                    features,
+                    defaults,
+                    outside,
+                },
             ))
         })
         .collect())
@@ -1477,6 +1503,122 @@ fn home_rule(
     match waived(id, done_ticket(id).as_deref(), mark, &ways) {
         Ok(said) => Verdict::Pass(said),
         Err(why) => Verdict::Fail(why),
+    }
+}
+
+/// The features `head`'s default features gained over `base`'s, and those
+/// they lost, each by name. A new order is no change.
+pub fn default_changes(base: &[String], head: &[String]) -> (Vec<String>, Vec<String>) {
+    let only = |these: &[String], those: &[String]| {
+        let mut only: Vec<String> = these
+            .iter()
+            .filter(|feature| !those.contains(feature))
+            .cloned()
+            .collect();
+        only.sort_unstable();
+        only.dedup();
+        only
+    };
+    (only(head, base), only(base, head))
+}
+
+/// What a `Behaviour:` line says of the default features (ticket 3798):
+/// `` default features gain `<feature>` `` or `` … lose `<feature>` ``,
+/// alone or followed by `: <more>`. Answers whether it is a gain, and the
+/// feature. `shuyi changes` has its own reader of this form, and both are
+/// tested on the examples of `tickets/README.md`.
+fn default_form(line: &str) -> Option<(bool, &str)> {
+    let (_crates, text) = line.strip_prefix("Behaviour:")?.split_once(':')?;
+    let rest = text.trim().strip_prefix("default features ")?;
+    let (gain, rest) = match rest.strip_prefix("gain `") {
+        Some(rest) => (true, rest),
+        None => (false, rest.strip_prefix("lose `")?),
+    };
+    let (feature, more) = rest.split_once('`')?;
+    (more.is_empty() || more.starts_with(':')).then_some((gain, feature))
+}
+
+/// The default features' rule (ticket 3798): each feature a crate's default
+/// features gained or lost needs a `Behaviour:` line of the fixed form
+/// ([`default_form`]) in the done ticket of `pr`, naming the crate and the
+/// feature, so that `shuyi changes` can point a game that turns the default
+/// features off at its `Cargo.toml`. `None` when no default list changed. A
+/// PR for no ticket's work is skipped, as [`book_rule`] skips it.
+pub fn defaults_rule(
+    crates: &[CrateApi],
+    pr: &Pr,
+    done_ticket: &dyn Fn(&str) -> Option<String>,
+) -> Option<Verdict> {
+    // Each change, as the crates it is in: one line may name them all.
+    let mut changes: BTreeMap<(bool, &str), Vec<&str>> = BTreeMap::new();
+    for krate in crates {
+        let gained = krate.defaults_gained.iter().map(|f| (true, f.as_str()));
+        let lost = krate.defaults_lost.iter().map(|f| (false, f.as_str()));
+        for change in gained.chain(lost) {
+            changes.entry(change).or_default().push(&krate.name);
+        }
+    }
+    if changes.is_empty() {
+        return None;
+    }
+    let id = match pr.kind() {
+        Ok(PrKind::Work(id)) => id,
+        Ok(_) => {
+            return Some(Verdict::Pass(format!(
+                "{} names no ticket's work, so no line is asked for.",
+                describe(pr)
+            )));
+        }
+        Err(why) => return Some(Verdict::Fail(why)),
+    };
+    let body = done_ticket(&id).unwrap_or_default();
+    let said: Vec<(Vec<&str>, bool, &str)> = behaviour_lines(&body)
+        .into_iter()
+        .filter_map(|line| {
+            let (gain, feature) = default_form(line)?;
+            let crates = line.strip_prefix("Behaviour:")?;
+            Some((named_crates(crates), gain, feature))
+        })
+        .collect();
+    let mut missing = String::new();
+    for ((gain, feature), mut names) in changes {
+        names.retain(|name| {
+            !said
+                .iter()
+                .any(|(crates, g, f)| *g == gain && *f == feature && crates.contains(name))
+        });
+        if !names.is_empty() {
+            let verb = if gain { "gain" } else { "lose" };
+            let _ = writeln!(
+                missing,
+                "    Behaviour: {}: default features {verb} `{feature}`",
+                names.join(", ")
+            );
+        }
+    }
+    Some(if missing.is_empty() {
+        Verdict::Pass(format!(
+            "ticket {id} has a `Behaviour:` line for each change of a default list."
+        ))
+    } else {
+        Verdict::Fail(format!(
+            "the default features changed, and ticket {id}'s `## Completion notes` (in \
+             tickets/done/) don't say so. A game that turns them off reads these lines in \
+             `shuyi changes` (tickets/README.md, *Breaking changes*). Add:\n\n{missing}"
+        ))
+    })
+}
+
+/// The verdict of [`defaults_rule`] as the summary's last section, if a
+/// default list changed.
+fn defaults_section(defaults: Option<&Verdict>) -> String {
+    match defaults {
+        Some(Verdict::Pass(why)) => format!("\n**Default features:** {why}\n"),
+        Some(Verdict::Fail(why)) => format!(
+            "\n**Default features, fail:**\n\n```text\n{}\n```\n",
+            why.trim_end()
+        ),
+        None => String::new(),
     }
 }
 

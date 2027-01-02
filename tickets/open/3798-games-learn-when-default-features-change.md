@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -171,6 +171,9 @@ None.
   `default-features` absent or `true` (no site).
 - Snapshot: `changes`' text answer with a site, beside the existing
   snapshots in `crates/cli/src/contract/changes/snapshots/`.
+
+## Progress
+- Steps 1-2: the api rule and the README's form, xtask api tests pass. Next: step 3.
 
 ## Completion notes
 
