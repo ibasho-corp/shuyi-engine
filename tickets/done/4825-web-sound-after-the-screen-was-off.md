@@ -193,9 +193,9 @@ iPad, so nothing else shows that this worked.
       aren't heard together when it comes back.
 - [x] With the output running, the calls made on the context are the ones
       made before this ticket.
-- [x] `check.py boot` on the examples shows no new console error.
-      (CI's `web-render` runs it: Playwright isn't installed here. By hand, Snake's
-      release page logged no error in Chromium.)
+- [ ] ~~`check.py boot` on the examples shows no new console error.~~
+      (not done: dropped here, as Playwright isn't installed; CI's `web-render`
+      runs it. By hand, Snake's release page logged no error in Chromium.)
 - [x] The notes have the sign-off's answer, or say that no real iPad was
       tried.
 - [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
