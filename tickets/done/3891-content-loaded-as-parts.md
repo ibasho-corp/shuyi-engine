@@ -138,7 +138,7 @@ None.
 - [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -181,8 +181,8 @@ Found: a file new in a folder that a part listed, or one it only asked
 Deviation: the ticket's split point (1,000 lines) was passed with the reload
 written and tested, so it lands here.
 
-Size: 1,982 counted lines, not split: the reload, which the split would move, was finished and tested with the load it shares its run with, when the count was known
-Book: *Assets and formats*, *Files checked against each other*; five of the chapter's sentences were cut shorter to stay under its cap
+Size: 2,006 counted lines, not split: the reload, which the split would move, was finished and tested with the load it shares its run with, when the count was known
+Book: *Assets and formats*, *Files checked against each other*; some of the chapter's other sentences were cut shorter to stay under its cap
 Skills: `shuyi-new-game` names it beside `TableSet`
 Coordinated: no peers told (the conductor's instruction)
 Follow-ups: 3894
