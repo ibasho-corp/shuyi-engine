@@ -157,8 +157,10 @@ written, and exit code 0. A `WM_CLOSE` saves and ends as before.
 
 **Nobody has signed out of Windows, shut it down or restarted it with the
 example open.** To do it: start
-`cargo run --release -p shuyi-app --example stop_save`, sign out, and look
-for `p1-screen.ron` in the folder it prints.
+`cargo run --release -p shuyi-app --example stop_save` once to see the
+folder it prints, close it, and delete the `p1-*.ron` files there, which an
+earlier run wrote too. Start it again, sign out, and look for
+`p1-screen.ron` in that folder.
 
 **Not run here:** the signals, on Linux or macOS. The file was compiled and
 linted against Windows' C library alone, where its `SIGTERM` half passed.

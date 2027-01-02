@@ -159,25 +159,38 @@ mod windows {
     use winapi::shared::minwindef::WPARAM;
     use winapi::shared::windef::HWND;
     use winapi::um::winuser::{
-        FindWindowW, GetWindowThreadProcessId, SMTO_NORMAL, SendMessageTimeoutW, WM_CLOSE,
+        FindWindowExW, GetWindowThreadProcessId, SMTO_NORMAL, SendMessageTimeoutW, WM_CLOSE,
         WM_ENDSESSION, WM_QUERYENDSESSION,
     };
 
     use super::*;
 
-    /// The example's window: found by its title, and `running`'s own.
+    /// `running`'s own window: of those with the example's title, as the
+    /// tests run side by side, the one its process owns.
     fn window(running: &Running) -> HWND {
         let title: Vec<u16> = (std::ffi::OsStr::new("Stop and save").encode_wide())
             .chain([0])
             .collect();
-        // SAFETY: the title ends with a nul and outlives the call.
-        let window = unsafe { FindWindowW(std::ptr::null(), title.as_ptr()) };
-        assert!(!window.is_null(), "no window");
-        let mut owner = 0;
-        // SAFETY: `owner` outlives the call.
-        unsafe { GetWindowThreadProcessId(window, &raw mut owner) };
-        assert_eq!(owner, running.child.id(), "another program's window");
-        window
+        let mut window = std::ptr::null_mut();
+        loop {
+            // SAFETY: the title ends with a nul and outlives the call; a last
+            // window that is gone fails it.
+            window = unsafe {
+                FindWindowExW(
+                    std::ptr::null_mut(),
+                    window,
+                    std::ptr::null(),
+                    title.as_ptr(),
+                )
+            };
+            assert!(!window.is_null(), "no window of the example's process");
+            let mut owner = 0;
+            // SAFETY: `owner` outlives the call.
+            unsafe { GetWindowThreadProcessId(window, &raw mut owner) };
+            if owner == running.child.id() {
+                return window;
+            }
+        }
     }
 
     /// Sends `message` and waits for its answer: what it is, and after how

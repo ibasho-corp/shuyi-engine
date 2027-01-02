@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2027-01-01
 - **Related tickets:** 4633
-- **Extends:** ADR-0024 §5 (what sends `QuitRequested` on a desktop); ADR-0104 §1 (the subclass answers `WM_ENDSESSION` too, from a module of its own)
+- **Extends:** ADR-0024 §5 (what sends `QuitRequested` on a desktop); ADR-0104 §1 (the subclass answers `WM_ENDSESSION` too, from a module of its own) and §4 (when the subclass may go: Decision 5)
 - **Governs:** `crates/app/src/session_end.rs`, `crates/app/src/session_end/`, `crates/app/src/subclass.rs`
 
 ## Context
@@ -31,7 +31,9 @@ closes no window:
    `QuitRequested`, once a run however often the system asks. `App`, the
    screens and the game's hook can't tell it from a closed window. Only
    the log's last line says so (`log_sink::End::System`): `App` isn't
-   told, so `QuitCause` stays as it is.
+   told, so `QuitCause` stays as it is. A macOS sign-out that comes as a
+   close, with no signal, doesn't ask `session_end`: it is a closed window
+   in the log too.
 2. **Windows: the last frames run inside the message.** The subclass of
    ADR-0104, now `crates/app/src/subclass.rs`, answers a true
    `WM_ENDSESSION` once the game's loop has ended, its saves and its log
@@ -48,6 +50,10 @@ closes no window:
    signal's default back, so a second of the same kind ends the program at
    once, and one `SIGTERM` with one `SIGHUP` is no second. A signal the
    program was started to ignore stays ignored.
+5. **The subclass goes when miniquad does both of its jobs.** ADR-0104 §4
+   removes it once miniquad reads drops well. It now also needs a miniquad
+   that lets a game end before `WM_ENDSESSION` is answered: with drops
+   alone mended, only the drops' half goes.
 
 ## Consequences
 

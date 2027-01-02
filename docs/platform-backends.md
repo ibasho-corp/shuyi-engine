@@ -400,7 +400,8 @@ can't read: miniquad 0.4.11 panics on one there, and never hands a drop
 on to macroquad ([ADR-0104](adr/0104-drops-on-windows-read-by-the-backend-itself-through-a-subclass-of-miniquads-window.md)).
 The same subclass (`crates/app/src/subclass.rs`) hears `WM_ENDSESSION`:
 Windows may end the process once it is answered, so the game's last frames
-run before the answer, for 3 s at most. On Linux and macOS the first
+run before the answer, until 3 s have passed, which is looked at between
+frames: one that blocks isn't cut off. On Linux and macOS the first
 `SIGTERM` or `SIGHUP` is the event, and a second of the same kind ends the
 program at once (`crates/app/src/session_end.rs`,
 [ADR-0324](adr/0324-the-systems-end-of-a-session-is-a-quit.md)).
