@@ -80,6 +80,7 @@ fixed point, inside the game's own crate, as Snake does.
 8. `template.ron`: a question `start` (`empty`, `arena`), the part `stage-arena`, and the short name `arena`.
 9. `.github/workflows/ci.yml` and `crates/xtask/src/gates.rs`: a `templates (arena)` leg. Bless `plans.golden`.
 10. `skills/shuyi-new-game/SKILL.md` and the website's `llms.txt` header: "it moves freely, seen from above: `--template arena`".
+11. What the trial with a stand-in for this start asked for: lines with a glow in the painter's use, a count of 20 games a command away (`playtest`), key names in every text read from the keymap, and tests that compile in the made game. Keep the whole stage under 1,000 lines: its agent spent two minutes reading 1,500.
 
 ## Acceptance criteria
 

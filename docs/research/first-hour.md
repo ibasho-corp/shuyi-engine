@@ -103,11 +103,36 @@ version, the death screen stayed over a live player, and a frame took 39 ms
 to draw once the map had grown. No picture showed any of it: counting did. It
 also needed 15 numbers in 11 places for "three times bigger, twice as fast".
 
-**A third run,** on 2027-01-02: the light-bike game's prompt in three.js, by one
-agent, on the same busy PC. First picture after 5 min 46 s, first play after
-7 min, six changes done after 18½, 678 lines. It made 13 faults of its own, and
-found 7 of them only by looking. A late frame took 37.6 ms on the processor's
-own graphics. Nobody has played it.
+## A second game, three ways
+
+The light-bike game's prompt with six changes, on 2027-01-02, one agent and one
+run each: bare three.js; Shuyi 0.1.1 as released; and 0.1.1 with a stand-in for
+the planned arena start (3628), which was the car game built the day before.
+
+| | Bare three.js | Shuyi 0.1.1 | 0.1.1 with the stand-in |
+| --- | --- | --- | --- |
+| First picture | 5 min 46 s | 11 min 11 s | 8 min 15 s |
+| First play | 7 min 02 s | 11 min 47 s | 8 min 38 s |
+| The six changes | 25 s to 3 min 23 s | 1 min 14 s to 6 min 33 s | 51 s to 2 min 02 s |
+| First play to the sixth change seen | 11 min 26 s | 15 min 34 s | 10 min 34 s |
+| Lines of its own | 678 | 3,152 | 1,640 |
+| A late frame | 37.6 ms on the processor's own graphics | 50 ms, drawn in software | 62 to 75 ms, drawn in software |
+
+**Read it with care.** One run each. three.js ran on a busy PC, the other two on
+a quiet rented machine with four slow cores, so the first column is not a fair
+race. The stand-in was not written for this game, and its agent threw half of it
+away. Nobody has played any of the three, and nobody has listened to them.
+
+- **The start is worth about three minutes** and half the code. It doesn't win
+  against three.js; it comes close.
+- **The compiler stopped being the cost** with the stand-in: 5 to 24 s for each
+  rebuild, beside about 45 s in the released one.
+- **Harder rivals are probably too hard in all three,** and in one a later change
+  had made them easier than the first ones. Only a count of 20 games showed it.
+- **The faults were the agents' own,** and our tools let them pass: music that was
+  a 404, a help line that showed `{Up}`, a "home is safe" that wasn't.
+- **None was shown to hold 60 frames a second** on weak graphics once the map had
+  grown. Under 15 a second our engine also runs the game itself slower.
 
 ## What follows
 

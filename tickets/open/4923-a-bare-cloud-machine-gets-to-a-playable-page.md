@@ -22,7 +22,9 @@ Much of the work behind [`docs/research/first-hour.md`](../../docs/research/firs
 could not: its engine would have had to be built from source first. Our skill
 covers a cloud container by `scripts/setup-linux.sh`, which installs the
 window's and the sound's system libraries as root. A web build should need none
-of them. Nothing measures that.
+of them. Nothing measures that. In the
+trial of 2027-01-02 two such libraries were found missing one failed build at a
+time, and the script that installs them was never run.
 
 ## Nick input
 
