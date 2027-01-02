@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: in-progress
+status: done
 blocked_by: ["3049"]
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 3354 — The game's identity on the web
@@ -99,15 +99,15 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `shuyi web` on the fixture game writes `favicon.ico` and
+- [x] `shuyi web` on the fixture game writes `favicon.ico` and
       `apple-touch-icon.png` and links them. Without an icon it writes
       neither, and no `<link rel="icon">`.
-- [ ] Without `web.title` the page's title is `app.name`, escaped; with
+- [x] Without `web.title` the page's title is `app.name`, escaped; with
       neither, `web` fails with the message above.
-- [ ] `NOTICES.txt`'s heading is the page's title.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] `NOTICES.txt`'s heading is the page's title.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -116,11 +116,52 @@ None.
 - Integration: `package` on a project with an icon (both files, both
   links); CI's `web` leg on Lune Café.
 
-## Progress
-
-- Steps 1-4: title, escaping, icons, docs, hello-grid, CI check, follow-up 4827. Next: tests, gates, notes, PR.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+Done as scoped. `web::title` is the one function the page, `NOTICES.txt`
+and `ExportCx::title` share. The icons are `web::icon_files`, through
+`export::identity`.
+
+Deviations:
+- A native export with no `web.title` now heads `NOTICES.txt` with
+  `app.name`, where it used the program's name: the same title everywhere.
+- CI's probe pages (`ci.yml`, `sound-parity.yml`) fill `index.html` with
+  `sed`, so both fill `%ICONS%` too; a test already held them to it.
+- A `web.dist` that holds the app's icon is refused, as one that holds
+  another source of the build is.
+- The book's snippet and the `shuyi-ship` skill drop `web.title`.
+
+Checked: `bash tools/export-check/identity.sh web` on Windows at commit
+704360e25 (both icons beside the page, linked, title `Lune Café`). The
+icons weren't looked at in a browser.
+
+Breaking: shuyi-cli: `project::Web::title` is `Option<String>`: code that builds a `Web` wraps the title in `Some`
+```migration
+since: 0.1.1
+what: A web build's title is optional, and the app's name stands in.
+old: "Web::title: String"
+new: "Web::title: Option<String>"
+before: |
+  web.title = "Moon Garden".to_owned();
+after: |
+  web.title = Some("Moon Garden".to_owned());
+```
+Breaking: shuyi-cli: `web::run` takes the `app` part after the web rules
+```migration
+since: 0.1.1
+what: The web build takes the game's identity.
+old: web::run(rules, root, options, game)
+new: web::run(rules, app, root, options, game)
+before: |
+  web::run(&rules, &root, &options, &works)
+after: |
+  web::run(&rules, app.as_ref(), &root, &options, &works)
+```
+Behaviour: shuyi-cli: a web build with neither `web.title` nor `app.name` fails; before, its title was empty
+Behaviour: shuyi-cli: without `web.title`, the page and an export's `NOTICES.txt` take `app.name`
+Behaviour: shuyi-cli: with `app.icon`, a web build holds `favicon.ico` and `apple-touch-icon.png` and links them
+Behaviour: shuyi-cli: the page's title has `>` and `"` escaped too
+
+Coordinated: no peers told (the conductor's instruction)
+
+Follow-ups: 4827
