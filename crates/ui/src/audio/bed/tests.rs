@@ -132,7 +132,10 @@ fn a_bed_whose_sound_failed_asks_for_nothing_more() {
     );
     audio.set_manifest(&shuyi_assets::audio::AudioManifest::default());
     let again = audio.start_sound("rain");
-    assert!(audio.sound_is_live(again), "a manifest set again forgets it");
+    assert!(
+        audio.sound_is_live(again),
+        "a manifest set again forgets it"
+    );
 }
 
 #[test]

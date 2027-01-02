@@ -36,9 +36,7 @@ impl Rig {
             ..Fake::default()
         };
         let player = Player::unloaded(manifest(), "music".into(), "voice".into());
-        backend
-            .ready
-            .extend(there.then(|| RIVER.to_owned()).into_iter());
+        backend.ready.extend(there.then(|| RIVER.to_owned()));
         Self {
             player,
             backend,
@@ -170,7 +168,7 @@ fn a_stop_before_the_file_comes_leaves_it_unheard() {
     rig.player.stop_all(&mut rig.backend);
     rig.arrive();
     assert_eq!(rig.frame(3.0), NOTHING);
-    assert!(rig.player.abandoned.is_empty());
+    assert_eq!(rig.player.abandoned.len(), 0);
 }
 
 #[test]
@@ -248,7 +246,7 @@ fn a_bed_asks_the_same_of_a_cue_that_streams() {
         let mut rig = Rig::new(true);
         let mut all = Vec::new();
         for frame in 0..40_u8 {
-            let wanted = Some(cue).filter(|_| frame < 20);
+            let wanted = (frame < 20).then_some(cue);
             bed.play(&mut queue, "farm", wanted, frame == 12, 0.0625);
             queue.advance(0.0625);
             let requests = queue.take();

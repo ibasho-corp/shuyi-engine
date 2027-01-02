@@ -69,6 +69,8 @@ streams (`STREAMS`), and a crossfade with a voice over it takes three.
 - One failed fetch on the web silences the cue for the rest of the run.
 - A cue can't be both: the same file as a kept sound needs a second cue, and
   a copy of the file in the sound folder.
+- The pack format is version 36, as a cue's binary form holds the field: a
+  game bakes its packs again.
 - A record made by a build with this field and a failed sound in it is not
   read by an older engine.
 

@@ -865,6 +865,22 @@ fn player_beside(
     (player, dir)
 }
 
+/// Waits until every ring holds half of what it can, as the worker keeps them for a
+/// device, which takes its time: a test that reads faster would hear them run dry.
+fn fed(backend: &mut InHouse) {
+    let waiting = Instant::now();
+    loop {
+        let list = &backend.engine().feedings.list;
+        let list = list.lock().unwrap_or_else(PoisonError::into_inner);
+        if list.iter().all(|f| f.feeder.room() <= f.capacity / 2) {
+            return;
+        }
+        drop(list);
+        assert!(waiting.elapsed() < Duration::from_secs(20), "never fed");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
 /// A looped sound that streams comes round with no frame lost or doubled, as the
 /// same file kept decoded does; its stop gives its stream back, and its next start
 /// opens it again.
@@ -885,14 +901,14 @@ fn a_sound_that_streams_comes_round_exactly_and_gives_its_stream_back() {
         until(&mut side, "never as loud as it is", |side| {
             now += 0.05;
             player.play(&mut backend, &[], &[], now);
+            fed(&mut backend);
             let heard = left(side, 512);
             heard.windows(2).all(|two| two[1] == two[0] % frames + 1)
         });
         assert_eq!(free_streams(backend.engine()), STREAMS - 1);
         let heard: Vec<i16> = (0..12)
             .flat_map(|_| {
-                // The ring is topped up by its worker.
-                std::thread::sleep(Duration::from_millis(20));
+                fed(&mut backend);
                 left(&mut side, 512)
             })
             .collect();
@@ -922,7 +938,11 @@ fn two_tracks_two_streamed_beds_and_a_voice_all_have_a_stream() {
     ]
     .into_iter()
     .zip(0..)
-    .map(|(file, bit)| (file, steady(1 << bit, 20_000).to_wav()))
+    .map(|(file, bit)| {
+        // The voice, which plays once, lasts past the test.
+        let frames = if file == "voice_a" { 480_000 } else { 20_000 };
+        (file, steady(1 << bit, frames).to_wav())
+    })
     .collect();
     let (mut player, _dir) = player_beside(&mut backend, &files);
     let mut queue = shuyi_ui::audio::AudioQueue::<()>::default();
@@ -946,30 +966,40 @@ fn two_tracks_two_streamed_beds_and_a_voice_all_have_a_stream() {
         player.play(&mut backend, &[], &[], 0.0);
         free_streams(backend.engine()) == STREAMS - 5
     });
-    let mut hear = |backend: &mut InHouse, requests: &[SoundRequest], now: f64| {
+    let mut now = 0.0;
+    // A frame half a second after the last, and what is heard a while after it.
+    let mut hear = |backend: &mut InHouse, requests: &[SoundRequest]| {
+        now += 0.5;
         player.play(backend, requests, &[], now);
         for _ in 0..8 {
-            std::thread::sleep(Duration::from_millis(5));
+            fed(backend);
             round(backend, &mut side, 128);
         }
-        player.play(backend, &[], &[], now + 0.5);
-        for _ in 0..8 {
-            std::thread::sleep(Duration::from_millis(5));
-            round(backend, &mut side, 128);
-        }
+        fed(backend);
         round(backend, &mut side, 1)[0]
     };
-    // The beds came late: they rise from the frame that sees the mix has them.
-    hear(&mut backend, &[], 1.0);
-    assert_eq!(hear(&mut backend, &[], 2.0), 0b1_1111);
+    // A bed that comes late rises once the mix has it: as many frames as its
+    // thread needs.
+    let waiting = Instant::now();
+    let soon = |what: &str| assert!(waiting.elapsed() < Duration::from_secs(20), "{what}");
+    while hear(&mut backend, &[]) != 0b1_1111 {
+        soon("never five at once");
+    }
     assert!(backend.said.is_empty(), "{:?}", backend.said);
     // One more has the last stream, and the next none.
     let sixth = start("bed_c");
-    hear(&mut backend, &[sixth], 3.0);
-    assert_eq!(hear(&mut backend, &[], 4.0), 0b11_1111);
+    hear(&mut backend, &[sixth]);
+    while hear(&mut backend, &[]) != 0b11_1111 {
+        soon("never the sixth");
+    }
     let seventh = start("bed_d");
-    hear(&mut backend, &[seventh], 5.0);
-    assert_eq!(hear(&mut backend, &[], 6.0), 0b11_1111, "none cut off");
+    let mut heard = vec![hear(&mut backend, &[seventh])];
+    while backend.said.is_empty() {
+        soon("never refused");
+        heard.push(hear(&mut backend, &[]));
+    }
+    heard.push(hear(&mut backend, &[]));
+    assert!(heard.iter().all(|&h| h == 0b11_1111), "cut off: {heard:?}");
     assert_eq!(backend.said, ["no stream is free"]);
 }
 

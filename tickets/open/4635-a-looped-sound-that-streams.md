@@ -110,22 +110,11 @@ the sound tests of assets, ui, platform, playdate and `in_house`, the
 session and headless tests, the CLI's tests named `streams`, xtask's
 `sound_parity` tests (they read the new scenario; they don't play it).
 
-**Left**, in order:
+Also done: ADR-0328, docs, chapter, skill, 4177 and 4619; main merged;
+clippy and whole tests of the six crates; pack format 36 (the cue's binary
+form grew), its snapshots and golden row.
 
-1. Clippy with `-D warnings` on the touched crates (assets, ui, platform,
-   app, playdate, cli), their whole tests, and CI's wasm32 clippy of
-   `shuyi-app`. None has been run.
-2. The sound gate has not been run with `streamed_loop_gapless`.
-   A test of the disclosure check and of the baked pack with a streamed
-   cue, if the one in `crates/cli/src/web.rs` isn't thought enough.
-3. ADR-0328, `docs/formats.md`, `docs/platform-backends.md`, the book
-   (`saves-and-settings.md`), the skills (`shuyi-new-game`, `shuyi-ship`,
-   `shuyi-import-art` where they name sound files).
-4. 4177's "Either order with 4635" and 4619's hand-over note.
-5. The gates of the conductor's `standard.txt` (`tools/exhaustive.ron`:
-   `SoundCue` and `FrameRecord` each have a new public field, so check
-   `cargo xtask api --base origin/main` for a `Breaking:` line), the
-   archive, the land and the pull request.
+**Left:** the gates, the archive, the push, the pull request.
 
 ## Implementation steps
 

@@ -1868,7 +1868,7 @@ pub(crate) mod tests {
         let unseen = from_source("a.ron", &source, &reading(&nowhere, None));
         let unseen = unseen.unwrap_or_default();
         assert_eq!(unseen.sounds["rain"].lengths_ms, [None]);
-        assert!(unseen.unmeasured_counted().is_empty());
+        assert_eq!(unseen.unmeasured_counted(), [] as [(&str, &str); 0]);
         m.measure_sounds(&nowhere);
         assert_eq!(m.sounds.get("rain"), Some(&measured), "passed over");
         // Left out, it is as it was.

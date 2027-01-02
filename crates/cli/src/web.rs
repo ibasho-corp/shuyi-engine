@@ -1454,8 +1454,9 @@ mod tests {
         write_wasm(&root, &debug(), b"w");
         fs::create_dir_all(root.join("music")).unwrap();
         // A second of it, as the sound gate has it.
-        let tone: &[u8] = include_bytes!("../../../tools/sound-parity/corpus/music_a.ogg");
-        fs::write(root.join("music/river.ogg"), tone).unwrap();
+        let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/sound-parity/corpus");
+        let tone = fs::read(corpus.join("music_a.ogg")).unwrap();
+        fs::write(root.join("music/river.ogg"), &tone).unwrap();
         let manifest = r#"(
             music_fade_ms: 0, music: [], pools: [], credits: [],
             sounds: [(id: "river", files: ["river.ogg"], volume: 60, credit: Own,
