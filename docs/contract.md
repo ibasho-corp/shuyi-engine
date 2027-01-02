@@ -1651,10 +1651,13 @@ holding `to`, and the pin's own when the pin isn't its last commit
 (`partial: true`). Each has its `from`, `to`, `version`, `prs` (of its
 commits in the range), `api`, `breaking`, `behaviour` and `migrations`,
 each migration with `found`: every place one of its `find` strings occurs
-in the game's `*.rs` and `Cargo.toml` files (`file` from the root,
-`/`-separated, 1-based `line` and `column` in characters, and the line's
-`text`; `target/`, folders starting with `.` and a folder with its own
-`[workspace]` are skipped). A sha in no entry is placed by asking GitHub's
+at word boundaries (an end of the string that is `_`, a letter or a digit
+has none beside it) in the game's `rs`, `toml`, `ron`, `dlg`, `map`, `sh`,
+`ps1`, `yml`, `yaml`, `js` and `html` files of UTF-8 and up to 1 MB
+(`file` from the root, `/`-separated, 1-based `line` and `column` in
+characters, and the line's `text`; `*.rs` and `*.toml` files first; `target/`, folders starting with `.` but `.cargo/` and `.github/`,
+and a folder with its own `[workspace]` are skipped). The text says a
+migration with no `find` string wasn't searched. A sha in no entry is placed by asking GitHub's
 compare API of the feed's `repo` (ADR-0219), through `curl` with
 `GITHUB_TOKEN` as a header on its input when set, sent to
 `api.github.com` only: ahead of the feed's newest commit and on `main`,

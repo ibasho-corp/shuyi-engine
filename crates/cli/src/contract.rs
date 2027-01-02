@@ -29,7 +29,7 @@
 //! | `voice make [--only <clip>]` | the game's voice clips made by Qwen3-TTS, an outside program, from its cast and the clips its plan wants: only those whose words, direction or voice changed | [`voice`] |
 //! | `sfx <preset \| file>` | a sound effect from a preset or a `.sfx.ron` file: its text, length and peak; with `--out` its text written, with `--wav` the sound | [`sfx`] |
 //! | `explain [<code>]` | every problem code, or one code's page | [`explain`] |
-//! | `changes [--from <rev>] [--to <rev>] [--feed <file \| URL>]` | what changed in the engine since the game's pin (its `Cargo.lock`'s, or `--from`), from the engine's change feed: each entry's API lines, `Breaking:` and `Behaviour:` lines and migrations, with the call sites of each migration in the game's code | [`changes`] |
+//! | `changes [--from <rev>] [--to <rev>] [--feed <file \| URL>]` | what changed in the engine since the game's pin (its `Cargo.lock`'s, or `--from`), from the engine's change feed: each entry's API lines, `Breaking:` and `Behaviour:` lines and migrations, with the call sites of each migration in the game's files | [`changes`] |
 //! | `docs <query>` | the engine's docs searched: Learn pages, guides, modules, skills, examples and problem codes, best first, and the "how do I" rows the query asks | [`docs`] |
 //! | `clip [<out.gif>]` | a key script played headless, the frames of a span of the run, every `--stride` frames, written as a GIF | [`clip`] |
 //! | `compare [<out.gif>]` | the same replay played twice, a field of one of the game's RON files set to `--a`, then `--b`: the two clips side by side in one GIF, and the scene's numbers at the end | [`clip`] |

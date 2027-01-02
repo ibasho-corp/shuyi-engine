@@ -10,9 +10,9 @@
 //! only the engine's own site; `--feed` gives it as a file instead. The
 //! answer lists each entry past the pin, oldest first: its API lines, its
 //! `Breaking:` and `Behaviour:` lines, and its migrations, each with the
-//! call sites of its `find` strings in the game's `*.rs` and `Cargo.toml`
-//! files. It is ok when none of them holds anything for the game: the
-//! game's engine is current.
+//! call sites of its `find` strings in the game's code, data, scripts and
+//! workflows (the files of `walk`). It is ok when none of them holds
+//! anything for the game: the game's engine is current.
 
 mod lock;
 mod walk;
@@ -147,8 +147,9 @@ pub struct Migration {
     pub after: String,
     /// The strings in `before` that mark a call site.
     pub find: Vec<String>,
-    /// Each place a `find` string occurs in the game's `*.rs` and
-    /// `Cargo.toml` files, by file, line and column.
+    /// Each place a `find` string occurs, at word boundaries, in the game's
+    /// files (code, data, scripts and workflows): those in `*.rs` and
+    /// `*.toml` files first, each part by string, file, line and column.
     pub found: Vec<CallSite>,
 }
 
@@ -1099,6 +1100,13 @@ fn range(
 
 /// The feed's migration `m`, with its call sites in `sources`.
 fn migration(m: &FeedMigration, sources: &[walk::Source]) -> Migration {
+    let mut found: Vec<CallSite> = m
+        .find
+        .iter()
+        .flat_map(|find| walk::call_sites(find, sources))
+        .collect();
+    // Stable: the order within each half stays.
+    found.sort_by_key(|site| !walk::is_code(&site.file));
     Migration {
         ticket: m.ticket.clone(),
         since: m.since.clone(),
@@ -1108,11 +1116,7 @@ fn migration(m: &FeedMigration, sources: &[walk::Source]) -> Migration {
         before: m.before.clone(),
         after: m.after.clone(),
         find: m.find.clone(),
-        found: m
-            .find
-            .iter()
-            .flat_map(|find| walk::call_sites(find, sources))
-            .collect(),
+        found,
     }
 }
 
@@ -1162,8 +1166,8 @@ pub fn usage(command: &str) -> String {
         "usage: {command} changes [--from <sha | X.Y.Z>] [--to <sha | X.Y.Z>] [--feed <file | URL>] [--json]\n\n\
          What changed in the engine since the game's pin (its Cargo.lock's commit or release,\n\
          or --from), up to the feed's newest commit (or --to): each entry's API lines, its\n\
-         Breaking: and Behaviour: lines and its migrations, with each place the game's code\n\
-         holds what a migration renames. It reads the change feed on the engine's site\n\
+         Breaking: and Behaviour: lines and its migrations, with each place the game's files\n\
+         hold what a migration renames. It reads the change feed on the engine's site\n\
          ({FEED_URL}), or --feed. Ok when nothing is new."
     )
 }
@@ -1234,8 +1238,13 @@ fn entry_text(out: &mut String, entry: &Entry) {
         fenced(out, "rust", &migration.before);
         out.push_str("After:\n\n");
         fenced(out, "rust", &migration.after);
-        if migration.found.is_empty() {
-            out.push_str("Call sites: none in this game.\n\n");
+        if migration.find.iter().all(String::is_empty) {
+            out.push_str(
+                "Call sites: not searched (this migration has no find strings): look for its \
+                 \"before\" by hand.\n\n",
+            );
+        } else if migration.found.is_empty() {
+            out.push_str("Call sites: none in this game's code, data, scripts and workflows.\n\n");
         } else {
             out.push_str("Call sites:\n\n");
             let sites: Vec<String> = migration
