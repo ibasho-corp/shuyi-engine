@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 4183 — A painted picture keeps the pixels its screen painted, through a fade and when it is removed and put in again
@@ -129,23 +129,23 @@ keeps what this ticket holds back).
 
 ## Acceptance criteria
 
-- [ ] After a fade ends, `buffer.pictures()` shows the same pixels and
+- [x] After a fade ends, `buffer.pictures()` shows the same pixels and
       tags as in a game that played no look.
-- [ ] With `atlas::insert` in a fade's first half, the sprite shows after
+- [x] With `atlas::insert` in a fade's first half, the sprite shows after
       the fade.
-- [ ] In the first half the frame still shows the old frame's pixels.
-- [ ] A tagged picture is made once over a fade, not once a frame.
-- [ ] `PaintedTextures` uploads a replaced picture at most twice over a
+- [x] In the first half the frame still shows the old frame's pixels.
+- [x] A tagged picture is made once over a fade, not once a frame.
+- [x] `PaintedTextures` uploads a replaced picture at most twice over a
       whole fade: the old one, then the new one.
-- [ ] A picture removed and put in again through each of the five inserts
+- [x] A picture removed and put in again through each of the five inserts
       has a revision past the removed one's, and `PaintedTextures` uploads
       it a second time.
-- [ ] No existing snapshot changes.
-- [ ] Guard (`AGENTS.md` rule 14): the property test over looks below, and
+- [x] No existing snapshot changes.
+- [x] Guard (`AGENTS.md` rule 14): the property test over looks below, and
       the test over every insert.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -160,4 +160,47 @@ keeps what this ticket holds back).
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+**What was done.**
+- `PaintedTable` has a floor under its revisions, and every way in over no
+  picture (`insert`, `update`, `tagged_or_insert_with`,
+  `get_or_insert_with`, `absorb`) goes through `put`, which keeps to it.
+- `HeldPictures` (`crates/ui/src/frame/painted/held.rs`) holds the
+  screens' own pictures while a look shows the old frame's. It lives in
+  `Game`'s playing look, so it ends with it. `Game::redraw` gives them
+  back first of all; `compose_holding` fills it, and the public `compose`
+  keeps its signature and drops them.
+- ADR-0078 §2 and §3, and the docs of `compose`, `show_frame_of`,
+  `remove` and `insert`, say so.
+
+**Deviations.**
+- A picture the old frame shows and the screens have taken out is lent
+  too, and goes again when the pictures are given back, in a fade, a wipe
+  and a dissolve. Without it the table after a look differed from one
+  without, and the screens' `get_or_insert_with` would find the old
+  pixels: the same problem by another way in.
+- A picture of the same look keeps its own tag in a fade's first half
+  (the old frame's replaced it).
+- A fade's first half shows the pictures of the old frame's backdrop too.
+  It showed the new screen's under the old backdrop.
+- `PaintedTable` is boxed inside, and `None` while it was never given a
+  picture. The floor made `GlyphBuffer` 8 bytes bigger, past clippy's
+  `large_enum_variant` for `shuyi_platform`'s `Presented`; boxed, a frame
+  is smaller than it was. Its `Debug` text is now `PaintedTable {id:
+  picture, ..}` without the field's name.
+- The platform's test of a picture put in again at the same revision
+  reaches that revision by assigning through `get_mut`, as taking it out
+  no longer does.
+
+**Tested.** The property over any look and the one over a window's
+textures passed 6,000 cases each, and fail with the giving back or the
+floor taken out. The window's uploads were counted over the fake
+texture; no game was run in a window.
+
+Guard: `after_any_look_the_pictures_are_those_of_no_look` and `a_window_never_shows_a_pictures_old_pixels` (any looks, changes and module drawing over them), and `a_picture_put_in_after_one_was_taken_out_has_a_revision_past_it` over every way in
+Behaviour: shuyi-ui: a painted picture a screen writes, puts in or takes out while a fade's first half plays is there after the fade; the old frame's picture no longer replaces it, and one made by its tag is made once, not once a frame
+Behaviour: shuyi-ui: a painted picture put in a table after another was taken out starts at a revision past that one's, so a snapshot's `rN` of it is higher
+Behaviour: shuyi-ui: `frame::transition::compose` leaves a picture both frames paint alike with the new frame's tag, and in a fade's first half takes the pictures of the old frame's backdrop
+Book: none, the chapter on painted pictures already says a picture is kept between frames and written only when it changes; this makes it true while a look plays
+Skills: none, no schema, template, format or problem code changed
+Coordinated: no peers told (the conductor's instruction)
+Follow-ups: 4660
