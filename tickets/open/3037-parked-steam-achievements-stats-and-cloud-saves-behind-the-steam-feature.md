@@ -230,6 +230,8 @@ numbers.
   take the `steam` module's handle;
 - Steam Input action sets (3012's Out list).
 
+**Estimated size:** about 1,000 lines. **Split:** past that, `SteamStorage` goes to a new ticket.
+
 ## Implementation steps
 
 1. Read 3036 and its ADR, 1144 (if done), 3054 (if done), `storage.rs`,

@@ -5,7 +5,7 @@ type: feature
 milestone: "Engine: store services"
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: blocked
+status: todo
 blocked_by: ["3040"]
 nick_input: decision
 completed:

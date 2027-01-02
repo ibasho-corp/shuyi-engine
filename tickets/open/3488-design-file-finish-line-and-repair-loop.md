@@ -14,7 +14,7 @@ completed:
 
 # 3488 — The request in play.ron, a finish line, and a bounded repair loop
 
-> **For 0.3.0** (Nick, 2027-01-02, `docs/decisions.md`, D-2027-01-02.1). It stands beside 4907, whose *Play first* says when a scenario is owed; this ticket writes no second version of that. Name each scenario in the developer's words, and hand back the list that `verify` prints, with what failed. What changes the feel goes first, in a version of its own.
+> **For 0.3.0** (Nick, 2027-01-02, `docs/decisions.md`, D-2027-01-02.1). It stands beside 4907, whose *Play first* says when a scenario is owed; this ticket writes no second version of that. Name each scenario in the developer's words, and hand back the list that `verify` prints, with what failed. What changes the feel goes first, in a version of its own. Either order with 3492: if its skill is there first, add the list to its reviewer step.
 
 ## Context
 

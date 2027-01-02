@@ -36,6 +36,8 @@ from text. Nothing shows it to the player.
 - Bodies put together from parts (`crates/assets/src/parts.rs`): a later ticket.
 - Looks that are bought or unlocked.
 
+**Estimated size:** about 450 lines (code 250, tests 150, docs 50).
+
 ## Implementation steps
 
 1. The screen: plain view, glyph painter and sprite skin. By keys, pad and mouse.
