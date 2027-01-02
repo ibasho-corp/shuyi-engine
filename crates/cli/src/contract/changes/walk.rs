@@ -110,8 +110,9 @@ fn is_word(c: char) -> bool {
 fn whole(line: &str, at: usize, find: &str) -> bool {
     let before = line[..at].chars().next_back();
     let after = line[at + find.len()..].chars().next();
-    !(find.starts_with(is_word) && before.is_some_and(is_word))
-        && !(find.ends_with(is_word) && after.is_some_and(is_word))
+    let joined_before = find.starts_with(is_word) && before.is_some_and(is_word);
+    let joined_after = find.ends_with(is_word) && after.is_some_and(is_word);
+    !joined_before && !joined_after
 }
 
 /// Every place `find` occurs in `sources` at word boundaries, in their

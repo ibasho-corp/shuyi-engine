@@ -316,7 +316,7 @@
           }
         },
         "found": {
-          "description": "Each place a `find` string occurs in the game's `*.rs` and\n`Cargo.toml` files, by file, line and column.",
+          "description": "Each place a `find` string occurs, at word boundaries, in the game's\nfiles (code, data, scripts and workflows): those in `*.rs` and\n`*.toml` files first, each part by string, file, line and column.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/CallSite"
