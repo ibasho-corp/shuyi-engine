@@ -468,7 +468,7 @@ fn the_capitals_are_measured_in_place_of_the_cell() {
              1280 × 800, below the target's minimum of 9 px"
         ]
     );
-    assert!(check(12).is_empty());
+    assert_eq!(check(12), Vec::<String>::new());
     // At a fractional scale: 800 / 512 is 1.5625.
     let fit = |capital_px| {
         let setting = capitals((800, 512), Scale::Fit, 16, capital_px);
@@ -488,7 +488,7 @@ fn the_capitals_are_measured_in_place_of_the_cell() {
              on 1280 × 800, below the target's minimum of 9 px"
         ]
     );
-    assert!(fit(8).is_empty());
+    assert_eq!(fit(8), Vec::<String>::new());
 }
 
 #[test]
@@ -504,5 +504,5 @@ fn a_capital_taller_than_its_cell_is_an_error_that_names_both() {
     );
     // A capital as tall as its cell is no mistake.
     let level = capitals((800, 512), Scale::Integer, 16, 16);
-    assert!(check_target("steam-deck", &level, &deck).is_empty());
+    assert_eq!(check_target("steam-deck", &level, &deck), []);
 }
