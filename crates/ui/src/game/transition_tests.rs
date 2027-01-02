@@ -10,6 +10,8 @@ use crate::debug::gizmo::{Gizmo, GizmoRole, Gizmos};
 use crate::frame::{Layer, Overlay, Rgb, Veil};
 use crate::toy::{Action, Toy, ToyCtx, ctx};
 
+mod pictures;
+
 /// How many actions the second screen was handed.
 type Heard = Rc<RefCell<u32>>;
 

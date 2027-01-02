@@ -215,10 +215,10 @@ fn a_frame_with_the_last_ones_picture_says_it_repeats_it() {
     }
 }
 
-/// A picture taken out and put in again starts its revisions over, so its
-/// revision alone would hide its new pixels.
+/// A picture written over whole brings its own revision, so its revision
+/// alone could hide its new pixels.
 #[test]
-fn a_picture_put_in_again_at_the_same_revision_doesnt_repeat() {
+fn another_picture_at_the_same_revision_doesnt_repeat() {
     const ID: PaintedId = PaintedId::new("plasma");
     let picture = |value: u8| {
         let mut picture = Painted::rgba(4, 4);
@@ -231,8 +231,10 @@ fn a_picture_put_in_again_at_the_same_revision_doesnt_repeat() {
     assert!(!run.repeats(), "put in");
     assert!(run.repeats());
     run.pictures(|table| {
-        let old = table.remove(ID).map(|old| old.revision());
-        assert_eq!(Some(table.insert(ID, picture(2)).revision()), old);
+        let held = table.get_mut(ID).unwrap_or_else(|| panic!("put in"));
+        let old = held.revision();
+        *held = picture(2);
+        assert_eq!(held.revision(), old);
     });
     assert!(!run.repeats(), "other pixels at the same revision");
     assert!(run.repeats());
