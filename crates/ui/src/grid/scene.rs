@@ -226,7 +226,8 @@ pub struct TileView {
     /// ([`MapLook::light`]): a name of [`Looks::lights`](super::Looks::lights)
     /// (one it lacks counts as none). The sprite skin shades every picture
     /// of the ground inside the tile by it, the glyph skin the tile's cells,
-    /// ranges and all. `None` = the map's. Set it with
+    /// ranges and all; both, a picture a painter lays on the ground there
+    /// ([`UnitPainter::paint_ground`](super::UnitPainter::paint_ground)). `None` = the map's. Set it with
     /// [`MapScene::light_tile`].
     pub light: Option<String>,
 }
@@ -449,6 +450,7 @@ impl<U, M> MapScene<U, M> {
             more: self.more,
             tiles: self.tiles,
             ranges: self.ranges,
+            marks: self.marks,
             rim: self.rim,
             look: self.look,
             units: self.units,

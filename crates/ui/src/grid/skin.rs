@@ -413,8 +413,11 @@ pub trait UnitPainter<U, M = ()> {
     /// [`Layer::Under`](crate::frame::glyph_buffer::Layer::Under) first,
     /// then by sort key), and it then loses its layer and key. So
     /// [`pieces::paint`](super::pieces::paint) stands tall pictures here,
-    /// row by row. On terrain tiles, an image in its own colours takes the
-    /// map's light too. Where a range [fills](super::glyph::RangeLook::Fill)
+    /// row by row. An image in its own colours is lit as the ground is:
+    /// inside a tile with a light of its own
+    /// ([`TileView::light`](super::scene::TileView::light)) by that one,
+    /// cut at the tile's edges, and elsewhere, on terrain tiles, by the
+    /// map's. Where a range [fills](super::glyph::RangeLook::Fill)
     /// its tiles (one bit), a picture is over the fill.
     fn paint_ground(&self, _scene: &MapScene<U, M>, _grid: &Grid, _buf: &mut GlyphBuffer) {}
 

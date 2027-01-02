@@ -217,8 +217,8 @@ the game's units by its own painter. Hello, Grid has both, switched in its optio
 </div>
 
 When the map is bigger than the view, set the scene's `more` (`MapEdges::of_view`): a
-`GlyphStyle` with `with_edges` puts an arrow on the middle tile of each such side, steady,
-fading or blinking, and a sprite skin's `with_edge_marks` paints your pictures there.
+`GlyphStyle` with `with_edges` puts an arrow on the middle tile of each such side, and
+a sprite skin's `with_edge_marks` paints your pictures there.
 `with_outline` draws a line round the ranges you name; give the style `RangeLook::Fill`
 and list them in its `skip` to drop the fill.
 
@@ -227,8 +227,9 @@ and list them in its `skip` to drop the fill.
 calls `pieces::paint`. Each stands on its tile, its head over the tile above but not a
 unit there.
 
-Trees and crops go in the painter's `paint_ground`: ranges tint them (a
-`RangeLook::Fill` stays under pictures), all else covers them. What drifts over the map is your own data, `scene.with_map(sky)`, which an
+Trees and crops go in the painter's `paint_ground`: lit as the ground is, tinted by
+ranges (a `RangeLook::Fill` stays under pictures) and covered by all else. What drifts
+over the map is your own data, `scene.with_map(sky)`, which an
 `impl UnitPainter<Piece, Sky>` reads as `scene.map`.
 
 The sprite skin paints the ground from a tileset's terrain tiles: a picture for each
@@ -291,8 +292,8 @@ glyph skin draws none. `grid_map::check_looks` reports an unknown light or prop 
 its place in the map's header.
 
 A map's `light` shades all of the sprite skin's ground. `scene.light_tile(pos, "dark")`
-puts one tile in another of your lights, under both skins: a cave's tiles out of sight.
-Your own marks on tiles (footprints, eyes in the dark) are
+puts one tile in another of your lights, under both skins.
+Your own marks (footprints, eyes in the dark) are
 `scene.mark(tiles, RangeName("eyes"))`: no skin paints them, and your `UnitPainter` reads
 `scene.marks`.
 

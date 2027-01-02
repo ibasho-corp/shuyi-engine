@@ -83,7 +83,7 @@ pub(super) fn paint<U, M>(
         }
     }
     ground.paint_props(buf);
-    let laid = Laid::paint(units, scene, grid, ground.paint, buf);
+    let laid = Laid::paint(looks, units, scene, grid, ground.paint, buf);
     ground.paint_tints(looks, show, &laid, buf);
 }
 
@@ -360,7 +360,7 @@ impl<U, M> Ground<'_, U, M> {
 
 /// How a picture is coloured inside each tile of `scene`, by the tile's own
 /// light or else as `map` says; empty when no tile has a light of its own.
-fn own_lights<U>(looks: &Looks, scene: &MapScene<U>, map: Paint) -> Vec<Paint> {
+fn own_lights<U>(looks: &Looks, scene: &MapScene<U, impl Sized>, map: Paint) -> Vec<Paint> {
     if scene.tiles.iter().all(|tile| tile.light.is_none()) {
         return Vec::new();
     }

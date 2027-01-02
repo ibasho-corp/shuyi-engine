@@ -1,15 +1,19 @@
 //! Items laid on the ground of a grid map: under the glyphs, in the order
 //! drawn, whatever layer and key they were added with.
 
-use super::{GlyphBuffer, Item, Layer, Paint, PxRect, SortKey, sort};
+use super::{GlyphBuffer, Item, Layer, Paint, PxRect, SortKey, Sprite, sort};
 use crate::prelude::*;
 
 impl GlyphBuffer {
     /// Calls `paint`, then lays the items it added on the ground: each in
     /// [`Layer::Under`] with the default key, in the order they would have
-    /// been drawn in, and a sprite in its image's own colours painted in
-    /// `light`. Returns the pixels each is drawn in. A gizmo stays as it is.
-    pub(crate) fn lay_down(&mut self, light: Paint, paint: impl FnOnce(&mut Self)) -> Vec<PxRect> {
+    /// been drawn in, and a sprite in its image's own colours painted as
+    /// `lights` says of its pixels, in the parts it gives. Returns the pixels each is drawn in. A gizmo stays as it is.
+    pub(crate) fn lay_down(
+        &mut self,
+        lights: impl Fn(PxRect) -> Vec<(PxRect, Paint)>,
+        paint: impl FnOnce(&mut Self),
+    ) -> Vec<PxRect> {
         // `paint` may seal the buffer or fill cells, which moves, cuts and
         // drops the items there before: each is marked by its key
         // meanwhile, not by its place.
@@ -43,16 +47,17 @@ impl GlyphBuffer {
         added.sort_by_key(|item| (sort::layer_rank(item.layer()), sort::rank(item)));
         let mut laid = Vec::with_capacity(added.len());
         for mut item in added {
-            if let Item::Sprite(s) = &mut item
-                && s.paint == Paint::Image
-            {
-                s.paint = light;
-            }
             if let Some((layer, key)) = order_mut(&mut item) {
                 (*layer, *key) = GROUND;
             }
             laid.push(item.visible());
-            self.items.push(item);
+            match item {
+                Item::Sprite(s) if s.paint == Paint::Image => {
+                    let part = |(clip, paint)| Item::Sprite(Sprite { clip, paint, ..s });
+                    self.items.extend(lights(s.clip).into_iter().map(part));
+                }
+                _ => self.items.push(item),
+            }
         }
         self.tails = sort::Tails::of(&self.items);
         laid

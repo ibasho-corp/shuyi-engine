@@ -100,7 +100,8 @@ impl<U, M> GridSkin<U, M> for GlyphSkin {
         let style = &self.style;
         let layout = style.layout(scene, area);
         let grid = layout.grid();
-        let lay = |buf: &mut GlyphBuffer| Laid::paint(units, scene, &grid, Paint::Image, buf);
+        let lay =
+            |buf: &mut GlyphBuffer| Laid::paint(looks, units, scene, &grid, Paint::Image, buf);
         let (show, colors) = (self.range_show, &self.colors);
         style.draw_tiles_laying(show, looks, colors, buf, scene, &layout, lay);
         units.paint_under(scene, &grid, buf);

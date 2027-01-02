@@ -270,6 +270,141 @@ fn pictures_on_the_ground_keep_their_order_and_take_the_maps_light() {
     }
 }
 
+/// Lays a picture over the tile (0, 1) and the one above, and a solid one
+/// and a rectangle, which no light changes, on (0, 1).
+struct Lamp(Picture);
+
+impl UnitPainter<Piece, Trees> for Lamp {
+    fn paint_ground(&self, _: &Scene, grid: &Grid, buf: &mut GlyphBuffer) {
+        let (above, tile) = (grid.rect_at(0, 0), grid.rect_at(0, 1));
+        let tall = Rect::new(above.x, above.y, above.w, above.h + tile.h);
+        let src = Rect::new(0, 0, 8, 8);
+        let image = self.0.image;
+        buf.add_sprite(Sprite::new(image, src, tall, Layer::Under));
+        let solid = Sprite::new(image, src, tile, Layer::Under);
+        buf.add_sprite(solid.painted(Paint::Solid(TREE)));
+        buf.add_overlay(Overlay::new(tile, TREE, Layer::Under));
+    }
+
+    fn paint(&self, _: &Scene, _: &Grid, _: &mut GlyphBuffer) {}
+}
+
+#[test]
+fn a_laid_picture_takes_the_light_of_each_tile_it_is_over() {
+    let kit = Kit::new();
+    let image = kit.tiles_image();
+    let painter = Lamp(Picture {
+        image,
+        rect: tile_at(0, 0),
+    });
+    let dusk = Paint::Shaded(kit.lights.get("dusk").unwrap());
+    for skin in skins(&kit) {
+        let name = skin.name();
+        // The map's light shades the pictures on terrain tiles alone.
+        let on_tiles = name == "sprite";
+        let (above, tile) = {
+            let grid = skin.grid(&wood(), AREA);
+            (grid.rect_at(0, 0), grid.rect_at(0, 1))
+        };
+        let whole = Rect::new(above.x, above.y, above.w, above.h + tile.h);
+        let lit = |scene: &Scene| -> Vec<(PxRect, Paint)> {
+            let before = painted(&kit, skin.as_ref(), &NoUnits, scene)
+                .sprites()
+                .len();
+            let buf = painted(&kit, skin.as_ref(), &painter, scene);
+            assert!(buf.overlays().iter().any(|o| o.color == TREE), "{name}");
+            let mut laid = buf.sprites().split_off(before);
+            let solid = laid.pop().expect("the solid one");
+            assert_eq!((solid.clip, solid.paint), (tile, Paint::Solid(TREE)));
+            laid.iter().map(|s| (s.clip, s.paint)).collect()
+        };
+        let mut scene = wood();
+        assert_eq!(lit(&scene), [(whole, Paint::Image)], "{name}");
+        scene.light_tile(p(0, 1), "dusk");
+        assert_eq!(lit(&scene), [(above, Paint::Image), (tile, dusk)], "{name}");
+        // One light over both: whole. A light the game lacks is none.
+        scene.light_tile(p(0, 0), "dusk");
+        assert_eq!(lit(&scene), [(whole, dusk)], "{name}");
+        scene.light_tile(p(0, 0), "no such light");
+        assert_eq!(lit(&scene), [(above, Paint::Image), (tile, dusk)], "{name}");
+        // Off the map there is no ground to light.
+        scene.light_tile(p(0, 0), "dusk");
+        scene.tiles[0].terrain = None;
+        let off = lit(&scene);
+        assert_eq!(off, [(above, Paint::Image), (tile, dusk)], "{name}");
+        // In a map at dusk, a tile lit as at noon.
+        let mut dark = wood();
+        dark.look.light = "dusk".to_owned();
+        dark.light_tile(p(0, 1), "noon");
+        let want = if on_tiles {
+            vec![(above, dusk), (tile, Paint::Image)]
+        } else {
+            vec![(whole, Paint::Image)]
+        };
+        assert_eq!(lit(&dark), want, "{name}");
+    }
+}
+
+#[test]
+fn on_glyph_ground_the_tint_over_something_laid_is_in_the_tiles_light() {
+    let kit = Kit::new();
+    let mut scene = wood();
+    scene.tint([p(0, 0), p(0, 1)], RangeName("move"));
+    scene.light_tile(p(0, 1), "dusk");
+    let blue = kit.looks().range(RangeName("move"));
+    let dusk = Paint::Shaded(kit.lights.get("dusk").unwrap()).apply(blue);
+    assert_ne!(dusk, blue);
+    let washes = |skin: &dyn GridSkin<Piece, Trees>| {
+        let all = painted(&kit, skin, &Plants, &scene).overlays();
+        let tints = all.into_iter().filter(|o| o.color != TREE);
+        tints.map(|o| o.color).collect::<Vec<Rgb>>()
+    };
+    assert_eq!(washes(&GLYPH), [blue, dusk]);
+    // Over terrain tiles no light shades a range.
+    assert_eq!(washes(&self::skin(&kit)), [blue, blue]);
+}
+
+/// The scene's own data is set on the whole scene, the game's marks and the
+/// tiles' lights too.
+#[test]
+fn a_scene_keeps_its_marks_and_lights_with_the_games_data() {
+    let mut scene = plains();
+    scene.mark([p(1, 0)], RangeName("eyes"));
+    scene.light_tile(p(0, 1), "dusk");
+    let with = scene.clone().with_map(Trees(Vec::new()));
+    assert_eq!(with.marks, scene.marks);
+    assert_eq!(with.tiles, scene.tiles);
+    assert_eq!(with.with_map(()), scene);
+}
+
+/// Each picture in its own colours, whole.
+fn plain(rect: PxRect) -> Vec<(PxRect, Paint)> {
+    vec![(rect, Paint::Image)]
+}
+
+/// Two items off the ground and one on it keep each its own layer and key.
+#[test]
+fn every_item_there_before_keeps_its_own_layer_and_key() {
+    let at = |x, layer| Overlay::new(Rect::new(x, 0, 8, 8), UNIT, layer);
+    let low = at(0, Layer::Under).with_sort(SortKey::UNITS);
+    let menu = at(8, Layer::Over).with_sort(SortKey::UI);
+    let ground = at(16, Layer::Under);
+    let tree = at(24, Layer::Over);
+    let mut buf = GlyphBuffer::new(4, 2, Cell::new(' ', UNIT, UNIT));
+    for item in [low, menu, ground] {
+        buf.add_overlay(item);
+    }
+    buf.lay_down(plain, |buf| buf.add_overlay(tree));
+    buf.seal();
+    let mut all = buf.overlays();
+    all.sort_by_key(|o| o.rect.x);
+    let laid = Overlay {
+        layer: Layer::Under,
+        ..tree
+    };
+    assert_eq!(all, [low, menu, ground, laid]);
+}
+
 /// What was on the buffer before the map keeps its layer and key, and a
 /// painter that lays nothing changes nothing.
 #[test]
@@ -278,10 +413,10 @@ fn only_what_the_step_adds_is_laid_down() {
     let mut buf = GlyphBuffer::new(4, 2, Cell::new(' ', UNIT, UNIT));
     buf.add_overlay(menu);
     let before = buf.clone();
-    assert_eq!(buf.lay_down(Paint::Image, |_| {}), Vec::<PxRect>::new());
+    assert_eq!(buf.lay_down(plain, |_| {}), Vec::<PxRect>::new());
     assert_eq!(buf, before);
     let low = Overlay::new(Rect::new(8, 8, 8, 8), TREE, Layer::Over);
-    let laid = buf.lay_down(Paint::Image, |buf| {
+    let laid = buf.lay_down(plain, |buf| {
         buf.add_overlay(low.with_sort(SortKey::UNITS.with_y(9)));
         buf.add_overlay(Overlay::new(Rect::new(0, 0, 4, 4), TREE, Layer::Over));
     });
@@ -310,7 +445,7 @@ fn a_step_that_seals_or_fills_lays_down_its_own_items_alone() {
         let mut buf = GlyphBuffer::new(4, 2, blank);
         buf.add_overlay(menu);
         buf.add_overlay(under);
-        let laid = buf.lay_down(Paint::Image, |buf| {
+        let laid = buf.lay_down(plain, |buf| {
             buf.add_overlay(tree);
             step(buf);
         });

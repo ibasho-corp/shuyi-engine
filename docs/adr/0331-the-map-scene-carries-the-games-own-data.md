@@ -61,13 +61,24 @@ inferred, and it couldn't before.
    `Over`, then by sort key), then moved to `Layer::Under` with its keys
    cleared. So it lies under the path, the units and the cursor
    whatever layer it was painted in, and `pieces::paint`, which paints over
-   the glyphs in the units' band, stands trees on the ground row by row. On
-   terrain tiles an image in its own colors takes the map's light.
+   the glyphs in the units' band, stands trees on the ground row by row. An
+   image in its own colors is lit as the ground's own pictures are: see 7.
 6. **A tile with something laid on it is tinted whole:** one see-through
    rectangle of its tints, over the ground and what is laid there. Other
    tiles are tinted as before, so no frame changes without the step. A
    one-bit style's filled range stays a fill, under what is laid on it: one
    bit has no tint.
+7. **A picture laid on the ground takes the light of each tile it is over**,
+   not of the tile it stands on: inside a tile of the map with a light of its
+   own (`TileView::light`, ticket 3286) that one, elsewhere the map's on
+   terrain tiles and none on glyph ground, which the map's light never
+   shades. It is cut at the tiles' edges where two lights meet, as the
+   ground's layers and hand-placed pictures are: what lies on the ground
+   belongs to it, and a dark region keeps one straight edge. A painter that
+   wants the whole of a tree in one light paints it in `paint`. Rectangles
+   and pictures in a solid color keep theirs. On glyph ground a tile's light
+   shades its tints too, so the wash over something laid there is shaded as
+   the cells are.
 
 ## Consequences
 

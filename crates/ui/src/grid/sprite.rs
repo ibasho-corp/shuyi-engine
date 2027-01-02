@@ -313,7 +313,8 @@ impl<U, M> GridSkin<U, M> for SpriteSkin {
         } else {
             let (show, colors) = (self.glyph.range_show, &self.glyph.colors);
             let plain = glyph::GlyphStyle::PLAIN;
-            let lay = |buf: &mut GlyphBuffer| Laid::paint(units, scene, &grid, Paint::Image, buf);
+            let lay =
+                |buf: &mut GlyphBuffer| Laid::paint(looks, units, scene, &grid, Paint::Image, buf);
             plain.draw_tiles_laying(show, looks, colors, buf, scene, &layout, lay);
         }
         units.paint_under(scene, &grid, buf);

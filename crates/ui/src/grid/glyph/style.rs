@@ -296,11 +296,15 @@ impl GlyphStyle {
                 let mut washed = Vec::new();
                 // A tile drawn as what it would become shows no tint.
                 let steady = replaced(tile).is_none();
+                let own_light = tile.terrain.and_then(|_| looks.own_light(tile));
                 let mut tint = |buf: &mut GlyphBuffer, color: Rgb, strength: f32| {
                     if !steady {
                         return;
                     }
                     if laid_on {
+                        // The cells and what is laid there are shaded, so
+                        // what tints them is.
+                        let color = own_light.map_or(color, |light| light.apply(color));
                         washed.push((color, strength));
                     } else {
                         buf.blend_bg(cells, color, strength);
@@ -348,9 +352,7 @@ impl GlyphStyle {
                         }
                     }
                 }
-                if tile.terrain.is_some()
-                    && let Some(light) = looks.own_light(tile)
-                {
+                if let Some(light) = own_light {
                     shade(buf, cells, light);
                 }
             }

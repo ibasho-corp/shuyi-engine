@@ -127,6 +127,10 @@ None.
 - **A limit:** a one-bit style that fills its ranges shows a laid picture
   over the fill, as one bit has no tint; cells laid there are filled as the
   ground's are.
+- **With a light per tile (3286, merged into this branch):** a picture
+  laid on the ground is lit as the ground's own are, inside each tile by
+  that tile's light and cut at its edges (ADR-0331, 7). `with_map` keeps
+  the scene's marks.
 - **The toy:** `shuyi_ui::toy::grid::grove::Grove`, trees on the ground
   under an open range and leaves drifting over the map, with a snapshot in
   each skin. No snapshot of before changed.

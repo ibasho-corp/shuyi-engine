@@ -235,6 +235,7 @@ What it shows is plain data, and a skin paints it:
   painter's `paint_ground`, by `pieces::paint` or as cells. A range or a
   flash tints it, and everything else is painted over it. A style that
   fills its ranges (`RangeLook::Fill`) keeps the fill under its pictures.
+  Its pictures take each tile's light (`light_tile`), cut at its edge.
 - What is over the whole map (birds, a cloud's shadow) is a value of
   your own type in the scene: `scene.with_map(sky)`. The painter reads
   `scene.map` in each step: `impl UnitPainter<Piece, Sky> for Painter`,
