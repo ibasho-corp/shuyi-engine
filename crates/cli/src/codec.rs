@@ -420,7 +420,7 @@ impl Palette {
 
     /// [`Palette::index`] as a GIF's pixel, for a palette of at most 256
     /// colours.
-    fn byte(&mut self, &[r, g, b, _]: &[u8; 4]) -> u8 {
+    fn byte(&mut self, [r, g, b, _]: [u8; 4]) -> u8 {
         u8::try_from(self.index([r, g, b])).unwrap_or(u8::MAX)
     }
 
@@ -561,7 +561,7 @@ pub fn encode_gif(frames: &[&Image], every: u32) -> Result<Vec<u8>, String> {
             .as_chunks::<4>()
             .0
             .iter()
-            .map(|pixel| index.byte(pixel))
+            .map(|&pixel| index.byte(pixel))
             .collect();
         let mut gif_frame = match &palettes {
             Palettes::Global(_) => gif::Frame::from_indexed_pixels(width, height, pixels, None),
@@ -643,7 +643,7 @@ pub fn encode_delta_gif(frames: &[&Image], every: u32) -> Result<Vec<u8>, String
         let mut own = Palette::default();
         let index = if global { &mut all } else { &mut own };
         let indexed: Vec<u8> = pixels(frames[part.at], part.rect)
-            .map(|pixel| index.byte(pixel))
+            .map(|&pixel| index.byte(pixel))
             .collect();
         // Within the sides, which fit.
         let narrow = |n: u32| u16::try_from(n).unwrap_or(u16::MAX);
