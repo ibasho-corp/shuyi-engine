@@ -5,7 +5,7 @@ type: feature
 milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["2329", "3230"]
 nick_input: none
 completed:
@@ -71,6 +71,13 @@ check catches a screen a pad player can't finish.
 ## Nick input
 
 None.
+
+## Open questions
+
+- Q1 [technical] Part 8 splits parts 4 and 6 off at 600 changed lines. Does it still hold? | default: no: it is older than `cargo xtask pr-size`, and the Harness test the criteria ask for reads both parts, which are about 60 lines of code; the split is at 1,500 counted lines, as for every ticket | settled by agent: part 8, rewritten
+- Q2 [technical] Does `unreachable` follow the way back? It can take the place of a direction that leads elsewhere, so a walk over `next` alone would call a widget reached that no player reaches. | default: yes, it moves as `Focus::pass` does, so play and the check agree | settled by agent: ADR-0326 §3
+- Q3 [technical] What does a neighbour set by hand do while it has an empty rectangle, and `rebuild` when the focused one is cut off? | default: it is passed over, and the focus goes to `first()`, as a node with no room never has the focus | settled by agent: ADR-0326 §2
+- Q4 [fact] Is 3233, 2322 or 2330 done? | default: no | settled by doc: tickets/open holds all three; the *if not* branches hold
 
 ## Scope
 
@@ -207,14 +214,12 @@ None.
    names 2330 as the `.ui.ron` side and 2405 as the pointer's. The new
    public types follow ADR-0039, with private fields and constructors
    where they keep an invariant, as `ListCursor` has.
-8. If the PR would pass about 600 changed lines (fixtures and snapshots
-   not counted), parts 4 and 6 go to a follow-up ticket
-   (`write-ticket`, blocked by 2355). The Harness test then reads
-   its test screen through `Harness::screen` (the screen opts in with
-   `Screen::as_any`), and the PR says so.
-   The same PR adds the follow-up's id to the `blocked_by` of each
-   open ticket that uses `Screen::widget_focus` (2330 implements it;
-   2322 reads it), and names the follow-up where they mention it.
+8. All of it in one PR: past 1,500 counted lines, parts 4 and 6 go to a
+   follow-up ticket (`write-ticket`, blocked by 2355).
+
+**Estimated size:** about 1,300 lines (code 450, tests 650, docs 200).
+
+**Split:** parts 4 and 6, as part 8 says.
 
 **For the game:** additive. `MenuView` gains a field that
 `MenuView::new` sets (`active: true`); **from 2082 (done)**, it is
@@ -263,6 +268,12 @@ None.
    and add `mod focus;` to `main.rs`.
 6. Write `Focus::point` and its tests.
 7. Write the ADR, check the size against part 8, and run the gates.
+
+## Progress
+
+- Steps 2 to 7 are written, with their tests, the ADR, the book and the
+  skill. Nothing is built yet. Next: build, test, reserve the ADR's
+  number, then the gates.
 
 ## Acceptance criteria
 

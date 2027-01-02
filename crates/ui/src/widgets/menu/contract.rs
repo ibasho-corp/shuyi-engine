@@ -40,18 +40,20 @@ impl<T: Clone> Menu<T> {
     }
 
     /// One action, through [`handle_with_sound`](Self::handle_with_sound).
-    /// Up and Down are the menu's even where the focus has nowhere to go,
-    /// and so is a Confirm it refuses.
+    /// Up and Down are a wrapping menu's even where the focus has nowhere to
+    /// go, and one [`without_wrap`](Self::without_wrap) gives them away
+    /// there. A Confirm it refuses is the menu's.
     pub(in crate::widgets) fn acted<G: GameData>(
         &mut self,
         ctx: &mut Ctx<G>,
         action: G::Action,
     ) -> Handled {
+        let before = self.focus();
         if let Some(event) = self.handle_with_sound(action, &mut ctx.audio) {
             return self.told(&event);
         }
         Handled::used_if(match action.ui() {
-            Some(UiAction::Up | UiAction::Down) => true,
+            Some(UiAction::Up | UiAction::Down) => self.wraps || self.focus() != before,
             Some(UiAction::Confirm) => !self.items.is_empty(),
             _ => false,
         })
@@ -81,12 +83,18 @@ impl<G: GameData, T: Clone> Widget<G> for Menu<T> {
     }
 
     fn keeps(&self) -> &'static [Dir] {
-        &[Dir::Up, Dir::Down]
+        if self.wraps {
+            &[Dir::Up, Dir::Down]
+        } else {
+            &[]
+        }
     }
 
     fn paint(&self, paint: &PaintCtx<'_, G>, buf: &mut GlyphBuffer) {
         let at = (paint.rect.x, paint.rect.y);
         let frame = glyph::MenuFrame::new();
-        glyph::paint_in(paint.ctx, &self.view(), buf, at, &paint.look, &frame);
+        let mut view = self.view();
+        view.active = paint.focused;
+        glyph::paint_in(paint.ctx, &view, buf, at, &paint.look, &frame);
     }
 }

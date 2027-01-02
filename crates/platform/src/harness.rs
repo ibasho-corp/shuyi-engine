@@ -47,6 +47,7 @@ use shuyi_ui::input::crank::Crank;
 use shuyi_ui::input::frame_seconds;
 use shuyi_ui::input::pad::PadKind;
 use shuyi_ui::input::state::Device;
+use shuyi_ui::layout::NodeKey;
 use shuyi_ui::log::LogRing;
 use shuyi_ui::perf::{HeapCounts, HeapSnapshot, MemoryScopes, PerfClock, PerfRing};
 use shuyi_ui::settings::Background;
@@ -1089,6 +1090,24 @@ impl<G: GameData> Harness<G> {
     /// commands.
     pub fn screen_mut<T: Any>(&mut self) -> Option<&mut T> {
         self.game_mut().screen_mut()
+    }
+
+    /// The widget of the top screen that has the focus: `None` on a screen
+    /// with no [`Focus`](shuyi_ui::focus::Focus)
+    /// ([`Screen::widget_focus`](shuyi_ui::Screen::widget_focus)).
+    pub fn widget_focus(&self) -> Option<NodeKey> {
+        self.game().widget_focus()?.at()
+    }
+
+    /// The widgets of the top screen that no sequence of directions gives
+    /// the focus ([`FocusMap::unreachable`]): none on a screen a player can
+    /// finish without a pointer, nor on one with no
+    /// [`Focus`](shuyi_ui::focus::Focus).
+    ///
+    /// [`FocusMap::unreachable`]: shuyi_ui::focus::FocusMap::unreachable
+    pub fn unreachable_widgets(&self) -> Vec<NodeKey> {
+        let focus = self.game().widget_focus();
+        focus.map_or_else(Vec::new, |focus| focus.map().unreachable())
     }
 
     /// The current frame in the snapshot format of

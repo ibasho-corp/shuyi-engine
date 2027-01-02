@@ -408,7 +408,7 @@ pixels. The pointer finds its rows in either look.
 ## Writing a widget
 
 The engine's menu, question, name boxes and pop-up are **widgets**. Each implements one
-trait, `Widget`, and so can yours. Here is a farming game's ring of seed bags:
+trait, `Widget`, and so can yours. Here is a ring of seed bags:
 
 {{ snippet(file="src/frame.rs", anchor="widget") }}
 
@@ -427,23 +427,32 @@ a file's arguments:
 
 ## Rows and columns
 
-`paint_row` adds up where each widget goes, which gets long on a full screen and changes
-with the console's size. A **layout** does it for you, from boxes in boxes:
+`paint_row` adds up where each widget goes. A **layout** does it, from boxes in boxes:
 
 {{ snippet(file="src/frame.rs", anchor="layout") }}
 
 A `Node` is a box, and its `Style` says how it places its children (a row or a column,
-`gap`, `padding`, `align`, `justify`, `wrap`) and how long it is itself:
+`gap`, `padding`, `align`, `justify`, `wrap`) and how long it is:
 
 - `Length::Fit`, the default: as big as what it holds, a widget by its `measure`;
 - `Length::Fixed(12)`: 12 units, cells for menus or pixels for `TextLabel`s;
 - `Length::Percent(50)`: half of its parent;
 - `Length::Fill`: a share of what the others leave, two with `with_grow(2)`.
 
-The skin paints each widget in its rectangle, `places.rect(GOODS)`. Nothing shrinks to
-fit: a box too big is cut at its parent's edge, and `overflows` lists it for a test:
+The skin paints each widget in `places.rect(GOODS)`. A box too big is cut at its parent's
+edge, and `overflows` lists it:
 
 {{ snippet(file="src/frame.rs", anchor="test_layout") }}
+
+A `Focus` moves between widgets by where they sit. The focused one gets each direction
+first; one it leaves `Unused` leads to the nearest that way, or the `neighbour` you set:
+
+{{ snippet(file="src/frame.rs", anchor="focus") }}
+
+Paint the others with `with_focused(false)`. `unreachable` lists the widgets no direction
+reaches:
+
+{{ snippet(file="src/frame.rs", anchor="test_focus") }}
 
 ## Why tests read the view
 

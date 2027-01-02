@@ -288,3 +288,21 @@ fn a_menu_and_a_popup_take_the_contracts_look() {
         }
     }
 }
+
+#[test]
+fn an_inactive_menu_has_no_bar_and_no_note_in_either_look() {
+    let c = one_bit();
+    let frame = MenuFrame::new();
+    let mut view = pause();
+    view.active = false;
+    for (name, look) in [
+        ("an_inactive_menu_glyph", WidgetLook::GLYPH),
+        ("an_inactive_menu_one_bit", WidgetLook::ONE_BIT),
+    ] {
+        let buf = painted(&c, &view, &look, &frame);
+        insta::assert_snapshot!(name, buf.to_snapshot(&c.palette));
+        let active = painted(&c, &pause(), &look, &frame);
+        assert_eq!(buf.bounds(), active.bounds());
+        assert_ne!(buf, active);
+    }
+}

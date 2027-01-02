@@ -217,6 +217,9 @@ pub struct PaintCtx<'a, G: GameData> {
     pub rect: Rect,
     /// The lines and the colour roles the engine's widgets are painted in.
     pub look: WidgetLook,
+    /// Whether the widget has its screen's focus: true unless a screen that
+    /// moves the focus between widgets ([`crate::focus`]) says otherwise.
+    pub focused: bool,
 }
 
 impl<'a, G: GameData> PaintCtx<'a, G> {
@@ -224,13 +227,24 @@ impl<'a, G: GameData> PaintCtx<'a, G> {
     /// ([`Ctx::widget_look`]).
     pub const fn new(ctx: &'a Ctx<G>, rect: Rect) -> Self {
         let look = ctx.widget_look();
-        Self { ctx, rect, look }
+        Self {
+            ctx,
+            rect,
+            look,
+            focused: true,
+        }
     }
 
     /// Painting in `look` instead.
     #[must_use]
     pub const fn with_look(self, look: WidgetLook) -> Self {
         Self { look, ..self }
+    }
+
+    /// Painting a widget with the focus, or without.
+    #[must_use]
+    pub const fn with_focused(self, focused: bool) -> Self {
+        Self { focused, ..self }
     }
 }
 
@@ -276,7 +290,8 @@ pub trait Widget<G: GameData> {
     }
 
     /// The directions it uses itself and never gives away: its `handle`
-    /// never answers one of them with [`Handled::Unused`]. None by default.
+    /// never answers one of them with [`Handled::Unused`], and a
+    /// [`Focus`](crate::focus::Focus) never moves by one. None by default.
     fn keeps(&self) -> &'static [Dir] {
         &[]
     }

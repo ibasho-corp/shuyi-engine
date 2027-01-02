@@ -106,6 +106,11 @@ impl Screen<Toy> for Probe {
         Some(StateHash(u64::from(self.name.as_bytes()[0])))
     }
 
+    fn widget_focus(&self) -> Option<&Focus> {
+        self.note("widget_focus");
+        None
+    }
+
     fn as_any(&self) -> Option<&dyn Any> {
         self.note("as_any");
         Some(self)
@@ -735,13 +740,14 @@ const OWN: [&str; 2] = [
 
 /// The methods it passes on to its page, each called in
 /// [`every_method_passed_on_reaches_the_page`].
-const PASSED_ON: [&str; 11] = [
+const PASSED_ON: [&str; 12] = [
     "update",
     "draw",
     "debug_draw",
     "debug_readout",
     "actions",
     "state_hash",
+    "widget_focus",
     "as_any",
     "as_any_mut",
     "covered",
@@ -807,6 +813,8 @@ fn every_method_passed_on_reaches_the_page() {
     called("actions");
     assert_eq!(host.state_hash(), Some(StateHash(u64::from(b'a'))));
     called("state_hash");
+    assert!(host.widget_focus().is_none());
+    called("widget_focus");
     assert!(host.as_any().is_some_and(<dyn Any>::is::<Probe>));
     called("as_any");
     assert!(host.as_any_mut().is_some_and(|a| a.is::<Probe>()));

@@ -310,6 +310,40 @@ fn a_menu_uses_up_and_down_and_gives_left_and_right_away() {
 }
 
 #[test]
+fn a_menu_without_wrap_gives_up_and_down_away_at_its_ends() {
+    let mut c = ctx();
+    let mut menu = tools().without_wrap();
+    assert!(Widget::<Toy>::keeps(&menu).is_empty());
+    let used = [
+        (CursorUp, Handled::Unused),
+        (CursorDown, Handled::Used),
+        (CursorDown, Handled::Unused),
+        (CursorUp, Handled::Used),
+    ];
+    for (action, handled) in used {
+        assert_eq!(act(&mut menu, &mut c, action), handled, "{action:?}");
+    }
+    assert_eq!(sounds(&mut c), ["ui_move", "ui_move"]);
+}
+
+#[test]
+fn a_menu_painted_without_the_focus_is_inactive() {
+    let c = ctx();
+    let menu = tools();
+    let (rect, active) = painted(&menu, &c, (1, 1));
+    let mut buf = frame(&c);
+    let paint = PaintCtx::new(&c, rect);
+    assert!(paint.focused);
+    menu.paint(&paint.with_focused(false), &mut buf);
+    let mut view = menu.view();
+    view.active = false;
+    let mut expected = frame(&c);
+    glyph::paint(&c, &view, &mut expected, 1, 1);
+    assert_eq!(buf, expected);
+    assert_ne!(buf, active);
+}
+
+#[test]
 fn a_confirm_a_menu_refuses_is_used_and_an_empty_menus_is_not() {
     let mut c = ctx();
     let mut menu = tools().browsing_disabled().focused(1);

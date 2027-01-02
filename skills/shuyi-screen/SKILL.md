@@ -420,8 +420,17 @@ Before writing one, look for it here:
   `with_gap`, `with_padding`, `Length::Fill` for what is left), and
   `layout_widgets(ctx, &tree, room, &[(KEY, &menu)])` gives each key's
   `Rect` to paint in, in cells (or all in pixels, for `TextLabel`s). A
-  test checks `overflows()` is empty: nothing shrinks to fit. A
-  `TextLabel`'s font takes a letter it lacks from the fonts
+  test checks `overflows()` is empty: nothing shrinks to fit.
+- **Which one has the focus** (`shuyi::ui::focus`): don't hand-code which
+  direction goes where. `Focus::new(FocusMap::new(&places, nodes)?)`, a
+  `FocusNode::new(KEY).keeps(widget.keeps())` each, moves by where they
+  sit. The widget at `focus.at()` gets each action first; on `Unused`,
+  `focus.pass(dir)`, and `focus.point(..)` before the pointer. Paint the
+  rest inactive (`MenuView::active`, `PaintCtx::with_focused`). Give a
+  menu above another `Menu::without_wrap`. Return it from
+  `Screen::widget_focus`: a test checks `h.unreachable_widgets()` is
+  empty.
+- **A letter a `TextLabel`'s font lacks** comes from the fonts
   `FontTable::set_fallbacks` gives it.
 - The engine's screens react to `UiAction`s. A game with its own actions
   declares them for an engine screen with `ui_actions`

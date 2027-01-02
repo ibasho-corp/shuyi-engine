@@ -43,7 +43,7 @@
 //! - [`floating`] text: a number or a word that rises and fades;
 //! - [`widgets`] screens are built from (that module lists them);
 //! - a [`layout`] of rows and columns that places them, in whole cells or
-//!   pixels;
+//!   pixels, and the [`focus`] that moves between them by where they sit;
 //! - [`screens`] any game can use, with the game's rows (that module
 //!   lists them);
 //! - one-time [`tips`] and which have been shown;
@@ -99,6 +99,7 @@ pub mod dialogue;
 pub mod ease;
 pub mod float;
 pub mod floating;
+pub mod focus;
 pub mod frame;
 pub mod frame_cap;
 pub mod game;

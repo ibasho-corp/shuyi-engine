@@ -39,6 +39,7 @@ use shuyi_core::{Away, StateHash};
 
 use crate::ctx::{Ctx, GameData};
 use crate::debug::gizmo::Gizmos;
+use crate::focus::Focus;
 use crate::frame::glyph_buffer::GlyphBuffer;
 
 pub use crate::input::frame::FrameInput;
@@ -184,6 +185,13 @@ pub trait Screen<G: GameData> {
     ///
     /// [`Game::state_hash`]: crate::Game::state_hash
     fn state_hash(&self) -> Option<StateHash> {
+        None
+    }
+
+    /// Which of this screen's widgets has the focus, on a screen that moves
+    /// it between them with a [`Focus`], for tests and tools
+    /// ([`ScreenStack::widget_focus`]). `None` unless the screen has one.
+    fn widget_focus(&self) -> Option<&Focus> {
         None
     }
 
@@ -424,6 +432,11 @@ impl<G: GameData> ScreenStack<G> {
     /// ([`Screen::actions`]), if it declares them.
     pub fn top_actions(&self) -> Option<Vec<G::Action>> {
         self.screens.last().and_then(|s| s.screen.actions())
+    }
+
+    /// The top screen's [`Screen::widget_focus`].
+    pub fn widget_focus(&self) -> Option<&Focus> {
+        self.screens.last()?.screen.widget_focus()
     }
 
     /// Puts `screen` on top, to build a stack: the screen below is not

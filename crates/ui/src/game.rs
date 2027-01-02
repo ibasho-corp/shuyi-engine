@@ -28,6 +28,7 @@ use crate::ctx::{Ctx, GameData, IdleMotion, KeyPrompt, Keyboard};
 use crate::debug;
 use crate::debug::gizmo::{Gizmo, GizmoRole, Gizmos, READOUT};
 use crate::ease::millis;
+use crate::focus::Focus;
 use crate::frame::EngineColor;
 use crate::frame::console::ConsoleSpec;
 use crate::frame::glyph_buffer::{Backdrop, Cell, GlyphBuffer, Rect};
@@ -1582,6 +1583,12 @@ impl<G: GameData> Game<G> {
     /// ([`Screen::state_hash`]).
     pub fn state_hash(&self) -> Option<StateHash> {
         self.stack.state_hash()
+    }
+
+    /// Which widget of the top screen has the focus
+    /// ([`Screen::widget_focus`]).
+    pub fn widget_focus(&self) -> Option<&Focus> {
+        self.stack.widget_focus()
     }
 
     /// [`screen`](Self::screen), mutable, for scripted tests.

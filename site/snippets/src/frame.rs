@@ -9,7 +9,7 @@
 //! its shore, by a mask. And one white seed picture drawn in each plot's
 //! colour, a spark added over it and a shadow multiplied under it. And a
 //! widget of the game's own, a ring of seed bags, beside the engine's menu.
-//! And a shop laid out in rows and columns.
+//! And a shop laid out in rows and columns, its focus moved by the d-pad.
 
 use shuyi::assets::font::FontTable;
 use shuyi::assets::image::{ImageId, Picture};
@@ -18,6 +18,7 @@ use shuyi::core::prelude::{Dir, Ease, Family, TurnRules, Tween};
 use shuyi::prelude::audio::MenuSound;
 use shuyi::prelude::*;
 use shuyi::ui::debug::gizmo::{Channel, Gizmo, GizmoRole, Gizmos};
+use shuyi::ui::focus::{Focus, FocusError, FocusMap, FocusNode};
 use shuyi::ui::frame::draw::PanelFrame;
 use shuyi::ui::frame::hit::WidgetKey;
 use shuyi::ui::frame::slice::{Borders, EdgeFill, NineSlice};
@@ -438,6 +439,38 @@ pub fn shop<G: GameData>(
 }
 // ANCHOR_END: layout
 
+// ANCHOR: focus
+/// The focus between the shop's widgets, on the goods first. The ring
+/// keeps Left and Right, so Up leads back to the goods.
+pub fn shop_focus<G: GameData>(
+    places: &Layout,
+    goods: &dyn Widget<G>,
+    bags: &dyn Widget<G>,
+) -> Result<Focus, FocusError> {
+    let goods = FocusNode::new(GOODS).keeps(goods.keeps());
+    let bags = FocusNode::new(BAGS).keeps(bags.keeps());
+    let nodes = vec![goods, bags.neighbour(Dir::Up, GOODS)];
+    Ok(Focus::new(FocusMap::new(places, nodes)?))
+}
+
+/// Gives `action` to the widget with the focus. A direction it has no use
+/// for moves the focus.
+pub fn act<G: GameData>(
+    ctx: &mut Ctx<G>,
+    focus: &mut Focus,
+    widget: &mut dyn Widget<G>,
+    action: G::Action,
+) -> Handled {
+    let handled = widget.handle(ctx, &WidgetInput::new(Some(action), None));
+    if let (Handled::Unused, Some(dir)) = (handled, action.ui().and_then(UiAction::dir))
+        && focus.pass(dir)
+    {
+        ctx.audio.menu(MenuSound::Move);
+    }
+    handled
+}
+// ANCHOR_END: focus
+
 // ANCHOR: pen
 /// The shed: each kind of seed and how many bags are left, the one at `at`
 /// in focus, and the water in the barrel, of 20 cans.
@@ -551,6 +584,25 @@ mod tests {
         assert_eq!(narrow.overflows(), [BAGS]);
     }
     // ANCHOR_END: test_layout
+
+    // ANCHOR: test_focus
+    #[test]
+    fn every_widget_of_the_shop_is_reached_without_a_pointer() {
+        let mut h = game().harness();
+        let mut goods = Menu::new(vec![MenuItem::new("Buy"), MenuItem::new("Leave")]);
+        let mut bags = ring();
+        let places = shop(h.ctx(), Size { w: 48, h: 8 }, &goods, &bags);
+        let mut focus = shop_focus::<Data>(&places, &goods, &bags).unwrap();
+        assert_eq!(focus.map().unreachable(), []);
+
+        act(h.ctx_mut(), &mut focus, &mut goods, UiAction::Right);
+        assert_eq!(focus.at(), Some(BAGS));
+        act(h.ctx_mut(), &mut focus, &mut bags, UiAction::Left);
+        assert_eq!(focus.at(), Some(BAGS), "the ring turned");
+        act(h.ctx_mut(), &mut focus, &mut bags, UiAction::Up);
+        assert_eq!(focus.at(), Some(GOODS));
+    }
+    // ANCHOR_END: test_focus
 
     #[test]
     fn one_painter_draws_the_shed_in_either_look() {

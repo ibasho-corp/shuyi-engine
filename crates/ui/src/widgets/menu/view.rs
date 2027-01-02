@@ -28,6 +28,12 @@ pub struct MenuView {
     /// ([`GlyphBuffer::hit`](crate::frame::GlyphBuffer::hit)): 0 unless
     /// the menu is [`keyed`](super::Menu::keyed).
     pub widget: WidgetKey,
+    /// Whether the menu has its screen's focus: true from
+    /// [`Menu::view`](super::Menu::view) and [`MenuView::new`]. A screen
+    /// with several widgets sets it false on the menus without the focus
+    /// ([`crate::focus`]), and a look then paints their focused item as any
+    /// other, with no note, in the same box.
+    pub active: bool,
 }
 
 impl MenuView {
@@ -38,6 +44,7 @@ impl MenuView {
             items,
             first_shown: 0,
             widget: WidgetKey::default(),
+            active: true,
         }
     }
 
@@ -58,7 +65,19 @@ impl MenuView {
         self.first_shown + self.shown < self.items.len()
     }
 
-    /// The focused item, if there is one.
+    /// Whether a look marks `item` as the one with the focus: it is the
+    /// focused one, in a menu that is [`active`](Self::active).
+    pub(super) const fn marks(&self, item: &MenuItemView) -> bool {
+        self.active && item.focused
+    }
+
+    /// The note a look shows: the marked item's, if it has one.
+    pub(super) fn note(&self) -> Option<&String> {
+        self.focused().filter(|i| self.marks(i))?.note.as_ref()
+    }
+
+    /// The focused item, if there is one, also in a menu that isn't
+    /// [`active`](Self::active).
     pub fn focused(&self) -> Option<&MenuItemView> {
         self.items.iter().find(|i| i.focused)
     }

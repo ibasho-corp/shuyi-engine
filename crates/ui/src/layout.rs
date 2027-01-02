@@ -397,6 +397,15 @@ impl Layout {
         self.get(key).unwrap_or(Rect::new(0, 0, 0, 0))
     }
 
+    /// The layout of these rectangles, for a test of what reads one.
+    #[cfg(test)]
+    pub(crate) fn of(rects: impl IntoIterator<Item = (NodeKey, Rect)>) -> Self {
+        Self {
+            rects: rects.into_iter().collect(),
+            overflows: Vec::new(),
+        }
+    }
+
     /// [`rect`](Self::rect), or `None` if no node has `key`.
     pub fn get(&self, key: NodeKey) -> Option<Rect> {
         self.rects.get(&key).copied()
