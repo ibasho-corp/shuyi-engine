@@ -1,5 +1,6 @@
 //! Every screen of the toy and of the engine fits both of the toy's text
-//! sizes (ticket 4643): 80 × 40 cells, and 40 × 20 twice as big.
+//! sizes (ticket 4643): 80 × 40 cells, and 40 × 20 twice as big; and the
+//! bigger consoles it grows to in another window (ticket 2376).
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -7,6 +8,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use shuyi_core::save::SaveFormat;
 use shuyi_platform::harness::{Harness, ScreenStop, check_text_sizes};
+use shuyi_ui::frame::console::Aspect;
 use shuyi_ui::message_log::{LogLine, MessageLog};
 use shuyi_ui::platform_facts::StoragePlace;
 use shuyi_ui::screens::key_bindings::KeyBindingsScreen;
@@ -261,6 +263,23 @@ fn play_stops() -> Vec<(&'static str, ScreenStop<Toy>)> {
 fn every_engine_screen_fits_both_sizes() {
     let stops: Vec<ScreenStop<Toy>> = engine_stops().into_iter().map(|(_, stop)| stop).collect();
     assert_fits(|| at(toy::ctx(), Home::default()), &stops);
+}
+
+/// On the widest, the tallest and the largest console too, where the
+/// console grows by half.
+#[test]
+fn every_engine_screen_fits_a_console_that_grows() {
+    let stops = engine_stops().into_iter();
+    // Key bindings cuts key names between its narrow and its wide layout:
+    // ticket 4659.
+    let stops = stops.filter(|(screen, _)| *screen != "KeyBindingsScreen");
+    let stops: Vec<ScreenStop<Toy>> = stops.map(|(_, stop)| stop).collect();
+    let start = || {
+        let mut ctx = two_sizes(toy::ctx());
+        ctx.game.aspect = Aspect::expand(120, 60);
+        Harness::new(Game::new(ctx, Box::new(Home::default()), toy::hooks()))
+    };
+    assert_fits(start, &stops);
 }
 
 /// A new engine screen fails here until it has a stop.

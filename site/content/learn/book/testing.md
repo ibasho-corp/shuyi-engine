@@ -76,7 +76,8 @@ in frames of 1/60 of a second. A test drives it and reads it:
   text.
 
 For a look, `shows(text)` reads the frame; a wrapper implements `Scripts`.
-`harness::check_text_sizes` lists the text that doesn't fit a screen at each text size.
+`harness::check_text_sizes` lists the text that doesn't fit a screen at each text size,
+and `resize(width, height)` gives the game another window.
 
 [Chapter 6](@/learn/book/games-and-screens.md#a-test-of-it) has a test of the flow, and
 [chapter 2](@/learn/book/frame-and-skins.md#why-tests-read-the-view) one that reads a view.

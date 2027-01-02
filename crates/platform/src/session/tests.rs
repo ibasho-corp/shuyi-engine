@@ -608,8 +608,9 @@ fn any_frame() -> impl Strategy<Value = FrameRecord> {
             pacing
         },
     );
+    let display = (any::<u32>(), any::<u32>()).prop_map(|(w, h)| DisplayInfo::new(w, h));
     (
-        any::<i64>(),
+        (any::<i64>(), proptest::option::of(display)),
         proptest::collection::vec(any_system(), 0..3),
         proptest::collection::vec(any_event(), 0..4),
         proptest::option::of(keyboard),
@@ -624,7 +625,7 @@ fn any_frame() -> impl Strategy<Value = FrameRecord> {
     )
         .prop_map(
             |(
-                dt,
+                (dt, display),
                 system,
                 input,
                 keyboard,
@@ -639,6 +640,7 @@ fn any_frame() -> impl Strategy<Value = FrameRecord> {
             )| {
                 FrameRecord {
                     dt,
+                    display,
                     system,
                     input,
                     keyboard,

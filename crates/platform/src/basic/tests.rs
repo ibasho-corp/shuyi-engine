@@ -139,6 +139,10 @@ fn it_starts_on_its_first_screen_in_the_keymaps_first_layout() {
     assert_eq!(names, ["basic_reload"]);
     let small = ConsoleSpec::text(20, 10);
     assert_eq!(game.console(small).ctx().map(|c| c.console), Ok(small));
+    let ctx = |game: BasicGame<UiAction>| game.ctx().unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(ctx(game).game.aspect(), Aspect::Keep);
+    let grows = Aspect::expand(60, 30);
+    assert_eq!(ctx(game.aspect(grows)).game.aspect(), grows);
 }
 
 #[test]

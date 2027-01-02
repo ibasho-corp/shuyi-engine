@@ -314,13 +314,13 @@ Before writing one, look for it here:
   `Serialize`, `Deserialize` and `#[serde(default)]`): the engine saves
   its own beside them, so never write its fields by hand.
   `OptionRow::show_frame_rate()` (text key `options.row.show_frame_rate`)
-  puts `60 fps` in the top-right corner in any build: draw no frame rate of
-  your own. `OptionRow::text_size()` (text key `options.row.text_size`)
-  lets the player pick bigger text once `GameData::text_sizes` offers two
-  `TextSize`s: a bigger one leaves fewer cells, so lay every screen out
-  from `buf.width()` and `buf.height()`, never from a constant, and test
-  them with `shuyi::prelude::test::check_text_sizes`, one `ScreenStop` each.
-  A game's own setting with a few values is
+  puts `60 fps` in the top-right corner in any build: draw none
+  yourself. `OptionRow::text_size()` (text key `options.row.text_size`) lets the
+  player pick bigger text once `GameData::text_sizes` offers two
+  `TextSize`s, and `BasicGame::aspect(Aspect::expand(cols, rows))` puts
+  cells in place of a window's bars. So lay every screen out from
+  `buf.width()` and `buf.height()`, and test each (`ScreenStop`) with
+  `shuyi::prelude::test::check_text_sizes`. A game's own setting is
   `OptionRow::<MyGame>::choice(key, &[(value, "text.key")], get, set)`.
 - **One question, full screen** (`shuyi::ui::screens::question`):
   `QuestionScreen::new("q.key", [(true, "yes.key"), (false, "no.key")])`

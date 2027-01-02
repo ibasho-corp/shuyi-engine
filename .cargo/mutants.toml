@@ -83,6 +83,10 @@ exclude_re = [
     # which is `FirstLanguage::default()`: its `Default::default()` mutant is
     # itself.
     'replace GameData::first_language -> FirstLanguage with Default::default\(\)',
+    # So is the default `GameData::aspect`, `Aspect::Keep` (ticket 2376). A
+    # type's own `aspect` has another name (`<impl GameData for …>::aspect`),
+    # and a test catches `BasicData`'s.
+    'replace GameData::aspect -> Aspect with Default::default\(\)',
     # The default `Widget::key` is `WidgetKey::default()`, and the default
     # `Widget::keeps` is an empty slice: these mutants are themselves.
     'replace Widget::key -> WidgetKey with Default::default\(\)',

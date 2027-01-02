@@ -55,11 +55,11 @@ use shuyi_ui::settings::Background;
 use shuyi_ui::storage::Storage;
 use shuyi_ui::{Ctx, Game, GameData, KeyPrompt, PlatformFacts, RawInputEvent};
 
-use crate::app::{App, Start, SystemHook};
+use crate::app::{App, Start, SystemHook, fit_display};
 use crate::audio::cues::DroppedSound;
 use crate::dropped::DroppedFile;
 use crate::headless::{AddedPlay, HeadlessPlatform, PlayingSound, PresentHook, Presented};
-use crate::platform::{Millis, SystemEvent};
+use crate::platform::{DisplayInfo, Millis, Platform, SystemEvent};
 use crate::player_files::ChosenFile;
 use crate::script::{self, Planned, SCRIPT_PAD};
 use crate::session::{self, Playback, Played, SessionError, SessionRecord, Stamps};
@@ -222,9 +222,11 @@ impl<G: GameData> Harness<G> {
     /// keyboard, say). Its screens get only the actions they declare
     /// ([`Game::guard_actions`]), so a screen reacting to one it didn't
     /// declare fails its test ([`undeclared`](Self::undeclared) says which
-    /// were held back).
+    /// were held back). A console that grows ([`GameData::aspect`]) is
+    /// fitted to the platform's display at once.
     pub fn on(mut game: Game<G>, platform: HeadlessPlatform) -> Self {
         game.guard_actions(true);
+        fit_display(&platform, &mut game);
         Self::driving(App::running(game), platform, None)
     }
 
@@ -851,6 +853,19 @@ impl<G: GameData> Harness<G> {
             }
         }
         panic!("Harness: more than {MAX_FRAMES} frames in one hold or wait");
+    }
+
+    /// Makes the window `width` × `height` device pixels, as the player
+    /// does, and runs one frame with no input and no time: a console that
+    /// grows ([`GameData::aspect`]) is the new window's in it.
+    pub fn resize(&mut self, width: u32, height: u32) -> &mut Self {
+        let display = DisplayInfo {
+            width,
+            height,
+            ..self.platform.display()
+        };
+        self.platform.set_display(display);
+        self.frame(&[], 0.0)
     }
 
     /// Runs one frame of `dt` seconds with `events`, as a platform does:

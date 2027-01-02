@@ -132,7 +132,7 @@ pub mod prelude {
     pub use shuyi_ui::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect, SortKey};
     pub use shuyi_ui::frame::shake::Shake;
     pub use shuyi_ui::frame::transition::{Edge, TransitionLook};
-    pub use shuyi_ui::frame::{ConsoleSpec, EngineColor, Rgb};
+    pub use shuyi_ui::frame::{Aspect, ConsoleSpec, EngineColor, Rgb};
     pub use shuyi_ui::module::{Hook, Install, Module};
     pub use shuyi_ui::screens::print_centered;
     // The overlays over a run most games show (ticket 3275).

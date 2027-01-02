@@ -52,7 +52,9 @@ None.
 - **The change while it runs:** when the shape changes, the next frame has
   the new console. Screens lay out from the buffer's size, so they redraw; a
   press held at that moment is let go. 2376's growth and 2323's text sizes
-  start from the console of the shape in use.
+  start from the console of the shape in use. From 2376 (done): `Game`
+  keeps that start as `own_console`, and `remake_buffer` makes the buffer
+  from it.
 - **Upright first:** upright is what the phones' exporters (4817, 4822)
   allow unless `shuyi.ron`'s `export` part says both.
 - **Phone screens as data:** a profile's `display` gains a list of screens,

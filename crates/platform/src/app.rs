@@ -960,6 +960,9 @@ pub struct App<G: GameData> {
     ticks: u32,
     /// What the game's load has run, and how far it is.
     load_ran: LoadRan,
+    /// Whether the game's console stays as a check set it, whatever the
+    /// display ([`hold_cells`](Self::hold_cells)).
+    cells_held: bool,
 }
 
 /// What the game's load has run, and how far it is.
@@ -1068,7 +1071,15 @@ impl<G: GameData> App<G> {
             frame_hashes: FrameHashes::default(),
             ticks: 0,
             load_ran: LoadRan::default(),
+            cells_held: false,
         }
+    }
+
+    /// Keeps the game's console as [`Game::set_frame_cells`] makes it, from
+    /// now on: no frame fits it to the display.
+    #[cfg(any(test, feature = "harness"))]
+    pub(crate) fn hold_cells(&mut self) {
+        self.cells_held = true;
     }
 
     /// Makes `policy` what the game does without focus, in place of its
@@ -1686,6 +1697,9 @@ impl<G: GameData> App<G> {
                 if let Some(recorder) = recorder.as_deref_mut().filter(|_| told) {
                     recorder.reloaded();
                 }
+                if !self.cells_held {
+                    fit_recorded(platform, game, recorder.as_deref_mut());
+                }
                 let frame = FrameAudio {
                     lists: &mut self.lists,
                     cues: &mut self.cues,
@@ -1810,6 +1824,7 @@ impl<G: GameData> App<G> {
         match loaded {
             Ok(mut game) => {
                 use_look_widths(&mut game, self.look);
+                fit_display(platform, &mut game);
                 let pace = Pace::first(self.background_cap());
                 present_game(platform, &game, self.look, pace);
                 self.cues = Cues::new(game.ctx().music_seed);
@@ -2252,6 +2267,27 @@ fn step<G: GameData>(
             keyboard.answer(TextAnswer::Cancelled);
         }
     }
+}
+
+/// Grows `game`'s console to `platform`'s display, as its aspect lets it
+/// ([`Game::fit_window`]), at the scale its frames are shown at: the mode
+/// [`present_game`] gives them.
+pub(crate) fn fit_display<G: GameData>(platform: &impl Platform, game: &mut Game<G>) {
+    let display = platform.display();
+    let mode = game.ctx().scale_mode();
+    game.fit_window((display.width, display.height), mode);
+}
+
+/// [`fit_display`], the display noted in the session's record.
+fn fit_recorded<G: GameData>(
+    platform: &impl Platform,
+    game: &mut Game<G>,
+    recorder: Option<&mut Recorder>,
+) {
+    if let Some(recorder) = recorder {
+        recorder.display(platform.display());
+    }
+    fit_display(platform, game);
 }
 
 /// Presents `game`'s last frame, on its background, in the window mode,

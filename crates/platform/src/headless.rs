@@ -723,12 +723,16 @@ impl HeadlessPlatform {
             .with_storage(Box::new(storage))
     }
 
-    /// Queues one frame of a session record: its system events, its input,
+    /// Queues one frame of a session record: the display if it changed, its
+    /// system events, its input,
     /// the system's time if the game's count of it starts there, how long
     /// the computer slept before it,
     /// and what the sound device and the system keyboard answer in it.
     pub fn push_frame(&mut self, frame: &FrameRecord) {
         self.files.playing = true;
+        if let Some(display) = frame.display {
+            self.display = display;
+        }
         self.system.extend_from_slice(&frame.system);
         self.push_input(&frame.input);
         self.wall_time = frame.wall;
@@ -780,6 +784,12 @@ impl HeadlessPlatform {
     pub fn with_display(mut self, display: DisplayInfo) -> Self {
         self.display = display;
         self
+    }
+
+    /// Makes the display `display` from the next frame on, as when the
+    /// player resizes the window.
+    pub fn set_display(&mut self, display: DisplayInfo) {
+        self.display = display;
     }
 
     /// The same backend handing the game `storage` (a test's earlier run).

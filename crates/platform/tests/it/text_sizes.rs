@@ -142,6 +142,7 @@ fn a_stop_that_ends_on_another_screen_is_found_and_not_read() {
     let missed = TextSizeProblem::Missed {
         screen: "menu",
         size: "toy.size.normal",
+        console: None,
         shown: "",
     };
     assert_ne!(problems[0], missed);

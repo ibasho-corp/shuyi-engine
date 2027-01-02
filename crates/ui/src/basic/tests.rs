@@ -77,6 +77,17 @@ fn a_game_takes_a_controller_until_it_says_it_takes_none() {
 }
 
 #[test]
+fn a_games_console_keeps_its_size_until_it_says_it_grows() {
+    let data = Data::load(bundle(GOOD), CONSOLE, NO_OWN).unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(data.aspect(), Aspect::Keep);
+    let grows = Aspect::expand(96, 48);
+    let data = data.with_aspect(grows);
+    assert_eq!(GameData::aspect(&data), grows);
+    // The console it starts on is still the game's own.
+    assert_eq!(data.console(), CONSOLE);
+}
+
+#[test]
 fn a_games_frame_is_at_a_whole_scale_until_it_says_it_fills_the_window() {
     let data = Data::load(bundle(GOOD), CONSOLE, NO_OWN).unwrap_or_else(|e| panic!("{e:?}"));
     assert_eq!(data.default_scale(), ScaleMode::Integer);

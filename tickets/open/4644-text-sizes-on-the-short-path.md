@@ -43,7 +43,7 @@ None.
 **Out (do not do):**
 - sizes in the templates or the examples: a screen must be laid out for
   them first (`harness::check_text_sizes`, from 4643, checks it);
-- `BasicGame::aspect` (2376).
+- `BasicGame::aspect`. From 2376 (done): it is there.
 
 ## Implementation steps
 
