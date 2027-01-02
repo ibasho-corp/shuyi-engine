@@ -1466,6 +1466,44 @@ jobs:
           cd "$RUNNER_TEMP/demo"
           git init -q
           "$RUNNER_TEMP/actionlint/actionlint" -verbose
+      # Ticket 4057: the made game's workflows pass zizmor (MIT; its release,
+      # pinned by the asset's SHA-256), as its security.yml runs it.
+      - name: Its workflows pass zizmor
+        env:
+          ZIZMOR_VERSION: 1.33.1
+          ZIZMOR_SHA256: 3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tarball=zizmor-x86_64-unknown-linux-gnu.tar.gz
+          curl -fsSL --retry 40 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/$tarball" "https://github.com/zizmorcore/zizmor/releases/download/v$ZIZMOR_VERSION/$tarball"
+          echo "$ZIZMOR_SHA256  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/zizmor"
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP/zizmor"
+          cd "$RUNNER_TEMP/demo"
+          "$(find "$RUNNER_TEMP/zizmor" -type f -name zizmor)" --min-severity=medium .
+      # Installs cargo-deny and fetches the advisory database.
+      - uses: ./.github/actions/cargo-deny
+      - name: Its dependencies pass its deny.toml
+        run: |
+          cd "$RUNNER_TEMP/demo"
+          cargo fetch --locked
+          cargo deny --offline --all-features check
+      # Its ci-result step, run as its ci.yml has it: a failed or cancelled
+      # job fails it, and a skipped one passes. yq is from the step above.
+      - name: Its ci-result fails on a failed job and passes a skipped one
+        run: |
+          cd "$RUNNER_TEMP/demo"
+          step="$RUNNER_TEMP/ci-result.sh"
+          "$RUNNER_TEMP/engine-changes/tools/yq" '.jobs."ci-result".steps[0].run' .github/workflows/ci.yml > "$step"
+          for result in success skipped; do
+            NEEDS="{\"gates\":{\"result\":\"$result\"}}" bash -e "$step"
+          done
+          for result in failure cancelled; do
+            if NEEDS="{\"gates\":{\"result\":\"$result\"}}" bash -e "$step"; then
+              echo "::error::ci-result passed a $result job"
+              exit 1
+            fi
+          done
       # Ticket 3547: a game's call of the mutants workflow names inputs and
       # secrets it declares.
       - name: A caller of the mutants workflow passes actionlint

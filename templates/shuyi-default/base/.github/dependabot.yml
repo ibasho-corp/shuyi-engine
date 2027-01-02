@@ -1,0 +1,39 @@
+# Weekly pull requests for the game's crates and its workflows' actions.
+# Delete this file to turn it off.
+#
+# The engine is left out: its crates and its reusable workflows move
+# together, by the engine pin (.github/workflows/engine-changes.yml says
+# what changed).
+#
+# Dependabot's comment commands act on the whole pull request; an `ignore`
+# entry here is the way to leave a version out.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: "/"
+    schedule:
+      interval: weekly
+    # A quick point release comes out first.
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: "shuyi*"
+    groups:
+      # A 0.x bump that breaks semver comes in a pull request of its own.
+      cargo-minor-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: "ibasho-corp/shuyi-engine*"
+    groups:
+      actions:
+        patterns:
+          - "*"

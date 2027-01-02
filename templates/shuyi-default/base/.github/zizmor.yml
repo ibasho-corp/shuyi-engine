@@ -1,0 +1,12 @@
+# zizmor findings that are wrong for this repository, each with why.
+rules:
+  unpinned-images:
+    ignore:
+      # export.yml builds in the image its caller names: the one the engine's
+      # `export --plan` gives, pinned by its digest.
+      - export.yml:74
+  unpinned-uses:
+    ignore:
+      # The grid game's playtest.yml calls the engine's workflow at the
+      # engine's commit, or at `main` when the game follows main.
+      - playtest.yml:35

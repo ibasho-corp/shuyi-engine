@@ -30,7 +30,11 @@
 //!    crate and isn't a plugin row's Rust side marked as passing its objects;
 //! 7. a workflow matrix whose `include` adds back a combination its
 //!    `exclude` drops, or whose `exclude` expression it can't read
-//!    (ticket 3928).
+//!    (ticket 3928);
+//! 8. a `deny.toml` of the engine's or of its game template's without
+//!    `unsound = "all"` and `unmaintained = "all"` under `[advisories]`:
+//!    cargo-deny's default lets a crate deeper in the tree pass in silence
+//!    (ticket 4057).
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -107,6 +111,16 @@ pub fn run(root: &Path) -> Vec<String> {
 
     let displays: Vec<String> = files.iter().map(|file| display_path(root, file)).collect();
     errors.extend(backend::check(root, &displays));
+    for (display, file) in displays.iter().zip(&files) {
+        if display == "deny.toml"
+            || (display.starts_with("templates/") && display.ends_with("/deny.toml"))
+        {
+            match fs::read_to_string(file) {
+                Ok(text) => errors.extend(check_deny(display, &text)),
+                Err(e) => errors.push(format!("{display}: {e}")),
+            }
+        }
+    }
     errors
 }
 
@@ -224,6 +238,23 @@ fn parse_uses(value: &str) -> Result<Option<Pin<'_>>, String> {
         action: &path[..owner.len() + 1 + repo.len()],
         sha,
     }))
+}
+
+/// Rule 8: `deny.toml` judges an unsound or unmaintained crate at any depth.
+fn check_deny(display: &str, text: &str) -> Vec<String> {
+    let advisories: Vec<&str> = text
+        .lines()
+        .map(str::trim)
+        .skip_while(|line| *line != "[advisories]")
+        .skip(1)
+        .take_while(|line| !line.starts_with('['))
+        .collect();
+    ["unsound", "unmaintained"]
+        .into_iter()
+        .map(|key| format!("{key} = \"all\""))
+        .filter(|wanted| !advisories.contains(&wanted.as_str()))
+        .map(|wanted| format!("{display}: `[advisories]` lacks the line `{wanted}`"))
+        .collect()
 }
 
 /// Rules 1 and 2 over the workflow files, given as (path, text).
@@ -919,6 +950,37 @@ serde = { version = \"1\", features = [\"derive\"] }
         assert_eq!(errors.len(), 1, "{errors:#?}");
         assert!(
             errors[0].starts_with(".github/dependabot.yml: "),
+            "{errors:?}"
+        );
+    }
+
+    #[test]
+    fn a_deny_toml_without_either_line_is_reported() {
+        let both = "[advisories]\nunsound = \"all\"\nunmaintained = \"all\"\n[bans]\n";
+        assert_eq!(check_deny("deny.toml", both), [""; 0]);
+        for key in ["unsound", "unmaintained"] {
+            let line = format!("{key} = \"all\"\n");
+            assert_eq!(
+                check_deny("deny.toml", &both.replace(&line, "")),
+                [format!(
+                    "deny.toml: `[advisories]` lacks the line `{key} = \"all\"`"
+                )]
+            );
+            // Under another table it judges nothing.
+            let moved = format!("{}{line}", both.replace(&line, ""));
+            assert_eq!(check_deny("deny.toml", &moved).len(), 1, "{moved}");
+        }
+    }
+
+    #[test]
+    fn a_tree_reports_a_templates_loose_deny_toml() {
+        let root = temp_repo("deny");
+        fs::write(root.join("templates/grid/deny.toml"), "[advisories]\n").unwrap();
+        let errors = run(&root);
+        fs::remove_dir_all(&root).unwrap();
+        assert_eq!(errors.len(), 2, "{errors:#?}");
+        assert!(
+            errors[0].starts_with("templates/grid/deny.toml: "),
             "{errors:?}"
         );
     }

@@ -111,3 +111,23 @@ jobs:
       - name: No public file quotes the private files
         if: hashFiles('.github/actions/private-files/action.yml') != ''
         run: cargo shuyi check-leaks
+
+  # One check that stands for this whole workflow: the one to require on a
+  # branch. It needs every job above (a job added here joins `needs`), and
+  # fails when any failed or was cancelled; a job skipped by its `if:`
+  # passes.
+  ci-result:
+    name: ci-result
+    if: always()
+    needs: [gates]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail if any needed job failed or was cancelled
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          if echo "$NEEDS" | jq -e '[.[].result] | any(. == "failure" or . == "cancelled")' > /dev/null; then
+            echo "::error::A needed job failed or was cancelled."
+            exit 1
+          fi

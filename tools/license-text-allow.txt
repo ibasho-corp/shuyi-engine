@@ -21,3 +21,4 @@ crates/script/README.md | MPL-2.0  # Rhai's `smartstring`, the one exception to 
 crates/script/src/tests.rs | MPL-2.0  # the same
 crates/sound-out/Cargo.toml | MPL-2.0  # why a crate is left out
 deny.toml | MPL-2.0  # the exception for `smartstring`
+templates/shuyi-default/base/deny.toml | MPL-2.0  # the same, in a new game's own deny.toml

@@ -1,0 +1,21 @@
+# What typos reads in this repository (.github/workflows/security.yml). Add a
+# word the game means under `[default.extend-words]`.
+
+[default]
+# A hash as hex digits: its letters are no word.
+extend-ignore-re = [
+    '\b[0-9a-f]{16}\b',
+    '\b[0-9a-f]*[0-9][0-9a-f]*\b',
+]
+
+[files]
+extend-exclude = [
+    # Standard license texts, never edited.
+    "*-LICENSE*.txt",
+    # The font and the atlas made from it.
+    "files-src/*.bdf",
+    "crates/game/files/font/atlas.ron",
+    # The engine's own skills, which `shuyi skills` writes.
+    ".claude/skills/",
+    ".agents/skills/",
+]

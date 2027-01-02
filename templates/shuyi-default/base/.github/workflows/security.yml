@@ -1,0 +1,102 @@
+name: Security
+
+# The supply-chain checks. On pull requests and pushes: cargo-deny
+# (deny.toml: advisories, licenses, sources), typos (_typos.toml) and zizmor
+# over the workflows. Weekly: the advisories again, as one published in a
+# week with no push would show nowhere else; a failure opens one issue
+# labelled `advisory`, or comments on the open one. Delete this file to turn
+# it off.
+#
+# These jobs are not part of ci.yml's `ci-result`: to require them on a
+# branch, name them in its rule too.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 6 * * 1" # weekly, Monday 06:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Downloads outlast a runner's network blip of a few minutes: cargo's
+  # 40 retries wait at least 380 seconds, rustup retries a component's
+  # download.
+  CARGO_NET_RETRY: 40
+  RUSTUP_MAX_RETRIES: 10
+  CARGO_TERM_COLOR: always
+
+jobs:
+  deny:
+    name: cargo deny
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/install-rust.sh
+      - uses: ./.github/actions/cargo-deny
+      - name: Licenses, advisories, bans and sources (deny.toml)
+        run: cargo deny --offline --all-features check
+
+  typos:
+    name: typos
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
+
+  zizmor:
+    name: zizmor
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          inputs: .
+          min-severity: medium
+          advanced-security: false
+
+  advisories:
+    name: advisories
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/install-rust.sh
+      - uses: ./.github/actions/cargo-deny
+      - name: Check the advisories
+        run: cargo deny --offline --all-features check advisories
+      # The run's URL goes in through env, never into the script itself.
+      - name: Open or update the advisory issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create advisory --force --color B60205 \
+            --description "A RustSec advisory found by the weekly check (security.yml)"
+          number=$(gh issue list --label advisory --state open --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "The advisory check failed again: $RUN_URL"
+          else
+            gh issue create --label advisory \
+              --title "Advisory: cargo deny check advisories failed" \
+              --body "The weekly advisory check failed: $RUN_URL"
+          fi
