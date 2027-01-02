@@ -2,7 +2,7 @@
 //! moves, filters and sorts, what it asks the screen for, its contract and
 //! its glyph look.
 
-use std::cell::RefCell;
+use core::cell::RefCell;
 
 use proptest::prelude::*;
 use shuyi_assets::keymap::sample::Action;

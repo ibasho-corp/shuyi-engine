@@ -143,6 +143,8 @@ a `Press<usize>`, the button's, whose `held` has the modifier.
 - Deviation: the filter and the sort weren't split off; see *Settled when
   worked*.
 - 3614 is still open: nothing to do for it here.
+- Size: 1,230 counted lines, finished and tested; it would split cleanly
+  at the bench fixtures and their CI step.
 - No ADR: a widget under ADR-0266's contract, with no new pattern.
 
 Follow-ups: none
