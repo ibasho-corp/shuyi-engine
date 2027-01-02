@@ -103,7 +103,14 @@ impl Exporter for WebExporter {
                 cx.shown, rules.dist
             )));
         }
-        build::run(rules, &cx.root, &Self::options(cx), &cx.game).map_err(|e| {
+        build::run(
+            rules,
+            cx.app.as_ref(),
+            &cx.root,
+            &Self::options(cx),
+            &cx.game,
+        )
+        .map_err(|e| {
             if e.starts_with(paths::FOUND) {
                 ExportError::BuildPath(e)
             } else if e.starts_with(wasm_opt::NO_WASM_OPT) {
@@ -152,7 +159,9 @@ impl Exporter for WebExporter {
         shipped.public.push(cx.root.join(&rules.dist));
         let folders = &cx.web_folders;
         let game = build::game_files(rules, &cx.root, folders).unwrap_or_default();
-        for file in build::current_files(rules, &cx.root, folders).unwrap_or_default() {
+        for file in
+            build::current_files(rules, cx.app.as_ref(), &cx.root, folders).unwrap_or_default()
+        {
             if game.contains(&file) {
                 let source = source_of(&file, rules, folders);
                 shipped.source(file, FileKind::LooseAsset, source);
@@ -218,8 +227,8 @@ pub fn pack(
     fresh(&folder)?;
     build::copy_tree(dist, &folder, &|_| true).map_err(ExportError::Build)?;
     let entries = archive::entries(&folder, "", &|_| false).map_err(ExportError::Build)?;
-    let mut current =
-        build::current_files(rules, &cx.root, &cx.web_folders).map_err(ExportError::Build)?;
+    let mut current = build::current_files(rules, cx.app.as_ref(), &cx.root, &cx.web_folders)
+        .map_err(ExportError::Build)?;
     let pack = cx.packs().then(|| build::pack_file(rules));
     current.extend(pack.clone());
     let unexpected: Vec<&str> = entries

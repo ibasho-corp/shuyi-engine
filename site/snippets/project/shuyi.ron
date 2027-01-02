@@ -40,7 +40,6 @@
     web: (
         package: "moon-garden",
         bin: "moon-garden",
-        title: "Moon Garden",
         dist: "dist/web",
     ),
     // ANCHOR_END: web

@@ -237,7 +237,7 @@ fn a_step_that_fails_exits_1_and_says_why() {
     fs::write(
         dir.join("shuyi.ron"),
         r#"(
-    web: (package: "game", bin: "game", dist: "dist"),
+    web: (package: "game", bin: "game", title: "Game", dist: "dist"),
     private_assets: (checkout: "private", pin_file: "private.rev", folders: ["game"]),
 )"#,
     )

@@ -318,7 +318,8 @@ pub struct ExportCx {
     /// The game's version: `shuyi.ron`'s `app.version` when it sets one,
     /// else the package's.
     pub version: String,
-    /// The game's title, for `NOTICES.txt`.
+    /// The game's title, for `NOTICES.txt`: `web.title`, else `app.name`,
+    /// else the program's name.
     pub title: String,
     /// The game's own works for `NOTICES.txt`.
     pub game: Vec<Work>,
@@ -473,9 +474,8 @@ impl ExportCx {
             shown,
             release: input.release,
             package,
-            title: web
-                .as_ref()
-                .map_or_else(|| bin.clone(), |web| web.title.clone()),
+            title: crate::web::title(web.as_ref(), config.app.as_ref())
+                .map_or_else(|| bin.clone(), str::to_owned),
             bin,
             version,
             game,

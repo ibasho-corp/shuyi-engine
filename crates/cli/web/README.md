@@ -15,7 +15,9 @@ itself, so a game needs no copy of its own.
   another resize; and whenever the window has focus, the canvas, which
   the bundle reads the keys on, takes it (ticket 3505). It loads the
   bundle, then the game's `.wasm`. `shuyi web` writes the game's title
-  (`web.title`) for `%TITLE%`, its binary (`web.bin`) for `%WASM%`, the
+  (`web.title`, else `app.name`; with neither it fails) for `%TITLE%`, with
+  `&`, `<`, `>` and `"` escaped, the links to its icons for `%ICONS%`, its
+  binary (`web.bin`) for `%WASM%`, the
   binary's size in bytes, after `wasm-opt`, for `%WASM_BYTES%`, for
   `%PACK%` the pack a packed build reads (`<package>.pack`, a release
   export's), or nothing for a build that embeds its files, and the build's
@@ -35,6 +37,11 @@ itself, so a game needs no copy of its own.
   `getContext("webgl")` then gets: the 2D renderer uses none of them
   (ticket 4166). On that context `copyTexImage2D` from the canvas copies
   RGB, so that the window can still be read back.
+- `favicon.ico` (16, 32 and 48 px) and `apple-touch-icon.png` (180 px): not
+  files of this folder. `shuyi web` makes them from `app.icon` and
+  `app.icon_sizes` beside the page, and `%ICONS%` becomes
+  `<link rel="icon">` and `<link rel="apple-touch-icon">` to them; without
+  an icon there are neither, and `%ICONS%` is nothing.
 - `shell.js`: the engine's own. What the page shows while the game
   downloads and starts, and what it says when it can't (*Loading and
   errors*). It loads first.

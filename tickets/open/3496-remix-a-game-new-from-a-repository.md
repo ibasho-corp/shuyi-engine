@@ -48,8 +48,9 @@ game.
 - the answer lists what was renamed, what was kept and the license found
   (its SPDX id when the file is a known text, else "unknown").
 - The web shell's page links the source when `shuyi.ron` names
-  `app.source`. **Either order with 3354:** if 3354 is done, add the link
-  beside its title and icons; if not, nothing to do (3354 adds it when it lands).
+  `app.source`. **From 3354 (done):** add the link beside the title and
+  icons: `%ICONS%` in `crates/cli/web/index.html`, filled by
+  `crates/cli/src/web.rs`.
 - The `shuyi-new-game` skill: "Start from another game".
 
 **Out (do not do):**

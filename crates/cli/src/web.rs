@@ -1,7 +1,7 @@
 //! `web [--release] [--<feature>...]`: builds the game's binary
 //! ([`crate::project::Web`]) for `wasm32-unknown-unknown` and packages it
 //! with the web shell into the project's `web.dist` folder: the page
-//! (`web/index.html`, with the game's title and binary written in), what
+//! (`web/index.html`, with the game's title, icons and binary written in), what
 //! it shows while the game loads and when it can't (`web/shell.js`), the
 //! vendored JS loaders (`web/mq_js_bundle.js`, and `web/sapp_jsutils.js`
 //! for the JS objects some plugins hand across) and the engine's own
@@ -18,6 +18,11 @@
 //! copied beside the page into a folder of the same name, which exists
 //! even when there are none; its voice clips (`web.voice`, `.ogg` and
 //! `.ron`) are copied the same way when there is such a folder.
+//!
+//! The title is `web.title`, else `app.name`; a build with neither fails.
+//! With `app.icon`, `favicon.ico` and `apple-touch-icon.png` are written
+//! beside the page, and `%ICONS%` becomes the two links to them; without
+//! it, `%ICONS%` is nothing.
 //!
 //! Every build also writes `NOTICES.txt` beside the page ([`notices`]):
 //! the crates compiled in, the shell's files (`SHELL_NOTICES`) and the
@@ -36,16 +41,16 @@ use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
 use crate::contract::paths::{emptiable, kept_below};
-use crate::export::paths;
 use crate::export::web_folders::Folders;
+use crate::export::{identity, paths};
 use crate::notices::{self, EngineFile, Section, Work};
-use crate::project::Web;
+use crate::project::{AppPart, Web};
 use crate::sha256;
 use crate::wasm_opt::{self, Fault, NO_WASM_OPT, RealWasmOpt, WASM_OPT_HELP, WasmOpt};
 
 /// The shell's files: name and contents. `index.html` has `%TITLE%`,
-/// `%WASM%`, `%WASM_BYTES%`, `%PACK%` and `%BUILD%` in it, for the game's
-/// title, its binary, the binary's size, the pack beside it (empty for a
+/// `%ICONS%`, `%WASM%`, `%WASM_BYTES%`, `%PACK%` and `%BUILD%` in it, for the
+/// game's title, its icons' links, its binary, the binary's size, the pack beside it (empty for a
 /// build that embeds its files) and the build's name ([`build_name`]).
 const SHELL: [(&str, &str); 14] = [
     ("index.html", include_str!("../web/index.html")),
@@ -135,6 +140,61 @@ fn shipped_shell_file(name: &str, text: &str) -> String {
 
 /// The target the game is built for.
 pub(crate) const TARGET: &str = "wasm32-unknown-unknown";
+
+/// The page's icons, made from `app.icon`: a browser tab's, with its sizes,
+/// and the one a home screen takes.
+const FAVICON: &str = "favicon.ico";
+const FAVICON_SIDES: [u32; 3] = [16, 32, 48];
+const TOUCH_ICON: &str = "apple-touch-icon.png";
+const TOUCH_ICON_SIDE: u32 = 180;
+
+/// What a web build of a game with no title says.
+const NO_TITLE: &str = "shuyi.ron has no `web.title` or `app.name`";
+
+/// The game's title, which the page, `NOTICES.txt` and an export say:
+/// `web.title`, else `app.name`.
+pub(crate) fn title<'a>(web: Option<&'a Web>, app: Option<&'a AppPart>) -> Option<&'a str> {
+    web.and_then(|web| web.title.as_deref())
+        .or_else(|| app.map(|app| app.name.as_str()))
+}
+
+/// The icon files the build writes beside the page, by name: none without
+/// `app.icon`.
+fn icon_files(app: Option<&AppPart>, root: &Path) -> Result<Vec<(&'static str, Vec<u8>)>, String> {
+    let Some(app) = app.filter(|app| app.icon.is_some()) else {
+        return Ok(Vec::new());
+    };
+    // A page names no version.
+    let who = identity::Identity::of(app, root, "");
+    let icons = |sides: &[u32]| identity::icons(&who, sides).map_err(|e| identity::icon_error(&e));
+    let mut files = vec![(FAVICON, identity::ico(&icons(&FAVICON_SIDES)?))];
+    for (_, png) in icons(&[TOUCH_ICON_SIDE])? {
+        files.push((TOUCH_ICON, png));
+    }
+    Ok(files)
+}
+
+/// What `%ICONS%` becomes: a line for each link, nothing without an icon.
+fn icon_links(icons: &[(&str, Vec<u8>)]) -> String {
+    let mut out = String::new();
+    for (name, _) in icons {
+        let rel = if *name == FAVICON {
+            "icon"
+        } else {
+            "apple-touch-icon"
+        };
+        // Writing to a `String` can't fail.
+        let _ = writeln!(out, "<link rel=\"{rel}\" href=\"{name}\">");
+    }
+    out
+}
+
+/// What the game puts into its build beside the shell.
+struct Page<'a> {
+    title: &'a str,
+    icons: Vec<(&'static str, Vec<u8>)>,
+    works: &'a [Work],
+}
 
 /// Parsed `web` arguments.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -285,7 +345,15 @@ fn target_dir_of(
 /// stripped, whatever the game's profile says, and `wasm-opt` strips the
 /// names and tools the build leaves; a binary that still holds them after
 /// it is refused, naming the sections.
-pub fn run(rules: &Web, root: &Path, options: &Options, game: &[Work]) -> Result<String, String> {
+pub fn run(
+    rules: &Web,
+    app: Option<&AppPart>,
+    root: &Path,
+    options: &Options,
+    game: &[Work],
+) -> Result<String, String> {
+    // Before the build, which takes minutes.
+    title(Some(rules), app).ok_or(NO_TITLE)?;
     let target = target_dir(root);
     let workspace = workspace_root(root);
     let mut build = crate::cargo_command();
@@ -333,7 +401,7 @@ pub fn run(rules: &Web, root: &Path, options: &Options, game: &[Work]) -> Result
     works.extend(notices::engine_files(notices::Build::Web, &works));
     works.extend(shell_works());
     works.extend(game.iter().cloned());
-    package(&RealWasmOpt, rules, root, &target, options, &works)
+    package(&RealWasmOpt, rules, app, root, &target, options, &works)
 }
 
 /// The root of the workspace the project at `root` builds in: the folder
@@ -356,21 +424,27 @@ pub fn workspace_root(root: &Path) -> PathBuf {
 pub(crate) fn package(
     opt: &impl WasmOpt,
     rules: &Web,
+    app: Option<&AppPart>,
     root: &Path,
     target: &Path,
     options: &Options,
     works: &[Work],
 ) -> Result<String, String> {
+    let page = Page {
+        title: title(Some(rules), app).ok_or(NO_TITLE)?,
+        icons: icon_files(app, root)?,
+        works,
+    };
     let dist = resolved(&root.join(&rules.dist));
     let wasm_src = wasm_artifact_path(rules, target, options);
-    refuse_dist(rules, root, &options.folders, &dist, &wasm_src)?;
+    refuse_dist(rules, app, root, &options.folders, &dist, &wasm_src)?;
     let name = dist.file_name().unwrap_or_default().to_string_lossy();
     let staging = dist.with_file_name(format!("{name}.staging"));
     if staging.exists() {
         fs::remove_dir_all(&staging).map_err(|e| format!("clear {}: {e}", staging.display()))?;
     }
     fs::create_dir_all(&staging).map_err(|e| format!("create {}: {e}", staging.display()))?;
-    let made = fill(opt, rules, root, &staging, &wasm_src, options, works).and_then(|size| {
+    let made = fill(opt, rules, root, &staging, &wasm_src, options, &page).and_then(|size| {
         // A build the next one would refuse isn't published.
         match kept_below(&staging).map_err(|e| format!("read {}: {e}", staging.display()))? {
             Some(kept) => Err(format!(
@@ -412,6 +486,7 @@ pub(crate) fn is_under(path: &Path, folder: &Path) -> bool {
 /// package rather than a build's output.
 fn refuse_dist(
     rules: &Web,
+    app: Option<&AppPart>,
     root: &Path,
     folders: &Folders,
     dist: &Path,
@@ -421,7 +496,12 @@ fn refuse_dist(
     let sources = [Some(root.to_path_buf()), Some(wasm.to_path_buf())]
         .into_iter()
         .chain([&rules.music, &rules.voice].map(|folder| folder.as_ref().map(|f| root.join(f))))
-        .chain(Part::ALL.map(|part| folders.given(part).map(|f| root.join(f))));
+        .chain(Part::ALL.map(|part| folders.given(part).map(|f| root.join(f))))
+        .chain(
+            app.into_iter()
+                .flat_map(|app| app.icon.iter().chain(app.icon_sizes.values()))
+                .map(|file| Some(root.join(file))),
+        );
     for source in sources.flatten() {
         if is_under(&source, dist) {
             return Err(format!(
@@ -480,7 +560,7 @@ fn fill(
     dist: &Path,
     wasm_src: &Path,
     options: &Options,
-    works: &[Work],
+    page: &Page,
 ) -> Result<u64, String> {
     let wasm_name = format!("{}.wasm", rules.bin);
     let wasm_dst = dist.join(&wasm_name);
@@ -519,18 +599,23 @@ fn fill(
     for (name, text) in SHELL {
         let text = if name == "index.html" {
             // The title last, so a title can't be read as another's place.
-            text.replace("%WASM%", &wasm_name)
+            text.replace("%ICONS%", &icon_links(&page.icons))
+                .replace("%WASM%", &wasm_name)
                 .replace("%WASM_BYTES%", &wasm.len().to_string())
                 .replace("%PACK%", &pack_address)
                 .replace("%BUILD%", &build)
-                .replace("%TITLE%", &escaped(&rules.title))
+                .replace("%TITLE%", &escaped(page.title))
         } else {
             shipped_shell_file(name, text)
         };
         let shell_dst = dist.join(name);
         fs::write(&shell_dst, text).map_err(|e| format!("write {}: {e}", shell_dst.display()))?;
     }
-    notices::write(dist, &rules.title, works)?;
+    for (name, bytes) in &page.icons {
+        let icon = dist.join(name);
+        fs::write(&icon, bytes).map_err(|e| format!("write {}: {e}", icon.display()))?;
+    }
+    notices::write(dist, page.title, page.works)?;
 
     let from = |part| options.folders.from(rules, part);
     if let (Some(to), Some(music)) = (&rules.music, from(Part::Music)) {
@@ -546,7 +631,10 @@ fn fill(
 /// `text` as the page's markup shows it: the title stands in the page as
 /// text, not in an attribute.
 fn escaped(text: &str) -> String {
-    text.replace('&', "&amp;").replace('<', "&lt;")
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }
 
 /// The build's name, which the page puts on each address as a query, so a
@@ -630,15 +718,20 @@ fn is_voice_file(path: &Path) -> bool {
 
 /// The files a build of the project at `root` makes, by their paths in the
 /// package with `/` between folders: the shell, the binary, the notices,
-/// and the music and voice files in their folders now.
+/// the icons of `app.icon`, and the music and voice files in their folders
+/// now.
 pub(crate) fn current_files(
     rules: &Web,
+    app: Option<&AppPart>,
     root: &Path,
     folders: &Folders,
 ) -> Result<BTreeSet<String>, String> {
     let mut files: BTreeSet<String> = SHELL.iter().map(|(name, _)| (*name).to_owned()).collect();
     files.insert(format!("{}.wasm", rules.bin));
     files.insert(notices::FILE.to_owned());
+    if app.is_some_and(|app| app.icon.is_some()) {
+        files.extend([FAVICON, TOUCH_ICON].map(str::to_owned));
+    }
     files.extend(game_files(rules, root, folders)?);
     Ok(files)
 }
@@ -861,6 +954,8 @@ mod tests {
     use std::io;
 
     use super::*;
+    use crate::codec;
+    use crate::project::Config;
     use crate::wasm_opt::tests::{Machine, ended};
     use crate::wasm_opt::{Ended, WASM_FEATURES};
 
@@ -913,7 +1008,7 @@ mod tests {
         Web {
             package: "game-app".to_owned(),
             bin: "the-game".to_owned(),
-            title: "The Game".to_owned(),
+            title: Some("The Game".to_owned()),
             features: vec!["debug-tools".to_owned(), "bought-art".to_owned()],
             music: Some("music".to_owned()),
             voice: Some("voice".to_owned()),
@@ -1165,7 +1260,14 @@ mod tests {
                     continue;
                 }
                 pages += 1;
-                for place in ["%TITLE%", "%WASM%", "%WASM_BYTES%", "%PACK%", "%BUILD%"] {
+                for place in [
+                    "%TITLE%",
+                    "%ICONS%",
+                    "%WASM%",
+                    "%WASM_BYTES%",
+                    "%PACK%",
+                    "%BUILD%",
+                ] {
                     let start = format!("s/{place}/");
                     let everywhere = line
                         .split('\'')
@@ -1233,7 +1335,16 @@ mod tests {
             fs::write(out, wasm_with(&[])).map_err(|e| e.to_string())?;
             Ok(true)
         });
-        package(&opt, &rules(), &root, &root.join("target"), &release(), &[]).unwrap();
+        package(
+            &opt,
+            &rules(),
+            None,
+            &root,
+            &root.join("target"),
+            &release(),
+            &[],
+        )
+        .unwrap();
         let html = fs::read_to_string(root.join("dist/web/index.html")).unwrap();
         let size = wasm_with(&[]).len();
         assert!(
@@ -1245,7 +1356,142 @@ mod tests {
 
     #[test]
     fn a_titles_markup_is_shown_as_text() {
-        assert_eq!(escaped("Ducks & <Drakes>"), "Ducks &amp; &lt;Drakes>");
+        assert_eq!(
+            escaped(r#"Ducks & <Drakes> "Deluxe""#),
+            "Ducks &amp; &lt;Drakes&gt; &quot;Deluxe&quot;"
+        );
+    }
+
+    /// An `app` part named `name`, with the extra fields of `more`.
+    fn app(name: &str, more: &str) -> AppPart {
+        let text = format!("(app: (name: {name:?}, id: \"com.example.ducks\", {more}))");
+        Config::parse(&text).unwrap().app.unwrap()
+    }
+
+    /// A web build with no `web.title`.
+    fn untitled() -> Web {
+        Web {
+            title: None,
+            ..rules()
+        }
+    }
+
+    #[test]
+    fn the_title_is_web_title_else_app_name() {
+        let part = app("Ducks", "");
+        assert_eq!(title(Some(&rules()), Some(&part)), Some("The Game"));
+        assert_eq!(title(Some(&untitled()), Some(&part)), Some("Ducks"));
+        assert_eq!(title(None, Some(&part)), Some("Ducks"));
+        assert_eq!(title(Some(&untitled()), None), None);
+    }
+
+    #[test]
+    fn a_game_with_no_title_fails_before_anything_is_built_or_written() {
+        let root = fixture("package-untitled");
+        write_wasm(&root, &debug(), b"w");
+        let opt = FakeWasmOpt(|_: &Path, _: &Path| Ok(false));
+        let target = root.join("target");
+        let err = package(&opt, &untitled(), None, &root, &target, &debug(), &[]).unwrap_err();
+        assert_eq!(err, "shuyi.ron has no `web.title` or `app.name`");
+        assert!(!root.join("dist").exists());
+        // `root` is no package: a build would fail otherwise.
+        let err = run(&untitled(), None, &root, &debug(), &[]).unwrap_err();
+        assert_eq!(err, "shuyi.ron has no `web.title` or `app.name`");
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn the_page_and_notices_take_the_apps_name_escaped_on_the_page() {
+        let root = fixture("package-app-name");
+        write_wasm(&root, &debug(), b"w");
+        let opt = FakeWasmOpt(|_: &Path, _: &Path| Ok(false));
+        let part = app(r#"Ducks & <"Drakes">"#, "");
+        let target = root.join("target");
+        package(
+            &opt,
+            &untitled(),
+            Some(&part),
+            &root,
+            &target,
+            &debug(),
+            &[],
+        )
+        .unwrap();
+        let dist = root.join("dist/web");
+        let html = fs::read_to_string(dist.join("index.html")).unwrap();
+        let shown = "Ducks &amp; &lt;&quot;Drakes&quot;&gt;";
+        assert!(html.contains(&format!("<title>{shown}</title>")), "{html}");
+        assert!(html.contains(&format!("<h1>{shown}</h1>")), "{html}");
+        let notices = fs::read_to_string(dist.join("NOTICES.txt")).unwrap();
+        assert!(
+            notices.starts_with("Notices for Ducks & <\"Drakes\">\n"),
+            "{notices}"
+        );
+        // No icon: no file, no link, and no line left behind.
+        assert!(!html.contains(r#"rel="icon""#), "{html}");
+        assert!(!html.contains("apple-touch-icon"), "{html}");
+        assert!(html.contains("</title>\n<link rel=\"license\""), "{html}");
+        assert!(!dist.join("favicon.ico").exists());
+        assert!(!dist.join("apple-touch-icon.png").exists());
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn package_writes_the_apps_icons_and_links_them() {
+        let root = fixture("package-icons");
+        write_wasm(&root, &debug(), b"w");
+        let pixels = [200, 40, 40, 255].repeat(512 * 512);
+        let png = codec::encode_png(512, 512, &pixels).unwrap();
+        fs::write(root.join("icon.png"), png).unwrap();
+        let opt = FakeWasmOpt(|_: &Path, _: &Path| Ok(false));
+        let part = app("Ducks", r#"icon: "icon.png""#);
+        let target = root.join("target");
+        package(&opt, &rules(), Some(&part), &root, &target, &debug(), &[]).unwrap();
+        let dist = root.join("dist/web");
+        let ico = fs::read(dist.join("favicon.ico")).unwrap();
+        // An `.ico` of three pictures, by their widths.
+        assert_eq!(ico[..6], [0, 0, 1, 0, 3, 0]);
+        assert_eq!([ico[6], ico[22], ico[38]], [16, 32, 48]);
+        let touch = fs::read(dist.join("apple-touch-icon.png")).unwrap();
+        let (width, height, _) = codec::decode_png(&touch).unwrap();
+        assert_eq!((width, height), (180, 180));
+        let html = fs::read_to_string(dist.join("index.html")).unwrap();
+        assert!(
+            html.contains(concat!(
+                "</title>\n",
+                "<link rel=\"icon\" href=\"favicon.ico\">\n",
+                "<link rel=\"apple-touch-icon\" href=\"apple-touch-icon.png\">\n",
+                "<link rel=\"license\""
+            )),
+            "{html}"
+        );
+        // An export takes only files the build names.
+        let files = current_files(&rules(), Some(&part), &root, &Folders::default()).unwrap();
+        for file in ["favicon.ico", "apple-touch-icon.png"] {
+            assert!(files.contains(file), "{files:?}");
+        }
+        let files = current_files(&rules(), None, &root, &Folders::default()).unwrap();
+        assert!(!files.contains("favicon.ico"), "{files:?}");
+        // A `web.dist` holding the icon is refused: a build would delete it.
+        let part = app("Ducks", r#"icon: "dist/web/icon.png""#);
+        fs::copy(root.join("icon.png"), dist.join("icon.png")).unwrap();
+        let err = package(&opt, &rules(), Some(&part), &root, &target, &debug(), &[]).unwrap_err();
+        assert!(err.contains("which holds"), "{err}");
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_bad_icon_fails_naming_it() {
+        let root = fixture("package-bad-icon");
+        write_wasm(&root, &debug(), b"w");
+        fs::write(root.join("icon.png"), "not a picture").unwrap();
+        let opt = FakeWasmOpt(|_: &Path, _: &Path| Ok(false));
+        let part = app("Ducks", r#"icon: "icon.png""#);
+        let target = root.join("target");
+        let err = package(&opt, &rules(), Some(&part), &root, &target, &debug(), &[]).unwrap_err();
+        assert!(err.contains("`app.icon`"), "{err}");
+        assert!(err.contains("icon.png isn't a PNG file"), "{err}");
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
@@ -1255,7 +1501,16 @@ mod tests {
         let opt = FakeWasmOpt(|_: &Path, _: &Path| -> Result<bool, String> {
             panic!("wasm-opt should not run for a debug build")
         });
-        let summary = package(&opt, &rules(), &root, &root.join("target"), &debug(), &[]).unwrap();
+        let summary = package(
+            &opt,
+            &rules(),
+            None,
+            &root,
+            &root.join("target"),
+            &debug(),
+            &[],
+        )
+        .unwrap();
         assert!(summary.contains("10 bytes"), "{summary}");
         let dist = root.join("dist/web");
         assert_eq!(fs::read(dist.join("the-game.wasm")).unwrap(), b"wasm-bytes");
@@ -1266,7 +1521,14 @@ mod tests {
             html.contains(&format!(r#"load("the-game.wasm?v={build}");"#)),
             "{html}"
         );
-        for left in ["%TITLE%", "%WASM%", "%WASM_BYTES%", "%PACK%", "%BUILD%"] {
+        for left in [
+            "%TITLE%",
+            "%ICONS%",
+            "%WASM%",
+            "%WASM_BYTES%",
+            "%PACK%",
+            "%BUILD%",
+        ] {
             assert!(!html.contains(left), "{left} is left: {html}");
         }
         assert!(
@@ -1330,6 +1592,7 @@ mod tests {
         package(
             &opt,
             &rules(),
+            None,
             &root,
             &root.join("target"),
             &debug(),
@@ -1412,7 +1675,16 @@ mod tests {
         };
         fs::create_dir_all(root.join("music")).unwrap();
         let opt = FakeWasmOpt(|_: &Path, _: &Path| Ok(false));
-        package(&opt, &bare, &root, &root.join("target"), &debug(), &[]).unwrap();
+        package(
+            &opt,
+            &bare,
+            None,
+            &root,
+            &root.join("target"),
+            &debug(),
+            &[],
+        )
+        .unwrap();
         assert!(!root.join("dist/web/music").exists());
         assert!(!root.join("dist/web/voice").exists());
         fs::remove_dir_all(&root).unwrap();
@@ -1424,7 +1696,16 @@ mod tests {
         write_wasm(&root, &debug(), b"w");
         let opt = FakeWasmOpt(|_: &Path, _: &Path| Ok(false));
         // No music folder: an empty one is still made.
-        package(&opt, &rules(), &root, &root.join("target"), &debug(), &[]).unwrap();
+        package(
+            &opt,
+            &rules(),
+            None,
+            &root,
+            &root.join("target"),
+            &debug(),
+            &[],
+        )
+        .unwrap();
         let music = root.join("dist/web/music");
         assert!(music.is_dir());
         assert_eq!(fs::read_dir(&music).unwrap().count(), 0);
@@ -1433,7 +1714,16 @@ mod tests {
         fs::write(root.join("music/README.md"), "doc").unwrap();
         fs::write(root.join("music/sub/x.ogg"), "nested").unwrap();
         fs::write(music.join("stale.ogg"), "old").unwrap();
-        package(&opt, &rules(), &root, &root.join("target"), &debug(), &[]).unwrap();
+        package(
+            &opt,
+            &rules(),
+            None,
+            &root,
+            &root.join("target"),
+            &debug(),
+            &[],
+        )
+        .unwrap();
         let mut names: Vec<_> = fs::read_dir(&music)
             .unwrap()
             .map(|e| e.unwrap().file_name().into_string().unwrap())
@@ -1455,7 +1745,16 @@ mod tests {
         // A stale copy from an earlier build goes when the source is gone.
         fs::create_dir_all(voice.join("en")).unwrap();
         fs::write(voice.join("en/stale.ogg"), "old").unwrap();
-        package(&opt, &rules(), &root, &root.join("target"), &debug(), &[]).unwrap();
+        package(
+            &opt,
+            &rules(),
+            None,
+            &root,
+            &root.join("target"),
+            &debug(),
+            &[],
+        )
+        .unwrap();
         assert!(!voice.exists());
         fs::create_dir_all(root.join("voice/en/scene")).unwrap();
         fs::write(root.join("voice/en/voice.ron"), "manifest").unwrap();
@@ -1465,7 +1764,16 @@ mod tests {
         fs::write(root.join("voice/en/scene/take.wav"), "source").unwrap();
         fs::write(root.join("voice/notes.md"), "doc").unwrap();
         fs::write(root.join("voice/ogg"), "no extension").unwrap();
-        package(&opt, &rules(), &root, &root.join("target"), &debug(), &[]).unwrap();
+        package(
+            &opt,
+            &rules(),
+            None,
+            &root,
+            &root.join("target"),
+            &debug(),
+            &[],
+        )
+        .unwrap();
         let read = |path: &str| fs::read_to_string(voice.join(path)).ok();
         assert_eq!(read("en/voice.ron").as_deref(), Some("manifest"));
         assert_eq!(read("en/cast.ron").as_deref(), Some("cast"));
@@ -1477,12 +1785,30 @@ mod tests {
         // A file named `voice` is not a voice folder.
         fs::remove_dir_all(root.join("voice")).unwrap();
         fs::write(root.join("voice"), "a file").unwrap();
-        package(&opt, &rules(), &root, &root.join("target"), &debug(), &[]).unwrap();
+        package(
+            &opt,
+            &rules(),
+            None,
+            &root,
+            &root.join("target"),
+            &debug(),
+            &[],
+        )
+        .unwrap();
         assert!(!voice.exists());
         // A build the next one could not replace is not published.
         fs::remove_file(root.join("voice")).unwrap();
         fs::create_dir_all(root.join("voice/en/Cargo.toml")).unwrap();
-        let err = package(&opt, &rules(), &root, &root.join("target"), &debug(), &[]).unwrap_err();
+        let err = package(
+            &opt,
+            &rules(),
+            None,
+            &root,
+            &root.join("target"),
+            &debug(),
+            &[],
+        )
+        .unwrap_err();
         assert!(err.contains("Cargo.toml"), "{err}");
         assert!(!voice.exists() && root.join("dist/web").is_dir());
         // Nor is a `dist` named through a link and back: the system's folder
@@ -1493,7 +1819,16 @@ mod tests {
             dist: "back/../dist/web".to_owned(),
             ..rules()
         };
-        let err = package(&opt, &through, &root, &root.join("target"), &debug(), &[]).unwrap_err();
+        let err = package(
+            &opt,
+            &through,
+            None,
+            &root,
+            &root.join("target"),
+            &debug(),
+            &[],
+        )
+        .unwrap_err();
         assert!(err.contains("back"), "{err}");
         fs::remove_dir_all(&root).unwrap();
     }
@@ -1525,8 +1860,16 @@ mod tests {
             fs::write(output, wasm_with(&[])).unwrap();
             Ok(true)
         });
-        let summary =
-            package(&opt, &rules(), &root, &root.join("target"), &release(), &[]).unwrap();
+        let summary = package(
+            &opt,
+            &rules(),
+            None,
+            &root,
+            &root.join("target"),
+            &release(),
+            &[],
+        )
+        .unwrap();
         assert!(summary.contains("11 bytes"), "{summary}");
         assert_eq!(
             fs::read(root.join("dist/web/the-game.wasm")).unwrap(),
@@ -1544,8 +1887,16 @@ mod tests {
             let root = fixture(&format!("package-release-{name}"));
             write_wasm(&root, &release(), b"unoptimized");
             let opt = FakeWasmOpt(|_: &Path, _: &Path| outcome.clone());
-            let summary =
-                package(&opt, &rules(), &root, &root.join("target"), &release(), &[]).unwrap();
+            let summary = package(
+                &opt,
+                &rules(),
+                None,
+                &root,
+                &root.join("target"),
+                &release(),
+                &[],
+            )
+            .unwrap();
             assert!(summary.contains("11 bytes"), "{summary}");
             assert_eq!(
                 fs::read(root.join("dist/web/the-game.wasm")).unwrap(),
@@ -1601,6 +1952,7 @@ mod tests {
         package(
             &machine,
             &rules(),
+            None,
             &root,
             &root.join("target"),
             &required(),
@@ -1683,6 +2035,7 @@ mod tests {
             let err = package(
                 &opt,
                 &rules(),
+                None,
                 &root,
                 &root.join("target"),
                 &required(),
@@ -1700,6 +2053,7 @@ mod tests {
             let err = package(
                 &opt,
                 &rules(),
+                None,
                 &root,
                 &root.join("target"),
                 &required(),
@@ -1730,6 +2084,7 @@ mod tests {
             let made = package(
                 &opt,
                 &rules(),
+                None,
                 &root,
                 &root.join("target"),
                 &required(),
@@ -1755,7 +2110,16 @@ mod tests {
     fn package_reports_a_missing_wasm_artifact() {
         let root = fixture("package-missing-wasm");
         let opt = FakeWasmOpt(|_: &Path, _: &Path| panic!("not reached"));
-        let err = package(&opt, &rules(), &root, &root.join("target"), &debug(), &[]).unwrap_err();
+        let err = package(
+            &opt,
+            &rules(),
+            None,
+            &root,
+            &root.join("target"),
+            &debug(),
+            &[],
+        )
+        .unwrap_err();
         assert!(err.contains("copy"), "{err}");
         fs::remove_dir_all(&root).unwrap();
     }
@@ -1778,8 +2142,17 @@ mod tests {
         // A crashed build's staging folder goes too.
         fs::create_dir_all(root.join("dist/web.staging")).unwrap();
         fs::write(root.join("dist/web.staging/canary.txt"), "old").unwrap();
-        package(&opt, &rules(), &root, &root.join("target"), &debug(), &[]).unwrap();
-        let mut files: Vec<String> = current_files(&rules(), &root, &Folders::default())
+        package(
+            &opt,
+            &rules(),
+            None,
+            &root,
+            &root.join("target"),
+            &debug(),
+            &[],
+        )
+        .unwrap();
+        let mut files: Vec<String> = current_files(&rules(), None, &root, &Folders::default())
             .unwrap()
             .into_iter()
             .collect();
@@ -1798,7 +2171,16 @@ mod tests {
         fs::create_dir_all(&dist).unwrap();
         fs::write(dist.join("index.html"), "the last build").unwrap();
         // No binary to copy.
-        package(&opt, &rules(), &root, &root.join("target"), &debug(), &[]).unwrap_err();
+        package(
+            &opt,
+            &rules(),
+            None,
+            &root,
+            &root.join("target"),
+            &debug(),
+            &[],
+        )
+        .unwrap_err();
         assert_eq!(tree(&dist), ["index.html"]);
         assert!(!root.join("dist/web.staging").exists());
         fs::remove_dir_all(&root).unwrap();
@@ -1812,7 +2194,16 @@ mod tests {
             fs::write(output, b"partial").unwrap();
             Ok(false)
         });
-        package(&opt, &rules(), &root, &root.join("target"), &release(), &[]).unwrap();
+        package(
+            &opt,
+            &rules(),
+            None,
+            &root,
+            &root.join("target"),
+            &release(),
+            &[],
+        )
+        .unwrap();
         assert!(!root.join("dist/web/the-game.wasm.opt").exists());
         fs::remove_dir_all(&root).unwrap();
     }
@@ -1834,8 +2225,16 @@ mod tests {
                 dist: dist.to_owned(),
                 ..rules()
             };
-            let err =
-                package(&opt, &rules, &root, &root.join("target"), &debug(), &[]).unwrap_err();
+            let err = package(
+                &opt,
+                &rules,
+                None,
+                &root,
+                &root.join("target"),
+                &debug(),
+                &[],
+            )
+            .unwrap_err();
             assert!(
                 err.contains(&format!("`web.dist` is `{dist}`")),
                 "{holds}: {err}"
@@ -1847,7 +2246,16 @@ mod tests {
             music: Some("assets/music".to_owned()),
             ..rules()
         };
-        let err = package(&opt, &nested, &root, &root.join("target"), &debug(), &[]).unwrap_err();
+        let err = package(
+            &opt,
+            &nested,
+            None,
+            &root,
+            &root.join("target"),
+            &debug(),
+            &[],
+        )
+        .unwrap_err();
         assert!(err.contains("music"), "{err}");
         // A repository, or a package, is nobody's build output.
         for marker in [".git", "Cargo.toml"] {
@@ -1858,8 +2266,16 @@ mod tests {
                 dist: format!("site-{marker}"),
                 ..rules()
             };
-            let err =
-                package(&opt, &rules, &root, &root.join("target"), &debug(), &[]).unwrap_err();
+            let err = package(
+                &opt,
+                &rules,
+                None,
+                &root,
+                &root.join("target"),
+                &debug(),
+                &[],
+            )
+            .unwrap_err();
             assert!(err.contains(marker), "{err}");
             assert!(folder.join(marker).exists());
         }
@@ -1882,8 +2298,17 @@ mod tests {
         fs::write(root.join("voice/en/voice.ron"), "m").unwrap();
         fs::write(root.join("voice/en/take.wav"), "source").unwrap();
         let opt = FakeWasmOpt(|_: &Path, _: &Path| Ok(false));
-        package(&opt, &rules, &root, &root.join("target"), &debug(), &[]).unwrap();
-        let files = current_files(&rules, &root, &Folders::default()).unwrap();
+        package(
+            &opt,
+            &rules,
+            None,
+            &root,
+            &root.join("target"),
+            &debug(),
+            &[],
+        )
+        .unwrap();
+        let files = current_files(&rules, None, &root, &Folders::default()).unwrap();
         assert!(files.contains("audio/music/a.ogg"), "{files:?}");
         assert!(files.contains("voice/en/voice.ron"), "{files:?}");
         assert_eq!(
@@ -1907,7 +2332,7 @@ mod tests {
         // (no compilation), without needing a real broken build to test the
         // failure path.
         let root = fixture("run-no-manifest");
-        let err = run(&rules(), &root, &debug(), &[]).unwrap_err();
+        let err = run(&rules(), None, &root, &debug(), &[]).unwrap_err();
         assert!(err.contains("cargo build"), "{err}");
         fs::remove_dir_all(&root).unwrap();
     }
@@ -2501,7 +2926,16 @@ mod tests {
             pack: Some(pack),
             ..debug()
         };
-        package(&opt, &rules(), &root, &root.join("target"), &options, &[]).unwrap();
+        package(
+            &opt,
+            &rules(),
+            None,
+            &root,
+            &root.join("target"),
+            &options,
+            &[],
+        )
+        .unwrap();
         let dist = root.join("dist/web");
         assert_eq!(pack_file(&rules()), "game-app.pack");
         assert_eq!(

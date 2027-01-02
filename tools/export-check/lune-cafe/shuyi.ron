@@ -13,10 +13,14 @@
         // `fixture_icon`), which checks this file is its picture.
         icon: "icon.png",
     ),
+    // The web build, whose page `identity.sh` reads back: no `title`, so the
+    // page takes `app.name`.
+    web: (package: "lune-cafe", bin: "lune-cafe", dist: "dist/web"),
     // A game that asks a laptop with two graphics chips for the fast one
     // (`export.gpu`), read back from the program (`exported`).
     export: (package: "lune-cafe", gpu: fast),
     targets: {
         "desktop": (frame: (320, 240), scale: integer, text_px: 16),
+        "web": (frame: (320, 240), scale: integer, text_px: 16),
     },
 )
