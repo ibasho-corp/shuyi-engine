@@ -110,7 +110,7 @@ None.
       doesn't register.
 
     Each problem has its pointer and one new code, `bad-hint`: the next
-    free `SH21nn` code, the game's code (2579 plans `SH2105`; take
+    free `SH21nn` code, the game's code (`SH2105` is taken, by 2579; take
     whichever is free when this lands), with its row in
     `contract/codes.rs` and its page in `crates/cli/errors/`.
   - `check_type::<T: JsonSchema>(kinds)`, for a game's own unit test.

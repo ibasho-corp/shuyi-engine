@@ -4,12 +4,15 @@
 //! of [`FRAME_DT`], as [`Harness::keys`] presses keys.
 
 use crate::alloc_prelude::*;
+use alloc::format;
 
 use shuyi_ui::frame::GlyphBuffer;
+use shuyi_ui::frame::hit::WidgetKey;
 use shuyi_ui::input::{Chord, Key};
 use shuyi_ui::{GameData, RawInputEvent};
 
 use super::{FRAME_DT, Harness, parse};
+use crate::script::{At, ClickAt};
 
 impl<G: GameData> Harness<G> {
     /// Moves the pointer to the console pixel `(x, y)`: a frame with
@@ -104,6 +107,58 @@ impl<G: GameData> Harness<G> {
         self.frame(&[RawInputEvent::PointerLeft], FRAME_DT)
     }
 
+    /// Moves the pointer over the centre of `widget`'s `item`'s hit area
+    /// ([`GlyphBuffer::hit_center`]): what a test hovers that has no words.
+    ///
+    /// # Panics
+    ///
+    /// If no such area is on the frame.
+    pub fn point_hit(&mut self, widget: WidgetKey, item: u32) -> &mut Self {
+        let (x, y) = self.hit_pixel(widget, item);
+        self.point(x, y)
+    }
+
+    /// [`click`](Self::click)s the centre of `widget`'s `item`'s hit area,
+    /// as [`point_hit`](Self::point_hit) aims.
+    ///
+    /// # Panics
+    ///
+    /// If no such area is on the frame.
+    pub fn click_hit(&mut self, widget: WidgetKey, item: u32) -> &mut Self {
+        let (x, y) = self.hit_pixel(widget, item);
+        self.click(x, y)
+    }
+
+    fn hit_pixel(&self, widget: WidgetKey, item: u32) -> (i32, i32) {
+        let buffer = self.game().buffer();
+        buffer.hit_center(widget, item).unwrap_or_else(|| {
+            panic!(
+                "Harness: no hit area of {widget:?} item {item}: {:?}",
+                buffer.hits()
+            )
+        })
+    }
+
+    /// Where the script's plan takes the pointer to be.
+    pub(crate) fn pointer_at(&self) -> Option<(i32, i32)> {
+        self.pointer
+    }
+
+    /// The place of the click `at` aims at, in the frame shown.
+    pub(crate) fn click_place(&self, click: &ClickAt) -> Result<(i32, i32), String> {
+        let game = self.app().game();
+        let buffer = game.ok_or("click: the game is still loading")?.buffer();
+        let At::Text(text) = &click.at else {
+            return click.hit_in(buffer);
+        };
+        text_pixel(buffer, text).ok_or_else(|| {
+            format!(
+                "click_text: {text:?} isn't shown at frame {}",
+                self.frame_count()
+            )
+        })
+    }
+
     /// [`click`](Self::click)s the centre pixel of the first cell of the
     /// first run of `text` in the frame shown ([`Game::buffer`]), top row
     /// first: so a test clicks a menu row by its words.
@@ -114,13 +169,18 @@ impl<G: GameData> Harness<G> {
     ///
     /// [`Game::buffer`]: shuyi_ui::Game::buffer
     pub fn click_text(&mut self, text: &str) -> &mut Self {
-        let buffer = self.game().buffer();
-        let Some((col, row)) = find_text(buffer, text) else {
+        let Some((x, y)) = text_pixel(self.game().buffer(), text) else {
             panic!("Harness: {text:?} isn't shown");
         };
-        let (cw, ch) = buffer.spec().cell_px();
-        self.click(col * cw + cw / 2, row * ch + ch / 2)
+        self.click(x, y)
     }
+}
+
+/// The centre pixel of the cell [`find_text`] finds.
+fn text_pixel(buffer: &GlyphBuffer, text: &str) -> Option<(i32, i32)> {
+    let (col, row) = find_text(buffer, text)?;
+    let (cw, ch) = buffer.spec().cell_px();
+    Some((col * cw + cw / 2, row * ch + ch / 2))
 }
 
 /// The cell `text` starts in, the first run of it, top row first: a wide

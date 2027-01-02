@@ -1,10 +1,13 @@
 //! The text box's glyph look, on the engine's own palette.
 
 use super::*;
-use crate::dialogue::{SkipView, TextView, WaitView};
+use crate::dialogue::{SkipView, TextBox, TextView, WaitView};
 use crate::frame::Cell;
 use crate::frame::color::tests::engine_palette;
+use crate::text::LineSpacing;
 use crate::widgets::menu::MenuItemView;
+use core::fmt::Write as _;
+use shuyi_assets::font::{CellWidths, FontAtlasDef};
 
 /// A 40-cell box on rows 10 to 16, its text from (3, 12).
 const PLACE: BoxPlace = BoxPlace {
@@ -18,6 +21,7 @@ fn text(lines: &[&str]) -> TextView {
     let lines: Vec<String> = lines.iter().map(|&l| l.to_owned()).collect();
     TextView {
         narration: false,
+        spacing: LineSpacing::default(),
         shown: lines.iter().map(|l| l.chars().count()).sum(),
         lines,
         choices: None,
@@ -273,4 +277,61 @@ fn the_text_prints_on_the_background_the_hook_gives() {
             assert_eq!(bg, crate::toy::RECOLORED, "({x}, {y})");
         }
     }
+}
+
+/// Spaced lines have empty rows between them, and the replies follow the
+/// last of them.
+#[test]
+fn spaced_lines_have_an_empty_row_between_them() {
+    let mut view = text(&["one", "two", "three"]);
+    view.spacing = LineSpacing::new(1);
+    let place = BoxPlace::new(Rect::new(0, 10, 40, 9), 3, 12);
+    let mut c = crate::toy::ctx();
+    c.palette = engine_palette();
+    let black = c.palette.engine(EngineColor::Background);
+    let mut buf = GlyphBuffer::new(40, 20, Cell::new('x', black, black));
+    paint(&c, &mut buf, place, &view, None);
+    let rows: Vec<String> = (12..17).map(|y| cells(&buf, y, 3, 5)).collect();
+    assert_eq!(rows, ["one  ", "     ", "two  ", "     ", "three"]);
+    view.choices = Some(replies(&["yes"], 0));
+    let (frame, text_y) = box_rect(place, &view);
+    // Five rows of text, the gap and the reply end on the ▼'s row.
+    assert_eq!((text_y, frame.y), (11, 9));
+    let mut buf = GlyphBuffer::new(40, 20, Cell::new('x', black, black));
+    paint(&c, &mut buf, place, &view, None);
+    assert_eq!(cells(&buf, 17, 3, 5), "> yes");
+}
+
+/// The box in each of two wide sets, with no rows between the lines and
+/// with one.
+#[test]
+fn a_text_box_in_each_wide_set_at_each_spacing() {
+    let mut atlas = FontAtlasDef::default();
+    for (name, cell) in [("round", 2), ("square", 4)] {
+        let glyphs = "静かな広間".chars().map(|c| (c, cell));
+        atlas.wide_sets.insert(name.to_owned(), glyphs.collect());
+    }
+    let place = BoxPlace::new(Rect::new(0, 0, 16, 7), 2, 1);
+    let mut c = crate::toy::ctx();
+    c.palette = engine_palette();
+    let mut shots = String::new();
+    for set in ["round", "square"] {
+        for spacing in [0, 1] {
+            let widths = CellWidths::of(&atlas).in_lang(Some(set), false);
+            let mut page = TextBox::new("静かな広間静かな広間静かな広間", 10, 5, &widths);
+            page.set_line_spacing(LineSpacing::new(spacing));
+            page.reveal();
+            let mut view = TextView::new(page.page_lines().to_vec(), page.shown());
+            view.spacing = page.line_spacing();
+            let black = c.palette.engine(EngineColor::Background);
+            let mut buf = GlyphBuffer::new(16, 7, Cell::new(' ', black, black)).with_widths(widths);
+            paint(&c, &mut buf, place, &view, None);
+            let drawn = atlas.wide_cell(buf.widths().wide_font(), '静');
+            let _ = writeln!(shots, "{set} (cell {drawn:?}), spacing {spacing}");
+            for y in 0..7 {
+                let _ = writeln!(shots, "{}", buf.row_text(y));
+            }
+        }
+    }
+    insta::assert_snapshot!(shots);
 }

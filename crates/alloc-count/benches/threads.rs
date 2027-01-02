@@ -7,13 +7,17 @@
 //! cargo bench -p shuyi-alloc-count --bench threads            # the table
 //! cargo bench -p shuyi-alloc-count --bench threads -- --parts # and the parts
 //! cargo bench -p shuyi-alloc-count --bench threads -- --check # and the budget
+//! cargo bench -p shuyi-alloc-count --bench threads -- --check --slow # fails
 //! ```
 //!
 //! Every allocator is measured in the same run, in turn, so the machine's
-//! speed and what else runs on it touch them alike. The yardstick is
-//! [`Shared`], the design this one replaced: each count one atomic word
-//! the whole process shares. `--check` fails when the counter is over its
-//! budget ([`over_budget`]): CI's `test` job runs it on Windows and Linux.
+//! speed and what else runs on it touch them alike. `--check` fails when
+//! the counter adds more to a call than its budget, a share of what the
+//! system's allocator takes ([`budget`], ADR-0325): CI's `test` job runs it
+//! on Windows and Linux. It also fails when that budget would pass
+//! [`Shared`], the design this one replaced: each count one atomic word the
+//! whole process shares. `--slow` judges [`OneWord`] in the counter's
+//! place, the counter with one such word, to see the check fail.
 
 // The allocators are called directly, as a program calls its global one,
 // and the process's CPU time has no safe reading.
@@ -33,6 +37,12 @@ use std::time::{Duration, Instant};
 
 use shuyi_alloc_count::{CountingAlloc, Tagged, tags};
 
+// Beside this file, so `tests/budget.rs` can test it: a benchmark with a
+// `main` of its own runs no `#[test]`.
+#[path = "threads/budget.rs"]
+mod budget;
+use budget::{LINUX, Row, WINDOWS};
+
 /// The counter measured: the one of every debug build.
 static COUNTING: CountingAlloc<System, Tagged> = CountingAlloc::with_tags(System);
 /// Every count in words the process shares.
@@ -46,6 +56,12 @@ static TOTALS: Shared<true, false, false> = Shared::new();
 /// Each block's header and nothing counted: what a counter that is off
 /// would still cost.
 static HEADER: Shared<false, false, false> = Shared::new();
+
+/// The counter with one word that all threads share.
+static ONE_WORD: OneWord = OneWord {
+    counter: CountingAlloc::with_tags(System),
+    calls: Alone(AtomicUsize::new(0)),
+};
 
 std::thread_local! {
     /// What a thread kept before ADR-0263: its tag, and its own calls.
@@ -113,6 +129,38 @@ impl<const COUNT: bool, const PEAK: bool, const TAGS: bool> Shared<COUNT, PEAK, 
             live.fetch_sub(size, Relaxed);
             blocks.fetch_sub(1, Relaxed);
         }
+    }
+}
+
+/// The counter broken on purpose: one word more, which each call changes
+/// and all threads share.
+struct OneWord {
+    counter: CountingAlloc<System, Tagged>,
+    calls: Alone,
+}
+
+/// A word on cache lines of its own.
+#[repr(align(128))]
+struct Alone(AtomicUsize);
+
+// SAFETY: each call is the counter's own, unchanged.
+unsafe impl GlobalAlloc for OneWord {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        self.calls.0.fetch_add(1, Relaxed);
+        // SAFETY: the caller's own guarantees.
+        unsafe { self.counter.alloc(layout) }
+    }
+
+    unsafe fn dealloc(&self, block: *mut u8, layout: Layout) {
+        self.calls.0.fetch_add(1, Relaxed);
+        // SAFETY: as `alloc`'s.
+        unsafe { self.counter.dealloc(block, layout) }
+    }
+
+    unsafe fn realloc(&self, block: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        self.calls.0.fetch_add(1, Relaxed);
+        // SAFETY: as `alloc`'s.
+        unsafe { self.counter.realloc(block, layout, new_size) }
     }
 }
 
@@ -395,11 +443,13 @@ fn cpu_time() -> Duration {
 type Entry = (&'static str, &'static (dyn GlobalAlloc + Sync));
 
 /// The allocators always measured, the system's alone first.
-const MAIN: [Entry; 3] = [
-    ("system alone", &System),
-    ("shared words", &SHARED),
-    ("counting", &COUNTING),
-];
+const MAIN: [Entry; 3] = [(budget::SYSTEM, &System), (BEFORE, &SHARED), COUNTER];
+/// The counter.
+const COUNTER: Entry = ("counting", &COUNTING);
+/// [`SHARED`]'s name.
+const BEFORE: &str = "shared words";
+/// The counter broken on purpose, with `--slow`.
+const SLOW: Entry = ("one word shared", &ONE_WORD);
 /// [`SHARED`]'s parts, with `--parts`.
 const PARTS: [Entry; 4] = [
     ("shared, no peak", &NO_PEAK),
@@ -409,10 +459,10 @@ const PARTS: [Entry; 4] = [
 ];
 
 /// One allocator's runs on one number of threads.
-struct Row {
+struct Runs {
     name: &'static str,
     threads: usize,
-    runs: Vec<Cost>,
+    costs: Vec<Cost>,
     /// What each run's CPU was over the system's in the same turn.
     over: Vec<f64>,
 }
@@ -429,22 +479,28 @@ fn middle(all: impl Iterator<Item = f64>) -> f64 {
     all[all.len() / 2]
 }
 
-impl Row {
-    fn over(&self) -> f64 {
-        middle(self.over.iter().copied())
+impl Runs {
+    /// What the budget is checked on.
+    fn row(&self) -> Row {
+        Row {
+            name: self.name,
+            threads: self.threads,
+            cpu: middle(self.costs.iter().map(|cost| cost.cpu)),
+            over: middle(self.over.iter().copied()),
+        }
     }
 }
 
 /// Runs each of `entries` on `threads` threads `repeats` times, in turn,
 /// after a turn that isn't kept.
-fn measure(entries: &[Entry], threads: usize, rounds: usize, repeats: usize) -> Vec<Row> {
-    let row = |&(name, _): &Entry| Row {
+fn measure(entries: &[Entry], threads: usize, rounds: usize, repeats: usize) -> Vec<Runs> {
+    let row = |&(name, _): &Entry| Runs {
         name,
         threads,
-        runs: Vec::new(),
+        costs: Vec::new(),
         over: Vec::new(),
     };
-    let mut rows: Vec<Row> = entries.iter().map(row).collect();
+    let mut rows: Vec<Runs> = entries.iter().map(row).collect();
     for turn in 0..=repeats {
         let costs: Vec<Cost> = entries
             .iter()
@@ -452,7 +508,7 @@ fn measure(entries: &[Entry], threads: usize, rounds: usize, repeats: usize) -> 
             .collect();
         if turn > 0 {
             for (row, &cost) in rows.iter_mut().zip(&costs) {
-                row.runs.push(cost);
+                row.costs.push(cost);
                 row.over.push(cost.cpu - costs[0].cpu);
             }
         }
@@ -460,40 +516,46 @@ fn measure(entries: &[Entry], threads: usize, rounds: usize, repeats: usize) -> 
     rows
 }
 
-/// What the counter may add to a call on one thread, as a share of what
-/// [`SHARED`] adds there in the same run: no more, but for a quarter of
-/// noise.
-const ALONE: f64 = 1.25;
-/// What it may add on several threads, as a share of what it adds on one:
-/// two threads of one core, which a runner has, each take twice the CPU for
-/// the same work. One word that threads share again is past it.
-const TOGETHER: f64 = 3.0;
+/// What `--check` finds wrong: `judged` over its budget, or a budget too
+/// wide to tell. The design before ADR-0263 is measured in the same run,
+/// and its threads wait for each other on every processor.
+fn check(rows: &[Row], judged: &str) -> Vec<String> {
+    let budget = if cfg!(windows) { WINDOWS } else { LINUX };
+    let over = budget.over(rows, judged).into_iter();
+    let mut wrong: Vec<String> = over.map(|over| over.words).collect();
+    if !budget
+        .over(rows, BEFORE)
+        .iter()
+        .any(|over| over.threads > 1)
+    {
+        wrong.push(format!(
+            "The budget passes the allocator whose threads all write the same words \
+             ({BEFORE}): it can't tell a slow counter"
+        ));
+    }
+    wrong
+}
 
-/// The rows of [`COUNTING`] that are over its budget, in words.
-fn over_budget(rows: &[Row]) -> Vec<String> {
-    let alone = |name: &str| {
-        let mut row = rows.iter().filter(|r| r.threads == 1 && r.name == name);
-        row.next().map_or(0.0, Row::over)
-    };
-    let (before, own) = (alone("shared words"), alone("counting"));
-    rows.iter()
-        .filter(|row| row.name == "counting")
-        .filter_map(|row| {
-            let budget = if row.threads == 1 {
-                before * ALONE
-            } else {
-                own * TOGETHER
-            };
-            (row.over() > budget).then(|| {
-                format!(
-                    "threads: {}. The heap counter adds {:.1} ns of CPU to a call, over its \
-                     budget of {budget:.1} ns: do threads write the same words again?",
-                    row.threads,
-                    row.over(),
-                )
-            })
-        })
-        .collect()
+/// The processor's own name for itself.
+#[cfg(target_arch = "x86_64")]
+fn processor() -> String {
+    use std::arch::x86_64::__cpuid;
+    if __cpuid(0x8000_0000).eax < 0x8000_0004 {
+        return "unknown".to_owned();
+    }
+    let words = (0x8000_0002..=0x8000_0004).map(__cpuid);
+    let name: Vec<u8> = words
+        .flat_map(|four| [four.eax, four.ebx, four.ecx, four.edx])
+        .flat_map(u32::to_le_bytes)
+        .take_while(|&byte| byte != 0)
+        .collect();
+    String::from_utf8_lossy(&name).trim().to_owned()
+}
+
+/// Its kind alone, where no instruction gives the name.
+#[cfg(not(target_arch = "x86_64"))]
+fn processor() -> &'static str {
+    std::env::consts::ARCH
 }
 
 fn main() -> ExitCode {
@@ -505,10 +567,14 @@ fn main() -> ExitCode {
     } else {
         (2_000, 1)
     };
+    println!("processor: {}", processor());
     let cores = std::thread::available_parallelism().map_or(1, usize::from);
     let mut entries = MAIN.to_vec();
     if asked("--parts") {
         entries.extend(PARTS);
+    }
+    if asked("--slow") {
+        entries.push(SLOW);
     }
     let mut counts = vec![1, 4, cores];
     counts.sort_unstable();
@@ -522,30 +588,32 @@ fn main() -> ExitCode {
     );
     let mut rows = Vec::new();
     for threads in counts {
-        for row in measure(&entries, threads, rounds, repeats) {
-            let cpu = sorted(row.runs.iter().map(|cost| cost.cpu));
+        for runs in measure(&entries, threads, rounds, repeats) {
+            let row = runs.row();
+            let cpu = sorted(runs.costs.iter().map(|cost| cost.cpu));
             println!(
                 "| {} | {} | {:.1} | {:.1} | {:.1} | {:.1} | {:.1} |",
                 row.threads,
                 row.name,
                 cpu[0],
-                cpu[cpu.len() / 2],
+                row.cpu,
                 cpu[cpu.len() - 1],
-                row.over(),
-                middle(row.runs.iter().map(|cost| cost.wall)),
+                row.over,
+                middle(runs.costs.iter().map(|cost| cost.wall)),
             );
             rows.push(row);
         }
     }
-    let over = if asked("--check") {
-        over_budget(&rows)
+    let judged = if asked("--slow") { SLOW.0 } else { COUNTER.0 };
+    let wrong = if asked("--check") {
+        check(&rows, judged)
     } else {
         Vec::new()
     };
-    for line in &over {
+    for line in &wrong {
         println!("{line}");
     }
-    if over.is_empty() {
+    if wrong.is_empty() {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE

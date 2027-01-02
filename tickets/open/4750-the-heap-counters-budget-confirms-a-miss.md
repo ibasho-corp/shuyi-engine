@@ -43,6 +43,17 @@ middle of 21 turns. The regression the check is for is far larger than
 these misses: 4592 measured 300 to 680 ns on 4 threads before its fix, and
 about 10 to 23 ns after.
 
+**From 4742 (done):** the budget is no longer measured against the old
+design. It is a share of what the system's allocator takes in the same run
+([ADR-0325](../../docs/adr/0325-the-heap-counters-budget-is-a-share-of-the-systems-allocator.md)):
+`ALONE` and `TOGETHER` are gone, the rules are in
+`crates/alloc-count/benches/threads/budget.rs`, which already returns the
+thread count of each miss, and `crates/alloc-count/tests/budget.rs` tests
+them. The tables of the three jobs above pass there, each by a quarter or
+more. So no known miss is left for a second measurement to confirm: start
+this only if the step fails again on a pull request that leaves the counter
+alone, and drop it otherwise.
+
 ## Nick input
 
 None.

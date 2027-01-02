@@ -32,7 +32,7 @@ use super::session::{Dropped, Event, LogEntry, ModuleEntry, Scene, Session, Soun
 use crate::frame_png::{Image, Script, Shot, Step};
 use crate::game::{
     AutobalancePlan, DrawnScreen, GameArg, GameAudio, GameBake, GameLang, GameOption, GameTools,
-    OneBitSkin, PlaytestChecks, PlaytestPlan, Tunable, unsupported,
+    OneBitSkin, PlaytestChecks, PlaytestLines, PlaytestPlan, Tunable, unsupported,
 };
 use shuyi_platform::script::wait_frames;
 use shuyi_ui::perf::{FrameRecord, HeapSnapshot, PerfRing};
@@ -377,6 +377,9 @@ pub struct FakePlaytest {
     pub sleep: Duration,
     /// Whether it has no checks.
     pub unchecked: bool,
+    /// Its note on the stage: with one, it has a table of each entrant's
+    /// tries in two rows too.
+    pub note: Option<&'static str>,
 }
 
 impl Default for FakePlaytest {
@@ -389,6 +392,7 @@ impl Default for FakePlaytest {
             fail: None,
             sleep: Duration::ZERO,
             unchecked: false,
+            note: None,
         }
     }
 }
@@ -441,6 +445,20 @@ impl Knob<u32> for Ease {
     fn describe(&self, step: i32) -> String {
         format!("{} easier", step.unsigned_abs())
     }
+}
+
+/// The fake's table of an entrant's tries, a row a measure, each naming the
+/// entrant's index.
+pub fn fake_table(entrant: usize, tries: &[Tried]) -> Vec<String> {
+    let total = |name: &str| {
+        tries
+            .iter()
+            .filter_map(|t| t.measures.get(name))
+            .sum::<i64>()
+    };
+    ["won", "turns"]
+        .map(|name| format!("entrant {entrant} {name}: {}", total(name)))
+        .to_vec()
 }
 
 /// The fake's checks over the entrants that play, `names`.
@@ -564,6 +582,8 @@ impl GameTools for Fake {
         } else {
             Box::new(fake_checks)
         };
+        let notes = fake.note.into_iter().map(str::to_owned).collect();
+        let lines: Option<PlaytestLines> = fake.note.map(|_| Box::new(fake_table) as PlaytestLines);
         Ok(PlaytestPlan {
             title: format!("the fake on {}", stage.unwrap_or("its stage")),
             entrants: vec![
@@ -593,6 +613,8 @@ impl GameTools for Fake {
                 Ok(one)
             }),
             summary: vec![vec![Summary::sum("won"), Summary::median("turns")]],
+            notes,
+            lines,
             keep_commands: true,
         })
     }

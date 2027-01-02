@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-01
 ---
 
 # 4638 — The player may pick a language's wide font, and the space between lines of wrapped text
@@ -80,15 +80,15 @@ None.
 
 ## Acceptance criteria
 
-- [ ] With two wide sets in a toy atlas, changing the setting draws the same text from the other set in the next frame.
-- [ ] A name the atlas lacks draws the pack's set and logs one warning.
-- [ ] A text box of 6 rows holds 6 lines at spacing 0 and 3 at spacing 1, with an empty row between.
-- [ ] Changing the spacing on page 3 of a long text shows the page that holds the letter page 3 started with.
-- [ ] Every snapshot of today passes unchanged.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] With two wide sets in a toy atlas, changing the setting draws the same text from the other set in the next frame.
+- [x] A name the atlas lacks draws the pack's set and logs one warning.
+- [x] A text box of 6 rows holds 6 lines at spacing 0 and 3 at spacing 1, with an empty row between.
+- [x] Changing the spacing on page 3 of a long text shows the page that holds the letter page 3 started with.
+- [x] Every snapshot of today passes unchanged.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -97,6 +97,28 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+`GameData::wide_font` and `GameData::line_spacing` are provided methods.
+`Ctx::widths`, `Ctx::wide_fonts` and `Ctx::line_spacing` read them, and
+`shuyi_ui::text::LineSpacing` places line `n`. The text box, its glyph
+skin, the message log and the dialogue preview's Problems tab honour the
+spacing; these are every place that paints more than one line of
+`word_wrap`, `wrap_hanging` or `StyledText::wrap`. ADR-0321.
+
+Deviations:
+
+- A screen with a text box calls `TextBox::set_line_spacing` each update
+  and copies `line_spacing()` into `TextView::spacing` (ADR-0321 §4).
+  The toy, `hello-grid` and the dialogue skill's talk screen do.
+- A set changes a glyph's shape and never a width, as the wide
+  characters are every set's, so picking one never pages anew.
+- The snapshot shows the cell each set draws from beside the text: a
+  glyph buffer holds characters, not their shapes.
+- Not looked at through the MCP session: at the defaults nothing on the
+  screen changes, and no shipped example has two wide sets.
+
+Book: updated (`site/content/learn/book/assets-and-formats.md`).
+Skills: updated (`shuyi-dialogue` and its talk screen, `shuyi-screen`).
+Behaviour: none at the defaults.
+Game: game#0261
+Coordinated: no peers told (the conductor's instruction)
+Follow-ups: none

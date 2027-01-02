@@ -811,3 +811,102 @@ fn the_menus_text_look_matches_its_reference() {
     let png = encode_png(image.width, image.height, &image.rgba).unwrap();
     insta::assert_binary_snapshot!("menu_text_look.png", png);
 }
+
+/// Each step flag of ticket 3472, as `run`, `scene`, `frame-png` and
+/// `attach` read them.
+#[test]
+fn each_held_and_pointer_flag_gives_its_step() {
+    let flags: &[(&str, &str, &str)] = &[
+        ("--down", "Right", r#"down("Right")"#),
+        ("--up", "Right", r#"up("Right")"#),
+        ("--pad-down", "South", r#"pad_down("South")"#),
+        ("--pad-up", "South", r#"pad_up("South")"#),
+        ("--act-down", "Jump", r#"act_down("Jump")"#),
+        ("--act-up", "Jump", r#"act_up("Jump")"#),
+        (
+            "--hold",
+            "Right:0.5",
+            r#"hold(keys: "Right", seconds: 0.5)"#,
+        ),
+        ("--hold", "pad:South:1", r#"hold(pad: "South", seconds: 1)"#),
+        ("--hold", "act:Jump:1", r#"hold(act: "Jump", seconds: 1)"#),
+        ("--point", "8,16", "point(x: 8, y: 16)"),
+        ("--click", "8, 16", "click(x: 8, y: 16)"),
+        ("--click-text", "Play", r#"click_text("Play")"#),
+        ("--click-hit", "0:2", "click_hit(widget: 0, item: 2)"),
+        ("--wheel", "-2", "wheel(-2)"),
+        ("--pointer-down", "", "pointer_down"),
+        ("--pointer-up", "", "pointer_up"),
+        ("--leave-pointer", "", "leave_pointer"),
+    ];
+    for (flag, value, written) in flags {
+        let mut steps = Vec::new();
+        let taken = more_step(&mut steps, flag, &mut || Ok((*value).to_owned()));
+        assert_eq!(taken, Ok(true), "{flag}");
+        let shown = steps[0].to_string();
+        assert!(!shown.is_empty(), "{flag}");
+        assert_eq!(shown.split('(').next(), written.split('(').next(), "{flag}");
+    }
+    assert_eq!(
+        more_step(&mut Vec::new(), "--nope", &mut || Ok(String::new())),
+        Ok(false)
+    );
+}
+
+#[test]
+fn right_and_double_change_the_click_before_them_and_nothing_else() {
+    let none = &mut || Ok(String::new());
+    let mut steps = Vec::new();
+    more_step(&mut steps, "--click-hit", &mut || Ok("1:2".to_owned())).unwrap();
+    more_step(&mut steps, "--right", none).unwrap();
+    more_step(&mut steps, "--double", none).unwrap();
+    assert_eq!(
+        steps,
+        [Step::ClickHit {
+            widget: 1,
+            item: 2,
+            right: true,
+            double: true
+        }]
+    );
+    let mut steps = vec![Step::Wheel(1)];
+    for flag in ["--right", "--double"] {
+        let error = more_step(&mut steps, flag, none).unwrap_err();
+        assert!(error.contains("right after a click"), "{error}");
+    }
+}
+
+#[test]
+fn a_wrong_step_value_says_what_to_write() {
+    for (flag, value, said) in [
+        ("--hold", "Right", "NAME:SECONDS"),
+        ("--hold", "Right:soon", "NAME:SECONDS"),
+        ("--hold", "mouse:Left:1", "NAME:SECONDS"),
+        ("--point", "8", "X,Y"),
+        ("--click", "a,b", "X,Y"),
+        ("--click-hit", "7", "WIDGET:ITEM"),
+        ("--wheel", "up", "whole number"),
+    ] {
+        let mut steps = Vec::new();
+        let error = more_step(&mut steps, flag, &mut || Ok(value.to_owned())).unwrap_err();
+        assert!(error.contains(said), "{flag} {value}: {error}");
+        assert_eq!(steps, []);
+    }
+}
+
+#[test]
+fn what_a_script_leaves_down_is_said() {
+    let script = |steps: Vec<Step>| Script::new(steps);
+    assert_eq!(
+        held_limit(&script(vec![
+            Step::Down("Right".to_owned()),
+            Step::Up("Right".to_owned())
+        ])),
+        None
+    );
+    let limit = held_limit(&script(vec![Step::Down("Right".to_owned())])).unwrap();
+    assert!(
+        limit.contains("Right") && limit.contains("one more frame"),
+        "{limit}"
+    );
+}
