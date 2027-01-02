@@ -203,7 +203,9 @@ fn a_time_of_zero_is_none() {
 fn the_mean_is_rounded_and_never_overflows() {
     let mean = |times: &[u64]| {
         let mut mean = Mean::default();
-        times.iter().for_each(|&ns| mean.add(ns));
+        for &ns in times {
+            mean.add(ns);
+        }
         mean.tick(1.0);
         mean.last
     };
