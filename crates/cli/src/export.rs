@@ -1080,7 +1080,7 @@ impl<'a> Choice<'a> {
 
 /// What of `listed` is there: one that isn't refuses the export, unless it is
 /// optional.
-fn present(root: &Path, listed: &[Beside]) -> Result<Vec<Beside>, ExportError> {
+fn present(root: &Path, listed: &[Beside], key: &str) -> Result<Vec<Beside>, ExportError> {
     let mut found = Vec::new();
     for item in listed {
         beside_name(item)?;
@@ -1088,7 +1088,7 @@ fn present(root: &Path, listed: &[Beside]) -> Result<Vec<Beside>, ExportError> {
             found.push(item.clone());
         } else if !item.optional {
             return Err(ExportError::Setup(format!(
-                "`export.beside` in {} names `{}`, which isn't there",
+                "`{key}` in {} names `{}`, which isn't there",
                 crate::project::FILE,
                 item.path
             )));
@@ -1157,8 +1157,29 @@ fn program_and_web(
     Ok((bin, web))
 }
 
-/// What ships beside the program `exporter` packages: `edition`'s list, else
-/// `part`'s, those there, less what the web build `web` already ships, and
+/// The list of what ships beside the program of target `id`, and its key in
+/// `shuyi.ron`: `edition`'s, else the target's own, else `part`'s.
+pub(crate) fn listed_beside<'a>(
+    id: &str,
+    part: Option<&'a ExportPart>,
+    edition: Option<(&str, &'a Edition)>,
+) -> (&'a [Beside], String) {
+    if let Some((name, edition)) = edition
+        && let Some(beside) = &edition.beside
+    {
+        return (beside, format!("editions.{name}.beside"));
+    }
+    match part.and_then(|part| part.targets.get(id)?.beside.as_deref()) {
+        Some(beside) => (beside, format!("export.targets.{id}.beside")),
+        None => (
+            part.map_or(&[][..], |part| &part.beside),
+            "export.beside".to_owned(),
+        ),
+    }
+}
+
+/// What ships beside the program `exporter` packages: its list
+/// ([`listed_beside`]), those there, less what the web build `web` already ships, and
 /// the folders of that list the web build copies; none for a target that
 /// takes no `export` part.
 fn beside_of(
@@ -1168,14 +1189,18 @@ fn beside_of(
     edition: Option<(&str, &Edition)>,
     web: Option<&Web>,
 ) -> Result<(Vec<Beside>, Folders), ExportError> {
+    let id = exporter.id();
     if !exporter.takes_export_part() {
+        if part.is_some_and(|part| part.targets.get(id).is_some_and(|t| t.beside.is_some())) {
+            return Err(ExportError::Setup(format!(
+                "`export.targets.{id}.beside` in {}: a {id} package ships nothing beside",
+                crate::project::FILE
+            )));
+        }
         return Ok((Vec::new(), Folders::default()));
     }
-    let listed = match edition.and_then(|(_, edition)| edition.beside.as_deref()) {
-        Some(beside) => beside,
-        None => part.map_or(&[][..], |part| &part.beside),
-    };
-    let mut beside = present(root, listed)?;
+    let (listed, key) = listed_beside(id, part, edition);
+    let mut beside = present(root, listed, &key)?;
     let mut folders = Folders::default();
     if let Some(web) = web.filter(|_| exporter.id() == "web") {
         folders = Folders::of(root, web, &beside)?;

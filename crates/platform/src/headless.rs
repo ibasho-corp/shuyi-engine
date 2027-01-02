@@ -605,6 +605,8 @@ pub struct HeadlessPlatform {
     frame_cap: Option<(FrameCap, u32)>,
     /// The rate the last of them rests at.
     rest: Option<u16>,
+    /// Whether the last of them repeats the one before.
+    repeats: bool,
     background_cap: Option<FrameCap>,
     /// The reload errors the last of them asked to show.
     reload_errors: Vec<String>,
@@ -693,6 +695,7 @@ impl HeadlessPlatform {
             loading: None,
             frame_cap: None,
             rest: None,
+            repeats: false,
             background_cap: None,
             reload_errors: Vec::new(),
             #[cfg(feature = "std")]
@@ -977,6 +980,12 @@ impl HeadlessPlatform {
         self.rest
     }
 
+    /// Whether the last presented frame said it is equal to the one before
+    /// ([`Frame::repeats`]).
+    pub fn repeats(&self) -> bool {
+        self.repeats
+    }
+
     /// The last presented frame's cap for a window without focus
     /// ([`Frame::background_cap`]): `None` with the focus, or with no such
     /// cap.
@@ -1009,6 +1018,7 @@ impl Platform for HeadlessPlatform {
         self.presented += 1;
         self.frame_cap = Some((frame.frame_cap, frame.frame_cap_serial));
         self.rest = frame.rest;
+        self.repeats = frame.repeats;
         self.background_cap = frame.background_cap;
         self.reload_errors.clear();
         self.reload_errors.extend_from_slice(frame.reload_errors);

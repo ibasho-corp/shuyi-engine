@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: todo
+status: done
 blocked_by: ["3345"]
 nick_input: none
-completed:
+completed: 2027-01-01
 ---
 
 # 4629 — A frame equal to the last one is shown from a kept texture, as one quad, instead of painted again
@@ -98,18 +98,18 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A capture of three equal frames gives three equal pictures, at a
+- [x] A capture of three equal frames gives three equal pictures, at a
       whole scale, at a fraction, with a backdrop, a veil and a look.
-- [ ] In a test of the pure type: changed, same, same, same, changed gives
+- [x] In a test of the pure type: changed, same, same, same, changed gives
       direct, into the texture, shown, shown, direct.
-- [ ] Each thing in the list of "equal" that changes alone ends the repeat
+- [x] Each thing in the list of "equal" that changes alone ends the repeat
       on that frame: a test for each.
-- [ ] A frame that changes each time makes no texture.
-- [ ] A window resized during a rest shows the new size on the next frame.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A frame that changes each time makes no texture.
+- [x] A window resized during a rest shows the new size on the next frame.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -120,10 +120,57 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+`Frame::repeats` says a game's frame is equal to the last one, for every
+rest policy, paused and quit included. On native `shuyi-app` then paints
+the first repeat into a texture and shows each further one as one quad
+([ADR-0326](../../docs/adr/0326-a-repeated-frame-is-shown-from-a-texture.md)).
+The pure type is `crates/app/src/repeats.rs`, with the property test.
+
+**Deviations:**
+
+- The texture is as big as the window, not the console's size times the
+  scale: a shake and a moved glyph draw past the console's edge, over the
+  bars, and would be cut off. At 1080p it is the same 8 MB.
+- There is no serial. Between two equal frames a texture changes only when
+  a file is read again (`Renderer::remake`) or a sprite's file came late,
+  and both forget the last frame. What a draw uploads is in that draw's
+  picture.
+- A frame at a fraction shows its stretch texture from the first repeat, as
+  the frame before was painted into it.
+- A frame is never kept where the driver refuses the opaque material, nor
+  while a picture's file gives nothing: it is asked for again in each frame.
+
+**The captures:** the render card draws the card, its half and large ones,
+a veiled and shaken one and the one at a fraction again three times, and
+the whole window is equal to the painted one with no tolerance. It fails if
+the frame wasn't shown from a texture: the first version of the check
+passed without ever showing one, as the card has a picture whose file is
+missing. Hello, Grid's plan captures both its looks again. All 11
+and 5 captures passed on Nick's machine; the card's code was then only moved
+about, to merge cleanly with the sprite batches (#1267), and CI's `render`
+job is its first run since. A window resized
+in a rest is held by the unit test of the window's side alone: no window
+was resized by hand.
+
+**Measured** in a throwaway program: 1,980 text cells and three layers of
+16-pixel see-through rectangles in a window of 1,919 × 1,079 pixels, the
+same frame each time, 60 to 68 frames a second. Intel Graphics of a Core
+Ultra 9 275HX (the chip Windows gave the window), release build, other work
+running on the machine. Two runs of each but for the use, which has one:
+
+| | Painted | Shown again |
+| --- | ---: | ---: |
+| The chip's 3D use, Windows' counter, 5 s | 19.6 % | 12.1 % |
+| macroquad's queue and the chip, to `glFinish`, median | 2.9 and 1.8 ms | 1.3 and 1.4 ms |
+| `Renderer`'s draw on the processor, mean | 0.86 and 1.06 ms | 0.02 ms |
+
+With the text cells alone the use went from 18.7 to 12.9 % in one run and
+21.4 to 19.1 % in another. So the chip's saving is real but noisy, and what
+is left is mostly the swap; the processor's is large and steady. The
+compare `App` makes wasn't timed.
+
+Behaviour: shuyi-platform, shuyi-app: on native a frame equal to the last one is shown from a texture of 4 bytes a pixel of the window, kept until its size changes; a game with `Rest::NEVER` now compares each frame too
+Book: none, a game writes nothing differently, and no chapter speaks of what a frame costs the graphics chip
+Skills: none, no schema, template, format or problem code changed
+Coordinated: no peers told (the conductor's instruction)
+Follow-ups: 4657

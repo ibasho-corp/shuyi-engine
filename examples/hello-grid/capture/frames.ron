@@ -15,6 +15,9 @@
         keys("Enter Up Right Right"),
         wait(0.25),
         capture("stage-glyphs"),
+        // Nothing moved since: the window shows its frame again (4629).
+        wait(0.05),
+        capture("stage-glyphs-again"),
         // The piece put down, the stage left, back at the title.
         keys("Backspace Backspace Enter"),
         wait(0.25),
@@ -27,5 +30,7 @@
         keys("Enter Up Right Right"),
         wait(0.25),
         capture("stage-tiles"),
+        wait(0.05),
+        capture("stage-tiles-again"),
     ],
 )

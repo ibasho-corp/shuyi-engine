@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-01
 ---
 
 # 4815 — check --target measures the smallest text by the height of its capitals when a game says it
@@ -75,14 +75,14 @@ None.
 
 ## Acceptance criteria
 
-- [ ] On `steam-deck`, `text_px: 16, capital_px: 10` at scale 1 is a warning (10 is under 12), and `capital_px: 8` an error.
-- [ ] The same with no `capital_px` passes as before, with the new limit line.
-- [ ] `capital_px: 20` with `text_px: 16` is an error naming both.
-- [ ] A new game made from each template passes its targets.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] On `steam-deck`, `text_px: 16, capital_px: 10` at scale 1 is a warning (10 is under 12), and `capital_px: 8` an error.
+- [x] The same with no `capital_px` passes as before, with the new limit line.
+- [x] `capital_px: 20` with `text_px: 16` is an error naming both.
+- [x] A new game made from each template passes its targets.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -91,6 +91,27 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+`TargetSetting::capital_px` is the height `check --target` measures, over
+`text_px`. A `capital_px` over `text_px` is one error, and the cell is
+measured beside it. Without it the answer's `limits` gets one line naming
+the targets, and, when `GameTools::font_atlas` gives an atlas that records
+its ink, the height of its capitals.
+
+Deviations:
+
+- The limit's height is the atlas's recorded capitals' ink (`FontInk`,
+  the rows most capitals share): the atlas's definition holds no pixels, so
+  the `H` alone isn't read. An atlas that records no ink gets no height.
+- A new game's 10 px capitals are under the 12 px `desktop` and `web`
+  recommend, so `check --target all` on a new game now warns once on each.
+  It still passes. The profiles' numbers stay, as the ticket says.
+- The book's project and snippet give `capital_px` as the template does.
+
+Game: game#0903
+
+Behaviour: shuyi-cli: a new game's `check --target all` warns that its font's capitals, 10 px, are under the 12 px `desktop` and `web` recommend
+Behaviour: shuyi-cli: `check --target` adds a line to `limits` for the targets that give no `capital_px`
+
+Coordinated: no peers told (the conductor's instruction)
+
+Follow-ups: none

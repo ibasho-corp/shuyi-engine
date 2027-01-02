@@ -12,6 +12,8 @@
 //! layers between tiles by the corner rule ([`corners`]) and the map's
 //! light, at any of the zooms it offers, its pictures moving on the
 //! scene's clock where a [`TileMotion`] gives them a clip ([`motion`]).
+//! A game's units that are pictures taller than a tile stand on theirs by
+//! [`pieces`], in front of what is behind them.
 //! Both lay their tiles out top-down ([`Projection`]). How a game with painters of its own and several looks
 //! uses them, with no skin trait of its own: [`skin`]'s docs.
 //!
@@ -37,6 +39,7 @@ pub mod layout;
 pub mod motion;
 pub mod path;
 pub mod picture;
+pub mod pieces;
 pub mod playback;
 pub mod ranges;
 pub mod scene;
@@ -55,6 +58,7 @@ pub use glyph::{GlyphSkin, GlyphStyle};
 pub use layout::{CELL_PX, Grid, Projection, px_rect};
 pub use motion::{TileMotion, TilePhase};
 pub use picture::MapPicture;
+pub use pieces::{PieceLook, PieceOptions};
 pub use playback::{MovePacing, MovePlayback};
 pub use scene::{
     CursorStyle, CursorView, Ends, MapEdges, MapScene, MapUnit, RangeLayer, RangeName, ThreatView,

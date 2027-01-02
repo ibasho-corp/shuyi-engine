@@ -114,6 +114,9 @@ pub(crate) struct Scenario {
     /// The frames measured.
     #[serde(default)]
     pub measure: Measure,
+    /// The targets it plays on, by their ids; without any, every target.
+    #[serde(default)]
+    pub targets: Vec<String>,
 }
 
 /// Which of a scenario's frames are measured, by their number: the first
@@ -143,6 +146,11 @@ impl Measure {
 }
 
 impl Scenario {
+    /// Whether it plays on target `id`.
+    fn plays_on(&self, id: &str) -> bool {
+        self.targets.is_empty() || self.targets.iter().any(|t| t == id)
+    }
+
     /// Reads `text`, the scenario file shown as `file`; a file that doesn't
     /// read is an error naming the file, the line and the column.
     pub(crate) fn read(file: &str, text: &str) -> Result<Self, String> {
@@ -547,6 +555,17 @@ pub(crate) fn plan(project: &Project, options: &Options) -> Result<Plan, Failed>
         let text = fs::read_to_string(project.root.join(&file))
             .map_err(|e| (codes::FILE, format!("{file}: {e}")))?;
         let scenario = Scenario::read(&file, &text).map_err(|e| (codes::FILE, e))?;
+        // A target `--target` leaves out, or one not supported yet, is
+        // still a target: its runs are only not played.
+        let known = |id: &String| {
+            project.config.targets.contains_key(id) || options.target.as_ref() == Some(id)
+        };
+        if let Some(unknown) = scenario.targets.iter().find(|id| !known(id)) {
+            return Err((
+                codes::FILE,
+                format!("{file}: targets: `{unknown}` isn't among {FILE}'s `targets`"),
+            ));
+        }
         scenarios.push((file, scenario));
     }
     let later = project
@@ -846,9 +865,19 @@ pub(crate) fn measure(
     }
     kinds.extend(one_bit.map(|id| (Some(id.clone()), vec![id])));
     let mut out = Vec::new();
+    let mut not_played = 0;
     for (file, scenario) in &plan.scenarios {
         let name = name_of(file);
         for (target, on) in &kinds {
+            let on: Vec<String> = on
+                .iter()
+                .filter(|id| scenario.plays_on(id))
+                .cloned()
+                .collect();
+            if on.is_empty() {
+                not_played += 1;
+                continue;
+            }
             let dir = runs.join(format!("{name}-{}", target.as_deref().unwrap_or("colour")));
             eprintln!(
                 "bench: {name} on {}",
@@ -859,12 +888,17 @@ pub(crate) fn measure(
             let measured = player
                 .play(file, target.as_deref(), &dir)
                 .map_err(|e| (codes::GAME_ERROR, e))?;
-            out.push(run(file, scenario, on, target.is_some(), measured)?);
+            out.push(run(file, scenario, &on, target.is_some(), measured)?);
         }
     }
     let budgets: Vec<Budget> = plan.targets.iter().map(|(b, _)| b.clone()).collect();
     let (packages, mut limits) = packages(root, &budgets, &plan.later, command);
     limits.splice(0..0, plan.limits.iter().cloned());
+    if not_played > 0 {
+        limits.push(format!(
+            "{not_played} run(s) not played: their scenarios' `targets` leave those targets out"
+        ));
+    }
     let over = report::over(&budgets, &out, &packages);
     Ok(Report {
         format_version: FORMAT_VERSION,

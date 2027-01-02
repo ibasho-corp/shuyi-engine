@@ -448,7 +448,11 @@ impl Macroquad {
         } else if let Some(renderer) = &mut self.renderer {
             renderer.set_clear(background);
             renderer.set_scale(frame.scale);
-            renderer.draw(buffer);
+            if frame.repeats {
+                renderer.draw_again(buffer);
+            } else {
+                renderer.draw(buffer);
+            }
             self.pointer.1 = Some((buffer.spec(), frame.scale));
         }
     }
