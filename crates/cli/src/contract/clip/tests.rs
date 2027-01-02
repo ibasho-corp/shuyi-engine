@@ -100,15 +100,22 @@ fn twenty() -> ClipInput {
     }
 }
 
-/// Each frame of the GIF `bytes`, as RGBA, with its width.
+/// Each frame of the GIF `bytes` as shown, as RGBA, with its width: each
+/// written part over the frames before it.
 fn decoded(bytes: &[u8]) -> (u16, Vec<Vec<u8>>) {
     let mut options = gif::DecodeOptions::new();
     options.set_color_output(gif::ColorOutput::RGBA);
     let mut decoder = options.read_info(bytes).unwrap();
     let width = decoder.width();
+    let mut canvas = vec![0; usize::from(width) * usize::from(decoder.height()) * 4];
     let mut frames = Vec::new();
     while let Some(frame) = decoder.read_next_frame().unwrap() {
-        frames.push(frame.buffer.to_vec());
+        let line = usize::from(frame.width) * 4;
+        for (y, row) in (usize::from(frame.top)..).zip(frame.buffer.chunks(line)) {
+            let at = (y * usize::from(width) + usize::from(frame.left)) * 4;
+            canvas[at..at + line].copy_from_slice(row);
+        }
+        frames.push(canvas.clone());
     }
     (width, frames)
 }
@@ -161,6 +168,9 @@ fn the_frames_held_in_memory_are_capped() {
     assert_eq!(frames_held(tenth, 4), 2);
     assert_eq!(frames_held(usize::MAX, 4), 1, "at least one");
     assert_eq!(frames_held(0, 1), u32::try_from(MAX_HELD_BYTES).unwrap());
+    // A comparison of 100 frames at 768 by 768 isn't cut.
+    assert_eq!(COMPARE_COPIES, 2);
+    assert!(frames_held(768 * 768 * 4, COMPARE_COPIES) >= 100);
 }
 
 #[test]

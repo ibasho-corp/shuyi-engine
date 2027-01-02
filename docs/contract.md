@@ -544,7 +544,9 @@ one), the steps, then N idle frames. A headless run is exact, so the same
 replay gives the same bytes. Each frame is painted as `frame_png` paints
 one (`Session::play_painting`, the game's `Headless::with_picture`), and
 the GIF's palette is exact: at most 256 colours a frame, never
-quantized. It writes `clip.gif` in the project's folder if no
+quantized. Each frame after the first holds only the rectangle that
+changed, over the frame before, and a picture that doesn't change makes
+that frame last longer. It writes `clip.gif` in the project's folder if no
 `<out.gif>` is given.
 
 Flags:
@@ -565,8 +567,8 @@ Flags:
 - `--max-frames N`: paints at most N frames, 1 to 600 (120 by default);
   the clip is cut there, and a limit names the first frame left out
   (`cut_at`). The cap is lowered so that the pictures held while it plays
-  stay under 512 MiB (`compare` holds four of each frame's size), and the
-  limit then says so.
+  stay under 512 MiB (`compare` holds two of each frame's size, one a
+  run), and the limit then says so.
 - `--max-bytes N`: refuses a GIF over N bytes, at most 64 MiB (8 MiB by
   default), and writes nothing.
 

@@ -6,7 +6,8 @@
 //! same replay paints the same frames. `clip` paints the frames of a span
 //! of it, every `stride` frames, as the game paints a picture of its
 //! frame for `frame_png` ([`Session::play_painting`]), and writes them as
-//! a GIF that loops, its palette exact ([`encode_gif`]).
+//! a GIF that loops, its palette exact, each frame after the first only what
+//! changed ([`encode_delta_gif`]).
 //!
 //! `compare` plays the replay twice, one field of one of the game's RON
 //! files set to value `a`, then to `b` ([`ron_text::set_field`], laid over
@@ -32,7 +33,7 @@ use super::codes::{self, Code};
 use super::run::{self, MAX_IDLE_FRAMES, check_actions};
 use super::session::{Scene, Session};
 use super::{Answer, Op};
-use crate::codec::encode_gif;
+use crate::codec::encode_delta_gif;
 use crate::frame_png::{self, Image, MAX_SCALE, STEPS_HELP, Script, then_frames};
 use crate::game::{GameArg, GameOption, GameTools, check_start, code_of, game_arg};
 use crate::sha256;
@@ -55,6 +56,11 @@ pub const MAX_BYTES: u64 = 64 << 20;
 /// The most bytes of pictures a clip holds while it plays: its cap of
 /// frames is lowered to stay under it.
 pub const MAX_HELD_BYTES: u64 = 512 << 20;
+
+/// The copies of each frame's size a comparison holds: both runs' pictures.
+/// Each pair is dropped as its side by side picture is made, which takes
+/// their room.
+const COMPARE_COPIES: u64 = 2;
 
 /// The pixels between the two halves of a comparison, black.
 pub const GAP: u32 = 4;
@@ -408,7 +414,8 @@ fn write_gif(
         return Err((codes::WRONG_ARGUMENTS, e).into());
     }
     let images: Vec<&Image> = frames.iter().map(|(_, image)| image).collect();
-    let gif = encode_gif(&images, stride).map_err(|e| (codes::FILE, format!("the GIF: {e}")))?;
+    let gif =
+        encode_delta_gif(&images, stride).map_err(|e| (codes::FILE, format!("the GIF: {e}")))?;
     let bytes = gif.len() as u64;
     if bytes > max_bytes {
         let e = format!(
@@ -602,8 +609,7 @@ fn compared(
         let mut session = game
             .session_edited(&clip.start, &input.file, &edit)
             .map_err(|e| (code_of(&e), e))?;
-        // Each run's frames, and the two side by side.
-        Ok((paint(&mut *session, clip, 4)?, session.scene()))
+        Ok((paint(&mut *session, clip, COMPARE_COPIES)?, session.scene()))
     };
     let ((a, scene_a), (b, scene_b)) = (run(&input.a)?, run(&input.b)?);
     let mut limits = Vec::new();
@@ -615,11 +621,12 @@ fn compared(
         ));
     }
     let same_pictures = a.frames == b.frames;
+    // Consumed, so each pair is freed as it is joined.
     let frames: Vec<(u32, Image)> = a
         .frames
-        .iter()
-        .zip(&b.frames)
-        .map(|((frame, left), (_, right))| (*frame, side_by_side(left, right)))
+        .into_iter()
+        .zip(b.frames)
+        .map(|((frame, left), (_, right))| (frame, side_by_side(&left, &right)))
         .collect();
     let cut = a.cut.or(b.cut);
     limits.extend(cut_limit(cut, a.max.min(b.max), clip.max_frames));

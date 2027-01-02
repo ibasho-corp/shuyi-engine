@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -143,6 +143,10 @@ None.
   and suggests `--apng`.
 - Golden: `frame-png --gif` bytes unchanged. The `clip_digest` snapshot
   (`crates/cli/src/contract/clip/tests.rs`) changes once.
+
+## Progress
+
+- Steps 1-4 done (palette, delta writers, compare holds 2 copies, docs/contract.md), tests pass; next: ticket of step 5, notes, gates.
 
 ## Completion notes
 
