@@ -20,9 +20,10 @@
         graph: Some("cargo xtask-process tickets graph --json"),
     ),
     // Finished tickets run their CI side by side, and every pull request
-    // is watched (ticket 4740; docs/decisions.md, 2026-12-23 and
-    // 2026-12-28). `cargo xtask crew-pin --check` fails without any of
-    // these. No `checks`: `land`'s push runs the pre-push hook, `gates
+    // is watched, by Shuyi Crew's own reading of GitHub (tickets 4740 and
+    // 4746; docs/decisions.md, 2026-12-23 and 2027-01-01). `cargo xtask
+    // crew-pin --check` fails without any of these, and with a command in
+    // place of that reading. No `checks`: `land`'s push runs the pre-push hook, `gates
     // --fast`, with a limit of its own (`push_secs`).
     land: (
         to: PullRequest,
@@ -30,12 +31,9 @@
         // merge keeps an order.
         host_checks: true,
         // `ready`, `pending` or `not-ready` and why: `shuyi-crew pr <item>`.
+        // Shuyi Crew's own verdict reads no review thread, needs no
+        // `ci-result`, and can wait on GitHub for good (ticket 4746).
         pr_ready: Some("cargo xtask-process tickets pr-ready {branch}"),
-        // `open`, `merged`, `closed` or `none`: the watcher's read of a
-        // pull request.
-        pr_state: Some("cargo xtask-process tickets pr-state {branch}"),
-        // Blocks on GitHub's event stream, so the watcher hears at once.
-        pr_wait: Some("cargo xtask-process tickets pr-wait {branch}"),
     ),
     context: Some((
         // The ticket as Shuyi Crew's item (ticket 4046).
