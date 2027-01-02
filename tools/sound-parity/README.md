@@ -241,7 +241,8 @@ never in CI. A change to the corpus's numbers fails until then.
   `LOOPLENGTH` tags say where it goes round (2397): the intro once, then the
   region twice and more, with no intro after the first pass.
   `stream_gapless` holds a stream's
-  loop to every frame of its join, and `voices_full` holds that a sound with no voice
+  loop to every frame of its join, `streamed_loop_gapless` holds a looped sound
+  that streams to its tone over three joins, and `voices_full` holds that a sound with no voice
   free takes none.
 
 ## The decoders

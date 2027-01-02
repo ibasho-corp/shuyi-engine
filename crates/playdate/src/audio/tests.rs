@@ -139,6 +139,23 @@ fn cues_that_share_a_file_load_it_once() {
 }
 
 #[test]
+fn a_sound_that_streams_is_loaded_at_the_start_as_the_others_are() {
+    let sdk = FakeSdk::default();
+    sdk.put_sample("audio/river");
+    let mut streamed = AudioManifest::default();
+    let cue = SoundCue::new(vec!["river.ogg".into()], 50, CreditRef::Own);
+    let cue = cue.with_looped(true).with_streams(true);
+    streamed.sounds.insert("river".into(), cue);
+    let mut speaker = Speaker::new(sdk.clone());
+    let mut player = player(&mut speaker, streamed);
+    assert_eq!(player.take_warnings(), [] as [String; 0]);
+    assert_eq!(sdk.samples_loaded(), ["audio/river"]);
+    let start = SoundRequest::start(id(0), "river", 1.0).with_pick(0, 50);
+    player.play(&mut speaker, &[start], &[], 0.0);
+    assert_eq!(sdk.sounding_samples(), [("audio/river".to_owned(), 0.5)]);
+}
+
+#[test]
 fn a_sound_the_pdx_lacks_is_a_warning_naming_its_path() {
     let sdk = FakeSdk::default();
     let mut speaker = Speaker::new(sdk);

@@ -46,8 +46,9 @@ pub struct Job {
 
 /// The files to bake of what the game ships: each sound file once, unless the
 /// build leaves it out, and the file of each music cue, read from `root`'s
-/// music folder where the game doesn't read them itself. Two files that would
-/// land on one path are an error, and so is a file that can't be read.
+/// music folder where the game doesn't read them itself, as is the file of a
+/// sound that streams, which goes with the sounds all the same. Two files that
+/// would land on one path are an error, and so is a file that can't be read.
 pub fn jobs(audio: &GameAudio, root: &Path) -> Result<Vec<Job>, String> {
     let mut jobs: BTreeMap<String, Job> = BTreeMap::new();
     let mut add = |name: String, bytes: Vec<u8>, dir: &str, file: &str| {
@@ -70,8 +71,25 @@ pub fn jobs(audio: &GameAudio, root: &Path) -> Result<Vec<Job>, String> {
         }
     };
     let files = &audio.files;
+    // A file of the music folder, and how errors name it.
+    let beside = |cue: String, file: &str| {
+        let shown = format!("{}/{file}", files.music_dir);
+        let bytes = match files.music {
+            Some(read) => read(file).map(std::borrow::Cow::into_owned),
+            None => fs::read(root.join(&shown)).ok(),
+        };
+        match bytes {
+            Some(bytes) => Ok((shown, bytes)),
+            None => Err(format!("{cue}: {shown}: no such file")),
+        }
+    };
     for (cue, sound) in &audio.manifest.sounds {
         for file in &sound.files {
+            if sound.streams {
+                let (shown, bytes) = beside(format!("sound \"{cue}\""), file)?;
+                add(shown, bytes, BAKED_SOUND_DIR, file)?;
+                continue;
+            }
             if (files.sound_left_out)(file) {
                 continue;
             }
@@ -90,12 +108,7 @@ pub fn jobs(audio: &GameAudio, root: &Path) -> Result<Vec<Job>, String> {
         }
     }
     for (cue, track) in &audio.manifest.music {
-        let shown = format!("{}/{}", files.music_dir, track.file);
-        let bytes = match files.music {
-            Some(read) => read(&track.file).map(std::borrow::Cow::into_owned),
-            None => fs::read(root.join(&shown)).ok(),
-        };
-        let bytes = bytes.ok_or_else(|| format!("music \"{cue}\": {shown}: no such file"))?;
+        let (shown, bytes) = beside(format!("music \"{cue}\""), &track.file)?;
         add(shown, bytes, BAKED_MUSIC_DIR, &track.file)?;
     }
     Ok(jobs.into_values().collect())

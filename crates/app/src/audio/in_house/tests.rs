@@ -833,6 +833,146 @@ fn the_players_pause_volume_and_rate_reach_the_mix() {
     assert!(player.take_warnings().is_empty() && backend.said.is_empty());
 }
 
+/// A player over `backend` whose music and voice folder holds `written`, each a
+/// file and its samples' level, with a track for each `track_…`, a looped cue that
+/// streams for each `bed_…`, and a clip for the rest.
+fn player_beside(
+    backend: &mut InHouse,
+    written: &[(&str, Vec<u8>)],
+) -> (
+    shuyi_platform::audio::player::Player<InHouse>,
+    tempfile::TempDir,
+) {
+    use shuyi_assets::audio::{AudioManifest, CreditRef, MusicCue, SoundCue};
+    let dir = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
+    let mut manifest = AudioManifest::default();
+    for (file, bytes) in written {
+        let done = std::fs::write(dir.path().join(file), bytes);
+        done.unwrap_or_else(|e| panic!("{e}"));
+        let (cue, name) = (file.to_string(), file.to_string());
+        if file.starts_with("track_") {
+            let track = MusicCue::new(name, 1_000, CreditRef::Own);
+            manifest.music.insert(cue, track);
+        } else if file.starts_with("bed_") {
+            let bed = SoundCue::new(vec![name], 100, CreditRef::Own);
+            let bed = bed.with_looped(true).with_streams(true);
+            manifest.sounds.insert(cue, bed);
+        }
+    }
+    let folder = dir.path().to_string_lossy().into_owned();
+    let player = shuyi_platform::audio::player::Player::unloaded(manifest, folder.clone(), folder);
+    backend.frame(false);
+    (player, dir)
+}
+
+/// A looped sound that streams comes round with no frame lost or doubled, as the
+/// same file kept decoded does; its stop gives its stream back, and its next start
+/// opens it again.
+#[test]
+fn a_sound_that_streams_comes_round_exactly_and_gives_its_stream_back() {
+    use shuyi_platform::audio::SoundRequest;
+    let frames = 1_000_i16;
+    let (mut backend, mut side) = backend();
+    let files = [("bed_river", wav(frames))];
+    let (mut player, _dir) = player_beside(&mut backend, &files);
+    let mut queue = shuyi_ui::audio::AudioQueue::<()>::default();
+    for pass in 0..2_u8 {
+        let id = queue.start_sound("bed_river");
+        let start = SoundRequest::start(id, "bed_river", 1.0).with_pick(0, 100);
+        let mut now = f64::from(pass) * 100.0;
+        player.play(&mut backend, &[start], &[], now);
+        // The mix runs on while the thread reads the file, then it rises.
+        until(&mut side, "never as loud as it is", |side| {
+            now += 0.05;
+            player.play(&mut backend, &[], &[], now);
+            let heard = left(side, 512);
+            heard.windows(2).all(|two| two[1] == two[0] % frames + 1)
+        });
+        assert_eq!(free_streams(backend.engine()), STREAMS - 1);
+        let heard: Vec<i16> = (0..12)
+            .flat_map(|_| {
+                // The ring is topped up by its worker.
+                std::thread::sleep(Duration::from_millis(20));
+                left(&mut side, 512)
+            })
+            .collect();
+        for two in heard.windows(2) {
+            assert_eq!(two[1], two[0] % frames + 1, "at a join or not");
+        }
+        player.play(&mut backend, &[SoundRequest::Stop { id }], &[], now);
+        for _ in 0..4 {
+            round(&mut backend, &mut side, 512);
+        }
+        assert_eq!(free_streams(backend.engine()), STREAMS, "given back");
+        assert_eq!(left(&mut side, 2), [0, 0]);
+    }
+    assert!(player.take_warnings().is_empty() && backend.said.is_empty());
+}
+
+/// The most a game plays from streams at once: a crossfade of two tracks, one of two
+/// beds that stream, and a voice. There is room for them, and a stream past the last
+/// is refused with a line, and cuts nothing off.
+#[test]
+fn two_tracks_two_streamed_beds_and_a_voice_all_have_a_stream() {
+    use shuyi_platform::audio::SoundRequest;
+    use shuyi_ui::audio::MusicCommand;
+    let (mut backend, mut side) = backend();
+    let files: Vec<_> = [
+        "track_a", "track_b", "bed_a", "bed_b", "voice_a", "bed_c", "bed_d",
+    ]
+    .into_iter()
+    .zip(0..)
+    .map(|(file, bit)| (file, steady(1 << bit, 20_000).to_wav()))
+    .collect();
+    let (mut player, _dir) = player_beside(&mut backend, &files);
+    let mut queue = shuyi_ui::audio::AudioQueue::<()>::default();
+    let mut start =
+        |cue: &str| SoundRequest::start(queue.start_sound(cue), cue, 1.0).with_pick(0, 100);
+    let tracks = ["track_a", "track_b"].map(|cue| {
+        let load = MusicCommand::Load {
+            cue: cue.to_owned(),
+        };
+        [load, MusicCommand::start(cue, 1.0)]
+    });
+    let asked = [
+        start("bed_a"),
+        start("bed_b"),
+        SoundRequest::voice("voice_a"),
+    ];
+    // A voice that comes late is given up on, so the clock stands until it is there.
+    player.play(&mut backend, &asked, &tracks.concat(), 0.0);
+    until(&mut side, "five streams", |_| {
+        std::thread::sleep(Duration::from_millis(5));
+        player.play(&mut backend, &[], &[], 0.0);
+        free_streams(backend.engine()) == STREAMS - 5
+    });
+    let mut hear = |backend: &mut InHouse, requests: &[SoundRequest], now: f64| {
+        player.play(backend, requests, &[], now);
+        for _ in 0..8 {
+            std::thread::sleep(Duration::from_millis(5));
+            round(backend, &mut side, 128);
+        }
+        player.play(backend, &[], &[], now + 0.5);
+        for _ in 0..8 {
+            std::thread::sleep(Duration::from_millis(5));
+            round(backend, &mut side, 128);
+        }
+        round(backend, &mut side, 1)[0]
+    };
+    // The beds came late: they rise from the frame that sees the mix has them.
+    hear(&mut backend, &[], 1.0);
+    assert_eq!(hear(&mut backend, &[], 2.0), 0b1_1111);
+    assert!(backend.said.is_empty(), "{:?}", backend.said);
+    // One more has the last stream, and the next none.
+    let sixth = start("bed_c");
+    hear(&mut backend, &[sixth], 3.0);
+    assert_eq!(hear(&mut backend, &[], 4.0), 0b11_1111);
+    let seventh = start("bed_d");
+    hear(&mut backend, &[seventh], 5.0);
+    assert_eq!(hear(&mut backend, &[], 6.0), 0b11_1111, "none cut off");
+    assert_eq!(backend.said, ["no stream is free"]);
+}
+
 /// The parity gates' file with a region: a second at 440 Hz, a second at 880 Hz, and
 /// `LOOPSTART` and `LOOPLENGTH` naming the second second.
 const INTRO_LOOP: &[u8] = include_bytes!("../../../../../tools/sound-parity/corpus/intro_loop.ogg");

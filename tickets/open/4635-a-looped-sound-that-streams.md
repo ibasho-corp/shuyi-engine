@@ -105,6 +105,11 @@ it amends ADR-0128 §2 and touches ADR-0271 and ADR-0303 §9):
 - The Playdate clears `streams` and its export bakes the file as a sound.
 - 4177 is open, so there is nothing to do for it here.
 
+**Done:** the code and its tests, implementation steps 1 to 5. Passing:
+the sound tests of assets, ui, platform, playdate and `in_house`, the
+session and headless tests, the CLI's tests named `streams`, xtask's
+`sound_parity` tests (they read the new scenario; they don't play it).
+
 **Left**, in order:
 
 1. Clippy with `-D warnings` on the touched crates (assets, ui, platform,

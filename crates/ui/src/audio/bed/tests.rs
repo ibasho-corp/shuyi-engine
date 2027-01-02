@@ -120,7 +120,11 @@ fn a_bed_whose_sound_failed_asks_for_nothing_more() {
     for _ in 0..3 {
         assert_eq!(frame(&mut bed, &mut audio, "farm", Some("rain"), false), []);
     }
-    assert_eq!(audio.take_problems(), Vec::<String>::new(), "said elsewhere");
+    assert_eq!(
+        audio.take_problems(),
+        Vec::<String>::new(),
+        "said elsewhere"
+    );
     let next = frame(&mut bed, &mut audio, "farm", Some("forest"), false);
     assert!(
         matches!(&next[..], [AudioRequest::StartSound { cue, .. }] if cue == "forest"),

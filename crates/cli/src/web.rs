@@ -1444,6 +1444,39 @@ mod tests {
         fs::remove_dir_all(&root).unwrap();
     }
 
+    /// A looped sound that streams (ADR-0328) is a file of the music folder: it
+    /// goes beside the page with the tracks, and is none of the files a pack is
+    /// baked from.
+    #[test]
+    fn a_sound_that_streams_ships_beside_the_page_and_not_among_the_games_files() {
+        use shuyi_assets::audio::{Files, from_source};
+        let root = fixture("package-streams");
+        write_wasm(&root, &debug(), b"w");
+        fs::create_dir_all(root.join("music")).unwrap();
+        // A second of it, as the sound gate has it.
+        let tone: &[u8] = include_bytes!("../../../tools/sound-parity/corpus/music_a.ogg");
+        fs::write(root.join("music/river.ogg"), tone).unwrap();
+        let manifest = r#"(
+            music_fade_ms: 0, music: [], pools: [], credits: [],
+            sounds: [(id: "river", files: ["river.ogg"], volume: 60, credit: Own,
+                      looped: true, streams: true)],
+        )"#;
+        // The game's own files have no such sound, and its manifest checks.
+        let read = |file: &str| fs::read(root.join("music").join(file)).ok().map(Into::into);
+        let shown = |file: &str| file.to_owned();
+        let files = Files::new(&|_| None, &shown, &|_| false, "music").with_music(Some(&read));
+        let audio = from_source("audio.ron", manifest, &files).unwrap();
+        let opt = FakeWasmOpt(|_: &Path, _: &Path| Ok(false));
+        package(&opt, &rules(), &root, &root.join("target"), &debug(), &[]).unwrap();
+        for file in &audio.sounds["river"].files {
+            let shipped = fs::read(root.join("dist/web/music").join(file)).unwrap();
+            assert_eq!(shipped, tone);
+        }
+        let game = game_files(&rules(), &root, &Folders::default()).unwrap();
+        assert!(game.contains("music/river.ogg"), "as a track's: {game:?}");
+        fs::remove_dir_all(&root).unwrap();
+    }
+
     /// The voice folder goes along whole, manifests and clips only;
     /// without one the package has none.
     #[test]

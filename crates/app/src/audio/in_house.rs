@@ -71,7 +71,8 @@ mod vets;
 const VOICES: usize = 32;
 /// The most decoded sounds held, variants each counting.
 const SOUNDS: usize = 1024;
-/// The most tracks at once: a crossfade's two, a voice clip, and those on their way out.
+/// The most tracks at once: a crossfade's two, a voice clip, a crossfade of two looped
+/// sounds that stream, and one on its way out.
 const STREAMS: usize = 6;
 /// The most commands waiting: more than a frame sends, by far.
 const COMMANDS: usize = 1024;
