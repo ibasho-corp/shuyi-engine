@@ -7,6 +7,7 @@ use shuyi_assets::lang::{LangCode, LangPack, folders_off_chain, pack_files};
 use shuyi_assets::pack::{Bake, Pack};
 use shuyi_ui::basic::{BasicData, LANG_DIR};
 use shuyi_ui::frame::ConsoleSpec;
+use shuyi_ui::storage::MemoryStorage;
 use shuyi_ui::{Ctx, GameData as _};
 
 include!("../../src/basic/template_files.rs");
@@ -60,6 +61,8 @@ fn a_game_on_its_one_language_pack_starts_in_it_and_offers_what_shipped() {
     assert!(!packed.has("lang/fr/lang.ron"));
     assert_eq!(packed.language(), Some(japanese.clone()));
     let ctx = Ctx::new(load(packed)).unwrap_or_else(|e| panic!("{e:?}"));
+    // The start picks the language as it reads the stored settings.
+    let ctx = ctx.with_storage(Box::new(MemoryStorage::new()));
     assert_eq!(ctx.lang, japanese);
     let offered: Vec<LangCode> = ctx.languages_offered().into_iter().map(|l| l.0).collect();
     assert_eq!(offered, [code("en"), japanese]);
