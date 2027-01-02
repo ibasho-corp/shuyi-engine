@@ -1,7 +1,10 @@
-//! `cargo xtask tickets pr-ready <branch>` (ticket 4740): `shuyi-crew.ron`'s
-//! `land.pr_ready`, whether the branch's pull request can be merged now. It
+//! `cargo xtask tickets pr-ready <branch>` (tickets 4740 and 4746):
+//! `shuyi-crew.ron`'s `land.pr_ready`, whether the branch's pull request can
+//! be merged now. Shuyi Crew has a verdict of its own, which reads no review
+//! thread, asks for no `ci-result`, and waits on GitHub's answer on the
+//! merge, which may never come; so this one stays. It
 //! prints `ready`, `pending` or `not-ready` and why, the first row of
-//! ticket 4740's table that holds; a `pending` that waits only for GitHub to
+//! `docs/ticket-commands.md`'s table that holds; a `pending` that waits only for GitHub to
 //! work out the merge has `settling` alone on a second line. It changes
 //! nothing.
 //!
@@ -10,10 +13,11 @@
 //! `xtask/src/tickets/ready.rs`, without its review request.
 //!
 //! GitHub works out in the background whether a pull request merges, and
-//! after its base moves it answers `UNKNOWN`, or for a while what it worked
-//! out for the base before. Its answer counts only when the test merge
-//! commit's parents are the base's tip on `origin`, read after it, and the
-//! head. For any other answer git merges the two here, in memory.
+//! after its base moves it answers `UNKNOWN`, or what it worked out for the
+//! base before, for days where nothing asks it again. Its answer counts only
+//! when the test merge commit's parents are the base's tip on `origin`, read
+//! after it, and the head. For any other answer git merges the two here, in
+//! memory, and its clean merge is enough unless GitHub says `CONFLICTING`.
 
 use std::path::Path;
 
@@ -21,8 +25,8 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::hosted::{ok, origin};
 use crate::api::Runner;
+use crate::ids::repo_of;
 
 /// The check every pull request's CI ends in (ADR-0226): without it passed,
 /// never `ready`.
@@ -290,13 +294,10 @@ fn judge(read: &Read, tip: &str, merge: &mut dyn FnMut() -> Merge) -> Verdict {
             let parents: Vec<&str> = m.parents.nodes.iter().map(|p| p.oid.as_str()).collect();
             parents == [tip, pull.head_ref_oid.as_str()]
         });
-    let conflicts = !current
-        && match merge() {
-            Merge::Conflict => true,
-            Merge::Untried => pull.mergeable == "CONFLICTING",
-            Merge::Clean => false,
-        };
-    if conflicts {
+    let here = if current { None } else { Some(merge()) };
+    if here == Some(Merge::Conflict)
+        || (here == Some(Merge::Untried) && pull.mergeable == "CONFLICTING")
+    {
         let why = format!("conflicts with {}", pull.base_ref_name);
         return Verdict::new("not-ready", why);
     }
@@ -319,19 +320,22 @@ fn judge(read: &Read, tip: &str, merge: &mut dyn FnMut() -> Merge) -> Verdict {
     if !read.whole {
         return Verdict::new("pending", "not every check and review thread was read");
     }
-    if !current {
+    let by_git =
+        here == Some(Merge::Clean) && matches!(pull.mergeable.as_str(), "MERGEABLE" | "UNKNOWN");
+    if !(current || by_git) {
         return Verdict {
             word: "pending",
             why: "GitHub hasn't worked out yet whether it merges".to_owned(),
             settling: true,
         };
     }
-    Verdict::new("ready", note(pull, &checks))
+    Verdict::new("ready", note(pull, &checks, by_git))
 }
 
-/// The note of a ready pull request: that the base moved after its checks
-/// ran, a note and never a hold (`D-2026-11-28.46`).
-fn note(pull: &Pull, checks: &[&Check]) -> String {
+/// The note of a ready pull request: that the clean merge is git's own
+/// (`by_git`), and that the base moved after its checks ran, a note and
+/// never a hold (`D-2026-11-28.46`).
+fn note(pull: &Pull, checks: &[&Check], by_git: bool) -> String {
     let moved = pull
         .base_ref
         .as_ref()
@@ -341,13 +345,37 @@ fn note(pull: &Pull, checks: &[&Check]) -> String {
         .filter(|c| c.end() == End::Passed)
         .filter_map(|c| c.started_at.as_deref().or(c.created_at.as_deref()))
         .min();
-    match (moved, checked) {
-        (Some(moved), Some(checked)) if moved > checked => format!(
-            "no conflict; {} moved since its checks ran, and they did not run again",
-            pull.base_ref_name
-        ),
-        _ => String::new(),
+    let base = &pull.base_ref_name;
+    let mut notes = Vec::new();
+    if by_git {
+        notes.push(format!(
+            "no conflict by git's own merge into {base}, as GitHub hasn't tried this one"
+        ));
     }
+    if matches!((moved, checked), (Some(moved), Some(checked)) if moved > checked) {
+        if !by_git {
+            notes.push("no conflict".to_owned());
+        }
+        notes.push(format!(
+            "{base} moved since its checks ran, and they did not run again"
+        ));
+    }
+    notes.join("; ")
+}
+
+/// What `program args` answered in `root`, when it succeeded; else why it
+/// didn't, with its standard error.
+fn ok(runner: &dyn Runner, root: &Path, program: &str, args: &[&str]) -> Result<String, String> {
+    let ran = runner.run(root, program, args)?;
+    if ran.ok {
+        return Ok(ran.stdout);
+    }
+    let shown: Vec<&str> = args.iter().take(2).copied().collect();
+    Err(format!(
+        "`{program} {}` failed: {}",
+        shown.join(" "),
+        ran.stderr.trim()
+    ))
 }
 
 /// The verdict of the pull request of `branch`, in the repository at `root`.
@@ -356,7 +384,8 @@ fn note(pull: &Pull, checks: &[&Check]) -> String {
 ///
 /// `git` or `gh` failed, or answered what can't be read.
 pub fn run(root: &Path, branch: &str, runner: &dyn Runner) -> Result<Verdict, String> {
-    let slug = origin(runner, root)?;
+    let url = ok(runner, root, "git", &["remote", "get-url", "origin"])?;
+    let slug = repo_of(url.trim());
     let (owner, name) = slug
         .split_once('/')
         .ok_or_else(|| format!("origin's `{slug}` is no owner/name"))?;
