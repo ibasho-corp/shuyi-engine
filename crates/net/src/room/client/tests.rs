@@ -660,3 +660,55 @@ fn a_round_won_by_a_seat_the_game_hasnt_is_a_draw() {
     assert_eq!(won(seats), Some(RoundEnd::Draw));
     assert_eq!(won(seats + 1), Some(RoundEnd::Draw));
 }
+
+/// Dots' pause and five seconds of its steps.
+const SILENCE: u32 = 3 + 5 * 15;
+
+/// Advances with no frame: each waits until the `SILENCE`-th since the last
+/// frame, `already` of them past, and that one and the next are silent.
+fn falls_silent(client: &mut RoomClient<Dots>, already: u32) {
+    for n in already + 1..SILENCE {
+        assert_eq!(client.advance(), Advance::Waiting, "advance {n}");
+    }
+    assert_eq!(client.advance(), Advance::Silent);
+    assert_eq!(client.advance(), Advance::Silent);
+}
+
+#[test]
+fn a_room_is_silent_after_its_pause_and_five_seconds_until_any_frame() {
+    let (mut room, mut client) = joined(50);
+    step_and_feed(&mut room, &mut client);
+    step_and_feed(&mut room, &mut client);
+    // What waits is applied first.
+    assert_eq!(client.advance(), Advance::Stepped(1));
+    assert_eq!(client.advance(), Advance::Stepped(1));
+    falls_silent(&mut client, 2);
+    // A frame that is no step ends it, and the count starts afresh.
+    let roster = Frame::Roster {
+        place: Joined::Seat(0),
+        roster: client.roster().clone(),
+    };
+    assert_eq!(client.on_frame(&roster.encode()), Ok(()));
+    falls_silent(&mut client, 0);
+    // Steps play on after it.
+    room.receive(ME, ClientMsg::Alive);
+    step_and_feed(&mut room, &mut client);
+    step_and_feed(&mut room, &mut client);
+    assert_eq!(client.advance(), Advance::Stepped(1));
+    assert!(client.steps_behind() == 1);
+}
+
+#[test]
+fn a_client_with_no_catch_up_yet_waits_and_one_that_asked_for_one_falls_silent() {
+    let mut client = RoomClient::new(Dots);
+    for _ in 0..3 * SILENCE {
+        assert_eq!(client.advance(), Advance::Waiting);
+    }
+    let (mut room, mut client) = joined(51);
+    step_and_feed(&mut room, &mut client);
+    step(&mut room, ME);
+    step_and_feed(&mut room, &mut client);
+    step_and_feed(&mut room, &mut client);
+    assert!(matches!(client.advance(), Advance::Resync(_)));
+    falls_silent(&mut client, 1);
+}

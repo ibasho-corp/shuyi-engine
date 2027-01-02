@@ -167,12 +167,14 @@ impl Player {
     }
 
     /// The client's step: its advance, a resync sent, the player's input
-    /// or an `Alive`, and its sim compared with the room's.
-    fn advance(&mut self, hashes: &Hashes) {
-        match self.client.advance() {
+    /// or an `Alive`, and its sim compared with the room's. What the
+    /// advance gave.
+    fn advance(&mut self, hashes: &Hashes) -> Advance {
+        let advance = self.client.advance();
+        match &advance {
             Advance::Resync(bytes) | Advance::Desynced(bytes) => {
                 self.resyncs += 1;
-                self.send(&bytes);
+                self.send(bytes);
             }
             Advance::Closed => panic!("no server closes here"),
             _ => {}
@@ -187,6 +189,7 @@ impl Player {
         if let Some(equal) = self.matches(hashes) {
             self.equal.push(equal);
         }
+        advance
     }
 
     /// A turn now and then, and going out now and then.
@@ -718,4 +721,50 @@ fn a_session_whose_sim_cant_be_hashed_warns_and_plays_on() {
     let failed = SessionWarning::Failed(HashError("sealed".to_owned()));
     assert_eq!(warnings, [failed]);
     assert!(matches!(session.state(), SessionState::Riding { .. }));
+}
+
+#[test]
+fn a_stalled_link_is_silent_at_its_advance_never_in_a_pause_and_steps_again_after() {
+    let mut net = MemoryNetwork::new();
+    let mut host = Host::new(&mut net, 26);
+    let server = host.end.id();
+    let mut player = Player::new(&mut net, server, 5);
+    // The advances since a frame came, and what each gave: silent at the
+    // one the pause and five seconds give, and not one sooner.
+    let silence = Dots::PAUSE_STEPS + 5 * Dots::STEPS_PER_SECOND;
+    let mut unheard = 0;
+    let mut turn = |host: &mut Host, net: &mut MemoryNetwork, faults: Faults| {
+        net.set_faults(faults);
+        host.tick();
+        net.set_faults(Faults::none());
+        let before = player.end.stats().messages_in();
+        net.step();
+        player.receive();
+        if player.end.stats().messages_in() > before {
+            unheard = 0;
+        }
+        unheard += 1;
+        let advance = player.advance(&host.hashes);
+        let silent = player.client.sim().is_some() && unheard >= silence;
+        assert_eq!(advance == Advance::Silent, silent, "{unheard}: {advance:?}");
+        advance
+    };
+    while host.room.stats().round < 4 {
+        assert_ne!(turn(&mut host, &mut net, Faults::none()), Advance::Silent);
+    }
+    // The server's way stalls at its next send, for longer than that.
+    let stall = Faults::none().with_stall(1_000, 2 * silence);
+    while turn(&mut host, &mut net, stall) != Advance::Waiting || host.out.frames.is_empty() {}
+    let mut given = Vec::new();
+    for _ in 0..4 * silence {
+        given.push(turn(&mut host, &mut net, Faults::none()));
+    }
+    let first = given.iter().position(|a| *a == Advance::Silent);
+    let last = given.iter().rposition(|a| *a == Advance::Silent);
+    let (Some(first), Some(last)) = (first, last) else {
+        panic!("never silent: {given:?}");
+    };
+    assert!(given[first..=last].iter().all(|a| *a == Advance::Silent));
+    assert!(given[last..].contains(&Advance::Stepped(1)));
+    assert!(player.equal.iter().all(|equal| *equal));
 }

@@ -437,3 +437,125 @@ fn a_server_that_never_pongs_gives_no_round_trip() {
     client.poll();
     assert_eq!(client.stats().round_trip(), None);
 }
+
+/// Opens a link to `address`, then polls until it closes: how, and how long
+/// after it opened. `send` runs once it is open.
+fn closes_after(
+    address: SocketAddr,
+    options: WsOptions,
+    send: impl FnOnce(&mut WsClient),
+) -> (WsClose, Duration) {
+    let mut client =
+        WsClient::connect(&format!("ws://{address}"), options).unwrap_or_else(|e| panic!("{e}"));
+    poll_until(&mut client, Duration::from_secs(5), |events| {
+        events.contains(&WsEvent::Open)
+    });
+    let start = Instant::now();
+    send(&mut client);
+    let mut events = poll_until(&mut client, Duration::from_secs(5), closed);
+    let Some(WsEvent::Closed(close)) = events.pop() else {
+        panic!("not closed: {events:?}");
+    };
+    assert_eq!(client.send(b"late"), Err(WsError::Closed));
+    (close, start.elapsed())
+}
+
+/// The silent timeout of the tests below.
+const SILENT: Duration = Duration::from_millis(200);
+
+#[test]
+fn a_deaf_server_times_out_at_its_first_unanswered_ping() {
+    let options = WsOptions::new()
+        .with_ping_every(Duration::from_millis(5))
+        .with_silent_timeout(SILENT);
+    assert_eq!(options.silent_timeout(), SILENT);
+    let (close, after) = closes_after(server(Server::Deaf), options, |_| {});
+    assert_eq!(close, WsClose::TimedOut);
+    assert!(after < Duration::from_secs(1), "{after:?}");
+}
+
+#[test]
+fn a_deaf_server_times_out_behind_a_send_it_never_takes() {
+    // No ping goes: the send alone waits.
+    let options = WsOptions::new()
+        .with_ping_every(Duration::MAX)
+        .with_outbound_cap(64 << 20)
+        .with_silent_timeout(SILENT);
+    let (close, after) = closes_after(server(Server::Deaf), options, |client| {
+        // More than the system's buffers hold: a write stalls. Not in one
+        // message, which Windows takes whole into an empty buffer.
+        let block = vec![0; 1 << 20];
+        for _ in 0..48 {
+            client.send(&block).unwrap_or_else(|e| panic!("{e}"));
+        }
+    });
+    assert_eq!(close, WsClose::TimedOut);
+    assert!(after >= SILENT, "{after:?}");
+    assert!(after < Duration::from_secs(1), "{after:?}");
+}
+
+#[test]
+fn a_link_that_isnt_polled_past_the_inbound_cap_is_not_silent() {
+    let address = server(Server::Flood);
+    let options = WsOptions::new()
+        .with_ping_every(Duration::from_millis(5))
+        .with_silent_timeout(SILENT);
+    let mut client =
+        WsClient::connect(&format!("ws://{address}"), options).unwrap_or_else(|e| panic!("{e}"));
+    thread::sleep(5 * SILENT);
+    let events = poll_until(&mut client, Duration::from_secs(10), |events| {
+        closed(events) || events.len() == 13
+    });
+    assert_eq!(events[0], WsEvent::Open);
+    for (i, event) in (0..12).zip(&events[1..]) {
+        assert_eq!(*event, WsEvent::Binary(vec![i; FLOOD_MESSAGE]));
+    }
+}
+
+#[test]
+fn a_live_link_with_nothing_to_say_outlives_its_silent_timeout() {
+    // Pings further apart than the timeout: between them nothing is owed.
+    for every in [Duration::from_millis(5), 2 * SILENT] {
+        let address = server(Server::Echo);
+        let options = WsOptions::new()
+            .with_ping_every(every)
+            .with_silent_timeout(SILENT);
+        let mut client = WsClient::connect(&format!("ws://{address}"), options)
+            .unwrap_or_else(|e| panic!("{e}"));
+        thread::sleep(5 * SILENT);
+        assert_eq!(client.poll(), [WsEvent::Open], "pings every {every:?}");
+        assert!(client.stats().round_trip().is_some());
+    }
+}
+
+#[test]
+fn a_long_message_that_comes_slowly_is_not_silence() {
+    // One message in 20 parts over a second, and no pong before its end.
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap_or_else(|e| panic!("{e}"));
+    let address = listener.local_addr().unwrap_or_else(|e| panic!("{e}"));
+    thread::spawn(move || {
+        let Ok((stream, _)) = listener.accept() else {
+            return;
+        };
+        let Ok(mut socket) = tungstenite::accept(stream) else {
+            return;
+        };
+        // A final binary frame of 1,000 bytes, its length in two bytes.
+        let stream = socket.get_mut();
+        let _ = stream.write_all(&[0x82, 126, 0x03, 0xE8]);
+        for _ in 0..20 {
+            let _ = stream.write_all(&[7; 50]);
+            thread::sleep(Duration::from_millis(50));
+        }
+        while socket.read().is_ok() {}
+    });
+    let options = WsOptions::new()
+        .with_ping_every(Duration::from_millis(5))
+        .with_silent_timeout(2 * SILENT);
+    let mut client =
+        WsClient::connect(&format!("ws://{address}"), options).unwrap_or_else(|e| panic!("{e}"));
+    let events = poll_until(&mut client, Duration::from_secs(10), |events| {
+        closed(events) || events.len() == 2
+    });
+    assert_eq!(events, [WsEvent::Open, WsEvent::Binary(vec![7; 1000])]);
+}

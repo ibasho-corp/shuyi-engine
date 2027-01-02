@@ -84,8 +84,8 @@ None.
   the thread would spin.
 - **Either order with 2656:** if 2656 is done, the blocking wait's timeout
   is also bounded by the silence's deadline (`WsOptions::silent_timeout`
-  after the last thing heard, while a ping waits for its pong or a send is
-  unflushed), and time spent past the inbound cap still doesn't count; if
+  after `Silence::since` in `native.rs`: when a ping first waited for its
+  pong, or a send was first unflushed, with no byte read after it), and time spent past the inbound cap still doesn't count; if
   not, nothing to do (2656 adds that deadline to the wait).
 - **Past the inbound cap** (`INBOUND_CAP`, line 38), the thread doesn't
   read: it drops readable interest on the socket, which would be

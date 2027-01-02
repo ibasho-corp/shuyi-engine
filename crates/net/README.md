@@ -183,9 +183,11 @@ backend. `shuyi::net::connect(url)` is the one a game ships with: a
 one peer is the server, `PeerId(0)`. It returns at once; `Connected`
 comes when the link opens, every message on `Reliable` (an `Unreliable`
 send goes reliably too), and `Disconnected` ends it, `Refused` or
-`TimedOut` when the connect failed (5 seconds). On the web it is
-`ConnectError::Unsupported` until 1142. `stats()` counts each end's bytes and messages both ways, and
-the messages the faults lost (`dropped`) and sent twice (`duplicated`): in
+`TimedOut` when the connect failed (5 seconds). On a desktop an open link
+whose server answers no ping for 10 seconds ends as `TimedOut` too; a web
+page can't ping, so there only a room's client notices. On the web it is
+`ConnectError::Unsupported` until 1142. `stats()` counts each end's bytes
+and messages both ways, and the messages the faults lost (`dropped`) and sent twice (`duplicated`): in
 all, and by peer and channel (`stats.peer(id)`, then `.channel(Channel::Reliable)`),
 with each peer's last round trip (`RoundTrip`): in steps on the in-memory
 network, in milliseconds from a WebSocket ping on a desktop client and on
@@ -249,8 +251,10 @@ match session.state() {
 
 `roster()`, `wins()` and `last_winner()` are the room's seats, each one's
 rounds won and how the last round ended. `warning()` is a sim that differs
-from the server's too often, or has no hash, to show or log. `leave()`
-gives the seat back to the bot. A session refused, lost or left is over: to
+from the server's too often, or has no hash, to show or log. A server that
+sends nothing for the room's pause and 5 seconds of steps is
+`Lost::Silent`, on every target, whether or not the transport noticed.
+`leave()` gives the seat back to the bot. A session refused, lost or left is over: to
 play again, open a new link and a new session. The screen calls
 `steps.clear()` from its `covered`.
 
@@ -262,7 +266,8 @@ channel. It starts stepping once 2 steps wait, and steps two at a time
 while more than 2 wait. A hash that differs from the room's, or a step
 missing, is `Advance::Resync`, and the catch-up the room sends back makes
 it equal again. `events()` holds what the last `advance`'s steps did, so a
-sound plays once.
+sound plays once. `Advance::Silent` says that no frame came for longer
+than the room's pause explains.
 
 A server runs quick play with a `Director` instead of one room: it hands
 it every event its transport saw, steps it at the game's rate, sends each
