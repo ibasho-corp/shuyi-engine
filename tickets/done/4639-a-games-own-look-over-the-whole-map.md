@@ -128,9 +128,11 @@ None.
 - **The toy:** `shuyi_ui::toy::grid::grove::Grove`, trees on the ground
   under an open range and leaves drifting over the map, with a snapshot in
   each skin. No snapshot of before changed.
+- The search behind the `Behaviour:` line: the game's code for `every_field_is_listed`, `UnitPainter`
+  and `GridSkin::<`.
 - 3221's clause on this ticket now says what holds.
 
 Follow-ups: none
 Game: game#1287 (small adoptions land in the PR that moves the pin): that PR drops the two workarounds of game#1316 and game#1356
-Behaviour: shuyi-ui: a `MapScene` printed with `{:?}` ends with one more field, `map: ()`; a game's test that lists the scene's fields by name adds it (found with `gh search code --repo ibasho-corp/visions-of-shuyi 'every_field_is_listed'`)
+Behaviour: shuyi-ui: a `MapScene` printed with `{:?}` ends with one more field, `map: ()`; a game's test that lists the scene's fields by name adds it
 Coordinated: no peers told (the conductor's instruction)

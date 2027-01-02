@@ -199,12 +199,12 @@ of how it looks, changing the look changes one line of the skin:
 
 {{ try_it(name="book-skin-glyph") }}
 
-Nothing else in the game knows. And a color doesn't need code at all:
+Nothing else in the game knows. A color needs no code at all:
 
 {{ try_it(name="book-sprout-blue") }}
 
-A second skin of the same view (sprites, or a one-bit look for a handheld) is a second
-function, picked by a setting. The grid kit's map (`shuyi::prelude::grid`) works this
+A second skin of the same view (sprites, or a one-bit look) is a second function,
+picked by a setting. The grid kit's map (`shuyi::prelude::grid`) works this
 way: a **scene** of the visible tiles, painted by a glyph skin or a sprite skin, with
 the game's units by its own painter. Hello, Grid has both, switched in its options:
 
@@ -216,23 +216,20 @@ the game's units by its own painter. Hello, Grid has both, switched in its optio
 
 </div>
 
-The kit's skins also mark what a map says without a painter of yours. When the map is
-bigger than the view, set the scene's `more` (`MapEdges::of_view`): a `GlyphStyle`
-with `with_edges` puts an arrow on the middle tile of each such side, steady, fading or
-blinking, and a sprite skin's `with_edge_marks` paints your own pictures there. A style
-with `with_outline` draws a line round the ranges you name, so what stands on them stays
-readable; give the style `RangeLook::Fill` and list them in its `skip` to drop the fill.
+When the map is bigger than the view, set the scene's `more` (`MapEdges::of_view`): a
+`GlyphStyle` with `with_edges` puts an arrow on the middle tile of each such side, steady,
+fading or blinking, and a sprite skin's `with_edge_marks` paints your pictures there.
+`with_outline` draws a line round the ranges you name; give the style `RangeLook::Fill`
+and list them in its `skip` to drop the fill.
 
 Pictures taller than a tile are painted by `grid::pieces`: your `UnitPainter` makes a
 `PieceLook` of each unit (its tile, picture, walk offset, outline, fall and flash) and
 calls `pieces::paint`. Each stands on its tile, its head over the tile above but not over
-a unit there. They are keyed in `UNITS`.
+a unit there, keyed in `UNITS`.
 
-A tree or a field's crops stand on the ground and are no unit. Paint them in the
-painter's `paint_ground`, with `pieces::paint` too: a range then tints them with their
-tiles, and the path, the units and the cursor go over them. What drifts over the whole
-map (leaves, birds) is plain data of your own in the scene: `scene.with_map(sky)`, which
-an `impl UnitPainter<Piece, Sky>` reads as `scene.map` in each of its steps.
+Trees and crops go in the painter's `paint_ground`: ranges tint them, all else covers
+them. What drifts over the map is your own data, `scene.with_map(sky)`, which an
+`impl UnitPainter<Piece, Sky>` reads as `scene.map`.
 
 The sprite skin paints the ground from a tileset's terrain tiles: a picture for each
 terrain, and layers over them (a shore round a pond, a bridge that turns to cross the
@@ -243,7 +240,7 @@ page lists [what the file is checked
 for](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#the-built-in-formats).
 
 A shore is 15 pictures, one for each way the four tiles round a point can be water or not.
-A game may draw them, or make them from the water's one tile with a tool it opts into:
+Draw them, or make them from the water's one tile with a tool a game opts into:
 `shuyi-cli`'s `corners` feature, on in the game's tools. A recipe beside the tile,
 `water.corners.ron`, says which tile and where the sheet goes, with an optional wobble
 (a wavy edge from a seed) and rim (foam along it):
