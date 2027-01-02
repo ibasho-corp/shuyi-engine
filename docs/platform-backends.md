@@ -519,6 +519,11 @@ The sound device:
   read yet, and say nothing about a missing one. The shared player plays from
   the folder after `Player::set_voice_dir`, which stops the voice and frees
   its clips. `shuyi-app`'s is `crates/app/src/voice_folder.rs`;
+- `take_failed_sounds()`: the sound cues that stream (`SoundCue::streams`,
+  [ADR-0328](adr/0328-a-looped-sound-may-stream.md)) whose file couldn't be
+  opened since the last call, each once. `App` asks before each frame of the
+  game, ends the cue's handles and writes it in the session record. None by
+  default; `PlayerDevice` answers it;
 - `stop_all()`: the game quit: stop the music, the voice and the sounds
   started with a handle;
 - `suspend()` and `resume()`: the system suspended the game, and gave it
@@ -583,6 +588,12 @@ failed to load, which then plays nothing. A backend writes its
   it is: past the region's end, back by its length each time round, so
   `MusicClock` reads what is heard. The headless `Speaker` loops whole tracks, and
   `shuyi-app` plays regions;
+- **a sound that streams** comes through `load_music`, `poll_music` and a looped
+  `play`, as a track does, with no `set_loop_region`, and its handle is dropped at
+  its stop. So a backend writes nothing for it, but needs room for two beds beside
+  two tracks and a voice; one with no stream free plays nothing and says so, and
+  never cuts a track off. A backend that keeps every sound in memory clears
+  `streams` in the manifest before it makes its player, as `shuyi-playdate` does;
 - **provided, for sounds a game makes at run time** (`SoundRequest::Add`, ADR-0087):
   `add_sound`, which readies the samples as a sound, says the backend can't by
   default, and the cue then plays nothing, with a warning; `remove_sound` stops

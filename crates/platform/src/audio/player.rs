@@ -34,10 +34,19 @@
 //! one is worse than none, and one started with a handle is kept: it starts
 //! once its file is loaded, unless it was stopped.
 //!
+//! **A sound that streams** (`SoundCue::streams`, ADR-0328) is never among
+//! those files. Each start with a handle opens the cue's file in the music
+//! folder, as a track's is opened, and its stop lets go of it, before it is
+//! there or after. A file that comes after its start was asked for rises from
+//! silence over [`LATE_RISE_S`]. One that can't be opened is warned of once,
+//! and [`Player::take_failed_sounds`] says so to the game.
+//!
 //! It also knows when each track really started ([`Player::music_playing`]):
 //! a track asked for only sounds once its file has loaded, and
 //! screens that keep time with the music need the real moment.
 
+#[cfg(test)]
+mod stream_tests;
 pub(crate) mod voice;
 
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -56,6 +65,11 @@ use crate::platform::Millis;
 /// A playback rate of 1.0, as [`Backend::set_rate`] takes it: 16.16 fixed
 /// point, so a sound plays as recorded.
 pub const RATE_ONE: u32 = 1 << 16;
+
+/// How long a sound that streams takes to rise to its volume, in seconds, when
+/// its file came after its start was asked for: one that cut in so late would
+/// be heard as a mistake. *Tunable.*
+pub const LATE_RISE_S: f64 = 0.2;
 
 /// What a [`Backend`]'s provided method says on a backend without the
 /// feature: the player then carries on with the feature's fallback.
@@ -479,23 +493,63 @@ impl Queue {
 }
 
 /// A sound started with a handle whose file is still on its way.
-struct Late {
+struct Late<B: Backend> {
     cue: String,
     picked: Picked,
     /// Whether `PauseSounds` paused it, until `ResumeSounds`.
     paused: bool,
+    from: Origin<B>,
+}
+
+/// Where the file of a [`Late`] sound comes from.
+enum Origin<B: Backend> {
+    /// The cue's slot, once it is filled.
+    Bank,
+    /// The music folder, for this start alone: it is being opened.
+    Opening(B::Loading),
+    /// The music folder: it is open, and may not start yet.
+    Open(B::Sound),
+}
+
+/// How far a sound whose file came late has risen ([`LATE_RISE_S`]).
+struct Rise {
+    /// The seconds of it heard.
+    heard: f64,
+    /// The clock they were last counted at: `None` after the system held the
+    /// game, whose time away doesn't count.
+    at: Option<f64>,
+    /// Where the play is on its way to the output: none is heard until it is
+    /// taken.
+    reach: Reach,
+}
+
+impl Rise {
+    /// Its share of the volume, 0–1.
+    fn gain(&self) -> f32 {
+        // Between 0 and 1.
+        #[allow(clippy::cast_possible_truncation)]
+        let gain = (self.heard / LATE_RISE_S).clamp(0.0, 1.0) as f32;
+        gain
+    }
 }
 
 /// The audio player: owns the decoded sounds and the music tracks.
 pub struct Player<B: Backend> {
     manifest: AudioManifest,
-    /// Every sound cue's decoded files, one slot per file of its `files`.
+    /// Every sound cue's decoded files, one slot per file of its `files`: none
+    /// for a cue that streams.
     sounds: BTreeMap<String, Vec<Slot<B::Sound>>>,
     /// The files whose slot waits.
     queue: Queue,
     /// The sounds started with a handle whose file is still on its way.
-    late: BTreeMap<SoundId, Late>,
-    /// The rate asked for a cue while one of its files was on its way.
+    late: BTreeMap<SoundId, Late<B>>,
+    /// The cues that stream whose file couldn't be opened: warned of once,
+    /// and not tried again.
+    unopened: BTreeSet<String>,
+    /// Those of `unopened` the game wasn't told of yet.
+    failed: Vec<String>,
+    /// The rate asked for a cue while one of its files was on its way, or
+    /// that streams.
     late_rates: BTreeMap<String, u32>,
     /// The sounds the game added at run time, by cue.
     added: BTreeMap<String, B::Sound>,
@@ -543,6 +597,11 @@ struct Handled<B: Backend> {
     gain: Gain,
     /// Whether `PauseSounds` paused it, until `ResumeSounds`.
     paused: bool,
+    /// The stream it plays, which is this start's alone: `None` for a sound
+    /// of the bank.
+    _stream: Option<B::Sound>,
+    /// Its rise from silence, if its file came late, until it is over.
+    rise: Option<Rise>,
 }
 
 impl<B: Backend> Handled<B> {
@@ -552,7 +611,8 @@ impl<B: Backend> Handled<B> {
         if suspended || (self.paused && mutes) {
             0.0
         } else {
-            self.cue_volume * self.volume * factor(self.gain)
+            let rise = self.rise.as_ref().map_or(1.0, Rise::gain);
+            self.cue_volume * self.volume * factor(self.gain) * rise
         }
     }
 }
@@ -648,7 +708,7 @@ enum TrackState<B: Backend> {
 }
 
 impl<B: Backend> Player<B> {
-    /// Readies every sound in `manifest` (reading its files through `files`,
+    /// Readies every sound in `manifest` but those that stream (reading its files through `files`,
     /// the game's own sounds). A sound that fails is left out with a warning,
     /// but for one whose file may still arrive, which waits for
     /// [`load_waiting`](Self::load_waiting).
@@ -688,14 +748,15 @@ impl<B: Backend> Player<B> {
     /// loaded, a sound played once plays nothing, then or later, and one
     /// started with a handle starts when it is. The files load in this order:
     /// those a screen has asked for, those of [`load_first`](Self::load_first),
-    /// then the manifest's. The folders are [`load`](Self::load)'s.
+    /// then the manifest's. A cue that streams isn't among them. The folders are [`load`](Self::load)'s.
     pub fn unloaded(manifest: AudioManifest, music_dir: String, voice_dir: String) -> Self {
         let sounds = manifest.sounds.iter();
         let waiting = sounds.clone().map(|(cue, sound)| {
-            let slots = sound.files.iter().map(|_| Slot::Waiting).collect();
-            (cue.clone(), slots)
+            let banked = sound.files.iter().filter(|_| !sound.streams);
+            (cue.clone(), banked.map(|_| Slot::Waiting).collect())
         });
         let files = sounds
+            .filter(|(_, sound)| !sound.streams)
             .flat_map(|(cue, sound)| (0..sound.files.len()).map(|variant| (cue.clone(), variant)))
             .collect();
         Self {
@@ -703,6 +764,8 @@ impl<B: Backend> Player<B> {
             queue: Queue { files, asked: 0 },
             manifest,
             late: BTreeMap::new(),
+            unopened: BTreeSet::new(),
+            failed: Vec::new(),
             late_rates: BTreeMap::new(),
             added: BTreeMap::new(),
             tracks: BTreeMap::new(),
@@ -869,6 +932,9 @@ impl<B: Backend> Player<B> {
             return;
         }
         self.suspended = true;
+        for rise in self.handled.values_mut().filter_map(|h| h.rise.as_mut()) {
+            rise.at = None;
+        }
         self.hold_all(backend, true);
         if self.provided.mutes {
             self.set_handled_volumes(backend);
@@ -919,6 +985,7 @@ impl<B: Backend> Player<B> {
                 .request(backend, request, now, &mut self.abandoned);
         }
         self.start_late(backend);
+        self.raise(backend, now);
         for command in music {
             self.music(backend, command, now);
         }
@@ -1027,7 +1094,7 @@ impl<B: Backend> Player<B> {
                 self.start_sound(backend, *id, cue, picked);
             }
             SoundRequest::Stop { id } => {
-                self.late.remove(id);
+                self.drop_late(*id);
                 if let Some(handled) = self.handled.remove(id) {
                     backend.stop_playing(handled.playing);
                 }
@@ -1162,26 +1229,183 @@ impl<B: Backend> Player<B> {
     /// and lets go of those whose file failed: none paused, and none while
     /// the system holds the game, which start when that ends.
     fn start_late(&mut self, backend: &mut B) {
-        if self.suspended || self.late.is_empty() {
-            return;
-        }
-        for (id, late) in core::mem::take(&mut self.late) {
-            if late.paused || self.is_waiting(&late.cue, late.picked.variant) {
-                self.late.insert(id, late);
-            } else {
-                self.start_sound(backend, id, &late.cue, late.picked);
+        for (id, mut late) in core::mem::take(&mut self.late) {
+            if let Origin::Opening(loading) = &mut late.from {
+                match backend.poll_music(loading) {
+                    None => {}
+                    Some(Ok(stream)) => late.from = Origin::Open(stream),
+                    Some(Err(why)) => {
+                        self.fail_stream(&late.cue, &why);
+                        continue;
+                    }
+                }
+            }
+            let held = self.suspended || late.paused;
+            match late.from {
+                Origin::Open(stream) if !held => {
+                    self.start_stream(backend, id, (&late.cue, late.picked), stream, true);
+                }
+                Origin::Bank if !held && !self.is_waiting(&late.cue, late.picked.variant) => {
+                    self.start_sound(backend, id, &late.cue, late.picked);
+                }
+                from => {
+                    self.late.insert(id, Late { from, ..late });
+                }
             }
         }
+    }
+
+    /// Lets go of the sound started as `id`, if its file is still on its way: a
+    /// file being opened is dropped once it is there.
+    fn drop_late(&mut self, id: SoundId) {
+        if let Some(late) = self.late.remove(&id)
+            && let Origin::Opening(loading) = late.from
+        {
+            self.abandoned.push(loading);
+        }
+    }
+
+    /// Opens the file of sound `cue`, which streams, for the start `id`, and
+    /// starts it if it is there at once. A cue whose file couldn't be opened
+    /// before plays nothing, and the game is told again: one that asks for it
+    /// hasn't heard.
+    fn open_stream(&mut self, backend: &mut B, id: SoundId, cue: &str, picked: Picked) {
+        self.drop_late(id);
+        let file = self.manifest.sounds.get(cue).and_then(|d| d.files.first());
+        let Some(file) = file else {
+            return;
+        };
+        if self.unopened.contains(cue) {
+            if !self.failed.iter().any(|told| told == cue) {
+                self.failed.push(cue.to_owned());
+            }
+            return;
+        }
+        let mut loading = backend.load_music(&format!("{}/{file}", self.music_dir));
+        let from = match backend.poll_music(&mut loading) {
+            None => Origin::Opening(loading),
+            Some(Ok(stream)) if !self.suspended => {
+                self.start_stream(backend, id, (cue, picked), stream, false);
+                return;
+            }
+            Some(Ok(stream)) => Origin::Open(stream),
+            Some(Err(why)) => {
+                self.fail_stream(cue, &why);
+                return;
+            }
+        };
+        let late = Late {
+            cue: cue.to_owned(),
+            picked,
+            paused: false,
+            from,
+        };
+        self.late.insert(id, late);
+    }
+
+    /// Notes that the file of sound `cue`, which streams, can't be opened for
+    /// `why`: once, whatever was started meanwhile.
+    fn fail_stream(&mut self, cue: &str, why: &str) {
+        if self.unopened.insert(cue.to_owned()) {
+            let file = self.manifest.sounds.get(cue).and_then(|d| d.files.first());
+            let (dir, file) = (&self.music_dir, file.map_or("?", String::as_str));
+            self.warnings
+                .push(format!("sound \"{cue}\": {dir}/{file}: {why}"));
+            self.failed.push(cue.to_owned());
+        }
+    }
+
+    /// Plays `stream`, the file of sound `cue`, looped as `id`: from silence up
+    /// to its volume if it came `late`.
+    fn start_stream(
+        &mut self,
+        backend: &mut B,
+        id: SoundId,
+        (cue, picked): (&str, Picked),
+        stream: B::Sound,
+        late: bool,
+    ) {
+        if let Some(rate) = self.late_rates.get(cue) {
+            let result = backend.set_rate(&stream, *rate);
+            self.provided
+                .call(Feature::Rate, result, &mut self.warnings);
+        }
+        let (own, gain) = (percent(picked.cue_volume), self.gains.view().sound(cue));
+        let volume = if late {
+            0.0
+        } else {
+            own * picked.volume * factor(gain)
+        };
+        let playing = backend.play(&stream, volume, true);
+        let rise = late.then(|| Rise {
+            heard: 0.0,
+            at: self.now,
+            reach: Reach::of(backend, &playing),
+        });
+        let handled = Handled {
+            playing,
+            cue: cue.to_owned(),
+            cue_volume: own,
+            volume: picked.volume,
+            gain,
+            paused: false,
+            _stream: Some(stream),
+            rise,
+        };
+        if let Some(old) = self.handled.insert(id, handled) {
+            backend.stop_playing(old.playing);
+        }
+    }
+
+    /// Raises the sounds whose file came late by the time since the last call
+    /// that they were heard in.
+    fn raise(&mut self, backend: &mut B, now: f64) {
+        let (suspended, mutes) = (self.suspended, self.provided.mutes);
+        for handled in self.handled.values_mut() {
+            let Some(rise) = &mut handled.rise else {
+                continue;
+            };
+            if suspended {
+                // The time until the game is given back isn't heard either.
+                rise.at = None;
+                continue;
+            }
+            let since = rise.at.replace(now).unwrap_or(now);
+            if handled.paused || unheard(backend, &handled.playing, &mut rise.reach) {
+                continue;
+            }
+            let heard = rise.heard + (now - since).max(0.0);
+            if heard > rise.heard {
+                rise.heard = heard;
+                if heard >= LATE_RISE_S {
+                    handled.rise = None;
+                }
+                let level = handled.level(suspended, mutes);
+                backend.set_playing_volume(&handled.playing, level);
+            }
+        }
+    }
+
+    /// The sound cues that stream whose file couldn't be opened since the last
+    /// call, each once: they play nothing for the rest of the run, and a start
+    /// of one says it again.
+    pub fn take_failed_sounds(&mut self) -> Vec<String> {
+        core::mem::take(&mut self.failed)
     }
 
     /// Starts sound `cue` as `id`, looped if its cue says so: once its file is
     /// loaded, if that is still on its way.
     fn start_sound(&mut self, backend: &mut B, id: SoundId, cue: &str, picked: Picked) {
+        if self.manifest.sounds.get(cue).is_some_and(|d| d.streams) {
+            self.open_stream(backend, id, cue, picked);
+            return;
+        }
         if self.is_waiting(cue, picked.variant) {
             let late = Late {
                 cue: cue.to_owned(),
                 picked,
                 paused: false,
+                from: Origin::Bank,
             };
             self.late.insert(id, late);
             self.queue.ask(cue, picked.variant);
@@ -1196,6 +1420,8 @@ impl<B: Backend> Player<B> {
                 volume: picked.volume,
                 gain: self.gains.view().sound(cue),
                 paused: false,
+                _stream: None,
+                rise: None,
             };
             if self.suspended {
                 backend.set_playing_volume(&handled.playing, 0.0);
@@ -1281,7 +1507,11 @@ impl<B: Backend> Player<B> {
         for cue in cues {
             self.stop_track(backend, &cue);
         }
-        self.late.clear();
+        for (_, late) in core::mem::take(&mut self.late) {
+            if let Origin::Opening(loading) = late.from {
+                self.abandoned.push(loading);
+            }
+        }
         for handled in core::mem::take(&mut self.handled).into_values() {
             backend.stop_playing(handled.playing);
         }
@@ -1297,8 +1527,11 @@ impl<B: Backend> Player<B> {
     /// Sets how fast sound `cue` plays from its next play, in 16.16 fixed
     /// point ([`RATE_ONE`] as recorded). On a backend without a rate it plays
     /// as recorded, and the log says so once. A file still on its way gets the
-    /// rate once it is loaded.
+    /// rate once it is loaded, and one that streams each time it is opened.
     pub fn set_rate(&mut self, backend: &mut B, cue: &str, rate: u32) {
+        if self.manifest.sounds.get(cue).is_some_and(|d| d.streams) {
+            self.late_rates.insert(cue.to_owned(), rate);
+        }
         for slot in self.sounds.get(cue).into_iter().flatten() {
             match slot {
                 Slot::Ready(sound) => {
@@ -1438,6 +1671,11 @@ impl<B: Backend> Audio for PlayerDevice<B> {
 
     fn voice_playing(&self, now: Millis) -> Option<&str> {
         self.player.as_ref()?.voice_playing(now.as_secs_f64())
+    }
+
+    fn take_failed_sounds(&mut self) -> Vec<String> {
+        let player = self.player.as_mut();
+        player.map_or_else(Vec::new, Player::take_failed_sounds)
     }
 
     fn play(&mut self, frame: &AudioFrame<'_>, now: Millis) {

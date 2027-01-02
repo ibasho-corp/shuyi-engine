@@ -96,6 +96,8 @@ const PERF_DRAIN: f64 = 0.5;
 struct Plan {
     /// Sound cues: their file in `corpus/`, and whether they loop.
     sounds: BTreeMap<String, (String, bool)>,
+    /// Looped sound cues that stream, each start opening their file in `corpus/`.
+    streamed: BTreeMap<String, String>,
     /// Music cues: their file in `corpus/`, and their length in milliseconds.
     music: BTreeMap<String, (String, u32)>,
     scenarios: Vec<Scenario>,
@@ -203,6 +205,11 @@ async fn player(
         let sound = SoundCue::new(vec![file.clone()], 100, CreditRef::Own).with_looped(*looped);
         manifest.sounds.insert(cue.clone(), sound);
         bytes.insert(file.clone(), read(&format!("corpus/{file}")).await?);
+    }
+    for (cue, file) in &plan.streamed {
+        let sound = SoundCue::new(vec![file.clone()], 100, CreditRef::Own).with_looped(true);
+        let sound = sound.with_streams(true);
+        manifest.sounds.insert(cue.clone(), sound);
     }
     for (cue, (file, length_ms)) in &plan.music {
         let music = MusicCue::new(file.clone(), *length_ms, CreditRef::Own);

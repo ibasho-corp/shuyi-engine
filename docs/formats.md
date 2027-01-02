@@ -398,6 +398,21 @@ What each one reads:
   until the game stops it, and is started with a handle
   (`AudioQueue::start_sound`, ADR-0055). Left out, it is `false`, and
   the sound plays once.
+  **A looped sound may stream** (ticket 4635, [ADR-0328](adr/0328-a-looped-sound-may-stream.md)):
+  with `streams: true` its file is in the music folder, not beside the
+  manifest, and ships there as a track's does, outside the pack. It is
+  opened at each start and let go at its stop, so a long loop takes no
+  memory until it is heard. It needs `looped: true` and one file, an
+  `.ogg`, `.flac` or `.mp3` in the music folder itself (no folder below
+  it), all three of which a web build ships; the check refuses the rest at the cue's line. No cap below counts
+  it, and `measure_sounds` passes it over. In Rust,
+  `SoundCue::with_streams(true)`:
+
+  ```ron
+  (id: "rain", files: ["rain.ogg"], volume: 60, credit: Own,
+   looped: true, streams: true),
+  ```
+
   **The cue rules** (ticket 2345, ADR-0139), each optional and flat on the
   sound: `pick` says which file each play plays (`Random`, the default,
   any file; `NoRepeat`, never the last again; `Shuffle`, each file once in

@@ -34,6 +34,10 @@
         "ogg_22k": ("fmt_22k_m.ogg", false),
         "ogg_48k": ("fmt_48k_s.ogg", false),
     },
+    // Looped sounds that stream (4635): opened by their start, as a track is.
+    streamed: {
+        "tone_stream": "tone.wav",
+    },
     music: {
         "music_a": ("music_a.ogg", 6000),
         "music_b": ("music_b.ogg", 6000),
@@ -95,6 +99,32 @@
             expect: [
                 Waveform(file: "loop.wav", repeats: 3, class: Exact),
                 Silent(from: 1950, to: 2400),
+            ],
+        ),
+        (
+            // A looped sound that streams, over its joins, sample by sample. The file is
+            // opened at 500 and comes when the page has it, then rises for 200 ms, so no
+            // join has a known frame, and two runs are alike only from there: the
+            // boundaries leave that out. But both tones come round every 2,205 frames
+            // (22 and 33 periods), and so does the file, so each sample must be the one
+            // 2,205 before it: one frame wrong at a join moves all that follow.
+            name: "streamed_loop_gapless",
+            backends: Some(["in-house-web"]),
+            steps: [
+                (at: 0, do: Sound("marker", 1.0)),
+                (at: 500, do: Start(1, "tone_stream", 1.0)),
+                (at: 4200, do: Stop(1)),
+            ],
+            end: 4800,
+            expect: [
+                Boundary(at: 600),
+                Boundary(at: 700),
+                Boundary(at: 800),
+                Boundary(at: 900),
+                Tone(from: 1200, to: 4100, ch: Left, hz: 440.0, amp: 0.5),
+                Tone(from: 1200, to: 4100, ch: Right, hz: 660.0, amp: 0.5),
+                Periodic(from: 1200, to: 4100, frames: 2205),
+                Silent(from: 4450, to: 4700),
             ],
         ),
         (

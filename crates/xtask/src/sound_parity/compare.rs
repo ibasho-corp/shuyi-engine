@@ -71,6 +71,14 @@ pub(crate) enum Expect {
         ch: Ch,
         rms: f64,
     },
+    /// Each sample is the one `frames` before it, in both channels: a signal that
+    /// repeats, held sample by sample wherever it began. A frame lost, doubled or
+    /// put in moves all that follows.
+    Periodic {
+        from: u32,
+        to: u32,
+        frames: usize,
+    },
     Silent {
         from: u32,
         to: u32,
@@ -349,6 +357,12 @@ fn check_one(
                 })
             })
         }
+        Expect::Periodic { from, to, frames } => {
+            let window = range(origin, *from, *to);
+            // Each of the two may be a rounding step off its own.
+            let found = periodic(recording, window, *frames, 2 * tolerance.exact_peak);
+            found.map(|what| format!("{from}..{to} ms {what}"))
+        }
         Expect::Silent { from, to } => {
             let (start, end) = range(origin, *from, *to);
             let loudest = peak(&recording.left[start..end]).max(peak(&recording.right[start..end]));
@@ -385,6 +399,28 @@ fn check_one(
         Expect::Warned(text) => (!log.warnings.iter().any(|w| w.contains(text.as_str())))
             .then(|| format!("no warning says {text:?}")),
     }
+}
+
+/// What is wrong in `start..end` if each sample should be the one `frames` before it,
+/// to within `limit`.
+fn periodic(
+    recording: &Recording,
+    (start, end): (usize, usize),
+    frames: usize,
+    limit: i32,
+) -> Option<String> {
+    let apart = |(a, b): (&i16, &i16)| (i32::from(*a) - i32::from(*b)).abs() > limit;
+    recording.channels(Ch::Both).iter().find_map(|channel| {
+        let window = &channel[start..end];
+        let Some(later) = window.get(frames..).filter(|later| !later.is_empty()) else {
+            return Some(format!("holds no {frames} frames twice"));
+        };
+        let at = window.iter().zip(later).position(apart)?;
+        Some(format!(
+            "has a frame lost, doubled or put in: its frame {} isn't the one {frames} before it",
+            at + frames
+        ))
+    })
 }
 
 /// `repeats` passes of `file`, sample by sample from the marker.

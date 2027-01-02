@@ -317,6 +317,14 @@ pub trait Audio {
         None
     }
 
+    /// The sound cues that stream whose file couldn't be opened since the last
+    /// call ([`SoundCue::streams`](shuyi_assets::audio::SoundCue::streams)):
+    /// the game is told, and starts of them play nothing from then on. None by
+    /// default, for a device that opens no such file.
+    fn take_failed_sounds(&mut self) -> Vec<String> {
+        Vec::new()
+    }
+
     /// Plays one frame's `frame` of audio at `now`: the gains first, then
     /// the requests and the music commands in order. It also checks on
     /// what is still loading, so it is called every frame, with nothing to
@@ -554,5 +562,6 @@ mod tests {
         silent.stop_all();
         assert_eq!(silent.music_playing(Millis(0)), None);
         assert_eq!(silent.voice_playing(Millis(0)), None, "it plays no voices");
+        assert_eq!(silent.take_failed_sounds(), Vec::<String>::new());
     }
 }

@@ -101,9 +101,9 @@ None.
   smallest of `max_voices`, the target's `channels` and `MOST_COPIES`; if
   not, nothing to do (3017 keeps the target's limit in its smaller-of).
 
-- **Either order with 4635** (a looped cue that streams): if 4635 is done,
-  such a cue plays on a voice for streams and isn't counted among the
-  copies; if not, nothing to do (4635 takes one of those voices).
+- **From 4635 (done):** a looped cue that streams (`SoundCue::streams`,
+  ADR-0328) plays on a voice for streams and isn't counted among the
+  copies.
 
 **Out (do not do):**
 

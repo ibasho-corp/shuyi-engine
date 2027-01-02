@@ -308,6 +308,28 @@ fn each_sound_file_goes_once_and_each_track_of_what_ships() {
 }
 
 #[test]
+fn a_sound_that_streams_is_read_beside_the_game_and_baked_as_a_sound() {
+    let mut audio = audio(&["theme.ogg"]);
+    for cue in audio.manifest.sounds.values_mut() {
+        (cue.looped, cue.streams) = (true, true);
+    }
+    let baked = jobs(&audio, Path::new("/game")).unwrap();
+    let baked: Vec<_> = baked.iter().map(|j| (&*j.name, &*j.out)).collect();
+    assert_eq!(
+        baked,
+        [
+            ("music/theme.ogg", "audio/theme.wav"),
+            ("music/theme.ogg", "music/theme.wav")
+        ]
+    );
+    audio.files.music = None;
+    assert_eq!(
+        jobs(&audio, Path::new("/nowhere")),
+        Err("sound \"cue0\": music/theme.ogg: no such file".to_owned())
+    );
+}
+
+#[test]
 fn a_track_the_game_leaves_out_of_what_ships_is_not_baked() {
     let mut audio = audio(&[]);
     audio.manifest.music.clear();

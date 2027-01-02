@@ -420,8 +420,12 @@ fn shown(file: &str) -> String {
     format!("{BAKED_SOUND_DIR}/{}", without_extension(file))
 }
 
-/// The player of `manifest` on `speaker`: its sounds loaded, from the `.pdx`.
-pub fn player<S: Sdk>(speaker: &mut Speaker<S>, manifest: AudioManifest) -> Player<Speaker<S>> {
+/// The player of `manifest` on `speaker`: its sounds loaded, from the `.pdx`. A
+/// cue that streams is one of them here: the export bakes its file as a sound.
+pub fn player<S: Sdk>(speaker: &mut Speaker<S>, mut manifest: AudioManifest) -> Player<Speaker<S>> {
+    for cue in manifest.sounds.values_mut() {
+        cue.streams = false;
+    }
     // No bytes come from here, as the Playdate reads a file for itself, and
     // what is left out was settled by the export.
     let files = Files::new(&|_| None, &shown, &|_| false, BAKED_MUSIC_DIR);

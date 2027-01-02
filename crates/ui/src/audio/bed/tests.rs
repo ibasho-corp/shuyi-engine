@@ -108,6 +108,36 @@ fn two_screens_asking_for_the_same_bed_never_restart_it() {
     assert_eq!(bed.cue(), Some("rain"));
 }
 
+/// A bed whose file couldn't be opened asks nothing more, however often its
+/// screen plays it, and another bed plays.
+#[test]
+fn a_bed_whose_sound_failed_asks_for_nothing_more() {
+    let (mut bed, mut audio) = raining();
+    audio.stop_sound(SoundId(1), 1000);
+    audio.sound_failed("rain");
+    assert!(!audio.sound_is_live(SoundId(1)), "fading or not");
+    assert_eq!(audio.take(), [stop(1)]);
+    for _ in 0..3 {
+        assert_eq!(frame(&mut bed, &mut audio, "farm", Some("rain"), false), []);
+    }
+    assert_eq!(
+        audio.take_problems(),
+        Vec::<String>::new(),
+        "said elsewhere"
+    );
+    let next = frame(&mut bed, &mut audio, "farm", Some("forest"), false);
+    assert!(
+        matches!(&next[..], [AudioRequest::StartSound { cue, .. }] if cue == "forest"),
+        "{next:?}"
+    );
+    audio.set_manifest(&shuyi_assets::audio::AudioManifest::default());
+    let again = audio.start_sound("rain");
+    assert!(
+        audio.sound_is_live(again),
+        "a manifest set again forgets it"
+    );
+}
+
 #[test]
 fn a_leave_by_another_owner_changes_nothing() {
     let (mut bed, mut audio) = raining();

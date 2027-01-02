@@ -203,6 +203,11 @@ pub struct FrameRecord {
     /// it changes: an empty file for none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice: Option<String>,
+    /// The sound cues [`Audio::take_failed_sounds`](crate::Audio::take_failed_sounds)
+    /// answered: those whose file couldn't be opened, which play nothing from
+    /// this frame on.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub failed_sounds: Vec<String>,
     /// The pacing the game was handed, when it changes
     /// ([`App::set_pacing`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -600,6 +605,13 @@ impl Recorder {
         if self.on && file != self.voice {
             file.clone_into(&mut self.voice);
             self.frame.voice = Some(file.to_owned());
+        }
+    }
+
+    /// A sound cue whose file the sound device couldn't open.
+    pub(crate) fn sound_failed(&mut self, cue: String) {
+        if self.on {
+            self.frame.failed_sounds.push(cue);
         }
     }
 

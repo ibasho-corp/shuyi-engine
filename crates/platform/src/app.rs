@@ -2216,6 +2216,12 @@ fn step<G: GameData>(
     let asked = lists.voice.as_ref();
     let line = asked.filter(|(_, file)| voice == Some(file.as_str()));
     game.set_voice_playing(line.map(|(line, _)| line));
+    for cue in platform.audio().take_failed_sounds() {
+        game.ctx_mut().audio.sound_failed(&cue);
+        if let Some(recorder) = recorder.as_deref_mut() {
+            recorder.sound_failed(cue);
+        }
+    }
     game.set_ticks(elapsed.ticks);
     let out = game.frame(&lists.input, elapsed.dt);
     lists.audio.extend_from_slice(out.audio);

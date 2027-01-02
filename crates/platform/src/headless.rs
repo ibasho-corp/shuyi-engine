@@ -214,6 +214,9 @@ pub struct Speaker {
     added: BTreeMap<String, SharedSamples>,
     /// Every play of a sound added, in order.
     added_plays: Vec<AddedPlay>,
+    /// The sound cues whose file can't be opened, which the game isn't told
+    /// of yet.
+    failed: Vec<String>,
 }
 
 /// What a session record says is sounding.
@@ -246,6 +249,12 @@ impl Speaker {
     /// Makes no music ever sound, as when the music files are missing.
     pub fn set_silent(&mut self) {
         self.silent = true;
+    }
+
+    /// Makes sound cue `cue` one whose file can't be opened, as when the file
+    /// of a cue that streams is missing: the game is told at its next frame.
+    pub fn fail_sound(&mut self, cue: impl Into<String>) {
+        self.failed.push(cue.into());
     }
 
     /// The sound and voice requests of the last frame that played any
@@ -304,7 +313,7 @@ impl Speaker {
     }
 
     /// One frame of a session record: the track if it changed, its
-    /// position, and the voice clip if it changed.
+    /// position, the voice clip if it changed, and the sounds that failed.
     fn play_recorded(&mut self, frame: &FrameRecord) {
         let recorded = self.recorded.get_or_insert_default();
         if let Some(track) = &frame.track {
@@ -314,6 +323,7 @@ impl Speaker {
         if let Some(voice) = &frame.voice {
             voice.clone_into(&mut recorded.voice);
         }
+        self.failed.clone_from(&frame.failed_sounds);
     }
 
     /// Follows one sound request: a start adds a sound playing (or
@@ -387,6 +397,10 @@ impl Audio for Speaker {
             .voice_length
             .is_none_or(|length| now.since(*at).as_secs_f64() < length);
         on.then_some(clip.as_str())
+    }
+
+    fn take_failed_sounds(&mut self) -> Vec<String> {
+        core::mem::take(&mut self.failed)
     }
 
     fn play(&mut self, frame: &AudioFrame<'_>, now: Millis) {

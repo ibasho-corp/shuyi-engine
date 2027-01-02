@@ -205,7 +205,11 @@ stereo, integer samples of 8, 16, 24 or 32 bits, or float samples of 32.
   play at once: a ninth stops one of them, each in turn. Give the manifest
   `max_voices: 8` and the cue rules choose which plays lose first, by their
   priority ([`formats.md`](../formats.md)); a copy they cut stops its own
-  sample player alone, and the others play on;
+  sample player alone, and the others play on. A looped sound that streams
+  elsewhere (`streams: true`,
+  [ADR-0328](../adr/0328-a-looped-sound-may-stream.md)) is one of them here: the
+  export reads it from the music folder and bakes it into `audio/`, and it is
+  loaded at the start, so its memory is taken before it is heard;
 - **music** streams from `music/`, each track on a file player of its own, so
   a crossfade has two.
 

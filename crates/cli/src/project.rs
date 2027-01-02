@@ -759,8 +759,8 @@ pub struct Web {
     pub bin: String,
     /// The page's title.
     pub title: String,
-    /// The folder of music tracks copied beside the page (`.ogg` only),
-    /// if the game has one.
+    /// The folder of music tracks copied beside the page (its own
+    /// `.ogg`, `.flac` and `.mp3` files), if the game has one.
     pub music: Option<String>,
     /// The folder of voice clips copied beside the page (`.ogg` and
     /// `.ron`), if the game has one.

@@ -116,13 +116,14 @@ pub const MAGIC: [u8; 8] = *b"SHUYIPAK";
 /// its layer buttons (`KeymapDef::layer_buttons`), version 32's
 /// proportional font its outline pages
 /// (`ProportionalFont::outline_pages`), and version 33's target profile
-/// its double click's time and distance (`Input::double_click_ms`), and
-/// version 35's language pack how it writes numbers (`LangPack::numbers`).
+/// its double click's time and distance (`Input::double_click_ms`),
+/// version 35's language pack how it writes numbers (`LangPack::numbers`), and
+/// version 36's sound cue whether it streams (`SoundCue::streams`).
 ///
 /// No version is 34, the byte of `"`: a program's text `"SHUYIPAK"` holds
 /// the magic bytes and then that one, which an export's search for the packs
 /// in a program would take for a pack.
-pub const VERSION: u32 = 35;
+pub const VERSION: u32 = 36;
 
 /// The bytes a baked file in a pack starts with.
 pub const BAKED_MAGIC: [u8; 8] = *b"SHUYIBKD";

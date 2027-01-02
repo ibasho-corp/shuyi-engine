@@ -615,7 +615,10 @@ fn any_frame() -> impl Strategy<Value = FrameRecord> {
         proptest::option::of(keyboard),
         proptest::option::of(any_position()),
         proptest::option::of(any::<String>()),
-        proptest::option::of(any::<String>()),
+        (
+            proptest::option::of(any::<String>()),
+            proptest::collection::vec(any::<String>(), 0..3),
+        ),
         proptest::option::of(pacing),
         proptest::option::of(any::<u64>().prop_map(WallTime)),
         proptest::option::of(any::<u64>()),
@@ -630,7 +633,7 @@ fn any_frame() -> impl Strategy<Value = FrameRecord> {
                 keyboard,
                 music,
                 track,
-                voice,
+                (voice, failed_sounds),
                 pacing,
                 wall,
                 slept,
@@ -645,6 +648,7 @@ fn any_frame() -> impl Strategy<Value = FrameRecord> {
                     music,
                     track,
                     voice,
+                    failed_sounds,
                     pacing,
                     voice_manifest,
                     wall,
@@ -1124,6 +1128,36 @@ fn the_voice_sounding_plays_back_from_the_record() {
     let mut playback = Playback::new(&record);
     assert_same(&play_out(&mut playback, &record, &mut app, &mut platform));
     assert_eq!(*seen.borrow(), *again.borrow());
+}
+
+/// A sound whose file couldn't be opened (ADR-0328) is told to the game at the
+/// same frame by a playback, whose speaker opens no file.
+#[test]
+fn a_sound_that_failed_fails_again_at_the_same_frame_of_the_playback() {
+    let run = |failing: bool, record: Option<&SessionRecord>| {
+        let (start, _) = probe();
+        let mut p = record.map_or_else(HeadlessPlatform::new, HeadlessPlatform::from_session);
+        if failing {
+            p.speaker_mut().fail_sound("river");
+        }
+        (start, p)
+    };
+    let (start, mut p) = run(true, None);
+    let (record, _) = record_on(start, &mut p, timed(6, &[]));
+    let failed: Vec<_> = record.frames.iter().map(|f| &f.failed_sounds).collect();
+    let told = failed.iter().filter(|cues| !cues.is_empty());
+    assert_eq!(told.collect::<Vec<_>>(), [&&vec!["river".to_owned()]]);
+    let text = record.to_ron();
+    assert_eq!(text.matches("failed_sounds").count(), 1, "{text}");
+
+    let (start, mut platform) = run(false, Some(&record));
+    let mut app = App::new(start);
+    let mut playback = Playback::new(&record);
+    assert_same(&play_out(&mut playback, &record, &mut app, &mut platform));
+    let game = app.game_mut().unwrap_or_else(|| panic!("it runs"));
+    let audio = &mut game.ctx_mut().audio;
+    let id = audio.start_sound("river");
+    assert!(!audio.sound_is_live(id), "told in the playback too");
 }
 
 #[test]
