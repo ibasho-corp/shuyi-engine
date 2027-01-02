@@ -38,6 +38,7 @@ mod sessions;
 mod shake_flash;
 mod sprites;
 mod text_missing;
+mod text_sizes;
 mod text_speed;
 mod tick;
 mod transitions;

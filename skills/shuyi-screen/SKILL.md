@@ -318,7 +318,8 @@ Before writing one, look for it here:
   your own. `OptionRow::text_size()` (text key `options.row.text_size`)
   lets the player pick bigger text once `GameData::text_sizes` offers two
   `TextSize`s: a bigger one leaves fewer cells, so lay every screen out
-  from `buf.width()` and `buf.height()`, never from a constant.
+  from `buf.width()` and `buf.height()`, never from a constant, and test
+  them with `shuyi::prelude::test::check_text_sizes`, one `ScreenStop` each.
   A game's own setting with a few values is
   `OptionRow::<MyGame>::choice(key, &[(value, "text.key")], get, set)`.
 - **One question, full screen** (`shuyi::ui::screens::question`):

@@ -24,7 +24,7 @@ use crate::frame::draw::{FocusRow, PanelKind, PanelLook};
 use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
 use crate::frame::hit::{Hit, WidgetKey};
 use crate::prelude::*;
-use crate::screens::{paint_back_mark, print_centered, print_centered_styled};
+use crate::screens::{help_rows, paint_back_mark, print_centered, print_centered_styled};
 use crate::widgets::ask;
 use crate::widgets::name_entry::glyph::{
     TYPING_HEIGHT, grid_height, paint_grid_in, paint_typing_in,
@@ -132,11 +132,13 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &ProfilesView, buf: &mut GlyphBuff
         );
     }
 
+    let help = help_rows(&view.help, usize::from(buf.width()), buf.widths());
+    let help_y = i32::from(buf.height()) - i32::try_from(help.len()).unwrap_or(1);
     if let Some(place) = &view.place {
         // Two rows over the help line, under any box that is open.
         let width = usize::from(buf.width()).saturating_sub(PLACE_SIDES);
         let line = place_line(place, width, buf.widths());
-        print_centered(buf, i32::from(buf.height()) - 3, &line, dim, black);
+        print_centered(buf, help_y - 2, &line, dim, black);
     }
 
     if let Some(message) = &view.message {
@@ -163,9 +165,10 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &ProfilesView, buf: &mut GlyphBuff
     if let Some(question) = &view.deleting {
         ask::glyph::paint_in(ctx, question, buf);
     }
-    let bottom = i32::from(buf.height()) - 1;
     let colors = ctx.palette.text_colors_on(dim, black);
-    print_centered_styled(buf, bottom, &view.help, colors);
+    for (y, row) in (help_y..).zip(&help) {
+        print_centered_styled(buf, y, row, &colors);
+    }
 }
 
 /// Records an open box at `rect` under `widget`, over all under it: the

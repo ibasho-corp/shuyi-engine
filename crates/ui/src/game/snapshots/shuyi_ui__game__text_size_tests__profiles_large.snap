@@ -18,10 +18,10 @@ expression: profiles
                                         
                                         
                                         
-                                        
   Saves: …/odo/Documents/My Games/farm  
                                         
-arrows move · f choose · d back · q fol…
+    arrows move · f choose · d back     
+                q folder                
 --- colours ---
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -39,10 +39,10 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaffffffffffffffffffffffffffffffffffffaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-ffffffffffffffffffffffffffffffffffffffff
+aaaafffffffffffffffffffffffffffffffaaaaa
+aaaaaaaaaaaaaaaaffffffffaaaaaaaaaaaaaaaa
 --- legend ---
 a = fg:text bg:background
 b = fg:border bg:panel

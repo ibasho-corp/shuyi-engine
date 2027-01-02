@@ -206,7 +206,9 @@ pub mod prelude {
         #[cfg(all(feature = "harness", feature = "std"))]
         pub use crate::harness::assert_session;
         #[cfg(feature = "harness")]
-        pub use crate::harness::{FRAME_DT, Harness, check_session};
+        pub use crate::harness::{
+            FRAME_DT, Harness, ScreenStop, TextSizeProblem, check_session, check_text_sizes,
+        };
         pub use crate::session::{SessionRecord, Stamps};
         #[cfg(feature = "bots")]
         pub use shuyi_core::bots::balance::Change;

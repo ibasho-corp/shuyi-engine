@@ -92,6 +92,12 @@ None.
   picker, and keep the size floors as it left them; if not, lay the picker
   out here (4646 builds on it, lowers the floors and widens the
   generator).
+- **From 4643 (done):** the picker's layout of step 4 is there (`Places` in
+  `layout_picker/glyph.rs`): narrowed panels, the legend under the keys or
+  alone, the panels that fit from `window_for`, scroll marks and hit areas
+  for the panels shown only, with tests on 40 by 20, 48 by 24 and 80 by 24.
+  Put it under the property and keep what it holds. Profiles' help line may
+  take two rows, its message still unclamped.
 - **Either order with 3293:** if 3293 is done, the generator uses its
   title plates and its plate rule; if not, generate an optional
   `TitlePlate` here and 3293 reuses this generator.

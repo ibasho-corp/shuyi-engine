@@ -92,6 +92,12 @@ layout, only make it fit 50 × 15, generate the one-bit look in its layout
 property, and lower the size floors of the screens this ticket makes fit;
 if not, give the picker its small layout here (4108 starts from it).
 
+**From 4643 (done):** the picker narrows its panel, puts the legend under
+the keys (or leaves the keys out) and shows the panels that fit, and Key
+bindings puts the slots under the labels at 40 columns. Start
+from `Places` and `Layout` there. On 50 × 15 a legend of ten lines still
+doesn't fit one panel.
+
 **Either order with 3201:** if 3201 is done, give `screens/credits` the
 look with the others if it doesn't take it; if not, nothing to do (3201
 paints with the look itself).

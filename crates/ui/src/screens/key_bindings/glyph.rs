@@ -12,7 +12,9 @@
 //! slot columns share the rest. Every slot is still shown: a key name too
 //! long for its column is cut, its last cell a `…`, and the not-mapped
 //! note, with no room after the slots, is written over them (they are all
-//! empty when it shows).
+//! empty when it shows). Where that leaves a name fewer than `SLOT_LEAST_W`
+//! cells, each action takes two rows, its slots under its label, and the
+//! help line may take two as well.
 //!
 //! Rows that don't fit the panel scroll: the list moves up
 //! just enough to keep the focused row (or Restore defaults) on the panel,
@@ -38,7 +40,7 @@ use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
 use crate::frame::hit::{Hit, WidgetKey, grid_item};
 use crate::prelude::*;
 use crate::screens::{
-    cut, paint_back_mark, paint_scroll_marks, print_centered, print_centered_styled,
+    help_rows, paint_back_mark, paint_scroll_marks, print_centered, print_centered_styled,
 };
 use crate::widgets::ask;
 use crate::widgets::list::{Scroll, window_for};
@@ -74,6 +76,11 @@ const SLOT_PITCH: i32 = 18;
 /// Cells a slot's name keeps on a narrower panel before the label column
 /// gives up room for the keys that can't change ("Backspace" fits).
 const SLOT_MIN_W: usize = 9;
+/// Cells a slot's name keeps beside the labels: with fewer, the slots go
+/// under them.
+const SLOT_LEAST_W: usize = 3;
+/// Cells between the switch's two names.
+const SWITCH_GAP: i32 = 4;
 /// What an empty slot shows.
 const EMPTY_SLOT: &str = "·";
 /// The box of the choices, in cells: a line each and the border.
@@ -94,6 +101,11 @@ struct Layout {
     pitch: i32,
     /// Cells a slot's key name may take.
     name_w: usize,
+    /// Rows an action takes: 1, or 2 with its slots under its label.
+    row_h: i32,
+    /// Rows everything under the switch is further down: 1 where the
+    /// switch's second name has a row of its own.
+    down: i32,
 }
 
 impl Layout {
@@ -120,6 +132,8 @@ impl Layout {
                 slots_x: label_x + LABEL_W,
                 pitch: SLOT_PITCH,
                 name_w: SLOT_W,
+                row_h: 1,
+                down: 0,
             };
         }
         let narrow = |with_fixed| {
@@ -132,14 +146,54 @@ impl Layout {
                 slots_x,
                 pitch,
                 name_w: to_usize(pitch - SLOT_PITCH + to_i32(SLOT_W)),
+                row_h: 1,
+                down: 0,
             }
         };
         let with_fixed = narrow(true);
         if with_fixed.name_w >= SLOT_MIN_W {
-            with_fixed
-        } else {
-            narrow(false)
+            return with_fixed;
         }
+        let beside = narrow(false);
+        if beside.name_w >= SLOT_LEAST_W {
+            return beside;
+        }
+        // As wide as the console, and a row less, for a help line of two.
+        let panel = Rect::new(0, PANEL.y, width, (h - 1).max(0));
+        let label_x = panel.x + LABEL_DX;
+        // A slot's name starts under the first letter of the label.
+        let slots_x = label_x - 1;
+        let slots = to_i32(view.columns.len().max(1));
+        let pitch = SLOT_PITCH.min((right(panel) - slots_x) / slots).max(0);
+        let switch = view.switch.as_ref().map_or(0, |switch| {
+            let name = |name: &str| to_i32(text_width(name, widths));
+            name(&switch.keyboard) + SWITCH_GAP + name(&switch.controller)
+        });
+        Self {
+            panel,
+            label_x,
+            slots_x,
+            pitch,
+            name_w: to_usize(pitch - SLOT_PITCH + to_i32(SLOT_W)),
+            row_h: 2,
+            down: i32::from(label_x + switch >= right(panel)),
+        }
+    }
+
+    /// Cells for a label and its keys that can't change: up to a cell
+    /// before the first slot, or to the border over the slots.
+    fn label_room(&self) -> usize {
+        let end = if self.row_h > 1 {
+            self.right()
+        } else {
+            self.slots_x - 1
+        };
+        to_usize(end - self.label_x)
+    }
+
+    /// The row of an action's slots, its label on row `y`.
+    fn slots_y(&self, y: i32) -> i32 {
+        y + self.row_h - 1
     }
 
     /// Left edge of slot `i`'s highlight bar.
@@ -211,11 +265,14 @@ struct Rows {
     actions: Vec<i32>,
     /// Row of Restore defaults.
     restore: i32,
+    /// Rows each action takes ([`Layout::row_h`]).
+    row_h: i32,
 }
 
 /// Places the groups one under the other: a heading, then its actions; a
-/// blank row between groups and before Restore defaults.
-fn place<A>(view: &KeyBindingsView<A>) -> Rows {
+/// blank row between groups and before Restore defaults. An action takes
+/// `row_h` rows.
+fn place<A>(view: &KeyBindingsView<A>, row_h: i32) -> Rows {
     let mut y = COLUMNS_Y + 1;
     let (mut headings, mut actions) = (Vec::new(), Vec::new());
     for (i, group) in view.groups.iter().enumerate() {
@@ -226,13 +283,14 @@ fn place<A>(view: &KeyBindingsView<A>) -> Rows {
         y += 1;
         for _ in &group.rows {
             actions.push(y);
-            y += 1;
+            y += row_h;
         }
     }
     Rows {
         headings,
         actions,
         restore: y + 1,
+        row_h,
     }
 }
 
@@ -258,7 +316,7 @@ fn window<A: Copy + PartialEq>(
     let focused = view
         .rows()
         .zip(&placed.actions)
-        .find_map(|(row, &y)| row.focused().then_some(y))
+        .find_map(|(row, &y)| row.focused().then_some(y + placed.row_h - 1))
         .or_else(|| view.restore.focused.then_some(placed.restore));
     let focus = focused.map_or(0, |y| to_usize(y - FIRST_ROW));
     let room = to_usize(last - FIRST_ROW + 1);
@@ -267,18 +325,27 @@ fn window<A: Copy + PartialEq>(
 }
 
 /// `placed` moved up by `window`'s first row, its rows outside
-/// `FIRST_ROW..=last` marked with `None`.
+/// `FIRST_ROW..=last` marked with `None`, an action's unless all of it is
+/// inside; then moved down by `down`.
 fn shown(
     placed: &Rows,
     window: &Range<usize>,
     last: i32,
+    down: i32,
 ) -> (Vec<Option<i32>>, Vec<Option<i32>>, Option<i32>) {
     let by = to_i32(window.start);
-    let on = |y: i32| Some(y - by).filter(|y| (FIRST_ROW..=last).contains(y));
+    let on = |y: i32, h: i32| {
+        let y = y - by;
+        (y >= FIRST_ROW && y + h - 1 <= last).then_some(y + down)
+    };
     (
-        placed.headings.iter().map(|&y| on(y)).collect(),
-        placed.actions.iter().map(|&y| on(y)).collect(),
-        on(placed.restore),
+        placed.headings.iter().map(|&y| on(y, 1)).collect(),
+        placed
+            .actions
+            .iter()
+            .map(|&y| on(y, placed.row_h))
+            .collect(),
+        on(placed.restore, 1),
     )
 }
 
@@ -299,18 +366,19 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &KeyBindingsView<G::Action>, buf: 
     let bg = look.bg;
     let n = view.rows().count();
     if let Some(switch) = &view.switch {
-        paint_switch(ctx, buf, (switch, bg), at.label_x, n + 1);
+        paint_switch(ctx, buf, (switch, bg), &at, n + 1);
     }
 
     for (j, heading) in view.columns.iter().enumerate() {
         // Over the gap after the slot too, a cell short of the next one.
-        let heading = cut(heading, to_usize(at.pitch - 2), buf.widths());
-        buf.print(at.slot_x(j) + 1, COLUMNS_Y, &heading, dim, bg);
+        let (x, y) = (at.slot_x(j) + 1, COLUMNS_Y + at.down);
+        let heading = buf.cut_text((x, y), heading, to_usize(at.pitch - 2));
+        buf.print(x, y, &heading, dim, bg);
     }
-    let placed = place(view);
-    let last = at.panel.y + at.panel.h - 2;
+    let placed = place(view, at.row_h);
+    let last = at.panel.y + at.panel.h - 2 - at.down;
     let window = window(view, &placed, last);
-    let (headings, actions, restore) = shown(&placed, &window, last);
+    let (headings, actions, restore) = shown(&placed, &window, last, at.down);
     let mut rows = view.rows().zip(&actions).enumerate();
     for (group, heading_y) in view.groups.iter().zip(&headings) {
         if let Some(y) = *heading_y {
@@ -321,7 +389,7 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &KeyBindingsView<G::Action>, buf: 
                 paint_row(ctx, buf, view, (row, bg), &at, y);
                 for j in 0..row.slots.len() {
                     let w = to_i32(at.name_w) + 1;
-                    let slot = Rect::new(at.slot_x(j), y, w, 1);
+                    let slot = Rect::new(at.slot_x(j), at.slots_y(y), w, 1);
                     buf.hit_cells(slot, WidgetKey::default(), grid_item(i, j));
                 }
             }
@@ -347,7 +415,7 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &KeyBindingsView<G::Action>, buf: 
         paint_back_mark(ctx, back, buf, (at.panel.x, 0), on, &ctx.widget_look());
     }
     let colors = (c(EngineColor::Border), bg);
-    let rows = (FIRST_ROW, last);
+    let rows = (FIRST_ROW + at.down, last + at.down);
     paint_scroll_marks(buf, at.right(), rows, &window, lines(&placed), colors);
 
     if let Some(message) = &view.message {
@@ -363,28 +431,36 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &KeyBindingsView<G::Action>, buf: 
             .zip(&actions)
             .find_map(|(row, &y)| y.filter(|_| row.focused()));
         if let Some(y) = focused_y {
-            paint_choices(ctx, buf, choices, &at, y);
+            paint_choices(ctx, buf, choices, &at, at.slots_y(y));
         }
     }
     let bottom = i32::from(buf.height()) - 1;
     let colors = ctx.palette.text_colors_on(dim, black);
-    print_centered_styled(buf, bottom, &view.help, colors);
+    if at.row_h == 1 {
+        print_centered_styled(buf, bottom, &view.help, colors);
+        return;
+    }
+    let help = help_rows(&view.help, usize::from(buf.width()), buf.widths());
+    for (y, row) in (bottom + 1 - to_i32(help.len())..).zip(&help) {
+        print_centered_styled(buf, y, row, &colors);
+    }
 }
 
-/// Paints the keyboard / controller switch from column `x`: the shown side
-/// highlighted (as a bar while the focus is on the switch), the other dim.
+/// Paints the keyboard / controller switch from the labels' column: the
+/// shown side highlighted (as a bar while the focus is on the switch), the
+/// other dim, on a row of its own where [`Layout::down`] says.
 /// Records each side (its name and a cell either side) as
 /// `grid_item(row, 0)` and `grid_item(row, 1)`.
 fn paint_switch<G: GameData>(
     ctx: &Ctx<G>,
     buf: &mut GlyphBuffer,
     (switch, bg): (&SwitchView, Rgb),
-    x: i32,
+    at: &Layout,
     row: usize,
 ) {
     let c = |e| ctx.palette.engine(e);
     let bar = c(EngineColor::Focus);
-    let mut x = x;
+    let mut x = at.label_x;
     for (col, (side, name)) in [
         (Side::Keyboard, switch.keyboard.as_str()),
         (Side::Controller, switch.controller.as_str()),
@@ -392,18 +468,21 @@ fn paint_switch<G: GameData>(
     .into_iter()
     .enumerate()
     {
+        let y = SWITCH_Y + to_i32(col) * at.down;
         let w = buf.text_cells(name) + 2;
-        let side_rect = Rect::new(x - 1, SWITCH_Y, w, 1);
+        let side_rect = Rect::new(x - 1, y, w, 1);
         buf.hit_cells(side_rect, WidgetKey::default(), grid_item(row, col));
         if side != switch.shown {
-            buf.print(x, SWITCH_Y, name, c(EngineColor::TextDim), bg);
+            buf.print(x, y, name, c(EngineColor::TextDim), bg);
         } else if switch.focused {
-            let at = (PanelKind::KeyBindings, bg);
-            ctx.focus_bar(buf, at, (x - 1, SWITCH_Y), name, (bg, bar));
+            let kind = (PanelKind::KeyBindings, bg);
+            ctx.focus_bar(buf, kind, (x - 1, y), name, (bg, bar));
         } else {
-            buf.print(x, SWITCH_Y, name, c(EngineColor::Highlight), bg);
+            buf.print(x, y, name, c(EngineColor::Highlight), bg);
         }
-        x += buf.text_cells(name) + 4;
+        if at.down == 0 {
+            x += buf.text_cells(name) + SWITCH_GAP;
+        }
     }
 }
 
@@ -428,19 +507,21 @@ fn paint_row<G: GameData>(
     } else {
         text
     };
-    // The label and the fixed keys end a cell before the first slot.
-    let room = to_usize(at.slots_x - at.label_x - 1);
-    let label_w = buf.print(
-        at.label_x,
-        y,
-        &cut(&row.label, room, buf.widths()),
-        label_fg,
-        bg,
-    );
+    let room = at.label_room();
+    let label = buf.cut_text((at.label_x, y), &row.label, room);
+    let label_w = buf.print(at.label_x, y, &label, label_fg, bg);
     if !row.fixed.is_empty() {
         let used = usize::from(label_w) + 2;
-        let fixed = cut(&fixed_text(row), room.saturating_sub(used), buf.widths());
-        buf.print(at.label_x + i32::from(label_w) + 2, y, &fixed, dim, bg);
+        let x = at.label_x + i32::from(label_w) + 2;
+        let fixed = buf.cut_text((x, y), &fixed_text(row), room.saturating_sub(used));
+        buf.print(x, y, &fixed, dim, bg);
+    }
+    let y = at.slots_y(y);
+    if let (Some(j), 2..) = (row.focus, at.row_h)
+        && let Some(SlotView::Capturing(prompt)) = row.slots.get(j)
+    {
+        paint_prompt(ctx, buf, prompt, (at, j, y), bg);
+        return;
     }
     let note_x = row.unmapped.then(|| note_x(view, row, at, buf.widths()));
     for (j, slot) in row.slots.iter().enumerate() {
@@ -452,14 +533,15 @@ fn paint_row<G: GameData>(
                 SlotView::Empty => "",
             };
             let w = at.name_w;
-            let shown = cut(shown, w, buf.widths());
+            let shown = buf.cut_text((x + 1, y), shown, w);
             let pad = w.saturating_sub(text_width(&shown, buf.widths()));
             let bar = format!(" {shown}{}", " ".repeat(pad));
             buf.print(x, y, &bar, bg, c(EngineColor::Focus));
             let cells = Rect::new(x, y, buf.text_cells(&bar), 1);
             ctx.focus_row(buf, &FocusRow::new(PanelKind::KeyBindings, cells, bg));
         } else if let SlotView::Bound(name) = slot {
-            buf.print(x + 1, y, &cut(name, at.name_w, buf.widths()), text, bg);
+            let name = buf.cut_text((x + 1, y), name, at.name_w);
+            buf.print(x + 1, y, &name, text, bg);
         } else if note_x.is_none_or(|n| n == after_slots(row, at)) {
             buf.print(x + 1, y, EMPTY_SLOT, dim, bg);
         }
@@ -470,9 +552,29 @@ fn paint_row<G: GameData>(
         } else {
             dim
         };
-        let note = cut(&view.not_mapped, to_usize(at.right() - x), buf.widths());
+        let note = buf.cut_text((x, y), &view.not_mapped, to_usize(at.right() - x));
         buf.print(x, y, &note, fg, bg);
     }
+}
+
+/// Paints `prompt`, what slot `j` waits for, alone on the slots' row `y`:
+/// a slot under its label can be too narrow for it. The bar starts at the
+/// slot, or further left where it would reach the panel's border.
+fn paint_prompt<G: GameData>(
+    ctx: &Ctx<G>,
+    buf: &mut GlyphBuffer,
+    prompt: &str,
+    (at, j, y): (&Layout, usize, i32),
+    bg: Rgb,
+) {
+    let room = to_usize(at.right() - at.slots_x - 2);
+    let shown = buf.cut_text((at.slots_x + 1, y), prompt, room);
+    let bar = format!(" {shown} ");
+    let cells = buf.text_cells(&bar);
+    let x = at.slot_x(j).min(at.right() - cells).max(at.slots_x);
+    buf.print(x, y, &bar, bg, ctx.palette.engine(EngineColor::Focus));
+    let cells = Rect::new(x, y, cells, 1);
+    ctx.focus_row(buf, &FocusRow::new(PanelKind::KeyBindings, cells, bg));
 }
 
 /// The column of `row`'s not-mapped note: a cell after its slots if it fits

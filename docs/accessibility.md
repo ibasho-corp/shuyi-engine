@@ -39,9 +39,31 @@ next size.
 - Wrap a paragraph to the width there is, and scroll a list that is
   higher than its box.
 - Give a panel the smaller of the width it likes and the width there is.
-- Look at every screen at every size before you offer it. To list what
-  doesn't fit, call `watch_lost_text(true)` on a `GlyphBuffer`, draw the
-  screen in it, and read `lost_text()`: the text printed past an edge.
+- Look at every screen at every size before you offer it, and keep a test
+  that does:
+
+```rust
+use shuyi::prelude::test::{ScreenStop, check_text_sizes};
+
+let stops = [
+    ScreenStop::new("title", |_| {}),
+    ScreenStop::new("options", |h| {
+        h.keys("Down Enter");
+    }),
+];
+let problems = check_text_sizes(|| game().harness(), &stops);
+assert!(problems.is_empty(), "{problems:#?}");
+```
+
+`check_text_sizes` starts the game once for each stop and size, opens the
+screen and lists every text cut, or printed past an edge: the screen, the
+size, the cell, the text and, when one message alone gives it, its text key.
+A stop whose script ends on another screen is listed too. `with_skip` leaves
+out cells where text may be cut, such as the names on a map. A text your
+skin cuts itself is seen only if it is cut through the buffer
+(`cut_text`, `cut_styled`, `print_cut`, a `Pen`), not by the `cut` function.
+To look at one frame by hand, call `watch_lost_text(true)` on its
+`GlyphBuffer`, draw, and read `lost_text()`.
 
 `shuyi.ron`'s `text_px` and `capital_px` (what `cargo shuyi check` holds to
 a target's smallest readable text) are heights at the smallest size

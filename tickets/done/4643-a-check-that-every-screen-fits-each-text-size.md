@@ -6,10 +6,10 @@ milestone: "Engine: accessibility"
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: todo
+status: done
 blocked_by: ["2323"]
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 4643 — A check that every screen fits each text size
@@ -102,18 +102,21 @@ None.
 
 ## Acceptance criteria
 
-- [ ] The toy game at both its sizes draws every screen with no text cut,
+- [x] The toy game at both its sizes draws every screen with no text cut,
       by the check.
-- [ ] A screen that prints at column 79 at every size passes at 80
+- [x] A screen that prints at column 79 at every size passes at 80
       columns and fails at 40, the finding naming the screen and the size.
-- [ ] A text cut to its box and a cut text run are each a finding, with
+- [x] A text cut to its box and a cut text run are each a finding, with
       the text key when one gives the text.
-- [ ] A stop whose script ends on another screen is a finding.
-- [ ] No existing snapshot changes but `options_large`, which shows each
-      value whole, and `profiles_large`, its help line whole.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) names the check beside the Text size row, or the notes have a `Skills:` line.
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A stop whose script ends on another screen is a finding.
+- [x] No existing snapshot changes but `options_large`, which shows each
+      value whole, and `profiles_large`, its help line whole; and, as the
+      toy's own console is 40 columns too (see the notes),
+      `options_with_the_language_row` and the pictures
+      `lobby_fade_half_way` and `lobby_dissolve_half_way`.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) names the check beside the Text size row, or the notes have a `Skills:` line.
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -124,4 +127,51 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+`shuyi_platform::harness::check_text_sizes` starts the game once for each
+stop and text size, and lists the text cut, or printed past an edge, with
+its text key when one message alone gives it. The engine's painters cut
+their text through the buffer, so the check sees each cut. In
+`crates/ui/tests/it/text_sizes.rs` every screen of the toy and of the
+engine passes at 80 × 40 cells and at 40 × 20. Three guards there and in
+the crates fail a new engine screen with no stop, a painter that cuts by
+hand, and a screen that stops fitting.
+
+What the check found at 40 columns, fixed here:
+
+- Options: the values start as near the labels as they can where a value
+  would not fit.
+- Profiles: the help line takes two rows when it is too long for one.
+- Key bindings: each action takes two rows, its slots under its label, the
+  panel is as wide as the console, the switch's second name may have a row
+  of its own, and the help line may take two.
+- The layout picker: its panels are as wide as the console at most, the
+  legend goes under the keyboard, or stands alone where both don't fit, and
+  the panels that fit show round the focused one, with `▲` and `▼`.
+
+Deviations:
+
+- `Stop` is named `ScreenStop`: the test prelude, where a game finds the
+  check, already has `shuyi_core`'s `Stop`.
+- `ScreenStop::skip` is a `fn(ConsoleSpec) -> Vec<Rect>`, not a `Vec<Rect>`: the
+  cells of a part of the screen change with the text size. 2353 is amended.
+- Three more snapshots changed than the ticket foresaw: the toy's own
+  console is 40 columns, so its options (`options_with_the_language_row`,
+  `lobby_fade_half_way`) and its Key bindings (`lobby_dissolve_half_way`)
+  follow the same rules. Each was looked at.
+- The picker's small layout is the one 4108 and 4646 planned; both tickets,
+  and 4198 (the mouse can't reach a layout that is scrolled away), say what
+  is there now.
+
+Behaviour: shuyi-ui: on a console too narrow for a value, the options screen's values start further left
+Behaviour: shuyi-ui: a profiles screen's help line too long for the console takes two rows, and the line saying where the saves are goes up a row
+Behaviour: shuyi-ui: on a console too narrow for key names of three cells beside the labels (40 columns, with the toy's), the Key bindings screen shows each action's slots under its label
+Behaviour: shuyi-ui: where its panels don't fit, the layout picker narrows them, shows those round the focused one and records a hit area only for a panel shown
+Behaviour: shuyi-ui: a `GlyphBuffer` that watches for lost text also notes a text the engine's own painters cut
+
+No break: the additions are `Game::watch_lost_text` and the harness's
+`ScreenStop`, `TextSizeProblem` and `check_text_sizes`.
+
+Size: 1,898 counted lines, the toy passes the check only with every screen it found fixed, and that work was finished and tested with it
+
+Follow-ups: none
+Coordinated: no peers told (the conductor's instruction)

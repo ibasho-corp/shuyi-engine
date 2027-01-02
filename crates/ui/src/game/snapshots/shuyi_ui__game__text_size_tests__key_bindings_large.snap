@@ -1,0 +1,54 @@
+---
+source: crates/ui/src/game/text_size_tests.rs
+expression: keys
+---
+ ◄ Back                                 
+┌─ Key bindings ───────────────────────┐
+│   Keyboard · Right-handed            │
+│   Controller                         │
+│   Key 1       Key 2       Key 3      │
+│ Must have a key                      │
+│   Cursor up                          │
+│   Up          ·           ·          │
+│   Cursor down                        │
+│   Down        ·           ·          │
+│   Cursor left                        │
+│   Left        ·           ·          │
+│   Cursor right                       │
+│   Right       ·           ·          │
+│   Confirm                            │
+│   f           ·           ·          ▼
+└──────────────────────────────────────┘
+                                        
+  arrows move · f bind · Delete clear   
+                 d back                 
+--- colours ---
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+bbccccccccccccccbbbbbbbbbbbbbbbbbbbbbbbb
+bdddcccccccccccccccccccccccddddddddddddb
+bdddeeeeeeeeeedddddddddddddddddddddddddb
+bdddeeeeedddddddeeeeedddddddeeeeeddddddb
+bdfffffffffffffffddddddddddddddddddddddb
+bdddcccccccccddddddddddddddddddddddddddb
+bddggggggggggdddedddddddddddeddddddddddb
+bddddddddddddddddddddddddddddddddddddddb
+bdddddddddddddddedddddddddddeddddddddddb
+bddddddddddddddddddddddddddddddddddddddb
+bdddddddddddddddedddddddddddeddddddddddb
+bddddddddddddddddddddddddddddddddddddddb
+bdddddddddddddddedddddddddddeddddddddddb
+bddddddddddddddddddddddddddddddddddddddb
+bdddddddddddddddedddddddddddeddddddddddb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhaaa
+aaaaaaaaaaaaaaaaahhhhhhaaaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:text bg:background
+b = fg:border bg:panel
+c = fg:highlight bg:panel
+d = fg:text bg:panel
+e = fg:text_dim bg:panel
+f = fg:focus bg:panel
+g = fg:panel bg:focus
+h = fg:text_dim bg:background

@@ -29,6 +29,7 @@ pub mod save_slots;
 
 use core::ops::Range;
 
+use shuyi_assets::font::CellWidths;
 use shuyi_assets::lang::text_width;
 
 pub use back::{BACK_KEY, BACK_WIDGET, BackView, paint_back_mark};
@@ -40,9 +41,11 @@ use crate::ctx::{Ctx, GameData};
 use crate::frame::color::Rgb;
 use crate::frame::glyph_buffer::{GlyphBuffer, Rect};
 use crate::input::fixed;
+use crate::input::help_keys::SEPARATOR;
 use crate::layout::Node;
+use crate::prelude::*;
 use crate::text::ToArg;
-use crate::text::{StyledText, TextRole};
+use crate::text::{StyledText, TextRole, styled_lines};
 use crate::widgets::Size;
 
 /// The text key of a text box's help line, with `{done}`, `{delete}` and
@@ -67,7 +70,7 @@ pub fn center_x(buf: &GlyphBuffer, width: usize) -> i32 {
 /// Prints `text` centred on row `y`. A text wider than `buf` starts at
 /// column 0, [`cut`] to the buffer's width.
 pub fn print_centered(buf: &mut GlyphBuffer, y: i32, text: &str, fg: Rgb, bg: Rgb) {
-    let shown = cut(text, usize::from(buf.width()), buf.widths());
+    let shown = buf.cut_text((0, y), text, usize::from(buf.width()));
     let x = center_x(buf, text_width(&shown, buf.widths()));
     buf.print(x, y, &shown, fg, bg);
 }
@@ -81,7 +84,7 @@ pub fn print_centered_styled(
     text: &StyledText,
     colors: impl Fn(Option<TextRole>) -> (Rgb, Option<Rgb>),
 ) {
-    let shown = text.cut(usize::from(buf.width()), buf.widths());
+    let shown = buf.cut_styled((0, y), text, usize::from(buf.width()));
     let x = center_x(buf, shown.width(buf.widths()));
     buf.print_styled(x, y, &shown, colors);
 }
@@ -92,12 +95,21 @@ pub(crate) fn line_node(cells: usize) -> Node {
     Node::leaf(Size { w, h: 1 })
 }
 
+/// The cells a line has in `rect`: none in an empty one.
+fn room_in(rect: Rect) -> usize {
+    if rect.is_empty() {
+        0
+    } else {
+        usize::try_from(rect.w).unwrap_or(0)
+    }
+}
+
 /// Prints `text` at the top-left of `rect`, [`cut`] to its width; nothing
-/// in an empty one.
+/// in an empty one, which loses the whole text
+/// ([`GlyphBuffer::lost_text`]).
 pub(crate) fn print_in(buf: &mut GlyphBuffer, rect: Rect, text: &str, fg: Rgb, bg: Rgb) {
+    let shown = buf.cut_text((rect.x, rect.y), text, room_in(rect));
     if !rect.is_empty() {
-        let width = usize::try_from(rect.w).unwrap_or(0);
-        let shown = cut(text, width, buf.widths());
         buf.print(rect.x, rect.y, &shown, fg, bg);
     }
 }
@@ -110,11 +122,36 @@ pub(crate) fn print_in_styled(
     text: &StyledText,
     colors: impl Fn(Option<TextRole>) -> (Rgb, Option<Rgb>),
 ) {
+    let shown = buf.cut_styled((rect.x, rect.y), text, room_in(rect));
     if !rect.is_empty() {
-        let width = usize::try_from(rect.w).unwrap_or(0);
-        let shown = text.cut(width, buf.widths());
         buf.print_styled(rect.x, rect.y, &shown, colors);
     }
+}
+
+/// The rows `help` takes in `width` cells: one while it fits, else as many
+/// as its hints need, broken where [`SEPARATOR`] parts them. A hint wider
+/// than `width` has a row of its own.
+pub(crate) fn help_rows(help: &StyledText, width: usize, widths: &CellWidths) -> Vec<StyledText> {
+    if help.width(widths) <= width {
+        return vec![help.clone()];
+    }
+    let mut broken = StyledText::new();
+    for span in help.spans() {
+        broken.push(&span.text.replace(SEPARATOR, "\n"), span.role);
+    }
+    let mut rows: Vec<StyledText> = Vec::new();
+    for hint in styled_lines(&broken) {
+        if let Some(row) = rows.last_mut() {
+            let mut longer = row.clone();
+            longer.push_plain(SEPARATOR).append(&hint);
+            if longer.width(widths) <= width {
+                *row = longer;
+                continue;
+            }
+        }
+        rows.push(hint);
+    }
+    rows
 }
 
 /// The marks of a scrolled list on column `x`: `▲` on row `top` when rows
