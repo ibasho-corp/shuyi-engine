@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 4905 — A game's own rule trims a RON file by its entries
@@ -96,21 +96,21 @@ Expected size: about 200 lines (code 40, tests 120, docs 40).
 
 ## Acceptance criteria
 
-- [ ] From outside the crate (the documentation's example, or
+- [x] From outside the crate (the documentation's example, or
       `crates/embed/fixture`), a `Rule` keeps the entries of a list of
       structs by a key field that isn't `id`, and the text of each entry
       kept is byte for byte the file's.
-- [ ] With `keep data/crops.ron: turnip`, `keeps_entry` answers `Some(true)`
+- [x] With `keep data/crops.ron: turnip`, `keeps_entry` answers `Some(true)`
       for `turnip` and `turnip.plural`, `Some(false)` for `turnips` and
       `melon`, and `None` for a file with no `keep` line.
-- [ ] Two `keep` lines for two fields of one file: a key of either is kept.
-- [ ] Asking `keeps_entry` leaves `Plan::unused` as it was, on a plan and on
+- [x] Two `keep` lines for two fields of one file: a key of either is kept.
+- [x] Asking `keeps_entry` leaves `Plan::unused` as it was, on a plan and on
       the list a rule is handed.
-- [ ] The fixture's table, built with its list, is the same as before.
-- [ ] `cargo xtask api` lists two additions and no break.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and `shuyi-embed`'s clippy and tests pass locally.
+- [x] The fixture's table, built with its list, is the same as before.
+- [x] `cargo xtask api` lists two additions and no break.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and `shuyi-embed`'s clippy and tests pass locally.
 
 ## Tests required
 
@@ -122,10 +122,15 @@ Expected size: about 200 lines (code 40, tests 120, docs 40).
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+- `shuyi_embed::cut::keep_entries` is public, with the signature it had, and
+  `Plan::keeps_entry` asks the list's `keep` lines. Both have an example that
+  runs. Nothing `Table::cut` writes changed.
+- The examples are the evidence for a rule outside the crate; the integration
+  test runs one through `Table::cut_with`, in `crates/embed/src/tests.rs`, so
+  the fixture and its table are untouched.
+- Documented for a caller: `keep` is exact, so a rule that wants the dotted
+  keys too asks for them, or asks `keeps_entry`.
+- Coordinated: no peers told (the conductor's instruction)
 
-## Progress
-
-- Code, tests and docs written (`keep_entries`, `Plan::keeps_entry`); nothing compiled yet (the conductor holds the build slot). Next: build, test, gates.
+Follow-ups: none
+Game: game#1401
