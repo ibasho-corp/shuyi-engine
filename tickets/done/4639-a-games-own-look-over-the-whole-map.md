@@ -128,8 +128,13 @@ None.
 - **The toy:** `shuyi_ui::toy::grid::grove::Grove`, trees on the ground
   under an open range and leaves drifting over the map, with a snapshot in
   each skin. No snapshot of before changed.
-- The search behind the `Behaviour:` line: the game's code for `every_field_is_listed`, `UnitPainter`
-  and `GridSkin::<`.
+- **The API gate** finds no break. One call form it doesn't look at does
+  change: `MapPicture::paint` with its type spelled out takes two types
+  now (`paint::<Piece, _>(..)`). Neither this repository nor the game
+  writes it so.
+- **The searches** behind this and the `Behaviour:` line: the game's code
+  for `every_field_is_listed`, `UnitPainter<`, `MapPicture::paint` and
+  `paint::<`.
 - 3221's clause on this ticket now says what holds.
 
 Follow-ups: none
