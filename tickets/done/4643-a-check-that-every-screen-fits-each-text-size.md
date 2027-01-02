@@ -171,7 +171,7 @@ Behaviour: shuyi-ui: a `GlyphBuffer` that watches for lost text also notes a tex
 No break: the additions are `Game::watch_lost_text` and the harness's
 `ScreenStop`, `TextSizeProblem` and `check_text_sizes`.
 
-Size: 1,720 counted lines, the toy passes the check only with every screen it found fixed, and that work was finished and tested with it
+Size: 1,898 counted lines, the toy passes the check only with every screen it found fixed, and that work was finished and tested with it
 
 Follow-ups: none
 Coordinated: no peers told (the conductor's instruction)
