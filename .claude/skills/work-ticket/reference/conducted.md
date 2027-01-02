@@ -23,7 +23,7 @@ Its prompt opens with `/work-ticket <NNNN>`, then Shuyi Crew's
   PR: finished tickets run their CI side by side, and only the merge keeps
   an order (`D-2026-12-23.4`);
 - stays until its PR's checks are green, fixing what fails. The PR is
-  watched (`D-2026-12-28.1`), and is called ready only on
+  watched (`D-2027-01-01.1`), and is called ready only on
   `shuyi-crew pr <item>`'s word.
 
 ## A chat that conducts
