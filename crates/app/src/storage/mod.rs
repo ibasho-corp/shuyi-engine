@@ -44,7 +44,9 @@ pub enum DesktopFolder {
     /// was moved (to `OneDrive`). Elsewhere, [`Data`](Self::Data): macOS and
     /// Linux have no such place. On the first launch whose folder holds no
     /// key yet, everything in the [`Data`](Self::Data) folder moves there;
-    /// if the move fails, that launch keeps the old folder and logs why.
+    /// if the move fails, that launch keeps the old folder and logs why, and
+    /// one cut off part way is finished by the next launch. Meanwhile the
+    /// folder holds a `storage-move.txt`, which the move removes.
     MyGames(&'static str),
 }
 
