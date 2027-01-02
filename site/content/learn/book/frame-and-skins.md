@@ -235,13 +235,13 @@ The sprite skin paints the ground from a tileset's terrain tiles: a picture for 
 terrain, and layers over them (a shore round a pond, a bridge that turns to cross the
 water) picked from the tiles around, so a map names only its terrain. A game writes them
 in a `terrain-tiles` file, reads it with `TerrainTilesRon`, and makes the skin's tiles
-with `TerrainTilesDef::resolve` once its pictures and terrains are known. The formats
+with `TerrainTilesDef::resolve`. The formats
 page lists [what the file is checked
 for](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#the-built-in-formats).
 
 A shore is 15 pictures, one for each way the four tiles round a point can be water or not.
-Draw them, or make them from the water's one tile with a tool a game opts into:
-`shuyi-cli`'s `corners` feature, on in the game's tools. A recipe beside the tile,
+Draw them, or make them from the water's one tile with `shuyi-cli`'s `corners` feature,
+on in the game's tools. A recipe beside the tile,
 `water.corners.ron`, says which tile and where the sheet goes, with an optional wobble
 (a wavy edge from a seed) and rim (foam along it):
 
@@ -257,20 +257,20 @@ Draw them, or make them from the water's one tile with a tool a game opts into:
 ```
 
 `cargo shuyi corners files-src/water.corners.ron` writes the sheet, a PNG of 8 × 2
-pictures. The corners sit round the point, so their edges come out rounded and meet
-without a seam. The tileset's corner layer names the sheet as its own image, `image:
+pictures whose rounded edges meet without a seam.
+The tileset's corner layer names the sheet as its own image, `image:
 "tiles/water-corners.png"`, its 15 pictures the sheet's cells
 (`shuyi::assets::corners::sheet_layer` in code). A test keeps the sheet equal to its
 recipe: `shuyi_cli::corners::check` fails naming the file and the command that remakes it.
 
-A shore drawn by hand needs only 5 of the 15: one corner of water, two side by side, two
-across, three, and all four. The other 10 are their quarter turns. A recipe of
+A shore drawn by hand needs only 5 of the 15 (one corner of water, two side by side, two
+across, three, all four): the others are their quarter turns. A recipe of
 `make: Rotated(image: "tiles/shore.png", size: (16, 16), pieces: [(0, 0), (16, 0), (32, 0),
-(48, 0), (64, 0)])` names the 5 square pieces in that order, and the same command turns
-them into the sheet (`shuyi::assets::corners::rotated` in code).
+(48, 0), (64, 0)])` names the 5 square pieces in that order
+(`shuyi::assets::corners::rotated` in code).
 
-A bought kit has the 15 pictures already, laid out its own way, and a recipe cuts them into
-the same sheet. A Tiled tileset whose terrains, or a Wang set of corners, tag each tile's
+A recipe cuts a bought kit's 15 pictures, laid out its own way, into the same sheet.
+A Tiled tileset whose terrains, or a Wang set of corners, tag each tile's
 corners: `make: Tiled(tsx: "tiles/farm.tsx", terrain: "soil", outside: Some("grass"))`
 takes each mix's tile of soil on grass (`pick: 1` the second, where a mix has more than one),
 from older Tiled's `terrain` tags or newer Tiled's Wang tiles alike. `shuyi::assets::tiled_tileset::parse` reads their animations. A patch of 3 × 3 tiles,
@@ -290,12 +290,18 @@ skin stands it on its tile, a taller one reaching up. The rules never see it, an
 glyph skin draws none. `grid_map::check_looks` reports an unknown light or prop name at
 its place in the map's header.
 
+A map's `light` shades all of the sprite skin's ground. `scene.light_tile(pos, "dark")`
+puts one tile in another of your lights, under both skins: a cave's tiles out of sight.
+Your own marks on tiles (footprints, eyes in the dark) are
+`scene.mark(tiles, RangeName("eyes"))`: no skin paints them, and your `UnitPainter` reads
+`scene.marks`.
+
 A person's faces in a talk, or a card's front and back, are a **picture set**: a file for
 each id that names its pictures, `( id: "ana", pictures: { "happy": "ana/smile.png" } )`,
 read with `PictureSetRon`. The game gives the format the names every set must have and the
 largest a picture may be (`PictureRules`), and makes the set it draws from with
-`PictureSetDef::resolve` once its images are known. Whether an id has a picture of a name,
-which a dialogue check asks of each expression a script shows, is `name_problem`.
+`PictureSetDef::resolve` once its images are known. `name_problem` says
+whether an id has a picture of a name, as a dialogue check asks.
 
 ## A picture the skin paints
 

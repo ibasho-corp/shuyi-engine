@@ -83,10 +83,10 @@ use shuyi_assets::lighting::Lighting;
 use shuyi_core::{Pos, TerrainId, TerrainNames};
 
 use super::layout::{CELL_PX, Grid};
-use super::scene::{MapScene, RangeName};
+use super::scene::{MapScene, RangeName, TileView};
 use super::threat;
 use crate::frame::color::{EngineColor, Palette, Rgb};
-use crate::frame::glyph_buffer::{GlyphBuffer, PxRect, Rect};
+use crate::frame::glyph_buffer::{GlyphBuffer, Paint, PxRect, Rect};
 
 /// How the glyph skin draws one terrain: its two glyphs, in the palette's
 /// colors of these names. Build it with [`TerrainGlyphs::new`]: a struct
@@ -253,7 +253,8 @@ pub struct Looks<'a> {
     /// The game's terrains.
     pub terrains: &'a dyn Terrains,
     /// The lights, by the name a map's look gives
-    /// ([`MapLook::light`](shuyi_assets::grid_map::MapLook::light)).
+    /// ([`MapLook::light`](shuyi_assets::grid_map::MapLook::light)), or a
+    /// tile of its own ([`TileView::light`]).
     pub lights: &'a Lighting,
 }
 
@@ -280,6 +281,23 @@ impl<'a> Looks<'a> {
             terrains,
             lights,
         }
+    }
+
+    /// How colors are painted in the light called `name`; `None` if there
+    /// is no such light.
+    pub(in crate::grid) fn light(&self, name: &str) -> Option<Paint> {
+        let light = self.lights.get(name)?;
+        Some(if light.is_plain() {
+            Paint::Image
+        } else {
+            Paint::Shaded(light)
+        })
+    }
+
+    /// How `tile`'s colors are painted in the light it has of its own;
+    /// `None` if it is in the map's.
+    pub(in crate::grid) fn own_light(&self, tile: &TileView) -> Option<Paint> {
+        self.light(tile.light.as_deref()?)
     }
 
     /// The palette's color called `name`, or the engine's `fallback`

@@ -2,7 +2,10 @@
 //! is on the visible part of a grid map as a [`MapScene`] (plain data),
 //! and a [`GridSkin`] says how it looks. The skin paints the ground (each
 //! tile's terrain, flashing where it just changed), the ranges by their
-//! names, the path, the cursor and the threat arrows; the units are the
+//! names, each tile in its own light where it has one
+//! ([`MapScene::light_tile`]), the path, the cursor and the threat arrows;
+//! a game's own marks on tiles ([`MapScene::mark`]) it leaves to the game's
+//! painter; the units are the
 //! game's own view of them, painted by the game's [`UnitPainter`] between
 //! the skin's layers. What a game shows over the whole map and on no unit
 //! is a value of its own in the scene ([`MapScene::map`]), painted by the
@@ -40,6 +43,8 @@ pub mod debug;
 pub mod glyph;
 mod laid;
 pub mod layout;
+#[cfg(test)]
+mod light_tests;
 pub mod motion;
 pub mod path;
 pub mod picture;

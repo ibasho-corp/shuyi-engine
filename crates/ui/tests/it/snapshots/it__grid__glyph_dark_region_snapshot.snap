@@ -1,0 +1,81 @@
+---
+source: crates/ui/tests/it/grid.rs
+expression: half_dark(&h)
+---
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+          .,.,.,.,.,~~.,.,.,.,          
+          .,.,.,.,.,~~.,.,.,.,          
+          .,.,.,.,.,==.,.,.,.,          
+          .,.,y,.,.,~~.,.,.,.,          
+          .,.,.,f,.,~~.,.,.,.,          
+          .,.,.,.,.,~~.,.,.,.,          
+          .,:.:..,.,~~.,.,.,.,          
+          .,.,:..,.,~~.,.,.,.,          
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+--- colours ---
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaabbccccccddeeddddddddaaaaaaaaaa
+aaaaaaaaaaccccccccffeeddddddddaaaaaaaaaa
+aaaaaaaaaaccccccccffggddddddddaaaaaaaaaa
+aaaaaaaaaacccchcccffeeddddddddaaaaaaaaaa
+aaaaaaaaaaccccccibffeeddddddddaaaaaaaaaa
+aaaaaaaaaaccccccccffeeddddddddaaaaaaaaaa
+aaaaaaaaaabbjjjjccddeeddddddddaaaaaaaaaa
+aaaaaaaaaabbbbjjbbddeeddddddddaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:text bg:background
+b = fg:grass_fg bg:grass_bg
+c = fg:grass_fg bg:#3269b4
+d = fg:#3e752d bg:#214118
+e = fg:#858787 bg:#28314e
+f = fg:#3e752d bg:#40525d
+g = fg:#be824c bg:#52525f
+h = fg:piece bg:#3269b4
+i = fg:piece bg:grass_bg
+j = fg:text bg:#5f54ae
+--- overlays ---
+over  113,158 14x2  piece
+over  129,174 14x2  piece
+under 119,160 3x10  path
+under 119,167 3x19  path
+under 119,183 19x3  path
+under 135,183 19x3  path
+over  149,179 1x11  path
+over  150,180 1x9  path
+over  151,181 1x7  path
+over  152,182 1x5  path
+over  153,183 1x3  path
+over  154,184 1x1  path
+over  214,118 2x2  highlight
+over  218,118 2x2  highlight
+over  198,198 2x2  highlight
+over  202,198 2x2  highlight
+over  143,176 3x1  cursor sort=300,0,0
+over  143,176 1x3  cursor sort=300,0,0
+over  157,176 3x1  cursor sort=300,0,0
+over  159,176 1x3  cursor sort=300,0,0
+over  143,189 3x1  cursor sort=300,0,0
+over  143,187 1x3  cursor sort=300,0,0
+over  157,189 3x1  cursor sort=300,0,0
+over  159,187 1x3  cursor sort=300,0,0

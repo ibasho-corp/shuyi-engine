@@ -35,11 +35,14 @@ prop_compose! {
         terrain in prop::option::of(0u16..6),
         flashes in prop::collection::vec(0.0f32..1.0, 0..2),
         becomes in prop::option::of(0u16..6),
+        // Mostly the map's.
+        light in prop::option::weighted(0.2, prop::sample::select(vec!["noon", "dusk", "midnight"])),
     ) -> TileView {
         TileView {
             terrain: terrain.map(TerrainId),
             flashes,
             becomes: becomes.map(TerrainId),
+            light: light.map(str::to_owned),
         }
     }
 }
@@ -84,6 +87,7 @@ prop_compose! {
         more in (any::<bool>(), any::<bool>(), any::<bool>(), any::<bool>()),
         tiles in prop::collection::vec(any_tile(), 0..200),
         ranges in prop::collection::vec(any_range(), 0..4),
+        marks in prop::collection::vec(any_range(), 0..3),
         rim in prop::collection::vec(prop::option::of(0u16..6), 0..180),
         look in prop::sample::select(vec!["outdoor", "indoor", "cave"]),
         light in prop::sample::select(vec!["noon", "dusk", "midnight"]),
@@ -102,7 +106,7 @@ prop_compose! {
         let more = MapEdges { x, y };
         let ranges_shown = shown.map(|(from, at)| RangesShown::new(from, at));
         MapScene {
-            origin, size, more, tiles, ranges, rim, look, units, cursor, path, threat, clock_ms,
+            origin, size, more, tiles, ranges, marks, rim, look, units, cursor, path, threat, clock_ms,
             ranges_shown,
             map: (),
         }

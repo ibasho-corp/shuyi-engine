@@ -248,6 +248,15 @@ What it shows is plain data, and a skin paints it:
   the rules' `TERRAIN_NAMES` and, by `TerrainId`, each terrain's
   `TerrainGlyphs::new(glyphs, fg, bg)`, one for each name. The template's
   is `TERRAINS`; a game writes no `impl Terrains` of its own.
+- Dark or lit tiles: `scene.light_tile(pos, "dark")` puts one tile in a
+  light of the game's `Lighting`, in place of the map's. The sprite skin
+  shades its ground pictures by it, the glyph skin its two cells, ranges
+  and all; units are the painter's to shade. The rules say which tiles;
+  an unknown name counts as the map's light.
+- A game's own marks on tiles (footprints, eyes in the dark):
+  `scene.mark(tiles, RangeName("eyes"))`. No skin paints them: the
+  `UnitPainter` reads `scene.marks`. Ranges (`scene.tint`) the skin
+  paints itself.
 - The lines round the map are a view of their own (`StageView`), their
   text asked for by key from `files/en.ron`.
 
