@@ -16,6 +16,7 @@
 //! to remove it ([`orphan_problem`]), which no tool does, as it may be the
 //! game's own.
 
+use std::collections::BTreeMap;
 use std::fs;
 
 use crate::codec::decode_png;
@@ -91,32 +92,69 @@ pub(crate) fn first_difference(have: &Image, want: &Image) -> Option<(usize, usi
 /// arguments that don't parse, an output path among them, or `--count` (a
 /// shot is one frame).
 pub fn shot_options(project: &Project, name: &str, game: &[GameOption]) -> Result<Options, String> {
-    Shot::check_name(name).map_err(|e| format!("{PART}: {e}"))?;
-    let shots = &project.config.shots;
-    let Some(shot) = shots.get(name) else {
-        let names: Vec<&str> = shots.keys().map(String::as_str).collect();
+    let part = Part {
+        name: PART,
+        folder: FOLDER,
+        one: "a shot",
+        root: ", in the project's root",
+        entries: &project.config.shots,
+    };
+    entry_options(&part, name, game)
+}
+
+/// A part of `shuyi.ron` naming pictures, each written as `<name>.png` in
+/// one folder: `shots`, and `frame-png --gallery`'s `gallery`.
+pub(crate) struct Part<'a> {
+    /// As the errors give it, the part and its file.
+    pub name: &'a str,
+    /// The folder its pictures go to.
+    pub folder: &'a str,
+    /// One of its entries (`a shot`).
+    pub one: &'a str,
+    /// What the errors say after an entry's file, if anything.
+    pub root: &'a str,
+    /// Its entries.
+    pub entries: &'a BTreeMap<String, Shot>,
+}
+
+/// `frame-png`'s options for entry `name` of `part`, its file in `part`'s
+/// folder as the output path ([`shot_options`] for the `shots` part).
+pub(crate) fn entry_options(
+    part: &Part<'_>,
+    name: &str,
+    game: &[GameOption],
+) -> Result<Options, String> {
+    let &Part {
+        name: said,
+        folder,
+        one,
+        root,
+        entries,
+    } = part;
+    Shot::check_name(name).map_err(|e| format!("{said}: {e}"))?;
+    let Some(shot) = entries.get(name) else {
+        let names: Vec<&str> = entries.keys().map(String::as_str).collect();
         let there = if names.is_empty() {
             "it has none".to_owned()
         } else {
             format!("it has {}", names.join(", "))
         };
-        return Err(format!("{PART} has no `{name}`: {there}"));
+        return Err(format!("{said} has no `{name}`: {there}"));
     };
-    let out = file(name);
+    let out = format!("{folder}/{name}.png");
     let mut args = vec![out.clone()];
     args.extend(shot.args.iter().cloned());
     let options = parse_args(&args, game).map_err(|e| {
         match e.strip_prefix("one output path only, not also ") {
             Some(path) => format!(
-                "{PART}, `{name}`, names an output path, {path}: a shot is always {out}, in the \
-                 project's root"
+                "{said}, `{name}`, names an output path, {path}: {one} is always {out}{root}"
             ),
-            None => format!("{PART}, `{name}`: {e}"),
+            None => format!("{said}, `{name}`: {e}"),
         }
     })?;
     if options.capture.is_some() {
         return Err(format!(
-            "{PART}, `{name}`: a shot is one frame: no --count (frames over time are the \
+            "{said}, `{name}`: {one} is one frame: no --count (frames over time are the \
              preview's)"
         ));
     }

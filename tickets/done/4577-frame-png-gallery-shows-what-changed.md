@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 4577 — frame-png --gallery shows what changed
@@ -104,22 +104,22 @@ None.
 
 ## Acceptance criteria
 
-- [ ] On Hello, Grid with a `gallery` of three entries: the first run says
+- [x] On Hello, Grid with a `gallery` of three entries: the first run says
       `new` for each. A second says `same (3)` in one line and leaves no
       `changed.png`. After one file of the game changes what one entry
       shows, a third says `changed` for that one alone.
-- [ ] With two changed, `changed.png` holds two numbered tiles, in the
+- [x] With two changed, `changed.png` holds two numbered tiles, in the
       order the list prints.
-- [ ] `--only` draws only what it names, and the files of the others stay
+- [x] `--only` draws only what it names, and the files of the others stay
       as they were.
-- [ ] An entry with a wrong argument is named, and the others are written.
-- [ ] Nothing is written outside `--out`, and `shots/` and `--shots` work
+- [x] An entry with a wrong argument is named, and the others are written.
+- [x] Nothing is written outside `--out`, and `shots/` and `--shots` work
       as before.
-- [ ] A picture written again with another PNG compression is `same`.
-- [ ] The notes have the times of step 1.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A picture written again with another PNG compression is `same`.
+- [x] The notes have the times of step 1.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -129,4 +129,32 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+`frame-png --gallery [--only <names>] [--out <dir>]` draws `shuyi.ron`'s
+new `gallery` part (`crates/cli/src/frame_png/gallery.rs`). `shots` and
+`gallery` share the reading of an entry (`kept::entry_options`), and the
+frames' sheet and the changed sheet share their layout (`sheet::lay`).
+
+**Times (step 1).** Hello, Grid, 14 entries (its 7 shots, twice), dev
+build, on Nick's machine: 14 runs of `frame-png --shot` took 1.22 s, one
+`--shots` of the same 14 took 0.62 s. `--gallery` of the 14 took 0.58 s
+with all new and 0.52 s with all the same. One process saves about half
+here; the game is small, and one with more to decode saves more.
+
+Choices the ticket left open:
+
+- a picture that is the same is not written again;
+- every run removes the sheets of the run before, so one changed picture
+  leaves no stale `changed.png`;
+- an entry may not be named `changed` or `changed-<n>`, the sheets' names;
+- an unmatched `--only`, and an empty or absent part, exit 2.
+
+Deviation: the integration test (`examples/hello-grid/tests/it/gallery.rs`)
+changes an entry's arguments, as the game's files are built into its tool
+program. By hand, on commit 80ad29656: a line of `files/intro.dlg` changed
+and the program rebuilt, the run named the talk's entry alone as `changed`.
+
+Behaviour: shuyi-cli: `shuyi.ron` reads a `gallery` part; `frame-png --gallery` is new; the usage and help texts name it.
+
+Follow-ups: none
+
+Coordinated: no peers told (the conductor's instruction)
