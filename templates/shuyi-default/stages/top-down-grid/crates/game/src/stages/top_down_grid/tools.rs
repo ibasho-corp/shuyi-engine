@@ -1,86 +1,82 @@
 //! The game's tools with its grid stage, for the engine's `shuyi` (`cargo
-//! shuyi <command>`): the engine's for a game on the short path
-//! (`BasicTools`: `frame-png`, `lang-status`, `check` with the font atlas
-//! its text is checked against, and the controls
-//! `check --target` checks), `check` proving the stage can be won on seed
-//! 0 as well ([`prove_stage`]), with a `--seed` for the first stage, and the
-//! stage's own: `run` and `scene` with its map scene and state, `replay`
-//! (a [`StageRecord`], stamped with what made it: [`crate::made`]),
-//! `playtest` (the engine's random bot, each try recorded:
-//! [`playtest_plan`]), `import` (the stage's `.map` besides the
-//! engine's kinds) and `bake`, the engine's. `examples/tools.rs` is the
-//! tool program that runs them; the tests use them too.
+//! shuyi <command>`): `BasicTools`, the engine's for a game on the short
+//! path, handed what the stage has ([`tools()`]): its map scene and state
+//! for `run` and `scene`, a `--seed` for the first stage, the replay of a
+//! [`StageRecord`], stamped with what made it ([`crate::made`]), a `check`
+//! that proves the stage can be won on seed 0 ([`prove_stage`]), the
+//! engine's random bot for `playtest`, each try recorded
+//! ([`playtest_plan`]), and the stage's `.map` for `import` and `patch`.
+//! `examples/tools.rs` is the tool program that runs them; the tests use
+//! them too.
 
 use rules::{Feature, Outcome, Player, Stage};
 use serde::Serialize;
-use shuyi::core::prelude::{Bot, Limits, Made, Pos, RandomBot, Solve, TerrainId, play, solve};
+use shuyi::core::prelude::{Bot, Limits, Pos, RandomBot, Solve, TerrainId, play, solve};
 use shuyi::prelude::grid::GridMap;
-use shuyi::prelude::test::{Harness, Measures, PlayedTry, SessionRecord, Stamps, Tried, bot_seed};
-use shuyi::prelude::text::FontAtlasDef;
+use shuyi::prelude::test::{Measures, PlayedTry, Tried, bot_seed};
 use shuyi::prelude::*;
-use shuyi::ui::frame::console::ScaleMode;
-use shuyi::ui::input::fit::Controls;
-use shuyi_cli::prelude::{
-    BasicTools, DrawnScreen, GameArg, GameBake, GameLang, GameOption, GameTools, Headless,
-    Importers, PlaytestInput, PlaytestPlan, Record, ReplayRun, Scene, Script, Session, Shot, turns,
-};
+use shuyi_cli::contract::playtest::DEFAULT_TRIES;
+use shuyi_cli::prelude::{BasicTools, PlaytestPlan};
 
 use super::{MAP, StageRecord, StageScreen, TERRAINS};
-use crate::Data;
 use crate::stages::{Action, Own};
 
-/// The game's own options, for `frame-png`, `run` and `scene`.
-pub const OPTIONS: [GameOption; 1] = [GameOption::new(
-    "--seed",
-    "seed the first stage's luck with N (0 by default)",
-)
-.with_value(Some("N"))];
+/// The game's tools: the engine's for the short path.
+pub type Tools = BasicTools<Action, Own>;
 
-/// The first stage's seed `options` ask for.
-pub fn seed_of(options: &[GameArg]) -> Result<u64, String> {
-    let mut seed = 0;
-    for option in options {
-        match (option.flag.as_str(), option.value.as_deref()) {
-            ("--seed", Some(n)) => {
-                seed = n.parse().map_err(|_| format!("--seed {n}: not a number"))?;
-            }
-            (flag, _) => return Err(format!("unknown option {flag}")),
-        }
-    }
-    Ok(seed)
+/// The tools of `game`, with the stage's on top.
+pub fn tools(game: BasicGame<Action, Own>) -> Tools {
+    BasicTools::new(game)
+        .with_scene("grid map", scene)
+        .with_events(|screen: &StageScreen| &screen.events)
+        .with_seed(|own, seed| own.top_down_grid.seed = seed)
+        .with_turn_replay(
+            |own, record: &StageRecord| Stage::new(&own.top_down_grid.map, record.seed),
+            |record| &record.commands,
+            |record| record.made.clone(),
+        )
+        .with_check(|own| prove_stage(&own.top_down_grid.map, Limits::default()))
+        .with_playtest(
+            |own| Ok(playtest_plan(own.top_down_grid.map.clone())),
+            DEFAULT_TRIES,
+        )
+        .with_importers(|importers| {
+            // The `.map` format and kind: `patch` edits a map through its
+            // value, keeping its comments.
+            let terrain = |n: &str| rules::TERRAIN_NAMES.named(n);
+            importers.map_kind::<TerrainId, Feature>(rules::FORMAT, terrain, |map| {
+                format!(
+                    "{} tiles by {}, {} piece(s)",
+                    map.tiles.width(),
+                    map.tiles.height(),
+                    map.features.len()
+                )
+            })
+        })
 }
 
 /// The data of the stage's scene: the rules' whole state, and what lives
 /// on its screen.
 #[derive(Serialize, schemars::JsonSchema)]
-pub struct StageData<'a> {
+pub struct StageData {
     /// The rules' state, its keys at the top (`turn`, `hero`, `outcome`).
     #[serde(flatten)]
-    pub stage: &'a Stage,
+    pub stage: Stage,
     /// The seed the stage's luck started from.
     pub seed: u64,
     /// How many commands the stage has taken.
     pub commands: usize,
 }
 
-/// The stage's scene in `h`: its map and the rules' state ([`StageData`]).
-pub fn scene(h: &Harness<Data>) -> Result<Scene, String> {
-    let screen = h
-        .screen::<StageScreen>()
-        .ok_or_else(|| format!("no stage is open (the top screen is `{}`)", h.top_screen()))?;
+/// The stage's scene: its map and the rules' state ([`StageData`]).
+fn scene(screen: &StageScreen) -> (String, StageData) {
     let map = screen.scene(StageScreen::view_tiles());
     let data = StageData {
-        stage: &screen.stage,
+        stage: screen.stage.clone(),
         seed: screen.seed,
         commands: screen.commands.len(),
     };
-    Scene::new("stage", "grid map", map.to_text(&TERRAINS)).with_data(&data)
-}
-
-/// What happened in the rules of the stage in `h`.
-pub fn events(h: &Harness<Data>) -> Vec<String> {
-    h.screen::<StageScreen>()
-        .map_or_default(|screen| screen.events.iter().map(|e| format!("{e:?}")).collect())
+    (map.to_text(&TERRAINS), data)
 }
 
 /// Whether the stage of `map` can be won on seed 0 (the seed `--seed`
@@ -163,165 +159,4 @@ fn bot_try(map: &GridMap<TerrainId, Feature>, seed: u64, limit: u32) -> Result<P
     let mut one = PlayedTry::new(tried, commands);
     one.record = ron::to_string(&record).ok();
     Ok(one)
-}
-
-/// A session of `harness`, with the stage's scene and events and the game's
-/// picture.
-fn session_of(harness: Harness<Data>) -> Box<dyn Session> {
-    let session = Headless::new(harness)
-        .with_scene(scene)
-        .with_events(events)
-        .with_picture(|h, scale| BasicTools::<Action, Own>::picture(h, scale.unwrap_or(1)));
-    Box::new(session)
-}
-
-/// The game's tools: the engine's, and the stage's on top.
-#[derive(Debug, Clone, Copy)]
-pub struct Tools {
-    game: BasicGame<Action, Own>,
-}
-
-impl Tools {
-    /// The tools of `game`.
-    pub fn new(game: BasicGame<Action, Own>) -> Self {
-        Self { game }
-    }
-
-    /// The engine's tools for the game.
-    fn basic(&self) -> BasicTools<Action, Own> {
-        BasicTools::new(self.game)
-    }
-
-    /// The game in the Harness, at its title, its first stage seeded
-    /// `seed`.
-    pub fn harness(&self, seed: u64) -> Result<Harness<Data>, String> {
-        let mut ctx = self.game.ctx()?;
-        ctx.game.own.top_down_grid.seed = seed;
-        let game = self.game.game(ctx).map_err(|e| e.to_string())?;
-        Ok(Harness::new(game))
-    }
-
-    /// The stage's map, from the game's files.
-    fn map(&self) -> Result<GridMap<TerrainId, Feature>, String> {
-        let data = self.game.data().map_err(|errors| {
-            let lines: Vec<String> = errors.iter().map(ToString::to_string).collect();
-            lines.join("\n")
-        })?;
-        Ok(data.own.top_down_grid.map)
-    }
-}
-
-impl GameTools for Tools {
-    fn frame_options(&self) -> &[GameOption] {
-        &OPTIONS
-    }
-
-    fn frame(
-        &self,
-        options: &[GameArg],
-        script: &Script,
-        scale: Option<u32>,
-    ) -> Result<Shot, String> {
-        let mut h = self.harness(seed_of(options)?)?;
-        // As on a platform: a screen transition look plays. The tests'
-        // `harness` keeps idle motion off, so a look is a cut there.
-        h.ctx_mut().idle_motion = IdleMotion::On;
-        script.try_play(&mut h)?;
-        let image = BasicTools::<Action, Own>::picture(&h, scale.unwrap_or(1))?;
-        Ok(Shot::of_game(image, h.game()))
-    }
-
-    fn lang(&self) -> Result<GameLang, String> {
-        self.basic().lang()
-    }
-
-    /// The files' errors, or, when they load, whether the stage can be won
-    /// ([`prove_stage`]): an error when it can't, a warning when the
-    /// search stops at its limit.
-    fn check(&self) -> Result<Vec<ContentError>, String> {
-        let errors = self.basic().check()?;
-        if !errors.is_empty() {
-            return Ok(errors);
-        }
-        prove_stage(&self.map()?, Limits::default())
-    }
-
-    fn session(&self, options: &[GameArg]) -> Result<Box<dyn Session>, String> {
-        Ok(session_of(self.harness(seed_of(options)?)?))
-    }
-
-    /// The record played from the game's real start, as `src/main.rs`
-    /// runs it (`BasicGame::start`).
-    fn session_from(
-        &self,
-        record: &SessionRecord,
-        stamps: Stamps,
-    ) -> Result<Box<dyn Session>, String> {
-        let harness =
-            Harness::from_session(self.game.start(), record, stamps).map_err(|e| e.to_string())?;
-        Ok(session_of(harness))
-    }
-
-    fn replay(&self, record: &Record) -> Result<ReplayRun, String> {
-        let parsed: StageRecord =
-            ron::from_str(&record.text).map_err(|e| format!("{}: {e}", record.file))?;
-        let stage = Stage::new(&self.map()?, parsed.seed)?;
-        let mut run = turns(&record.file, stage, &parsed.commands)?;
-        run.made = parsed.made;
-        Ok(run)
-    }
-
-    /// [`crate::made`]: `replay` refuses a record another build made.
-    fn made(&self) -> Option<Made> {
-        Some(crate::made())
-    }
-
-    /// The stage's bot run ([`playtest_plan`]); the game's options don't
-    /// change it.
-    fn playtest_plan(
-        &self,
-        _stage: Option<&str>,
-        _input: &PlaytestInput,
-    ) -> Result<PlaytestPlan, String> {
-        Ok(playtest_plan(self.map()?))
-    }
-
-    fn importers(&self) -> Importers {
-        // The short path's, and the `.map` format and kind: `patch` edits a
-        // map through its value, keeping its comments.
-        let terrain = |n: &str| rules::TERRAIN_NAMES.named(n);
-        self.basic()
-            .importers()
-            .map_kind::<TerrainId, Feature>(rules::FORMAT, terrain, |map| {
-                format!(
-                    "{} tiles by {}, {} piece(s)",
-                    map.tiles.width(),
-                    map.tiles.height(),
-                    map.features.len()
-                )
-            })
-    }
-
-    /// Its keymap and every screen it can show (`game::game`'s screens).
-    fn font_atlas(&self) -> Option<Result<FontAtlasDef, String>> {
-        self.basic().font_atlas()
-    }
-
-    fn controls(&self) -> Option<Result<Box<dyn Controls>, String>> {
-        self.basic().controls()
-    }
-
-    fn draw_screens(&self, each: &mut dyn FnMut(DrawnScreen<'_>)) -> Option<Result<(), String>> {
-        self.basic().draw_screens(each)
-    }
-
-    fn scale(&self) -> Option<ScaleMode> {
-        self.basic().scale()
-    }
-
-    /// The engine's bake of the game's files, its stage's maps among them as
-    /// they are: what a release export ships beside the program.
-    fn bake(&self, target: Option<&str>) -> Result<GameBake, String> {
-        self.basic().bake(target)
-    }
 }

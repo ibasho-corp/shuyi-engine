@@ -51,10 +51,10 @@ What it builds on:
   §4), which 2501 moved into `stage-top-down-grid`;
 - 3762 (before this): `BasicTools`' builder for a turn game
   (`with_turn_replay`, `with_check`, `with_playtest`). Every stage module
-  must give a `Tools` (`docs/templates.md`, *Stages*), and with the
+  must give a `Tools` and the `tools(game)` that makes them
+  (`docs/templates.md`, *Stages*), and with the
   builder the hex stage's is short: Snake's is 52 code lines and Trails'
-  77 lines with the same builder (3762's counts), where the grid part's
-  own `GameTools` is 316 lines.
+  77 lines with the same builder (3762's counts).
 
 Why it matters:
 

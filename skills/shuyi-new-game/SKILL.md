@@ -255,11 +255,11 @@ A new game names only what the engine can't read from its files:
   `Ok(())`), `first` (the screen the title's Confirm starts) and
   `screens`, `crash_record` (its record of play for a crash report, or
   `None` while it isn't open) and `Tools`, made with
-  `Tools::new(game())`. Change `stages.rs` by hand to add or take out a
+  `tools(game())`. Change `stages.rs` by hand to add or take out a
   stage.
 - `src/main.rs`: `run_game(game::game())`.
 - `examples/tools.rs`: the game's tools, `game::stages::tools()`, the
-  engine's `BasicTools` or a stage's own on top of them.
+  engine's `BasicTools`, handed what a stage has.
 
 A screen names what it needs from `shuyi::prelude`, and from its
 domains: `shuyi::prelude::grid` (a map), `text`, `audio` and `test` (the
@@ -310,12 +310,12 @@ Grow a game by adding a part, never by rewriting its start:
   exactly `palette.ron`'s colors, and `OptionRow::theme()` lists them;
   a font under `files/fonts/` is `ctx.game.fonts().id("fonts/<name>")`.
 - **Tools of its own:** a stage's scene, events, `--seed`, the replay
-  of its `TickRecord`, the playtest of its pilots and its one-bit look
-  are `BasicTools`' builder's: `with_scene`, `with_events`, `with_seed`,
-  `with_replay`, `with_playtest` and `with_one_bit`, each a function of
-  the game's types. Turn bots and importers are a `GameTools` that adds
-  them and calls `BasicTools`' methods for the rest; a `grid` game's
-  stage has one.
+  of its `TickRecord` or turn record, a check of its own, the playtest
+  of its pilots or bots, its kinds and its one-bit look are
+  `BasicTools`' builder's: `with_scene`, `with_events`, `with_seed`,
+  `with_replay` or `with_turn_replay`, `with_check`, `with_playtest`,
+  `with_importers` and `with_one_bit`, each a function of the game's
+  types. A `grid` game's stage shows a turn game's.
 - **The long form:** a `GameData` of its own (voices, `GameHooks`), and a
   plain `main` calling `shuyi::app::run_app` with its `AppConfig` and its
   `Start`. Only when a part can't do it.

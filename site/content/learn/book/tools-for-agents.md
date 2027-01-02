@@ -100,12 +100,14 @@ A game gives the tools what they need of it in its tool program
 ([A new game](@/learn/book/box-pusher/01-new.md#the-rest-of-the-files)). On the short path that is `BasicTools`:
 its frame, its text, its files' errors and its controls. A stage adds what it has to it, each a
 function of the game's own types: its scene (`with_scene`), its events (`with_events`), a `--seed`
-(`with_seed`), the replay of a `TickRecord` (`with_replay`), the playtest of its pilots
+(`with_seed`), the replay of a `TickRecord` (`with_replay`), the playtest of its pilots or bots
 (`with_playtest`) and its look on a one-bit screen (`with_one_bit`). The engine's
-`examples/snake/src/tools.rs` uses all six. `shuyi import` and `shuyi patch` already read the keymap,
+`examples/snake/src/tools.rs` uses all six. A turn game hands over the replay of its own record
+with `with_turn_replay`, and `with_check` adds a check of the game's own, such as a proof that a
+stage can be won; a `grid` game's stage uses both. `shuyi import` and `shuyi patch` already read the keymap,
 the English and the palette as the game loads them, and `with_importers` adds the game's own formats
-and kinds. A game with turn bots writes its own `GameTools`, adds those, and calls `BasicTools` for
-the rest; a `grid` game's stage has one to read.
+and kinds. Only a game that needs more, such as several stages to playtest, writes its own
+`GameTools`, and calls `BasicTools` for the rest.
 
 `shuyi.ron`'s `game` part names the tool program: its `package`, its `example` or `bin`,
 the `features` it is built with and the `args` before each command's. `shuyi` runs it with

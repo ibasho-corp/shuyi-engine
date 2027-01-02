@@ -38,13 +38,8 @@ Example(
         // The stage's plan is now theirs, in place of its bot run.
         Edit(
             file: "crates/game/src/stages/top_down_grid/tools.rs",
-            find: "    /// The stage's bot run ([`playtest_plan`]); the game's options don't\n    /// change it.",
-            replace: "    /// `playtest`: the stage's two bots, judged by `playtest.ron`.",
-        ),
-        Edit(
-            file: "crates/game/src/stages/top_down_grid/tools.rs",
-            find: "        Ok(playtest_plan(self.map()?))",
-            replace: "        super::bots::plan(&self.map()?)",
+            find: "        .with_playtest(\n            |own| Ok(playtest_plan(own.top_down_grid.map.clone())),\n            DEFAULT_TRIES,\n        )",
+            replace: "        // The stage's two bots, judged by `playtest.ron`.\n        .with_playtest(\n            |own| super::bots::plan(&own.top_down_grid.map),\n            DEFAULT_TRIES,\n        )",
         ),
         // Tool code isn't a screen's: check-text skips it.
         Edit(

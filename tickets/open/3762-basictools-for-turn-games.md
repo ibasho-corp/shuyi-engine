@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["2558"]
 nick_input: none
 completed:
@@ -324,6 +324,11 @@ tutorial and reference code 400, docs and the book 200).
   `session_edited`, and gets a session.
 - The template's plans golden (`crates/cli/src/template/plans.golden`)
   re-blessed for the changed files only.
+
+## Progress
+
+- Steps 1-4 written (the builder, `replay_text`, the grid template, tic-tac-toe);
+  next: their tests, then the book's steps and the docs.
 
 ## Completion notes
 

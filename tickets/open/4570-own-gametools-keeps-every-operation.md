@@ -76,10 +76,10 @@ None.
 - `autobalance_plan`, `one_bit`, `voices` and `audio` where a game has
   nothing to give: they go in the guard's explained lists.
 
-**Either order with 3762:** if 3762 is done, the template and the book
-write no `impl GameTools`: do Hello, Grid, tic-tac-toe's reference, the
-contract page and the guard's tests; if not, do all of it, and 3762 keeps
-the guard's tests as they are.
+**From 3762 (done):** the template, the book and tic-tac-toe's reference
+write no `impl GameTools`, and the contract page says what a `grid` game
+offers: do Hello, Grid and the guard's tests (the tests go to the games on
+the builder too).
 
 ## Implementation steps
 

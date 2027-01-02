@@ -109,7 +109,7 @@ In making games: the loop and its frames, state, commands, determinism, data apa
 {% end %}
 
 In Shuyi: screens on a stack, `Ctx`, views and skins, the grid kit, actions and the keymap, text by key, the palette, the format registry
-and the bundle, `TurnRules` and `History`, menus and results, storage, the options screens, the Harness, `GameTools`, bots and replays, and
+and the bundle, `TurnRules` and `History`, menus and results, storage, the options screens, the Harness, `BasicTools`, bots and replays, and
 targets. You'll find all of these in the [glossary](@/learn/book/glossary.md).
 
 ## Where next

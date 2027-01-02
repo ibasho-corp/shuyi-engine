@@ -86,10 +86,8 @@ None.
 - **Who has the hook:** Hello, Grid, Snake, Trails and the grid
   template's tools
   (`templates/shuyi-default/stages/top-down-grid/.../tools.rs`).
-- **Either order with 3762:** if 3762 is done, `with_turn_replay` sets
-  this hook too, and the grid template gets it with no code of its own;
-  if not, the template's `Tools` implements it, and 3762 moves it to the
-  builder.
+- **From 3762 (done):** `BasicTools::with_turn_replay` sets this hook too,
+  and the grid template gets it with no code of its own.
 - **Either order with 2188:** if 2188 is done, the second serializer
   writes its mark for a skipped field and feeds words as `state_hash`
   does, so a skipped field is a part too; if not, nothing to do (2188

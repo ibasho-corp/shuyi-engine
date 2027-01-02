@@ -17,6 +17,7 @@ mod importers;
 mod refused;
 mod screens;
 mod tables;
+mod turns;
 
 include!("../../../ui/src/basic/template_files.rs");
 
@@ -679,7 +680,11 @@ fn the_seed_is_an_option_that_sets_the_games_part() {
             .err(),
         Some("unknown option --seed".to_owned())
     );
-    assert!(plain.harness_seeded(2).is_err());
+    let refused = plain.harness_seeded(2).err();
+    assert!(
+        refused.is_some_and(|e| e.contains("BasicTools::with_seed")),
+        "the error names the method that gives one"
+    );
     assert_eq!(plain.harness().unwrap().ctx().game.own.seed, 1);
 }
 

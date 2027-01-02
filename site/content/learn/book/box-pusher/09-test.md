@@ -32,17 +32,18 @@ by playing it*, and the same play always gives the same result.
 ## The game's own tools
 
 `cargo shuyi` has run your game since step 1, using `BasicTools`, the engine's ready-made tools. Those can't know
-about your rules: they have no idea what a move is. So the game now writes its own, `Tools`, which adds what's
-special to this game, and calls `BasicTools` for the rest.
+about your rules: they have no idea what a move is. So the game now hands them what's special to it, a function
+for each:
+
+{{ snippet(step="09-test", file="crates/game/src/tools.rs", anchor="tools") }}
+
+The rest of this page writes those functions, in
+[this step's `tools.rs`](https://github.com/ibasho-corp/shuyi-engine/blob/main/site/tutorial/09-test/crates/game/src/tools.rs).
 
 {% newcomer(to="shuyi", topic="`GameTools`") %}
-`GameTools` is the trait for that. It's the bridge between your game and the engine's tools,
+`GameTools` is the trait behind `BasicTools`. It's the bridge between your game and the engine's tools,
 whether a person runs them from a terminal or a coding assistant calls them.
 {% end %}
-
-Your `Tools` is
-[in this step's `tools.rs`](https://github.com/ibasho-corp/shuyi-engine/blob/main/site/tutorial/09-test/crates/game/src/tools.rs).
-Most of its functions just pass the call on to `self.basic()`. This page shows the parts that aren't that.
 
 In `lib.rs`, the module is only part of a build with the tools in it, so it never ends up in the game you ship:
 
@@ -144,8 +145,9 @@ To run the bot by hand:
 cargo shuyi playtest --tries 20
 ```
 
-The tools know how to do that because of `playtest_plan`, in `tools.rs`: one bot, `line`, with no checks to judge it,
-each try played through the engine's `play` and kept as a record you can replay. Look it up in this step's copy.
+The tools know how to do that because of `with_playtest` and its `playtest_plan`, in `tools.rs`: one bot, `line`, with
+no checks to judge it, each try played through the engine's `play` and kept as a record you can replay. Look it up in
+this step's copy.
 
 ## A replay
 
@@ -153,7 +155,8 @@ A **record** is a level and its commands, and nothing more. Since the rules are 
 
 {{ snippet(step="09-test", file="crates/game/src/tools.rs", anchor="record") }}
 
-The `replay` tool plays a record *twice* and compares a hash of the state at every step.
+The `replay` tool plays a record *twice* and compares a hash of the state at every step. What it needs is in
+`with_turn_replay`: the puzzle a record starts from, its commands, and what made it.
 
 {% newcomer(to="programming", topic="a hash") %}
 A **hash** is a short number worked out from all of a value, so if any of it changes, the number will too.
@@ -219,7 +222,7 @@ In Rust: features and `#[cfg]`.
 In making games: bots, records and replays, hashes, and when a test should read the picture.
 {% end %}
 
-In Shuyi: `GameTools`, scenes for programs, `Bot` and `play`, the level solver `solve`, `replay`, and `h.snapshot()`.
+In Shuyi: `BasicTools`, scenes for programs, `Bot` and `play`, the level solver `solve`, `replay`, and `h.snapshot()`.
 
 [Chapter 8](@/learn/book/testing.md) has more on testing, and [chapter 10](@/learn/book/tools-for-agents.md) on the tools. Next: hand it out.
 

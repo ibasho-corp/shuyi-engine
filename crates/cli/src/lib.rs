@@ -140,7 +140,9 @@ pub mod prelude {
     pub use crate::contract::import::{ImportInput, Importers, import};
     pub use crate::contract::patch::{PatchInput, PatchOp, PatchOutput, patch};
     pub use crate::contract::playtest::{PlaytestInput, PlaytestOutput, Summary, playtest};
-    pub use crate::contract::replay::{Record, ReplayInput, ReplayRun, replay, ticks, turns};
+    pub use crate::contract::replay::{
+        Record, ReplayInput, ReplayRun, replay, replay_text, ticks, turns,
+    };
     pub use crate::contract::run::{RunInput, keys, run, run_at, scene, scene_at};
     pub use crate::contract::session::{Event, Headless, Scene, Session, SessionInput};
     pub use crate::contract::target::{Level, TargetCheck, engine_profiles, one_bit};

@@ -86,12 +86,14 @@ hashes differ, and that step's command is where to look.
 
 ## Records and hashes
 
-- **A record is the game's.** Its tools read it in `GameTools::replay`
-  and hand the rules' first state and the commands to
-  `shuyi_cli::prelude::turns`, which re-runs them over any
-  `TurnRules` state and hashes each step. A refused command changes
-  nothing and says why; the answer's `limits` count the refusals ("the
-  record doesn't play as it was made").
+- **A record is the game's.** `BasicTools::with_turn_replay` takes
+  three functions of it: the rules' first state, its commands and its
+  stamp (a game's own `GameTools::replay` calls
+  `shuyi_cli::prelude::turns`). The run goes over any `TurnRules` state
+  and hashes each step. In a test, `replay_text(&tools, name, &text)`
+  needs no file. A refused command changes nothing and says why; the
+  answer's `limits` count the refusals ("the record doesn't play as it
+  was made").
 - **The hash is `shuyi_core::state_hash`**, over the state's
   `Serialize` form: the same on every platform and every run. It is the
   same each run only if the state serializes the same: its maps must be
@@ -110,7 +112,7 @@ hashes differ, and that step's command is where to look.
   record with no stamp (one written by hand, or before stamps) runs, and
   the `limits` say it has none. A game's tools give this build's stamp
   in `GameTools::made`, most simply `Made::new(name and version,
-  bundle.fingerprint())`, as the `grid` template's `made()` does.
+  bundle.fingerprint())`; `BasicTools` gives `BasicGame`'s.
 - **What differs from one machine to another** needs a second record
   made on the other machine: one process can't see it, and the answer's
   `limits` say so.
@@ -206,8 +208,8 @@ Branch on the `code`, and read its page with `cargo shuyi explain
   folder).
 - `SH3002`: the game's tools failed, most often on a record that
   doesn't read in the game's format; the error says where.
-- `SH3001`: the game's tools give no `replay` (or no `playtest`): a stage's
-  `GameTools` writes them.
+- `SH3001`: the game's tools give no `replay` (or no `playtest`): hand
+  them to `BasicTools` (`with_turn_replay`, `with_playtest`).
 - `SH3005`: the game's tool program didn't build.
 
 ## Worked example

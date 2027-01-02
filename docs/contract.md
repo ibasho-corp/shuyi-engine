@@ -2813,22 +2813,29 @@ the error "no run is open" while no `S` is on the stack), `with_events` (the
 events of `S`, each as its `Debug` text, or `with_events_in_words`),
 `with_seed` (`--seed N` for `frame-png`, `run` and `scene`, set in the game's
 part), `with_replay` (a `TickRecord` played with `replay::ticks` from a first
-state of the game's part and the record's seed), `with_playtest` (a
-function making the playtest's plan of the game's part, most simply a
-`PlaytestPlan::ticks`, and its default tries; one unnamed stage) and
-`with_one_bit` (the pattern map beside `palette.ron`, `palette@onebit.ron`
+state of the game's part and the record's seed) or, for a turn game,
+`with_turn_replay` (a record type of the game's own, played with
+`replay::turns`: three functions give its first state from the game's part,
+its commands and its stamp; a game has one kind of record, so the last of the
+two given is the one), `with_check` (the game's own problems, found in its
+part once the files load with no error: a proof that a stage can be won),
+`with_playtest` (a function making the playtest's plan of the game's part,
+most simply a `PlaytestPlan::ticks`, or a turn game's bots, and its default
+tries; one unnamed stage), `with_autobalance` (the same for
+`autobalance_plan`) and `with_one_bit` (the pattern map beside `palette.ron`, `palette@onebit.ron`
 unless `with_one_bit_from` names another, on every one-bit target). Snake
-(`examples/snake/src/tools.rs`) uses them all. A game with several playtest
-stages or importers writes its own `GameTools` and calls `BasicTools`'
-methods for the rest.
+(`examples/snake/src/tools.rs`) hands over a tick game's, and a `grid`
+game's stage a turn game's. A game with several playtest stages writes its own
+`GameTools` and calls `BasicTools`' methods for the rest. A test replays a
+record with no file by `replay_text(&tools, name, &text)`.
 
 Hello, Grid's `src/tools.rs` writes every one. A game made with `shuyi
-new --template grid` writes every one but `autobalance_plan`, which needs
-knobs of its own stage: its stage's `Tools`
-(`crates/game/src/stages/top_down_grid/tools.rs`) adds a scene, records,
-a playtest plan that is a plain bot run (one bot, no checks) and the
-map's importer on top of `BasicTools`' own, and calls `BasicTools` for the
-rest, `bake` among them.
+new --template grid` writes none: its stage's `tools(game)`
+(`crates/game/src/stages/top_down_grid/tools.rs`) hands `BasicTools` a
+scene, events, a seed, a turn record's replay, the proof that its stage can be
+won, a playtest plan that is a plain bot run (one bot, no checks) and the
+map's importer. It gives no `autobalance_plan`, which needs knobs of its own
+stage.
 
 A state hash is `shuyi_core::state_hash`, over any `Serialize` state: the
 same on every platform and every run, if the state's maps are ordered.
@@ -2983,8 +2990,8 @@ own gates as it is. Two short names stand for sets of answers:
   stage: a rules crate over `TurnRules` (walk to the goal while a
   wanderer takes a random step after each of yours), the stage painted
   by the engine's glyph skin, its map, lights and seed as `BasicData`'s
-  own part, and a `GameTools` of its own with a bot, records and every
-  operation of the contract wired.
+  own part, and its tools: a bot, records and a proof handed to
+  `BasicTools`.
 
 Each has its crates, `shuyi.ron`, `AGENTS.md` (and `CLAUDE.md`), the
 engine's skill pack in `.claude/skills/` (all but the modules' skills,

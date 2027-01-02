@@ -8,11 +8,14 @@
 //! A game with a stage adds what it has, each a function of its own types:
 //! the stage's scene ([`BasicTools::with_scene`]) and events
 //! ([`BasicTools::with_events`]), a `--seed` ([`BasicTools::with_seed`]), the replay
-//! of a tick record ([`BasicTools::with_replay`]), the playtest of its pilots
-//! ([`BasicTools::with_playtest`]) and its look on a one-bit screen
-//! ([`BasicTools::with_one_bit`]). A game with stages to playtest, turn bots
-//! or importers writes its own `GameTools` and calls these methods for the
-//! rest.
+//! of a tick record ([`BasicTools::with_replay`]) or of a turn game's own record
+//! ([`BasicTools::with_turn_replay`]), the playtest of its pilots or its turn bots
+//! ([`BasicTools::with_playtest`]) and what `autobalance` may change
+//! ([`BasicTools::with_autobalance`]), a check of its own once its files load
+//! ([`BasicTools::with_check`]) and its look on a one-bit screen
+//! ([`BasicTools::with_one_bit`]). A game with several stages to playtest, or
+//! with an operation no method here covers, writes its own `GameTools` and
+//! calls these methods for the rest.
 //!
 //! `import` and `patch` read the game's files with
 //! [`GameTools::importers`]: the engine's standard kinds, the keymap of the
@@ -22,12 +25,13 @@
 //! are added by [`BasicTools::with_importers`].
 
 use std::collections::BTreeMap;
-use std::fmt::{self, Debug};
+use std::fmt::{self, Debug, Display};
 use std::panic::{RefUnwindSafe, UnwindSafe};
 use std::sync::Arc;
 
 use schemars::JsonSchema;
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 use shuyi_assets::ContentError;
 use shuyi_assets::bundle::Layer;
 use shuyi_assets::font::FontAtlasDef;
@@ -36,9 +40,9 @@ use shuyi_assets::keymap::{ActionSet, KeymapDef, KeymapRon};
 use shuyi_assets::lang::{English, EnglishRon};
 use shuyi_assets::onebit::PatternMapDef;
 use shuyi_assets::palette::{PaletteDef, PaletteRon};
-use shuyi_core::Made;
 use shuyi_core::bots::playtest::Tries;
 use shuyi_core::tick::{TickRecord, TickSim};
+use shuyi_core::{Made, TurnRules};
 use shuyi_platform::BasicGame;
 use shuyi_platform::harness::Harness;
 use shuyi_platform::session::{SessionRecord, Stamps};
@@ -49,14 +53,15 @@ use shuyi_ui::input::fit::{Controls, GameControls, ScreenActions};
 use shuyi_ui::settings::GameSettings;
 use shuyi_ui::{GameData, IdleMotion, Screen};
 
+use crate::contract::autobalance::AutobalanceInput;
 use crate::contract::import::Importers;
 use crate::contract::playtest::{DEFAULT_TRIES, PlaytestInput};
-use crate::contract::replay::{Record, ReplayRun, ticks};
+use crate::contract::replay::{Record, ReplayRun, ticks, turns};
 use crate::contract::session::{Headless, Scene, Session};
 use crate::frame_png::{Image, Painter, Script, Shot};
 use crate::game::{
-    DrawnScreen, GameArg, GameBake, GameLang, GameOption, GameTools, OneBitSkin, PlaytestPlan,
-    draw_each_screen, unsupported,
+    AutobalancePlan, DrawnScreen, GameArg, GameBake, GameLang, GameOption, GameTools, OneBitSkin,
+    PlaytestPlan, draw_each_screen, unsupported,
 };
 
 /// The pattern map a one-bit screen paints the skin with, beside
@@ -80,18 +85,19 @@ type Kept<F> = Arc<F>;
 type Of<A, T, P, R> =
     Kept<dyn Fn(&Harness<BasicData<A, T, P>>) -> R + Send + Sync + UnwindSafe + RefUnwindSafe>;
 
-/// A tick record of the game replayed from its own part: the record's file
-/// and the record.
+/// A record of the game read and replayed from the game's own part.
 type Replays<T> = Kept<
-    dyn Fn(&T, &str, &TickRecord) -> Result<ReplayRun, String>
-        + Send
-        + Sync
-        + UnwindSafe
-        + RefUnwindSafe,
+    dyn Fn(&T, &Record) -> Result<ReplayRun, String> + Send + Sync + UnwindSafe + RefUnwindSafe,
 >;
+
+/// What checks the game's part once its files load.
+type CheckOf<T> = fn(&T) -> Result<Vec<ContentError>, String>;
 
 /// What makes the playtest's plan of the game's part.
 type PlanOf<T> = fn(&T) -> Result<PlaytestPlan, String>;
+
+/// What makes the autobalance's plan of the game's part.
+type TuningOf<T> = fn(&T) -> Result<AutobalancePlan, String>;
 
 /// A format that reads only a file named `name` as `named` does: any other
 /// is read by `others`, or, with none, isn't of the kind.
@@ -133,12 +139,17 @@ pub struct BasicTools<A: ActionSet, T: Debug + 'static = (), P: GameSettings<The
     events: Option<Of<A, T, P, Vec<String>>>,
     /// What sets the seed in the game's part ([`with_seed`](Self::with_seed)).
     seed: Option<fn(&mut T, u64)>,
-    /// The tick record's replay ([`with_replay`](Self::with_replay)).
+    /// The record's replay ([`with_replay`](Self::with_replay),
+    /// [`with_turn_replay`](Self::with_turn_replay)).
     replay: Option<Replays<T>>,
+    /// The game's own check ([`with_check`](Self::with_check)).
+    check: Option<CheckOf<T>>,
     /// The pattern map's file ([`with_one_bit`](Self::with_one_bit)).
     one_bit: Option<&'static str>,
     /// The playtest's plan and tries ([`with_playtest`](Self::with_playtest)).
     playtest: Option<(PlanOf<T>, Tries)>,
+    /// The autobalance's plan ([`with_autobalance`](Self::with_autobalance)).
+    autobalance: Option<TuningOf<T>>,
     /// The game's own formats and kinds ([`with_importers`](Self::with_importers)).
     importers: Option<fn(Importers) -> Importers>,
 }
@@ -151,11 +162,18 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> Debug for Ba
             .field("events", &self.events.is_some())
             .field("seed", &self.seed.is_some())
             .field("replay", &self.replay.is_some())
+            .field("check", &self.check.is_some())
             .field("one_bit", &self.one_bit)
             .field("playtest", &self.playtest.map(|(_, tries)| tries))
+            .field("autobalance", &self.autobalance.is_some())
             .field("importers", &self.importers.is_some())
             .finish()
     }
+}
+
+/// The text of `record`, a `Rec` in RON; an error names its file.
+fn parsed<Rec: DeserializeOwned>(record: &Record) -> Result<Rec, String> {
+    ron::from_str(&record.text).map_err(|e| format!("{}: {e}", record.file))
 }
 
 /// `errors`, one per line, each as `check` prints it.
@@ -174,8 +192,10 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicTools<A
             events: None,
             seed: None,
             replay: None,
+            check: None,
             one_bit: None,
             playtest: None,
+            autobalance: None,
             importers: None,
         }
     }
@@ -240,7 +260,8 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicTools<A
     /// These tools, `replay` reading a [`TickRecord`] in RON and playing it
     /// with [`ticks`]: its first state `first` of the game's part and the
     /// record's seed, its outcome's `Debug` text that of `outcome` after the
-    /// last step.
+    /// last step. It replaces a [`with_turn_replay`](Self::with_turn_replay)
+    /// given before it: a game has one kind of record.
     #[must_use]
     pub fn with_replay<S, O>(
         mut self,
@@ -252,11 +273,53 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicTools<A
         S::Event: Debug,
         O: Debug + 'static,
     {
-        self.replay = Some(Arc::new(move |own, file, record| {
+        self.replay = Some(Arc::new(move |own, file| {
+            let record: TickRecord = parsed(file)?;
             let sim = first(own, record.seed())?;
             let outcome = |sim: &S| outcome(sim).map(|o| format!("{o:?}"));
-            ticks::<A, S>(file, sim, record, outcome)
+            ticks::<A, S>(&file.file, sim, &record, outcome)
         }));
+        self
+    }
+
+    /// These tools, `replay` reading a turn game's record, a `Rec` of the
+    /// game's own in RON, and playing it with [`turns`]: from the state
+    /// `first` makes of the game's part and the record, the record's
+    /// `commands`, stamped with what `made` it, if the record says. It
+    /// replaces a [`with_replay`](Self::with_replay) given before it: a game
+    /// has one kind of record.
+    #[must_use]
+    pub fn with_turn_replay<Rec, R>(
+        mut self,
+        first: fn(&T, &Rec) -> Result<R, String>,
+        commands: fn(&Rec) -> &[R::Command],
+        made: fn(&Rec) -> Option<Made>,
+    ) -> Self
+    where
+        Rec: DeserializeOwned + 'static,
+        R: TurnRules + Serialize + 'static,
+        R::Command: Debug,
+        R::Event: Debug,
+        R::Error: Display,
+        R::Outcome: Debug,
+    {
+        self.replay = Some(Arc::new(move |own, file| {
+            let record: Rec = parsed(file)?;
+            let mut run = turns(&file.file, first(own, &record)?, commands(&record))?;
+            run.made = made(&record);
+            Ok(run)
+        }));
+        self
+    }
+
+    /// These tools, `check` running `check` on the game's part once its
+    /// files load without an error, as a proof that a stage can be won: the
+    /// problems it returns are `check`'s, a warning
+    /// ([`ContentError::as_warning`]) passing it. Its `Err` is a failure of
+    /// the check itself, not a problem in the files.
+    #[must_use]
+    pub fn with_check(mut self, check: CheckOf<T>) -> Self {
+        self.check = Some(check);
         self
     }
 
@@ -266,6 +329,15 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicTools<A
     #[must_use]
     pub fn with_playtest(mut self, plan: PlanOf<T>, tries: Tries) -> Self {
         self.playtest = Some((plan, tries));
+        self
+    }
+
+    /// These tools, `autobalance` tuning the plan `plan` makes of the game's
+    /// part, with the tries [`with_playtest`](Self::with_playtest) gives
+    /// when `autobalance` doesn't say. The game has one unnamed stage.
+    #[must_use]
+    pub fn with_autobalance(mut self, plan: TuningOf<T>) -> Self {
+        self.autobalance = Some(plan);
         self
     }
 
@@ -308,7 +380,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicTools<A
     /// ([`with_seed`](Self::with_seed)).
     pub fn harness_seeded(&self, seed: u64) -> Result<Harness<BasicData<A, T, P>>, String> {
         if self.seed.is_none() {
-            return Err("the game's tools take no seed (BasicTools::seed)".to_owned());
+            return Err("the game's tools take no seed (BasicTools::with_seed)".to_owned());
         }
         self.harness_with(Some(seed))
     }
@@ -452,8 +524,14 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> GameTools
         })
     }
 
+    /// The files' problems, or, when they load, those of the game's own
+    /// check ([`BasicTools::with_check`]), on the part that one load read.
     fn check(&self) -> Result<Vec<ContentError>, String> {
-        Ok(self.game.data().err().unwrap_or_default())
+        match (self.game.data(), self.check) {
+            (Err(errors), _) => Ok(errors),
+            (Ok(data), Some(check)) => check(&data.own),
+            (Ok(_), None) => Ok(Vec::new()),
+        }
     }
 
     fn session(&self, options: &[GameArg]) -> Result<Box<dyn Session>, String> {
@@ -493,17 +571,16 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> GameTools
         Ok(self.session_of(harness))
     }
 
-    /// A [`TickRecord`] in RON, replayed step by step from the first state
-    /// [`BasicTools::with_replay`] builds; unsupported without it.
+    /// A record in RON, replayed step by step from the first state
+    /// [`BasicTools::with_replay`] or [`BasicTools::with_turn_replay`]
+    /// builds; unsupported without either.
     fn replay(&self, record: &Record) -> Result<ReplayRun, String> {
         let replay = self
             .replay
             .as_ref()
             .ok_or_else(|| unsupported("replay", "replay"))?;
-        let parsed: TickRecord =
-            ron::from_str(&record.text).map_err(|e| format!("{}: {e}", record.file))?;
         let data = self.game.data().map_err(|errors| in_lines(&errors))?;
-        replay(&data.own, &record.file, &parsed)
+        replay(&data.own, record)
     }
 
     /// The plan [`BasicTools::with_playtest`] makes of the game's part;
@@ -517,6 +594,21 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> GameTools
         let (plan, _) = self
             .playtest
             .ok_or_else(|| unsupported("playtest", "playtest_plan"))?;
+        let data = self.game.data().map_err(|errors| in_lines(&errors))?;
+        plan(&data.own)
+    }
+
+    /// The plan [`BasicTools::with_autobalance`] makes of the game's part;
+    /// unsupported without it.
+    fn autobalance_plan(
+        &self,
+        stage: Option<&str>,
+        input: &AutobalanceInput,
+    ) -> Result<AutobalancePlan, String> {
+        let _ = (stage, input);
+        let plan = self
+            .autobalance
+            .ok_or_else(|| unsupported("autobalance", "autobalance_plan"))?;
         let data = self.game.data().map_err(|errors| in_lines(&errors))?;
         plan(&data.own)
     }

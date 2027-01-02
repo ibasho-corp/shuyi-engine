@@ -242,15 +242,16 @@ unless they test a look.
 
 ## The stage's scene in the tools
 
-The stage's `Tools` (`top_down_grid/tools.rs`) give the contract its
-scene: `Scene::new(screen, "grid map", scene.to_text(&TERRAINS))
-.with_data(&data)`, where `data` is `StageData`: the rules' whole
-`Stage` (`#[serde(flatten)]`), its `seed` and its `commands`. Its keys
-are serde's: `turn`, `hero` (`x`, `y`), `wanderer`, `goal`, `outcome`
-(`null`, or `{"Won":{"turn":3}}`), `map`, `rng`. `scene --json` answers
-with it at `/result/scene/data`, and `run --json` too; `scene --path
-/hero/x` answers one value, at `/result/value`, and `scene --shape` its
-JSON Schema, at `/result/shape`.
+The stage's `tools` (`top_down_grid/tools.rs`) hand `BasicTools` what
+the stage has: `with_turn_replay` its record, `with_check` its proof,
+`with_playtest` its bots, and `with_scene("grid map", scene)` its scene.
+The scene's text is `scene.to_text(&TERRAINS)` and its data `StageData`:
+the rules' whole `Stage` (`#[serde(flatten)]`), its `seed` and its
+`commands`. Its keys are serde's: `turn`, `hero` (`x`, `y`), `wanderer`,
+`goal`, `outcome` (`null`, or `{"Won":{"turn":3}}`), `map`, `rng`.
+`scene --json` answers with it at `/result/scene/data`, and `run --json`
+too; `scene --path /hero/x` answers one value, at `/result/value`, and
+`scene --shape` its JSON Schema, at `/result/shape`.
 
 A field added to `Stage` shows there with no other change. `Stage` and
 the types it holds derive `JsonSchema` under the rules' `schema` feature
@@ -274,7 +275,7 @@ Branch on the `code`, and read its page with `cargo shuyi explain
 - `SH2103`, `SH2104` from `lint`: the rules broke their fence
   (`shuyi-gates`).
 - `SH3001`: the game's tools don't offer the operation: a game with no
-  stage's `Tools` has no `playtest` or `replay`. A `scene` with no scene to
+  stage's tools has no `playtest` or `replay`. A `scene` with no scene to
   give isn't an error: its `limits` say why.
 - `SH0005` from `scene --path`: the pointer names nothing; the message
   lists the keys there are (`scene --shape` lists them all).

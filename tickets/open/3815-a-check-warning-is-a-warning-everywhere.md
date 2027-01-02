@@ -128,13 +128,10 @@ None.
   `check`, with no change to `Own<T>`.
 - Merging `TargetProblem::level` and `onebit::Severity` into this flag.
 - Changing `GameTools::check`'s signature (the game implements it).
-- **Either order with 3762:** if 3762 is done, the template's `check`
-  is `BasicTools::check` with `with_check(prove_stage)`: put the helper
-  where `BasicTools::check` decides whether to run the game's check,
-  in place of the template's `Tools::check`; if not, change the
-  template's `Tools::check` as above, and 3762 uses the helper in
-  `BasicTools::check` when it lands. The rules `AGENTS.md` row is this
-  ticket's either way, unless 3762 has put it right.
+- **From 3762 (done):** the template's `check` is `BasicTools::check` with
+  `with_check(prove_stage)`, so the helper goes where `BasicTools::check`
+  decides whether to run the game's check; the template has no
+  `Tools::check`. 3762 put the rules `AGENTS.md` row right.
 
 ## Implementation steps
 

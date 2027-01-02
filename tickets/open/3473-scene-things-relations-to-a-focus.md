@@ -80,9 +80,8 @@ None.
   rectangle from the stage screen's view.
 - **The grid template** (`templates/shuyi-default/stages/top-down-grid`)
   names its piece and its goal, focus the piece, so every new grid game's
-  scene has things. **Either order with 3762:** if 3762 is done, through
-  `BasicTools::with_things`; if not, on the `Scene` its `tools::scene`
-  builds, and 3762 moves it.
+  scene has things, through a `BasicTools::with_things` this ticket adds:
+  the stage's tools are `BasicTools`' builder's (3762, done).
 - **Either order with 3468:** if 3468 is done, each thing with a
   `rect` is a box (`thing`) and a `crop_to: {"thing": …}`; if not,
   nothing to do (3468 adds it).

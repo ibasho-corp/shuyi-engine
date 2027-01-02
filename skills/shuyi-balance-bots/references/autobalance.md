@@ -112,19 +112,15 @@ pub fn tuning(map: GridMap<TerrainId, Feature>, file: PathBuf) -> Result<Autobal
 }
 ```
 
-And the method of the stage's `GameTools`, in `tools.rs`:
+And hand it to the stage's `tools`, in `tools.rs`:
 
 ```rust
-    /// `autobalance`: the wanderer's start moved until the bots land in
-    /// `playtest.ron`'s bands.
-    fn autobalance_plan(
-        &self,
-        _: Option<&str>,
-        _: &shuyi_cli::prelude::AutobalanceInput,
-    ) -> Result<shuyi_cli::AutobalancePlan, String> {
-        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("files/stage.map");
-        super::bots::tuning(self.map()?, file)
-    }
+        // The wanderer's start moved until the bots land in
+        // `playtest.ron`'s bands.
+        .with_autobalance(|own| {
+            let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("files/stage.map");
+            super::bots::tuning(own.top_down_grid.map.clone(), file)
+        })
 ```
 
 Then:

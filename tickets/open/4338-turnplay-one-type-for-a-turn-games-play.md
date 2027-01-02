@@ -45,11 +45,9 @@ and a crash record from one field. It is not fewer lines here: by reading,
 about 120 leave the template and the reference, and about as many come into
 the engine.
 
-**Either order with 3762:** if 3762 is done, add
-`BasicTools::with_turn_record(first)` over its `with_turn_replay`, which
-needs only the function from the start to the first state, and move the grid
-template onto it; if not, nothing to do (3762 reads a `TurnRecord` through
-one function).
+**From 3762 (done):** add `BasicTools::with_turn_record(first)` over its
+`with_turn_replay`, which needs only the function from the start to the first
+state, and move the grid template onto it.
 
 ## Nick input
 

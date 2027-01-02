@@ -11,7 +11,7 @@ use game::tools::{LevelRecord, LineBot};
 use shuyi::core::Dir;
 use shuyi::core::bots::play;
 use shuyi_cli::contract::playtest::{PlaytestInput, playtest};
-use shuyi_cli::contract::replay::{ReplayInput, replay};
+use shuyi_cli::contract::replay::replay_text;
 use shuyi_cli::contract::run::{RunInput, keys, scene};
 
 // ANCHOR: test_bot
@@ -42,16 +42,13 @@ fn the_playtest_tool_wins_level_one() {
 // ANCHOR: test_replay
 #[test]
 fn a_record_replays_with_a_hash_at_every_step() {
-    let dir = std::env::temp_dir().join(format!("box-pusher-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
     let record = LevelRecord {
         level: 0,
         commands: vec![Command::Step(Dir::Right), Command::Step(Dir::Right)],
         made: Some(game::made()),
     };
-    std::fs::write(dir.join("one.ron"), ron::to_string(&record).unwrap()).unwrap();
-    let answer = replay(&game::stages::tools(), &dir, &ReplayInput::new("one.ron"));
-    std::fs::remove_dir_all(&dir).unwrap();
+    let text = ron::to_string(&record).unwrap();
+    let answer = replay_text(&game::stages::tools(), "one.ron", &text);
     assert!(answer.ok, "{answer:?}");
 }
 // ANCHOR_END: test_replay

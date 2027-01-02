@@ -43,7 +43,8 @@ plan constructor uses them, so every turn game writes the try itself.
 
 3762 hands a turn game's replay and checks to `BasicTools`, and keeps
 the book's `LineBot` and its plan. This ticket moves those into the
-engine. Either order with 3762, and with 4042
+engine: 3762 is done, so the plans are the functions the template, the
+book and the reference give `with_playtest`. Either order with 4042
 (whichever lands second uses the other's `playing`).
 
 **The reference's measure is wrong.** Tic-tac-toe's `bot_try` says it

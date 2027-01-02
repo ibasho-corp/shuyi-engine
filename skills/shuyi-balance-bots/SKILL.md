@@ -36,7 +36,7 @@ same report on every machine and every thread count.
    and measures, and with `--json` a record of each
    (`/result/0/entrants/0/tries/<n>/record`) that `cargo shuyi replay`
    replays. A game made with `shuyi new --template grid` gives one, the
-   engine's `RandomBot`: its stage's `GameTools::playtest_plan` is a plan
+   engine's `RandomBot`: its stage's `playtest_plan` is a plan
    with one entrant and no checks, so it judges nothing and passes when
    every try played. Each try is played by `shuyi_core::play` and given
    as a `PlayedTry`: the try, the commands applied and its record.
@@ -109,7 +109,8 @@ same report on every machine and every thread count.
    with `play_try_lean`, which keeps the count of commands and no
    record.
 
-5. **Give the plan.** The stage's `GameTools::playtest_plan` returns a
+5. **Give the plan.** `BasicTools::with_playtest` (or a game's own
+   `GameTools::playtest_plan`) takes a
    `PlaytestPlan::new(title, entrants, checks, play)`: the entrants by
    name (and a label each, if any), a function from the names that play
    to the checks that name only them, and one try of one entrant from
@@ -228,7 +229,7 @@ same report on every machine and every thread count.
    builds the tool program so for `shuyi` and its MCP server, and
    `--release` in the `shuyi` alias of `.cargo/config.toml` for
    `cargo shuyi`. A game gives it
-   an `AutobalancePlan` (its `GameTools::autobalance_plan`): the
+   an `AutobalancePlan` (`BasicTools::with_autobalance`): the
    entrants and checks as its playtest has them, and a
    `Tunable::new(stage, knobs, play, write)` over the game's own stage
    type `S`. Each knob is a `Knob<S>`: a `name`, a `range` of integer
@@ -372,8 +373,8 @@ is worth stay the game's, in `classify`.
 
 Branch on the answer's `code`, never its message:
 
-- `SH3001`: the game's tools don't offer it: give the stage's
-  `GameTools` a `playtest_plan` or an `autobalance_plan`.
+- `SH3001`: the game's tools don't offer it: hand `BasicTools` a
+  plan (`with_playtest`, `with_autobalance`).
 - `SH3002`: the game's tools failed: a checks file that doesn't read, a
   check naming an entrant the game doesn't have, a stage that doesn't
   build. The answer's `error` says which.
