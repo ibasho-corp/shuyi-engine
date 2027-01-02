@@ -195,6 +195,7 @@ fn the_cursor_is_for_text_over_the_characters_cells() {
 fn a_field_with_no_caret_keeps_it_at_the_end() {
     let mut s = shown("120", 5);
     s.field = s.field.end_only();
+    assert_eq!(s.field.widget(), WidgetKey(3));
     assert_eq!(s.click(0), Some(FieldPress::Inside));
     s.drag(0, 1);
     assert_eq!((s.field.caret(), s.field.selection()), (3, None));

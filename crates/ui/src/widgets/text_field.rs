@@ -248,6 +248,7 @@ impl TextField {
     pub fn end_only(self) -> Self {
         Self {
             end_only: true,
+            widget: self.widget,
             ..Self::new(self.now.text, self.filter)
         }
     }
