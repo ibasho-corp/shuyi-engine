@@ -2521,7 +2521,7 @@ The proof comes as soon as the first table is done:
 
 | Ticket | What |
 | ------ | ---- |
-| 2935 | The proof: three runs with Shuyi and three with three.js, six requests each, faults counted (Nick answers first) |
+| 2935 | The proof: three runs with Shuyi and three with three.js, seven requests each, faults counted (Nick answers first) |
 
 The renderer, in order:
 

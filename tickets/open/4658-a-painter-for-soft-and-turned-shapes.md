@@ -41,8 +41,12 @@ The painter is view code. Its decimals never reach a game's rules.
   `AGENTS.md` rule 13 asks. The completion notes say how many bytes it adds
   to a web build.
 - `Canvas` over a picture's pixels, with `disc`, `glow`, `ring`, `boxy` (a
-  rounded box, turned and stretched), `plate` and `text`, which uses the
-  game's own font.
+  rounded box, turned and stretched), `ngon` (a filled shape of 3 to 8 sides),
+  `streak` (a tapered tail), `ribbon` (a thick line along points, with a hot
+  core and a soft glow), `area` (each owner's cells filled flat, with a bright
+  rim), `plate` and `text`, which uses the game's own font. The games in
+  [`docs/research/first-hour.md`](../../docs/research/first-hour.md) draw
+  their trails, shots and taken land with the last three.
 - **Either order with 2336:** if 2336 is done, `Canvas` takes its filled
   polygons from `shuyi_assets::raster`; if not, nothing to do.
 
@@ -50,16 +54,16 @@ The painter is view code. Its decimals never reach a game's rules.
 - Drawing on the graphics chip (3325 and after).
 - The Playdate's renderers, and a picture format.
 
-**Estimated size:** about 800 lines (code 350, tests 250, docs 200).
+**Estimated size:** about 1,000 lines (code 500, tests 300, docs 200). **Split:** past 1,000, `ribbon` and `area` go to a new ticket.
 
 ## Implementation steps
 
-1. `crates/ui/src/frame/paint.rs`: `Canvas`, `Pose` and the five shapes, written new to the trial's design (the research page names its shapes). One picture test for each.
+1. `crates/ui/src/frame/paint.rs`: `Canvas`, `Pose` and the shapes, written new to the trial's design (the research page names its shapes). One picture test for each.
 2. `Canvas::text` in the game's font, with an outline. One picture test.
 3. `crates/ui/Cargo.toml` and `crates/shuyi/Cargo.toml`: the feature. `docs/modules.ron`: its row.
 4. `skills/shuyi-screen/SKILL.md`, *Sprites or a painted picture*: "Something round, glowing or turned: `Canvas`", with a compiled car of 15 lines. Give the picture example there its missing line, `use shuyi::ui::frame::glyph_buffer::Layer;`, which cost the trial a 104-second rebuild.
 5. `evals/discovery.ron`: "glow", "rotate a car" and "draw a circle" each find it.
-6. A bench: a frame of 960 by 528 with 30 cars and 150 discs.
+6. A bench: a frame of 960 by 528 with 30 cars, 150 discs, 30 streaks, 25 polygons, 10 ribbons of 200 points and an area of 128 by 128 cells with 10 owners. The area is repainted only when its grid changes.
 
 ## Acceptance criteria
 

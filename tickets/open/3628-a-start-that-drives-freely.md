@@ -48,7 +48,13 @@ fixed point, inside the game's own crate, as Snake does.
   the rules, not seats: a `TickInput` holds eight.
 - `files/tuning.ron` with every number, and looks as a list of (size, look).
   Counts are given for each 1,000 tiles of arena, so a bigger map stays full.
-- A title with Play, a list of the largest, a small map, and play again.
+- A title with Play, a list of the largest, a small map, and play again. The
+  end panel gives the cause in one sentence, the best size, what was eaten and
+  the time, and one key plays again.
+- A chain counter (eats within 3 s: x2, x3), its window in the tuning file.
+- Three goals, shown on a card: gather 10, dash once, eat one rival. In the
+  live island game behind [`docs/research/first-hour.md`](../../docs/research/first-hour.md)
+  our own player was stuck on goal 2 for 15 minutes, so each goal says how.
 - A sound and an impact (4104) for each contact.
 
 **Out (do not do):**
@@ -63,12 +69,12 @@ fixed point, inside the game's own crate, as Snake does.
 ## Implementation steps
 
 1. `templates/shuyi-default/stages/arena/crates/game/src/stages/arena/rules.rs`: the `TickSim`. The safe time after being bitten is a number in the tuning file, 42 steps to start: nobody can be eaten in it, and dropped pieces can't be gathered. Test: 60 steps after a loss the car is still smaller than before it.
-2. `place_fairly` in the same file: no rival or hazard starts within the safe distance of the player. Test: 1,000 seeds. The trial's first game ate its player after one second.
-3. `files/tuning.ron`: one comment on each number. Tests: doubling the arena's side keeps motes for each tile within 5 %; the largest car keeps at least `slowest_percent` of the top speed, 60 to start.
-4. `screen.rs`: a view that follows the player, painted with the painter; no number of the rules in it.
+2. `place_fairly` in the same file: no rival or hazard starts within the safe distance of the player. Nothing ten times the player's size starts within a screen of it, and the safe time at a start is 180 steps. Tests: 1,000 seeds; a player that presses nothing is alive at step 600 in 80 % of 20 seeds. The trial's first game ate its player after one second.
+3. `files/tuning.ron`: one comment on each number, ending in its least and its most (`// 20..200`), which the sliders read (4154). Among them `view_tiles`, how many tiles are seen across, and `giant_shrinks`, the share of its size a giant loses each minute. Tests: every number has its range; doubling `view_tiles` shows twice the tiles; doubling the arena's side keeps motes for each tile within 5 %; the largest car keeps at least `slowest_percent` of the top speed, 60 to start.
+4. `screen.rs`: a view that follows the player, painted with the painter; no number of the rules in it. A new look changes no rules file and no record's hash (test): on the stream the tanks became spiders in one request.
 5. `tools.rs`: a pilot that heads for the nearest mote, so the game can be played without hands.
 6. The power-up in a file of its own, with its state, step, drawing and test: the pattern 3492 tells several agents to copy.
-7. `play.ron`: four scenarios: gathers, eats, is eaten, plays again. Each reads the state one second after the event, not on it: the three.js trial's hidden bug showed only then.
+7. `play.ron`: five scenarios: gathers, eats, is eaten, plays again, reaches the top of the list. Each reads the state one second after the event, not on it: the three.js trial's hidden bug showed only then.
 8. `template.ron`: a question `start` (`empty`, `arena`), the part `stage-arena`, and the short name `arena`.
 9. `.github/workflows/ci.yml` and `crates/xtask/src/gates.rs`: a `templates (arena)` leg. Bless `plans.golden`.
 10. `skills/shuyi-new-game/SKILL.md` and the website's `llms.txt` header: "it moves freely, seen from above: `--template arena`".
@@ -78,7 +84,8 @@ fixed point, inside the game's own crate, as Snake does.
 - [ ] `shuyi new x --template arena`, then `shuyi web --serve`: a moving game on screen with no line edited.
 - [ ] "Three times bigger and twice as fast" changes at most 3 numbers in 1 file (the three.js trial: 15 numbers in 11 places), and a change shows without a compile.
 - [ ] A record of a run replays to the same hash on desktop and wasm32.
-- [ ] All four scenarios pass on desktop and web.
+- [ ] Play again to moving takes at most 1 s.
+- [ ] All five scenarios pass on desktop and web.
 - [ ] The part has at most 900 code lines, by `cargo xtask template-lines`' count.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

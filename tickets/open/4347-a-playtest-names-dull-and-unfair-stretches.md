@@ -38,6 +38,12 @@ adds three of them.
   from a function that says which events count. It gives `first_at`,
   `longest_quiet` and `events`.
 - `life`, the steps until the player is out.
+- `reign`, the longest time one player stays the largest. Taking the bombs out
+  of the car game left nothing that could beat a giant, and only playing it
+  showed that (`docs/research/first-hour.md`).
+- `goals`: for each goal, how many runs reach it and the middle time.
+- A late, clumsy player: `LatePilot` gives a pilot's input some steps late and
+  drops a share of its presses.
 - The arena start's `playtest.ron` checks them, and CI runs it.
 
 **Out (do not do):**
@@ -45,15 +51,17 @@ adds three of them.
 
 ## Implementation steps
 
-1. `Pace` and `life`, with unit tests on exact numbers.
+1. `Pace`, `life`, `reign` and `goals`, with unit tests on exact numbers. `goals` names a goal that under half the runs reach, or that takes three times as long as the one before. Then `crates/core/src/bots/tick.rs`: `LatePilot::new(inner, late_steps, miss_percent, seed)`.
 2. `examples/snake/src/tools.rs`: add `Pace` beside what it measures.
-3. The arena start's `tools.rs` and `playtest.ron`, over 20 seeds with its pilot, each in at least 80 % of tries: the first mote within 180 steps, no quiet stretch over 600, alive at step 600. These limits are first guesses: set them once on the finished start.
+3. The arena start's `tools.rs` and `playtest.ron`, over 20 seeds with its pilot, each in at least 80 % of tries: the first mote within 180 steps, no quiet stretch over 600, alive at step 600, also for a pilot that presses nothing; the same pilot made late and clumsy gets a first mote within 360 steps; the largest stays largest for at most 120 s; the top of the list is reached within 120 s in at least 1 of 20 seeds. These limits are first guesses: set them once on the finished start.
 4. The median life of a rival stays in a band, 45 to 75 seconds to start, over 200 tries.
-5. `skills/shuyi-balance-bots/SKILL.md`: a table of complaint, measure and the number to change.
+5. `skills/shuyi-balance-bots/SKILL.md`: a table of complaint, measure and the number to change, with a row that says "I don't know what to do" has no measure: cut mechanics until one sentence says the goal.
 
 ## Acceptance criteria
 
 - [ ] With the arena's motes set to 0, the playtest fails and names the measure.
+- [ ] With nothing that can beat a giant, the playtest fails and names `reign`.
+- [ ] A goal nothing can reach is named.
 - [ ] A life outside its band fails on either side (test).
 - [ ] CI runs the arena's playtest in at most 60 s.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
