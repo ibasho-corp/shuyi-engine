@@ -57,17 +57,17 @@ impl TextField {
             ctx.set_cursor(CursorShape::Text);
         }
         if pointer.pressed {
+            // A press ends the drag of the one before.
+            self.press = None;
             // A tap that lifted in this frame is over nothing: its click
             // still says where it was.
             let Some(hit) = over.or_else(|| ours(pointer.clicked)) else {
-                self.press = None;
                 return Some(FieldPress::Outside);
             };
             if let Some((first, at)) = grid_cell(hit.item) {
                 self.pointed = Some(first);
                 let at = self.clamp(at);
                 if pointer.double_clicked.is_some() {
-                    self.press = None;
                     self.select_word(at);
                 } else {
                     self.press = (!pointer.released).then_some(at);
