@@ -4,9 +4,10 @@
 use alloc::collections::BTreeMap;
 
 use shuyi_assets::image::sizes::{downscale, made_info};
-use shuyi_assets::image::{ImageId, ImageInfo, ImageTable};
+use shuyi_assets::image::{ImageId, ImageInfo, ImageRect, ImageTable, Picture};
 
 use super::*;
+use crate::frame::slice::{Borders, CenterFill, NineSlice, nine_slice_sprites};
 use crate::frame::{Cell, Rect};
 
 const CLEAR: Rgb = Rgb::new(1, 2, 3);
@@ -107,4 +108,30 @@ fn a_part_of_a_picture_is_drawn_from_the_picture() {
     assert_eq!(got.get(..128), picture.rgba.get(..128));
     let sprite = Sprite::new(id, part, Rect::new(0, 0, 8, 8), Layer::Under);
     assert_eq!(sprite.at_size(picture.info(), &[16]), None);
+}
+
+#[test]
+fn a_half_step_slice_of_a_whole_picture_is_drawn_from_the_picture() {
+    let (painter, id, picture) = painter(64, 64);
+    // No borders: the middle is the whole picture, tiled.
+    let rect = ImageRect {
+        x: 0,
+        y: 0,
+        w: 64,
+        h: 64,
+    };
+    let slice = NineSlice::new(Picture { image: id, rect }, Borders::uniform(0))
+        .with_center(CenterFill::Tile)
+        .with_half_step(true);
+    // Narrower than the picture, so a size would be picked for it.
+    let area = Rect::new(0, 0, 20, 20);
+    let parts = nine_slice_sprites(&slice, area, area, Layer::Under);
+    assert_eq!(parts.len(), 1);
+    assert_eq!(parts[0].src, Rect::new(0, 0, 64, 64));
+    assert!(parts[0].band.is_some());
+    assert_eq!(parts[0].at_size(picture.info(), &[32]), None);
+    let mut buf = GlyphBuffer::new(16, 8, Cell::new(' ', CLEAR, CLEAR));
+    buf.add_sprite(parts[0]);
+    let out = painter.render(&buf, 1);
+    assert_eq!(out.pixel(5, 3), picture.pixel(5, 3));
 }

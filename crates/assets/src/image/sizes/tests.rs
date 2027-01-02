@@ -76,6 +76,15 @@ fn the_filter_takes_the_mean_of_each_rectangle() {
 }
 
 #[test]
+fn a_side_made_longer_repeats_each_pixel() {
+    // The window icon may ask for more than the picture has: a rectangle
+    // narrower than a pixel is that pixel.
+    let (a, b) = ([255, 0, 0, 255], [0, 0, 255, 255]);
+    let got = downscale(2, 1, &[a, b].concat(), (4, 1));
+    assert_eq!(got, [a, a, b, b].concat());
+}
+
+#[test]
 fn a_made_size_keeps_the_shape() {
     let made = |w, h, side| made_info(ImageInfo::new(w, h), side);
     assert_eq!(made(64, 32, 32), ImageInfo::new(32, 16));
@@ -218,6 +227,25 @@ fn a_pack_holds_the_sizes_and_checks_them() {
     let from = pack.bytes("images/wide.png").unwrap();
     let wide = made(&from, Some(&wide), 32, || Err::<Image, _>("unread")).unwrap();
     assert_eq!((wide.width, wide.height), (32, 16));
+}
+
+#[test]
+fn a_file_where_a_made_size_goes_stops_the_bake() {
+    let files = bundle(vec![
+        ("images/gem.png", png_of(&marked(64, 64))),
+        ("images/gem.png.meta", b"(sizes: (px: [32, 16]))".to_vec()),
+        ("images/gem.png@16", b"mine".to_vec()),
+        ("images/gem.png@32", b"mine too".to_vec()),
+    ]);
+    let baked = Bake::new("t").bake(&Formats::standard(), &files, None);
+    let want = |side: u32| {
+        format!(
+            "base/images/gem.png@{side}: the pack puts a smaller size of \
+             base/images/gem.png at this path: rename this file"
+        )
+    };
+    let said = crate::error::messages(&baked.unwrap_err());
+    assert_eq!(said, [want(16), want(32)]);
 }
 
 #[test]

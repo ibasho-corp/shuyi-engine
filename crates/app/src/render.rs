@@ -139,6 +139,16 @@ fn listed_sizes(images: &ImageTable) -> Sizes {
         .collect()
 }
 
+/// Takes the smaller sizes `images` lists into `sizes`. Where they differ,
+/// the next frame is painted, whatever it repeats.
+fn relist<K: PartialEq>(sizes: &mut Sizes, repeats: &mut Repeats<K>, images: &ImageTable) {
+    let listed = listed_sizes(images);
+    if listed != *sizes {
+        *sizes = listed;
+        repeats.forget();
+    }
+}
+
 /// `sprite` as it is drawn: from a smaller size of its image, with the
 /// size's longer side, or as it is. An image saved at another size since
 /// the start (`remade`) is picked for by that size.
@@ -292,7 +302,7 @@ impl Renderer {
     /// A game's run calls it with its [`Look`](shuyi_platform::Look)'s
     /// images; without it every sprite draws its image itself.
     pub fn set_sizes(&mut self, images: &ImageTable) {
-        self.sizes = listed_sizes(images);
+        relist(&mut self.sizes, &mut self.repeats, images);
     }
 
     /// `sprite` as it is drawn ([`sized`]).
@@ -1326,6 +1336,18 @@ mod tests {
         let own = picture(&formats, "a.png", png, (None, None)).unwrap();
         assert_eq!(own.bytes, rgba);
         assert!(picture(&formats, "a.png", &png[..20], (Some(10), None)).is_err());
+    }
+
+    #[test]
+    fn a_frame_repeated_across_new_sizes_is_painted_again() {
+        let images = ImageTable::new([("a.png", ImageInfo::new(64, 64))].into());
+        let (mut sizes, mut repeats) = (Sizes::new(), Repeats::default());
+        repeats.next(false, ());
+        repeats.next(true, ());
+        relist(&mut sizes, &mut repeats, &images);
+        assert_eq!(repeats.next(true, ()), Step::Shown, "the same sizes");
+        relist(&mut sizes, &mut repeats, &images.with_sizes("a.png", [16]));
+        assert_eq!(repeats.next(true, ()), Step::Direct);
     }
 
     #[test]

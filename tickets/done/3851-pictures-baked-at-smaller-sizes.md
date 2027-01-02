@@ -128,6 +128,6 @@ The skip list: guides (no direction, module or move).
 
 Behaviour: shuyi-assets: a `sizes` section in a `.meta` file, once an unknown section, is read, and `ImageTable::load` reports one that doesn't read or lists a size not under its picture.
 
-Behaviour: shuyi-assets: `Bake::bake` adds a file at `<picture>@<size>` for each size a picture lists.
+Behaviour: shuyi-assets: `Bake::bake` adds a file at `<picture>@<size>` for each size a picture lists, and refuses a bundle with a file of its own at such a path.
 
 Follow-ups: none

@@ -597,14 +597,16 @@ impl Sprite {
     /// ([`sizes`]), `picture` being the picture's own size and `made` its
     /// smaller ones: the one [picked](sizes::pick) for the longer side of
     /// `dest`, and the sprite with all of it as `src`. `None` for a sprite
-    /// that shows a part of its picture, and where the picture itself is
-    /// drawn. A backend then draws it nearest-neighbour, as any sprite.
+    /// that shows a part of its picture or is a part of a nine-slice
+    /// ([`band`](Self::band)), and where the picture itself is drawn. A backend then draws it nearest-neighbour, as any sprite.
     pub fn at_size(&self, picture: ImageInfo, made: &[u32]) -> Option<(u32, Self)> {
         let whole = |info: ImageInfo| {
             let side = |v| i32::try_from(v).unwrap_or(i32::MAX);
             Rect::new(0, 0, side(info.width), side(info.height))
         };
-        if self.src != whole(picture) {
+        // A band tiles by its picture's own pixels, even one that is all
+        // of it.
+        if self.band.is_some() || self.src != whole(picture) {
             return None;
         }
         let dest = u32::try_from(self.dest.w.max(self.dest.h)).ok()?;

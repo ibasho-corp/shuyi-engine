@@ -513,7 +513,8 @@ impl Bake {
     /// too, once they check ([`Formats::check_import_settings`]). A picture
     /// whose settings list smaller sizes gets a file of each made size too
     /// ([`sizes`](mod@crate::image::sizes)). Refuses
-    /// a source with errors: every one of them is returned.
+    /// a source with errors: every one of them is returned. A file of
+    /// `bundle` at a made size's path is one.
     pub fn bake(
         &self,
         formats: &Formats,
@@ -531,7 +532,8 @@ impl Bake {
         }
         let mut contents = BTreeMap::new();
         let mut files = Vec::new();
-        for path in bundle.files_under("") {
+        let sources = bundle.files_under("");
+        for &path in &sources {
             let source = match read_now(bundle, path) {
                 Ok(source) => source,
                 Err(e) => {
@@ -563,6 +565,10 @@ impl Bake {
                 match sizes::files(formats, bundle, path) {
                     Ok(made) => {
                         for (made_path, bytes) in made {
+                            // The pack holds one file at a path.
+                            if sources.binary_search(&made_path.as_str()).is_ok() {
+                                errors.push(size_clash(bundle, &made_path, path));
+                            }
                             files.push(BakedFile {
                                 path: made_path.clone(),
                                 shown: bundle.display_path(path),
@@ -686,4 +692,14 @@ impl Bake {
         }
         errors
     }
+}
+
+/// The error of the file of `bundle` at `made`, where a size of the
+/// picture at `picture` goes in the pack.
+fn size_clash(bundle: &Bundle, made: &str, picture: &str) -> ContentError {
+    let message = format!(
+        "the pack puts a smaller size of {} at this path: rename this file",
+        bundle.display_path(picture)
+    );
+    ContentError::new(bundle.display_path(made), message)
 }
