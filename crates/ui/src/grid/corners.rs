@@ -34,7 +34,7 @@ impl Shown {
     /// What `scene` shows: each tile's terrain, or what a spell being
     /// aimed would turn it into; a tile off the map (or one the scene
     /// doesn't say) as the nearest tile that has terrain.
-    pub fn of<U>(scene: &MapScene<U>) -> Self {
+    pub fn of<U>(scene: &MapScene<U, impl Sized>) -> Self {
         let (w, h) = scene.size;
         let raw = |dx: i32, dy: i32| {
             let tile = scene.tile_at(dx, dy).filter(|t| t.terrain.is_some());

@@ -3,7 +3,8 @@
 //! (pictures between tiles by the [corner rule](crate::grid::corners),
 //! and pictures on tiles), then the pictures the map places by hand on
 //! chosen tiles (a lamp, a signpost: standing on their tile, and as tall
-//! as their art, so they may reach up over the tiles above), then what
+//! as their art, so they may reach up over the tiles above), then what the
+//! game's painter lays on the ground ([`Laid`]), then what
 //! tints a tile. The pictures are
 //! shaded by the light the scene's map is in; the tints
 //! are not.
@@ -32,6 +33,7 @@ use crate::frame::glyph_buffer::{
 };
 use crate::grid::corners::{Shown, mix_of};
 use crate::grid::glyph::OVERLAY_BLEND;
+use crate::grid::laid::{Laid, blend, one_tint, wash};
 use crate::grid::layout::Grid;
 use crate::grid::motion::TileMotion;
 use crate::grid::ranges::RangeShow;
@@ -41,19 +43,22 @@ use crate::grid::ranges::RangeShow;
 /// skin's dark ground. *Tunable.*
 pub(super) const LIT: f32 = 0.55;
 use crate::grid::scene::{MapScene, RangeName, TileView, Tints};
-use crate::grid::skin::Looks;
+use crate::grid::skin::{Looks, UnitPainter};
 
 /// Paints `scene`'s ground in `grid` from `terrain`'s tiles, in the look
 /// the scene's map asks for (the tiles' own if they lack that one) and in
 /// its light (as the pictures are, if `looks` has no such light), its
-/// pictures moving as `motion` says.
-pub(super) fn paint<U>(
+/// pictures moving as `motion` says; what `units` lays on it goes between
+/// the pictures and their tint.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn paint<U, M>(
     looks: &Looks,
     terrain: &TerrainTiles,
     motion: &TileMotion,
-    scene: &MapScene<U>,
+    scene: &MapScene<U, M>,
     grid: &Grid,
     show: RangeShow,
+    units: &dyn UnitPainter<U, M>,
     buf: &mut GlyphBuffer,
 ) {
     let light = looks.lights.get(&scene.look.light);
@@ -79,12 +84,13 @@ pub(super) fn paint<U>(
         }
     }
     ground.paint_props(buf);
-    ground.paint_tints(looks, show, buf);
+    let laid = Laid::paint(units, scene, grid, ground.paint, buf);
+    ground.paint_tints(looks, show, &laid, buf);
 }
 
 /// One scene's ground being painted.
-struct Ground<'a, U> {
-    scene: &'a MapScene<U>,
+struct Ground<'a, U, M> {
+    scene: &'a MapScene<U, M>,
     grid: &'a Grid,
     /// The image every picture is in.
     image: ImageId,
@@ -99,7 +105,7 @@ struct Ground<'a, U> {
     motion: &'a TileMotion,
 }
 
-impl<U> Ground<'_, U> {
+impl<U, M> Ground<'_, U, M> {
     /// The pixels of the tile `dx` right of and `dy` below the view's
     /// first, if it is drawn and on the map.
     fn tile(&self, dx: i32, dy: i32) -> Option<PxRect> {
@@ -300,11 +306,12 @@ impl<U> Ground<'_, U> {
         dest.intersect(&self.grid.bounds()).map(|_| dest)
     }
 
-    /// What tints each tile, over its pictures, as `show` says:
+    /// What tints each tile, over its pictures and what is `laid` on
+    /// them, as `show` says:
     /// the tints as strong as it says, then its outline and relief
     /// in lines a pixel thick at the art's size (so 2 at twice the zoom,
     /// as the game's renders that picked it were drawn).
-    fn paint_tints(&self, looks: &Looks, show: RangeShow, buf: &mut GlyphBuffer) {
+    fn paint_tints(&self, looks: &Looks, show: RangeShow, laid: &Laid, buf: &mut GlyphBuffer) {
         let black = looks.dark();
         let clip = self.grid.bounds();
         let line = self.grid.zoom();
@@ -317,7 +324,11 @@ impl<U> Ground<'_, U> {
             let rect = self.grid.rect_at(dx, dy);
             let strength = show.strength(self.scene, (dx, dy));
             let tints = tints(looks, tile, self.tints.at(dx, dy), strength);
-            paint_tinted(buf, rect, own, &tints, black);
+            if laid.on(rect) {
+                wash(buf, rect, &tints);
+            } else {
+                paint_tinted(buf, rect, own, &tints, black);
+            }
             if tile.becomes.is_none() {
                 let color = |kind| looks.range(kind);
                 let at = (dx, dy);
@@ -351,22 +362,6 @@ fn tints(looks: &Looks, tile: &TileView, ranges: &[RangeName], strength: f32) ->
     out
 }
 
-/// Tinting a picture by each of `tints` in turn (as `Rgb::lerp` towards
-/// the colour by the strength, the glyph skin's `blend_bg`) leaves
-/// `kept × picture + added`: returns `kept` and `added`.
-fn blend(tints: &[(Rgb, f32)]) -> (f32, [f32; 3]) {
-    let mut kept = 1.0;
-    let mut added = [0.0; 3];
-    for &(color, t) in tints {
-        let t = if t.is_nan() { 0.0 } else { t.clamp(0.0, 1.0) };
-        kept *= 1.0 - t;
-        for (a, c) in added.iter_mut().zip([color.r, color.g, color.b]) {
-            *a = *a * (1.0 - t) + f32::from(c) * t;
-        }
-    }
-    (kept, added)
-}
-
 /// Tints the tile on the pixels `rect` by `tints`. A tile with a picture
 /// of its `own` gets that picture's shape over it, in the one colour the
 /// tints add up to and as strong as they are together, so whatever is
@@ -379,24 +374,25 @@ fn paint_tinted(
     tints: &[(Rgb, f32)],
     base: Rgb,
 ) {
-    let (kept, added) = blend(tints);
-    let rgb = |[r, g, b]: [f32; 3]| Rgb::new(to_channel(r), to_channel(g), to_channel(b));
     match own {
-        Some(picture) if kept < 1.0 => {
-            let color = rgb(added.map(|a| a / (1.0 - kept)));
-            let mut wash = tile_sprite(picture, rect).painted(Paint::Solid(color));
-            wash.opacity = to_channel(255.0 * (1.0 - kept));
-            buf.add_sprite(wash);
+        Some(picture) => {
+            if let Some((color, opacity)) = one_tint(tints) {
+                let mut wash = tile_sprite(picture, rect).painted(Paint::Solid(color));
+                wash.opacity = opacity;
+                buf.add_sprite(wash);
+            }
         }
         None if !tints.is_empty() => {
+            let (kept, added) = blend(tints);
             let base = [base.r, base.g, base.b];
             let mut color = added;
             for (c, b) in color.iter_mut().zip(base) {
                 *c += kept * f32::from(b);
             }
-            buf.add_overlay(Overlay::new(rect, rgb(color), Depth::Under));
+            let [r, g, b] = color.map(to_channel);
+            buf.add_overlay(Overlay::new(rect, Rgb::new(r, g, b), Depth::Under));
         }
-        _ => {}
+        None => {}
     }
 }
 

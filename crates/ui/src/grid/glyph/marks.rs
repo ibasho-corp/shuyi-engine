@@ -125,7 +125,7 @@ pub(crate) fn draw_edges<U>(
     arrows: &EdgeArrows,
     looks: &Looks,
     buf: &mut GlyphBuffer,
-    scene: &MapScene<U>,
+    scene: &MapScene<U, impl Sized>,
     layout: &Layout,
 ) {
     let strength = arrows.show.strength(scene.clock_ms);
@@ -157,7 +157,7 @@ pub(super) fn draw_outline<U>(
     show: RangeShow,
     looks: &Looks,
     buf: &mut GlyphBuffer,
-    scene: &MapScene<U>,
+    scene: &MapScene<U, impl Sized>,
     tints: &Tints,
     layout: &Layout,
 ) {

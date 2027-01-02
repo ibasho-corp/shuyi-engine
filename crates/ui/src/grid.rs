@@ -4,7 +4,10 @@
 //! tile's terrain, flashing where it just changed), the ranges by their
 //! names, the path, the cursor and the threat arrows; the units are the
 //! game's own view of them, painted by the game's [`UnitPainter`] between
-//! the skin's layers.
+//! the skin's layers. What a game shows over the whole map and on no unit
+//! is a value of its own in the scene ([`MapScene::map`]), painted by the
+//! same painter, which can also stand things on the ground, under the
+//! ranges' tint ([`UnitPainter::paint_ground`]).
 //!
 //! Two skins: the [`GlyphSkin`] draws each tile as two glyph cells, in
 //! its own look or another [`GlyphStyle`] (a one-bit screen's), and the
@@ -35,6 +38,7 @@ pub mod corners;
 pub mod cursor;
 pub mod debug;
 pub mod glyph;
+mod laid;
 pub mod layout;
 pub mod motion;
 pub mod path;

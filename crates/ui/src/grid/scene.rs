@@ -3,8 +3,10 @@
 //! it would turn into), ranges, units, the cursor, the path and those that
 //! threaten a tile. No colors, glyphs, cells or pixels: a
 //! [`GridSkin`](super::GridSkin) turns a scene into those. The units are
-//! the game's own view of them (`U`), which only the game's
-//! [`UnitPainter`](super::UnitPainter) paints.
+//! the game's own view of them (`U`), and what is over the whole map and
+//! no unit's (drifting leaves, trees) is a value of a type of the game's
+//! (`M`, none unless given: [`MapScene::with_map`]). Only the game's
+//! [`UnitPainter`](super::UnitPainter) paints those two.
 
 use crate::prelude::*;
 use core::fmt::Write as _;
@@ -15,13 +17,15 @@ use shuyi_core::{Dir, Pos, TerrainId};
 
 use super::skin::Terrains;
 
-/// The visible part of a grid map, with units of the game's kind `U`.
+/// The visible part of a grid map, with units of the game's kind `U` and,
+/// for a game that gives it ([`with_map`](MapScene::with_map)), its own data
+/// over the whole map, `M`.
 /// Build it with [`MapScene::new`] and assign the rest: a struct literal
 /// doesn't compile outside this crate, so a new field never breaks a game
 /// (ADR-0039).
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
-pub struct MapScene<U> {
+pub struct MapScene<U, M = ()> {
     /// The map tile at the view's top-left (negative, or past the map, when
     /// the map is smaller than the view).
     pub origin: Pos,
@@ -75,6 +79,11 @@ pub struct MapScene<U> {
     /// ([`RangeShow`](super::ranges::RangeShow)); `None` =
     /// they show at once.
     pub ranges_shown: Option<RangesShown>,
+    /// What the game shows over the whole map and on no unit, as plain data
+    /// of its own type: its [`UnitPainter`](super::UnitPainter) reads it in
+    /// every step. `()`, nothing, unless given
+    /// ([`with_map`](MapScene::with_map)).
+    pub map: M,
 }
 
 /// Where and when a scene's ranges were opened: a skin whose ranges spread
@@ -393,6 +402,47 @@ impl<U> MapScene<U> {
             threat: None,
             clock_ms: 0,
             ranges_shown: None,
+            map: (),
+        }
+    }
+}
+
+impl<U, M> MapScene<U, M> {
+    /// The same scene, with `map` as the game's own data over the whole
+    /// map. The skin and the painter it is painted with are then those of
+    /// that type, `dyn GridSkin<U, N>` and `UnitPainter<U, N>`; the
+    /// engine's skins are of every type.
+    ///
+    /// ```
+    /// use shuyi_core::Pos;
+    /// use shuyi_ui::grid::MapScene;
+    /// use shuyi_ui::toy::grid::Piece;
+    ///
+    /// /// Where each cloud's shadow is, in tiles.
+    /// #[derive(Debug, Clone, PartialEq)]
+    /// struct Shadows(Vec<Pos>);
+    ///
+    /// let scene = MapScene::<Piece>::new(Pos::new(0, 0), (4, 4));
+    /// let cloudy = scene.with_map(Shadows(vec![Pos::new(1, 2)]));
+    /// assert_eq!(cloudy.map.0, [Pos::new(1, 2)]);
+    /// ```
+    #[must_use]
+    pub fn with_map<N>(self, map: N) -> MapScene<U, N> {
+        MapScene {
+            origin: self.origin,
+            size: self.size,
+            more: self.more,
+            tiles: self.tiles,
+            ranges: self.ranges,
+            rim: self.rim,
+            look: self.look,
+            units: self.units,
+            cursor: self.cursor,
+            path: self.path,
+            threat: self.threat,
+            clock_ms: self.clock_ms,
+            ranges_shown: self.ranges_shown,
+            map,
         }
     }
 
@@ -588,7 +638,7 @@ impl<U> MapScene<U> {
     }
 }
 
-impl<U: MapUnit> MapScene<U> {
+impl<U: MapUnit, M> MapScene<U, M> {
     /// Adds `unit` if it is on a visible tile.
     pub fn push_unit(&mut self, unit: U) {
         if self.contains(unit.pos()) {

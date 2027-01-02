@@ -28,11 +28,11 @@ impl MapPicture {
     /// by `skin`, its units by `units`, into a buffer of `console`'s cells
     /// just big enough, cleared to `blank` first. `None` if the skin can't
     /// place the scene's first tile (a scene of no tiles).
-    pub fn paint<U>(
+    pub fn paint<U, M>(
         looks: &Looks,
-        skin: &dyn GridSkin<U>,
-        units: &dyn UnitPainter<U>,
-        scene: &MapScene<U>,
+        skin: &dyn GridSkin<U, M>,
+        units: &dyn UnitPainter<U, M>,
+        scene: &MapScene<U, M>,
         console: ConsoleSpec,
         blank: Cell,
     ) -> Option<Self> {

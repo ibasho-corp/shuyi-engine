@@ -42,6 +42,7 @@
 mod backdrop;
 mod caps;
 mod copy;
+mod laid;
 mod lost;
 mod readers;
 #[cfg(test)]

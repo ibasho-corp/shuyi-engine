@@ -9,6 +9,7 @@ use shuyi_core::Pos;
 use shuyi_platform::harness::Harness;
 use shuyi_ui::grid::{GridSkin, MapScene, MapUnit};
 use shuyi_ui::settings::Motion;
+use shuyi_ui::toy::grid::grove::{Grove, Growth};
 use shuyi_ui::toy::grid::{AREA, Field, GLYPH, MOVE, Piece, SPRITE_WALK};
 use shuyi_ui::toy::{self, Toy};
 use shuyi_ui::{Game, GameHooks, IdleMotion};
@@ -208,4 +209,43 @@ fn tall_field_snapshot() {
         assert_eq!(s.clip.intersect(&feet), None, "{s:?}");
     }
     assert_snapshot!(h.snapshot());
+}
+
+/// The toy game showing the grove: trees on the ground, leaves over all.
+fn grove(screen: impl FnOnce(&toy::ToyCtx) -> Grove) -> Harness<Toy> {
+    let ctx = toy::ctx();
+    let screen = screen(&ctx);
+    let mut h = Harness::new(Game::new(ctx, Box::new(screen), GameHooks::default()));
+    // Pick your piece up: its range lies open over a tree's lower half.
+    h.keys("f");
+    h
+}
+
+/// What is over the whole map is read from the scene, and two scenes that
+/// differ only in it differ.
+#[test]
+fn the_groves_scene_says_what_is_over_its_map() {
+    let h = grove(|_| Grove::glyphs());
+    let screen = h.screen::<Grove>().expect("the grove");
+    let scene = screen.scene();
+    assert_eq!(scene.map.trees, [p(4, 4), p(7, 3)]);
+    assert!(scene.tinted(MOVE).contains(&p(4, 4)));
+    let later = screen.field.scene().with_map(Growth::at(400));
+    assert_ne!(scene, later);
+    // Half a tile on.
+    assert_eq!(later.map.leaves[0].0, scene.map.leaves[0].0 + 8);
+    assert_eq!(later.with_map(()), screen.field.scene());
+    assert!(format!("{scene:?}").contains("leaves: ["), "{scene:?}");
+}
+
+/// The grove under the glyph skin.
+#[test]
+fn glyph_grove_snapshot() {
+    assert_snapshot!(grove(|_| Grove::glyphs()).snapshot());
+}
+
+/// The same under the sprite skin.
+#[test]
+fn sprite_grove_snapshot() {
+    assert_snapshot!(grove(Grove::pictures).snapshot());
 }

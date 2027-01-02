@@ -413,7 +413,7 @@ pub fn threat_overlays_shaped(
 /// `colors` ([`Looks::threat`](super::Looks::threat)), each arrow from its
 /// enemy's tile at `start`, [straight](Shape::Straight).
 pub fn paint<U>(
-    scene: &MapScene<U>,
+    scene: &MapScene<U, impl Sized>,
     grid: &Grid,
     start: Start,
     colors: Colors,
@@ -425,7 +425,7 @@ pub fn paint<U>(
 /// Paints `scene`'s threat arrows and marks as [`paint`] does, its arrows
 /// in `shape`.
 pub fn paint_shaped<U>(
-    scene: &MapScene<U>,
+    scene: &MapScene<U, impl Sized>,
     grid: &Grid,
     start: Start,
     shape: Shape,

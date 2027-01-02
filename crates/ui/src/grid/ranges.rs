@@ -222,7 +222,7 @@ impl RangeShow {
     /// first) is tinted by each of its ranges now: [`blend`](Self::blend)
     /// times [`spread_at`](Self::spread_at), times
     /// [`strength_percent`](Self::strength_percent), at most 1.
-    pub fn strength<U>(&self, scene: &MapScene<U>, at: (i32, i32)) -> f32 {
+    pub fn strength<U>(&self, scene: &MapScene<U, impl Sized>, at: (i32, i32)) -> f32 {
         let pos = Pos::new(scene.origin.x + at.0, scene.origin.y + at.1);
         let spread = self.spread_at(pos, scene.ranges_shown, scene.clock_ms);
         let scale = f32::from(self.strength_percent) / 100.0;
@@ -239,7 +239,7 @@ impl RangeShow {
     #[allow(clippy::too_many_arguments)]
     pub fn overlays<U>(
         &self,
-        scene: &MapScene<U>,
+        scene: &MapScene<U, impl Sized>,
         tints: &Tints,
         at: (i32, i32),
         rect: PxRect,

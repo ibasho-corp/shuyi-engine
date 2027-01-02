@@ -1,0 +1,307 @@
+//! Tests of what a painter lays on the ground: where the step comes in each
+//! skin, and how what it lays is tinted.
+
+use core::cell::RefCell;
+
+use shuyi_assets::image::{ImageRect, Picture};
+use shuyi_core::Pos;
+
+use super::*;
+use crate::frame::glyph_buffer::{Cell, Item, Rect, SortKey, Sprite};
+use crate::grid::glyph::OVERLAY_BLEND;
+use crate::grid::pieces::{self, PieceLook, PieceOptions};
+use crate::grid::scene::{CursorStyle, CursorView, RangeName};
+use crate::grid::skin::{GridSkin, NoUnits};
+use crate::grid::sprite::tests::{blank, p, plains, sheets, skin};
+use crate::toy::grid::{GLYPH, Kit, ONE_BIT, Piece, WATER, tile_at};
+
+/// 48 × 64 px: the whole 3 × 2 view in every skin.
+const AREA: Rect = Rect::new(2, 1, 10, 4);
+
+/// The colour of what the tests lay on the ground.
+const TREE: Rgb = Rgb::new(40, 120, 50);
+
+/// The game's data of these tests: where its trees stand.
+#[derive(Debug, Clone, PartialEq)]
+struct Trees(Vec<Pos>);
+
+type Scene = MapScene<Piece, Trees>;
+
+/// The four skins: glyphs, one bit, terrain tiles, and pictures on glyph
+/// ground.
+fn skins(kit: &Kit) -> [Box<dyn GridSkin<Piece, Trees>>; 4] {
+    [
+        Box::new(GLYPH),
+        Box::new(ONE_BIT),
+        Box::new(skin(kit)),
+        Box::new(sheets()),
+    ]
+}
+
+/// Lays each tree as a rectangle over its tile and the one above.
+struct Plants;
+
+impl UnitPainter<Piece, Trees> for Plants {
+    fn paint_ground(&self, scene: &Scene, grid: &Grid, buf: &mut GlyphBuffer) {
+        for &tree in &scene.map.0 {
+            let tile = grid.rect(tree).expect("a tile in view");
+            let tall = Rect::new(tile.x, tile.y - tile.h, tile.w, 2 * tile.h);
+            // Over the glyphs and keyed: laid on the ground all the same.
+            let tree = Overlay::new(tall, TREE, Layer::Over).with_sort(SortKey::UNITS);
+            buf.add_overlay(tree);
+        }
+    }
+
+    fn paint(&self, scene: &Scene, grid: &Grid, buf: &mut GlyphBuffer) {
+        for piece in &scene.units {
+            let tile = grid.rect(piece.pos).expect("a tile in view");
+            buf.add_overlay(Overlay::new(tile, UNIT, Layer::Under));
+        }
+    }
+}
+
+/// The colour of [`Plants`]' units.
+const UNIT: Rgb = Rgb::new(9, 8, 7);
+
+fn painted(
+    kit: &Kit,
+    skin: &dyn GridSkin<Piece, Trees>,
+    units: &dyn UnitPainter<Piece, Trees>,
+    scene: &Scene,
+) -> GlyphBuffer {
+    let mut buf = blank();
+    skin.paint(&kit.looks(), scene, AREA, units, &mut buf);
+    buf
+}
+
+/// The plains with a tree on (0, 1), reaching up over (0, 0).
+fn wood() -> Scene {
+    plains().with_map(Trees(vec![p(0, 1)]))
+}
+
+/// Writes each step's name and the data it read.
+#[derive(Default)]
+struct Steps(RefCell<Vec<(&'static str, Trees)>>);
+
+impl Steps {
+    fn note(&self, step: &'static str, scene: &Scene) {
+        self.0.borrow_mut().push((step, scene.map.clone()));
+    }
+}
+
+impl UnitPainter<Piece, Trees> for Steps {
+    fn paint_ground(&self, scene: &Scene, _: &Grid, _: &mut GlyphBuffer) {
+        self.note("ground", scene);
+    }
+    fn paint_under(&self, scene: &Scene, _: &Grid, _: &mut GlyphBuffer) {
+        self.note("under", scene);
+    }
+    fn paint(&self, scene: &Scene, _: &Grid, _: &mut GlyphBuffer) {
+        self.note("units", scene);
+    }
+    fn paint_over(&self, scene: &Scene, _: &Grid, _: &mut GlyphBuffer) {
+        self.note("over", scene);
+    }
+}
+
+#[test]
+fn every_skin_calls_the_four_steps_in_order_with_the_scenes_data() {
+    let kit = Kit::new();
+    for skin in skins(&kit) {
+        let steps = Steps::default();
+        painted(&kit, skin.as_ref(), &steps, &wood());
+        let data = wood().map;
+        let expect = ["ground", "under", "units", "over"].map(|step| (step, data.clone()));
+        assert_eq!(steps.0.into_inner(), expect, "{}", skin.name());
+    }
+}
+
+#[test]
+fn a_tree_over_two_tiles_is_tinted_on_the_one_in_a_range() {
+    let kit = Kit::new();
+    let mut scene = wood();
+    scene.tint([p(0, 1)], RangeName("move"));
+    let blue = kit.looks().range(RangeName("move"));
+    // One bit fills its tiles instead: below.
+    let [glyph, _, tiles, sheets] = skins(&kit);
+    for skin in [glyph, tiles, sheets] {
+        let name = skin.name();
+        let buf = painted(&kit, skin.as_ref(), &Plants, &scene);
+        let grid = skin.grid(&scene, AREA);
+        let over_tree: Vec<Overlay> = buf
+            .overlays()
+            .into_iter()
+            .skip_while(|o| o.color != TREE)
+            .skip(1)
+            .collect();
+        let wash = Overlay::new(grid.rect(p(0, 1)).unwrap(), blue, Layer::Under)
+            .with_opacity(to_channel(255.0 * OVERLAY_BLEND));
+        assert_eq!(over_tree, [wash], "{name}");
+        // Its cells are tinted by the wash alone, not twice.
+        let (x, y) = (grid.corner.0 / 8, grid.corner.1 / 16);
+        if name != "sprite" {
+            let bg = |y: i32| buf.get(x, y).map(|c| c.bg);
+            assert_eq!(bg(y), bg(y + 1), "{name}");
+        }
+    }
+}
+
+#[test]
+fn one_bit_fills_the_tile_under_the_tree() {
+    let kit = Kit::new();
+    let mut scene = wood();
+    scene.tint([p(0, 1)], RangeName("move"));
+    let buf = painted(&kit, &ONE_BIT, &Plants, &scene);
+    let blue = kit.looks().range(RangeName("move"));
+    // A cell is left at the side.
+    assert_eq!(buf.get(3, 2).map(|c| c.bg), Some(blue));
+    assert_ne!(buf.get(3, 1).map(|c| c.bg), Some(blue));
+    assert_eq!(buf.overlays().len(), 1);
+    // A flash in a style that blends still tints a tile with no fill.
+    let blends = ONE_BIT.with_style(
+        ONE_BIT
+            .style
+            .with_flash(crate::grid::glyph::FlashLook::Blend),
+    );
+    let mut flashing = wood();
+    flashing.tiles[3].flashes.push(1.0);
+    let washes = |skin| painted(&kit, skin, &Plants, &flashing).overlays().len();
+    assert_eq!(washes(&blends), 2);
+}
+
+#[test]
+fn a_flash_tints_the_tree_and_a_tile_that_would_change_does_not() {
+    let kit = Kit::new();
+    for skin in [&GLYPH as &dyn GridSkin<Piece, Trees>, &self::skin(&kit)] {
+        let mut scene = wood();
+        scene.tiles[3].flashes.push(0.5);
+        let count = |scene: &Scene| painted(&kit, skin, &Plants, scene).overlays().len();
+        assert_eq!(count(&scene), 2, "{}", skin.name());
+        scene.tiles[3].becomes = Some(WATER);
+        assert_eq!(count(&scene), 1, "{}", skin.name());
+    }
+}
+
+/// A tile off the map, tinted, would be an opaque square: what stands over
+/// it from the tile below still shows through its tint.
+#[test]
+fn a_tree_over_a_tinted_tile_off_the_map_shows() {
+    let kit = Kit::new();
+    let mut scene = wood();
+    scene.tiles[0].terrain = None;
+    scene.tint([p(0, 0), p(1, 0)], RangeName("move"));
+    let buf = painted(&kit, &skin(&kit), &Plants, &scene);
+    let wash = buf.overlays().into_iter().find(|o| o.color != TREE);
+    assert!(wash.is_some_and(|o| o.opacity < 255), "{wash:?}");
+}
+
+#[test]
+fn a_tree_lies_under_the_path_the_units_and_the_cursor_in_each_skin() {
+    let kit = Kit::new();
+    let looks = kit.looks();
+    let mut scene = wood();
+    scene.path = vec![p(0, 0), p(0, 1)];
+    scene.push_unit(Piece::new(1, 'y', p(0, 1)));
+    scene.cursor = Some(CursorView::new(p(0, 1), 1.0, CursorStyle::Corners));
+    for skin in skins(&kit) {
+        let name = skin.name();
+        let buf = painted(&kit, skin.as_ref(), &Plants, &scene);
+        let rects = buf.overlays();
+        let first = |color: Rgb| rects.iter().position(|o| o.color == color);
+        let tree = first(TREE);
+        assert_eq!(rects[tree.unwrap()].layer, Layer::Under, "{name}");
+        for over in [looks.path(&GLYPH.colors), UNIT, looks.cursor(&GLYPH.colors)] {
+            assert!(tree < first(over), "{name}: {over:?} in {rects:?}");
+        }
+    }
+}
+
+/// Tall pictures by the pieces' painter, keyed and over the glyphs there:
+/// on the ground row by row, and in the map's light.
+struct Pictures(Picture);
+
+impl<M> UnitPainter<Piece, M> for Pictures {
+    fn paint_ground(&self, _: &MapScene<Piece, M>, grid: &Grid, buf: &mut GlyphBuffer) {
+        let trees = [p(0, 1), p(0, 0)].map(|tile| PieceLook::new(tile, self.0));
+        pieces::paint(grid, &trees, buf, PieceOptions::new().with_clip(false));
+        // A solid one keeps its colour, and a default key goes first.
+        let src = Rect::new(0, 0, 8, 8);
+        let dest = grid.rect_at(1, 1);
+        let solid = Sprite::new(self.0.image, src, dest, Layer::Over);
+        buf.add_sprite(solid.painted(Paint::Solid(TREE)));
+    }
+
+    fn paint(&self, _: &MapScene<Piece, M>, _: &Grid, _: &mut GlyphBuffer) {}
+}
+
+#[test]
+fn pictures_on_the_ground_keep_their_order_and_take_the_maps_light() {
+    let kit = Kit::new();
+    let image = kit.tiles_image();
+    let rect = ImageRect {
+        h: 24,
+        ..tile_at(0, 3)
+    };
+    let painter = Pictures(Picture { image, rect });
+    let mut scene = plains();
+    scene.look.light = "dusk".to_owned();
+    let dusk = *kit.lights.get("dusk").unwrap();
+    let lit = |skin: &dyn GridSkin<Piece>| {
+        let mut before = blank();
+        skin.paint(&kit.looks(), &scene, AREA, &NoUnits, &mut before);
+        let mut buf = blank();
+        skin.paint(&kit.looks(), &scene, AREA, &painter, &mut buf);
+        buf.sprites().split_off(before.sprites().len())
+    };
+    for (skin, light) in [
+        (
+            &self::skin(&kit) as &dyn GridSkin<Piece>,
+            Paint::Shaded(dusk),
+        ),
+        (&GLYPH, Paint::Image),
+    ] {
+        let laid = lit(skin);
+        let paints: Vec<Paint> = laid.iter().map(|s| s.paint).collect();
+        assert_eq!(paints, [Paint::Solid(TREE), light, light]);
+        assert!(laid[1].dest.y < laid[2].dest.y, "{laid:?}");
+        for s in laid {
+            assert_eq!((s.layer, s.sort), (Layer::Under, SortKey::DEFAULT));
+        }
+    }
+}
+
+/// What was on the buffer before the map keeps its layer and key, and a
+/// painter that lays nothing changes nothing.
+#[test]
+fn only_what_the_step_adds_is_laid_down() {
+    let menu = Overlay::new(Rect::new(0, 0, 8, 8), UNIT, Layer::Over).with_sort(SortKey::UI);
+    let mut buf = GlyphBuffer::new(4, 2, Cell::new(' ', UNIT, UNIT));
+    buf.add_overlay(menu);
+    let before = buf.clone();
+    assert!(buf.lay_down(Paint::Image, |_| {}).is_empty());
+    assert_eq!(buf, before);
+    let low = Overlay::new(Rect::new(8, 8, 8, 8), TREE, Layer::Over);
+    let laid = buf.lay_down(Paint::Image, |buf| {
+        buf.add_overlay(low.with_sort(SortKey::UNITS.with_y(9)));
+        buf.add_overlay(Overlay::new(Rect::new(0, 0, 4, 4), TREE, Layer::Over));
+    });
+    assert_eq!(laid, [Rect::new(0, 0, 4, 4), low.rect]);
+    buf.seal();
+    assert!(buf.items().contains(&Item::Rect(menu)));
+    assert!(
+        buf.overlays()
+            .iter()
+            .skip(1)
+            .all(|o| o.layer == Layer::Under)
+    );
+}
+
+#[test]
+fn several_tints_are_one() {
+    assert_eq!(one_tint(&[]), None);
+    assert_eq!(one_tint(&[(TREE, 0.0)]), None);
+    assert_eq!(one_tint(&[(TREE, 1.0)]), Some((TREE, 255)));
+    assert_eq!(one_tint(&[(UNIT, 0.5), (TREE, 1.0)]), Some((TREE, 255)));
+    let laid = Laid(vec![Rect::new(0, 0, 16, 16)]);
+    assert!(laid.on(Rect::new(15, 15, 16, 16)) && !laid.on(Rect::new(16, 0, 16, 16)));
+}

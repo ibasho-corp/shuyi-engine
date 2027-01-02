@@ -104,6 +104,7 @@ prop_compose! {
         MapScene {
             origin, size, more, tiles, ranges, rim, look, units, cursor, path, threat, clock_ms,
             ranges_shown,
+            map: (),
         }
     }
 }

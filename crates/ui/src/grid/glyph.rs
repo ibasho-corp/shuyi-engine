@@ -9,6 +9,7 @@ pub mod style;
 
 use shuyi_core::{Pos, TerrainId};
 
+use super::laid::Laid;
 use super::layout::{CELL_PX, Grid};
 use super::path;
 use super::ranges::RangeShow;
@@ -16,7 +17,7 @@ use super::scene::MapScene;
 use super::skin::{GridSkin, Looks, MapColors, UnitPainter, WalkSpeeds};
 use super::threat;
 use crate::frame::color::{EngineColor, Rgb};
-use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
+use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Paint, Rect};
 
 pub(crate) use marks::draw_edges;
 pub use marks::{EdgeArrows, EdgeShow, RangeOutline};
@@ -62,7 +63,7 @@ pub struct GlyphSkin {
     pub range_show: RangeShow,
 }
 
-impl<U> GridSkin<U> for GlyphSkin {
+impl<U, M> GridSkin<U, M> for GlyphSkin {
     fn name(&self) -> &'static str {
         "glyph"
     }
@@ -75,7 +76,7 @@ impl<U> GridSkin<U> for GlyphSkin {
         self.style.view_tiles(area)
     }
 
-    fn grid(&self, scene: &MapScene<U>, area: Rect) -> Grid {
+    fn grid(&self, scene: &MapScene<U, M>, area: Rect) -> Grid {
         self.style.layout(scene, area).grid()
     }
 
@@ -83,22 +84,25 @@ impl<U> GridSkin<U> for GlyphSkin {
         self.walk
     }
 
-    /// Terrain, then the ranges on it, then what lies under the units
+    /// Terrain, then what stands on it ([`UnitPainter::paint_ground`]), then
+    /// the ranges on both, then what lies under the units
     /// ([`UnitPainter::paint_under`]), the units, the path, what lies over
     /// them ([`UnitPainter::paint_over`]) and the cursor; over them all,
     /// the threat arrows and marks.
     fn paint(
         &self,
         looks: &Looks,
-        scene: &MapScene<U>,
+        scene: &MapScene<U, M>,
         area: Rect,
-        units: &dyn UnitPainter<U>,
+        units: &dyn UnitPainter<U, M>,
         buf: &mut GlyphBuffer,
     ) {
         let style = &self.style;
         let layout = style.layout(scene, area);
         let grid = layout.grid();
-        style.draw_tiles_shown(self.range_show, looks, &self.colors, buf, scene, &layout);
+        let lay = |buf: &mut GlyphBuffer| Laid::paint(units, scene, &grid, Paint::Image, buf);
+        let (show, colors) = (self.range_show, &self.colors);
+        style.draw_tiles_laying(show, looks, colors, buf, scene, &layout, lay);
         units.paint_under(scene, &grid, buf);
         units.paint(scene, &grid, buf);
         let color = looks.path(&self.colors);
@@ -169,7 +173,7 @@ impl GlyphSkin {
         &self,
         looks: &Looks,
         buf: &mut GlyphBuffer,
-        scene: &MapScene<U>,
+        scene: &MapScene<U, impl Sized>,
         layout: &Layout,
     ) {
         if let Some(c) = &scene.cursor
@@ -199,14 +203,14 @@ pub struct Layout {
 
 impl Layout {
     /// The layout of `scene` in `area`.
-    pub fn new<U>(scene: &MapScene<U>, area: Rect) -> Self {
+    pub fn new<U>(scene: &MapScene<U, impl Sized>, area: Rect) -> Self {
         Self::fitted(scene, (area.x, area.y), view_tiles(area))
     }
 
     /// The layout of `scene` from the cell `corner`, drawing no more than
     /// `fit` tiles: for a skin of two-cell tiles that places them its own
     /// way (centred in its area).
-    pub fn fitted<U>(scene: &MapScene<U>, corner: (i32, i32), fit: (i32, i32)) -> Self {
+    pub fn fitted<U>(scene: &MapScene<U, impl Sized>, corner: (i32, i32), fit: (i32, i32)) -> Self {
         Self {
             origin: scene.origin,
             cell: corner,
@@ -302,7 +306,12 @@ impl<const N: usize> TerrainColors<N> {
 /// color, fading out; then its ranges tint it, the first laid on
 /// undermost; and a tile that would change is drawn as the terrain it would
 /// become instead.
-pub fn draw_tiles<U>(looks: &Looks, buf: &mut GlyphBuffer, scene: &MapScene<U>, layout: &Layout) {
+pub fn draw_tiles<U>(
+    looks: &Looks,
+    buf: &mut GlyphBuffer,
+    scene: &MapScene<U, impl Sized>,
+    layout: &Layout,
+) {
     // The plain style blends its flashes: it reads no flash color.
     const NONE: MapColors = MapColors::new("", "", "");
     GlyphStyle::PLAIN.draw_tiles(looks, &NONE, buf, scene, layout);
