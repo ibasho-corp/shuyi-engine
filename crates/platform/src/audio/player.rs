@@ -1266,14 +1266,21 @@ impl<B: Backend> Player<B> {
     }
 
     /// Opens the file of sound `cue`, which streams, for the start `id`, and
-    /// starts it if it is there at once. Nothing for a cue whose file couldn't
-    /// be opened before.
+    /// starts it if it is there at once. A cue whose file couldn't be opened
+    /// before plays nothing, and the game is told again: one that asks for it
+    /// hasn't heard.
     fn open_stream(&mut self, backend: &mut B, id: SoundId, cue: &str, picked: Picked) {
         self.drop_late(id);
         let file = self.manifest.sounds.get(cue).and_then(|d| d.files.first());
-        let Some(file) = file.filter(|_| !self.unopened.contains(cue)) else {
+        let Some(file) = file else {
             return;
         };
+        if self.unopened.contains(cue) {
+            if !self.failed.iter().any(|told| told == cue) {
+                self.failed.push(cue.to_owned());
+            }
+            return;
+        }
         let mut loading = backend.load_music(&format!("{}/{file}", self.music_dir));
         let from = match backend.poll_music(&mut loading) {
             None => Origin::Opening(loading),
@@ -1375,7 +1382,8 @@ impl<B: Backend> Player<B> {
     }
 
     /// The sound cues that stream whose file couldn't be opened since the last
-    /// call, each said once: they play nothing for the rest of the run.
+    /// call, each once: they play nothing for the rest of the run, and a start
+    /// of one says it again.
     pub fn take_failed_sounds(&mut self) -> Vec<String> {
         core::mem::take(&mut self.failed)
     }

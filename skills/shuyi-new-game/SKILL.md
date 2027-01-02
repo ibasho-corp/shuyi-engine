@@ -291,6 +291,10 @@ numbers: `hz` and `to_hz` (the pitch, sliding), `hold_ms` and `fade_ms`
 `docs/formats.md`, *Sound effects*, has each one's range. `cargo shuyi
 check` reports a number out of range with its line.
 
+A long background loop (rain, a crowd) goes in the music folder with
+`looped: true, streams: true` on its cue: it takes no memory until
+`ctx.audio.start_sound("rain")`, and `stop_sound` lets go of it.
+
 ## When to leave it
 
 Grow a game by adding a part, never by rewriting its start:

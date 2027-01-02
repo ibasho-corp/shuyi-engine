@@ -222,9 +222,10 @@ fn a_missing_file_is_warned_of_once_then_silent_and_the_game_is_told() {
         let failed = rig.player.take_failed_sounds();
         assert_eq!(failed, ["river"]);
         assert!(rig.player.late.is_empty());
-        // A start the game sends before it is told opens nothing.
+        // A start by a game that wasn't told opens nothing, and tells it.
         rig.queue.start_sound("river");
         assert_eq!(rig.frame(0.0), NOTHING);
+        assert_eq!(rig.player.take_failed_sounds(), ["river"]);
         for cue in &failed {
             rig.queue.sound_failed(cue);
         }

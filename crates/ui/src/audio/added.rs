@@ -90,9 +90,10 @@ impl Added {
 impl<V> AudioQueue<V> {
     /// Tells the queue the sound cues of `manifest`, which
     /// [`add_sound`](Self::add_sound) refuses. The context tells it the
-    /// game's.
+    /// game's. Cues whose file couldn't be opened may be started again.
     pub fn set_manifest(&mut self, manifest: &AudioManifest) {
         self.added.manifest = manifest.sounds.keys().cloned().collect();
+        self.added.failed.clear();
     }
 
     /// Makes `samples` the sound cue `cue`: from now on

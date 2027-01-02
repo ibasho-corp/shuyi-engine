@@ -240,6 +240,16 @@ sounds: [
 ],
 ```
 
+A long background loop, such as rain or a crowd, can play from its file as music does,
+so that it takes no memory until it is heard. Put the file in the music folder and add
+`streams: true` to its looped sound. `ctx.audio.start_sound` and `stop_sound` play it as
+they do any loop:
+
+```ron
+(id: "rain", files: ["rain.ogg"], volume: 60, credit: Own, group: "ambience",
+ looped: true, streams: true),
+```
+
 A `ducks` list lowers a group while a voice plays: down to a position on the loudness
 curve (80 is 12 dB down, on either volume curve) over `attack_ms`, and back over
 `release_ms` once the voice has ended. Only `voice` can lower another group

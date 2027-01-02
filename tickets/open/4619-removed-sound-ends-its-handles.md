@@ -57,7 +57,10 @@ None.
 
 **In:**
 
-- **`Handle` keeps its cue.** `remove_sound` ends each live handle of the
+- **From 4635 (done):** `Handle` keeps its `cue`, and
+  `AudioQueue::end_sounds_of(cue)` (`handles.rs`) stops each of a cue's
+  handles, in id order, fading ones too. Use them below.
+- **The handles end with their cue.** `remove_sound` ends each live handle of the
   cue first, fading ones too: a `StopSound` for each, in id order, then
   the `RemoveSound`. `add_sound` of a cue added before does the same
   before its `AddSound`. The `StopSound`s make the player and the
@@ -80,9 +83,8 @@ None.
 ## Implementation steps
 
 1. The agreement test and the long-run test, which fail on today's code.
-2. `Handle::cue`, and one helper on the queue that ends a cue's handles.
-3. `remove_sound` and `add_sound`.
-4. The `Speaker` and `note_frame`.
+2. `remove_sound` and `add_sound`.
+3. The `Speaker` and `note_frame`.
 
 ## Acceptance criteria
 
