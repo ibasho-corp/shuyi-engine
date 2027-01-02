@@ -397,9 +397,8 @@ after: |
 Behaviour: shuyi-cli: `BasicTools`' `Debug` text also lists its check and its autobalance; `harness_seeded`'s error names `BasicTools::with_seed`
 Behaviour: shuyi-cli: a new grid game's `scene` with no stage open says "no run is open", and its `--seed` has the engine's help text
 
-The game: `gh search code --repo ibasho-corp/visions-of-shuyi` for
-`BasicTools` finds only its copies of the skills, and `replay::replay`
-its own tests, which call it as before. Nothing for it to change.
+A game with its own `GameTools` changes nothing: `replay::replay` is
+called as before.
 
 Coordinated: no peers told (the conductor's instruction)
 Follow-ups: none new; 3824 takes the palette's criterion
