@@ -1282,10 +1282,9 @@ const EXPORT: &str = "Check `target` (`windows`, `linux`, `macos`, `web`), then 
      leaked copy holds and whom the ledger gave their code. A mark is evidence, never proof.";
 
 /// `lint`'s description.
-const LINT: &str = "Check the game's code: keys named in code or text (check-keys), screen text as literals \
-     (check-text), and the rules crate's fence (clippy's bans on hash maps, floats, clocks, \
-     files and outside luck; no screen or device crate under it). Each finding with its \
-     file, line and code.";
+const LINT: &str = "Check the game's code: keys named in code or text, literal screen text, \
+     screens that paint in their logic, and the rules crate's fence (no hash maps, floats, clocks, \
+     files, outside luck, screen or device crates). Each with its file, line and code.";
 
 /// The `new` tool's description ([`new_description`]).
 static NEW: LazyLock<String> = LazyLock::new(new_description);

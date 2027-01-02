@@ -333,6 +333,12 @@ Finds:
 - `SH2101`: `check-keys`' findings.
 - `SH2102`: `check-text`'s, every literal when there are more than
   `check_text.max_literals`, and every data name a screen reads.
+- `SH2105`: the screen split (`screen_skin: (dir, skip, logic, names,
+  hint)`): an `impl Screen`'s `draw` that is more than one call,
+  `paint(ctx, &self.view(ctx), buf);` (or `self.held.draw(ctx, buf);`),
+  and a logic file (one with a
+  screen, or in `logic`) naming a frame type (`names`, by default `Rgb`,
+  `EngineColor`, `Rect`, `BoxStyle`, `Cell`).
 - `SH2103`: `cargo clippy` read for `disallowed_types`,
   `disallowed_methods` and `float_arithmetic`, with clippy's reason and
   the column.
