@@ -222,7 +222,7 @@ fading or blinking, and a sprite skin's `with_edge_marks` paints your pictures t
 `with_outline` draws a line round the ranges you name; give the style `RangeLook::Fill`
 and list them in its `skip` to drop the fill.
 
-Pictures taller than a tile are painted by `grid::pieces`: your `UnitPainter` makes a
+`grid::pieces` paints pictures taller than a tile: your `UnitPainter` makes a
 `PieceLook` of each unit (its tile, picture, walk offset, outline, fall and flash) and
 calls `pieces::paint`. Each stands on its tile, its head over the tile above but not a
 unit there.
