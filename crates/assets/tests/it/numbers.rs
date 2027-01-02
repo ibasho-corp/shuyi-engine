@@ -4,7 +4,8 @@
 use shuyi_assets::dialogue::{DialogueLimits, NoTokens};
 use shuyi_assets::font::CellWidths;
 use shuyi_assets::lang::{Lang, LangCode, LangFile, PackRules, from_files};
-use shuyi_assets::message::{Arg, Message};
+use shuyi_assets::message::{Arg, Message, ToArg};
+use shuyi_core::BigNum;
 
 macro_rules! file {
     ($path:literal) => {
@@ -65,5 +66,18 @@ fn a_message_of_each_style_in_each_language() {
             let shown = message.format_by(of, lang.numbers_in(of), value);
             assert_eq!(shown.replace('\u{a0}', "~"), want, "{key}");
         }
+    }
+}
+
+#[test]
+fn a_large_number_is_written_as_each_language_says() {
+    let lang = lang();
+    // 1.5 × 10^303.
+    let gold = BigNum::new(15).times_ten_to(302);
+    for (tag, want) in [("en", "1.5e303 gold"), ("fr", "1,5e303 or")] {
+        let (text, of) = lang.text_in(&LangCode::new(tag).unwrap(), "gold.short");
+        let message = Message::parse(text).unwrap();
+        let shown = message.format_by(of, lang.numbers_in(of), |_| Some(gold.to_arg()));
+        assert_eq!(shown, want, "{tag}");
     }
 }

@@ -737,8 +737,9 @@ What each one reads:
   | `{t, duration}` (in seconds) | `2d 03h`, `1h 05m`, `4.2s` | |
 
   Every value is an integer, or `Arg::Scaled { raw, digits }` for
-  `raw` / 10^`digits`, and is **cut toward zero**, never rounded: 1,999 is
-  `1.9K`. The file:
+  `raw` / 10^`digits`, or a `BigNum`, and is **cut toward zero**, never
+  rounded: 1,999 is `1.9K`. A `BigNum` past the last suffix, or past 36
+  digits in the other styles, is written `1.5e303`. The file:
 
   ```ron
   (

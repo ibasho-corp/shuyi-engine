@@ -35,6 +35,8 @@ use core::fmt::{self, Write as _};
 pub mod numbers;
 pub mod plural;
 
+use shuyi_core::BigNum;
+
 use numbers::{ENGLISH, NumberStyle, Numbers, Style};
 use plural::{Category, Kind};
 
@@ -65,7 +67,8 @@ pub const MAX_FORMS: usize = 64;
 /// How deep plurals and selects may nest.
 const MAX_DEPTH: usize = 8;
 
-/// A value a message is given: a whole number, a scaled one, or text.
+/// A value a message is given: a whole number, a scaled one, a large one, or
+/// text.
 ///
 /// A set that grows (ADR-0039, kind 6).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -87,6 +90,11 @@ pub enum Arg {
         /// How many of `raw`'s digits are decimals.
         digits: u8,
     },
+    /// A large number ([`BigNum`]). `{name}` and `#` write its digits, or
+    /// `1.5e303` from 10^21 up; a style of `{name, number, …}` writes it as
+    /// the language does. A plural picks by one that is whole and fits an
+    /// `i64`, and `other` for the rest.
+    Big(BigNum),
 }
 
 impl fmt::Display for Arg {
@@ -102,6 +110,7 @@ impl Arg {
             Self::Int(n) => ArgRef::Int(*n),
             Self::Text(text) => ArgRef::Text(text),
             &Self::Scaled { raw, digits } => ArgRef::Scaled { raw, digits },
+            &Self::Big(n) => ArgRef::Big(n),
         }
     }
 }
@@ -126,11 +135,14 @@ pub enum ArgRef<'a> {
         /// How many of `raw`'s digits are decimals.
         digits: u8,
     },
+    /// A large number ([`Arg::Big`]).
+    Big(BigNum),
 }
 
 impl ArgRef<'_> {
-    /// Hands `f` it as text: the digits of an [`Int`](Self::Int) or a
-    /// [`Scaled`](Self::Scaled), written on the stack, or the text. What a
+    /// Hands `f` it as text: the digits of an [`Int`](Self::Int), a
+    /// [`Scaled`](Self::Scaled) or a [`Big`](Self::Big), written on the
+    /// stack, or the text. What a
     /// select compares and a `{name}` writes; nothing is allocated.
     pub fn with_str<R>(self, f: impl FnOnce(&str) -> R) -> R {
         match self {
@@ -150,6 +162,12 @@ impl ArgRef<'_> {
                 let _ = write!(text, "{sign}{whole}.{rest:0width$}");
                 f(text.as_str())
             }
+            Self::Big(n) => {
+                // 18 digits, a sign, a mark and a power of 11 at most.
+                let mut digits = Digits::<40>::new();
+                let _ = write!(digits, "{n}");
+                f(digits.as_str())
+            }
             Self::Text(text) => f(text),
         }
     }
@@ -164,6 +182,8 @@ impl ArgRef<'_> {
                 let one = 10i64.checked_pow(digits.into())?;
                 (raw % one == 0).then_some(raw / one)
             }
+            Self::Big(n) if n.parts().1 < 0 => None,
+            Self::Big(n) => n.to_i64(),
         }
     }
 }
@@ -174,6 +194,7 @@ impl From<ArgRef<'_>> for Arg {
             ArgRef::Int(n) => Self::Int(n),
             ArgRef::Text(text) => Self::Text(text.to_owned()),
             ArgRef::Scaled { raw, digits } => Self::Scaled { raw, digits },
+            ArgRef::Big(n) => Self::Big(n),
         }
     }
 }
@@ -210,7 +231,7 @@ impl<const N: usize> fmt::Write for Digits<N> {
 }
 
 /// What may be handed to a message as a value ([`Arg`]): every integer
-/// type, text and characters. An integer too big for an `i64` becomes
+/// type, a [`BigNum`], text and characters. An integer too big for an `i64` becomes
 /// [`Arg::Text`] of its digits.
 ///
 /// A game's own type implements [`to_arg`](Self::to_arg) and may
@@ -260,6 +281,16 @@ macro_rules! int_args {
 int_args!(
     i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize
 );
+
+impl ToArg for BigNum {
+    fn to_arg(&self) -> Arg {
+        Arg::Big(*self)
+    }
+
+    fn with_arg_ref(&self, lend: &mut dyn FnMut(ArgRef<'_>)) {
+        lend(ArgRef::Big(*self));
+    }
+}
 
 impl ToArg for str {
     fn to_arg(&self) -> Arg {

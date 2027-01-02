@@ -1,0 +1,6 @@
+---
+source: examples/embers/tests/it/main.rs
+expression: png(&h)
+extension: png
+snapshot_kind: binary
+---

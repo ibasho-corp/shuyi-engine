@@ -84,6 +84,9 @@ None.
 
 **Out (do not do):**
 - The kit: the time away (2794), `BigNum` and the example (2798).
+  **From 2798 (done):** `shuyi_core::BigNum` (ADR-0330), which a text
+  takes as an argument, and `examples/embers`, whose rules, save and
+  `TimedTurns` the part can follow.
 - `TimedTurns`: 3616. A bounded history, if the part keeps one, is
   3613's `BoundedHistory` (done).
 - The widgets: 4130, 4131, 4132.

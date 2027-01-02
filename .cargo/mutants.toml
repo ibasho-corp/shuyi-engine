@@ -329,4 +329,23 @@ exclude_re = [
     # ends, so every test that loads hangs on it and the shard waits out its
     # whole timeout.
     'content_parts\.rs:\d+:\d+: replace < with <= in ContentLoad::finish',
+    # `BigNum`'s zero has one form, and every sign of it makes that form:
+    # `normal` gives `ZERO` for no magnitude whatever `negative` says, so the
+    # sign's `<=` is the same function in each operation that hands it one.
+    'bignum\.rs:\d+:\d+: replace < with <= in BigNum::(times_ten_to|checked_div)',
+    'bignum\.rs:\d+:\d+: replace < with <= in <impl (Add|Mul) for BigNum>::(add|mul)',
+    # Two numbers of sign 0 are both `ZERO`: their powers are equal, and
+    # equal reversed is equal.
+    'bignum\.rs:\d+:\d+: replace < with <= in <impl Ord for BigNum>::cmp',
+    # At the power 0 the scale is 1: over it or times it is the same.
+    'bignum\.rs:\d+:\d+: replace < with <= in BigNum::to_i64',
+    # `BigNum::pow` has two `n > 0`. The loop's, as `>=`, is always true, so
+    # every test that raises a number hangs on it and the shard waits out its
+    # whole timeout. The other's only squares once more, a square nothing reads.
+    'bignum\.rs:\d+:\d+: replace > with >= in BigNum::pow',
+    # `Numbers::large` is given only numbers of many whole digits, never 0,
+    # so whether its signs take 0 in is the same function.
+    'numbers\.rs:\d+:\d+: replace (< with <=|> with >=) in Numbers::large',
+    # Embers' bots start from `Hearth::default()`: the mutant is the same.
+    '<impl Entrant<\(\), Hearth> for Tender>::start -> Hearth with Default::default\(\)',
 ]

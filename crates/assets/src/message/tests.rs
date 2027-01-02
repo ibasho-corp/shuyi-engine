@@ -475,3 +475,19 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn a_large_number_picks_its_plural_while_it_is_a_whole_one_that_fits() {
+    let text = Message::parse("{n} {n, plural, =0 {none} one {# ember} other {# embers}}").unwrap();
+    let said = |digits: i64, power: i32| {
+        let n = BigNum::from((digits, power));
+        text.format("en", |_| Some(n.to_arg()))
+    };
+    assert_eq!(said(0, 0), "0 none");
+    assert_eq!(said(1, 0), "1 1 ember");
+    assert_eq!(said(2, 3), "2000 2000 embers");
+    assert_eq!(said(15, -1), "1.5 1.5 embers");
+    assert_eq!(said(-15, 302), "-1.5e303 -1.5e303 embers");
+    let most = BigNum::MIN.to_string();
+    assert_eq!(BigNum::MIN.to_arg().to_string(), most);
+}

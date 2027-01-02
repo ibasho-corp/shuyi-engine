@@ -6,10 +6,10 @@ milestone: "Engine: examples"
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 2798 — Idle games: a large number and an example
@@ -70,14 +70,14 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `BigNum` arithmetic agrees with a big-integer reference within its
+- [x] `BigNum` arithmetic agrees with a big-integer reference within its
   mantissa's precision (property test), and equals on wasm32.
-- [ ] A record of the example replays to the same hash.
-- [ ] 1.5e303 formats as the language pack says in English.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A record of the example replays to the same hash.
+- [x] 1.5e303 formats as the language pack says in English.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -88,5 +88,33 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+- **`BigNum`** (`crates/core/src/bignum.rs`, ADR-0330): 18 decimal digits
+  and a power of ten, in integers, cut toward zero, stopping at about
+  10^1,000,000,000. Property tests hold it against a reference on digit
+  vectors, and `crates/core/tests/golden/bignum.ron` pins its values.
+- **`Arg::Big` and `ArgRef::Big`** in `shuyi-assets`, written in every
+  style: as an integer up to 36 digits (`::compact-short`: up to the
+  language's last suffix), then `1.5e303` with the language's decimal
+  mark.
+- **`examples/embers`**, the gallery's idle game on the short path: four
+  makers, bellows, a reset that keeps coals, one screen around a `Menu`.
+  It saves every half minute and on leaving, plays a time away ten
+  minutes a frame (`ctx.away_since` at a load, `input.away()` while it
+  runs), and its `playtest` prints the seconds to 1e3, 1e6, 1e9, 1e19
+  embers and to the first reset for two bots, judged by `playtest.ron`.
+- **On wasm32:** both golden tables and the property tests run in CI's
+  `determinism` job, which has a new step for Embers. Not run locally, as
+  `run-gates` says.
+- Deviation: one command a frame, not one a second. `TimedTurns` (3616,
+  written after this ticket) sends an advance each frame, and the rules
+  move once each whole second of them, so how the time was cut never shows.
+- A `BigNum` among a `MessageLog`'s saved arguments becomes its text, as
+  other arguments without a form of their own there do.
+- The guide `docs/guides/idle.md` names both; `kind/idle` stays `planned`
+  until 3614's template part.
+
+Size: 2,781 counted lines, not split: the example is the number type's first user and its replay test, and both were finished and tested together.
+Follow-ups: none.
+Breaking: none. `Arg` and `ArgRef` are `#[non_exhaustive]`.
+Behaviour: none for a game that doesn't use `BigNum`.
+Coordinated: no peers told (the conductor's instruction)

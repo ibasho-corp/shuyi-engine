@@ -1967,6 +1967,8 @@ jobs:
         run: cargo test --target wasm32-wasip1 --locked --no-fail-fast -p hello-grid --no-default-features --test golden -- --nocapture
       - name: Snake's golden table on wasm32
         run: cargo test --target wasm32-wasip1 --locked --no-fail-fast -p snake --no-default-features --test golden -- --nocapture
+      - name: Embers' golden table on wasm32
+        run: cargo test --target wasm32-wasip1 --locked --no-fail-fast -p embers --no-default-features --test golden -- --nocapture
       - name: Trails' golden tables on wasm32
         run: cargo test --target wasm32-wasip1 --locked --no-fail-fast -p trails --no-default-features --test golden --test room -- --nocapture
       # Outside the workspace (its own lock); 2705's last commit removes

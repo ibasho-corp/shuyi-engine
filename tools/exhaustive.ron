@@ -127,6 +127,11 @@
                 // saves hold the bare number.
                 "shuyi_core::Dec", "shuyi_core::dec::Dec",
 
+                // A large number (2798) is its digits and its power of ten, both
+                // private: games' saves hold that pair, and a third part would be
+                // another number.
+                "shuyi_core::BigNum", "shuyi_core::bignum::BigNum", "shuyi_core::prelude::BigNum",
+
                 // The threat queries' types (2152) hold only private fields: a game
                 // makes each with its constructors and reads it with its methods, so a
                 // new field breaks none.

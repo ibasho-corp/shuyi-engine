@@ -1,0 +1,23 @@
+// The playtest's checks (`cargo shuyi playtest`): the seconds each bot of
+// `src/tools.rs`'s ENTRANTS takes to each milestone, in a fire of four
+// hours. No luck is drawn, so each holds to the second until a price moves.
+[
+    // A million embers within a quarter of an hour, and a number past an
+    // `i64` within the four hours: slower means a price got too dear.
+    Rate(
+        entrant: "watcher",
+        success: [(measure: "1e6 at", max: Some(900)), (measure: "1e19 at", max: Some(14400))],
+        band: (min: 100, max: 100),
+        floor: Some(100),
+    ),
+    // Coming by every ten minutes is a way to play too: a billion within
+    // an hour.
+    Rate(
+        entrant: "visitor",
+        success: [(measure: "1e9 at", max: Some(3600))],
+        band: (min: 100, max: 100),
+        floor: Some(100),
+    ),
+    // Looking more often is worth it.
+    Median(entrant: "watcher", measure: "1e9 at", want: Lower, than: "visitor"),
+]
