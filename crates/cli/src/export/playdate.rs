@@ -732,6 +732,22 @@ const BAKED: &str = "game.pack";
 /// build. It isn't there when the game's tools offer no audio.
 const BAKED_AUDIO: &str = "baked-audio";
 
+/// A warning for each file the bake resampled, naming it and both rates.
+fn resampled(cx: &ExportCx) -> Vec<TargetProblem> {
+    let list = cx.out.join(BAKED_AUDIO).join(audio::RESAMPLED);
+    let list = fs::read_to_string(list).unwrap_or_default();
+    let warning = |line: &str| {
+        let message = format!("resampled {line}");
+        TargetProblem::display(
+            Level::Warning,
+            TargetCheck::Fits,
+            "audio".to_owned(),
+            message,
+        )
+    };
+    list.lines().map(warning).collect()
+}
+
 /// Moves the sounds and music the bake wrote ([`bake_input`]) into what `pdc`
 /// packs: true if there were any.
 fn place_audio(cx: &ExportCx, dirs: &Dirs) -> Result<bool, ExportError> {
@@ -741,8 +757,12 @@ fn place_audio(cx: &ExportCx, dirs: &Dirs) -> Result<bool, ExportError> {
     }
     let names = fs::read_dir(&baked)
         .map_err(|e| ExportError::Build(format!("read {}: {e}", baked.display())))?;
-    // The bake's mark stays behind: it is no sound of the game.
-    for entry in names.flatten().filter(|e| e.file_name() != AUDIO_MARKER) {
+    // The bake's mark and list stay behind: they are no sound of the game.
+    let sounds = |e: &fs::DirEntry| {
+        let name = e.file_name();
+        name != AUDIO_MARKER && name != audio::RESAMPLED
+    };
+    for entry in names.flatten().filter(sounds) {
         let to = dirs.source.join(entry.file_name());
         fs::rename(entry.path(), &to)
             .map_err(|e| ExportError::Build(format!("move to {}: {e}", to.display())))?;
@@ -929,6 +949,7 @@ impl Exporter for PlaydateExporter {
         let baked = cx.out.join(BAKED);
         fs::rename(&baked, dirs.source.join(playdate_pack()))
             .map_err(|e| ExportError::Build(format!("move the pack {}: {e}", baked.display())))?;
+        let converted = resampled(cx);
         let has_audio = place_audio(cx, &dirs)?;
         let encoded = super::live_link::encoded_flags(cx.release, &[], rustflags(DEVICE));
         let mut works = notices::built_crates(
@@ -962,7 +983,8 @@ impl Exporter for PlaydateExporter {
             archive::entries(&pdx, &format!("{name}/"), &|_| false).map_err(ExportError::Build)?;
         archive::zip(&cx.out.join(&zip), &entries).map_err(ExportError::Build)?;
         let size = cx.size(&pdx)?;
-        let warnings = Self::warnings(cx, size.bytes, &tools.simulator, has_audio);
+        let mut warnings = Self::warnings(cx, size.bytes, &tools.simulator, has_audio);
+        warnings.extend(converted);
         let sizes = vec![size, cx.size(&cx.out.join(&zip))?];
         let mut report = cx.report(&name, sizes, Signing::None, None);
         report.warnings = warnings;

@@ -9,6 +9,7 @@
 //!   [`read_all`].
 //! - [`mix`]: the integer [`Mixer`](mix::Mixer), its [`queue`](mix::queue) from
 //!   another thread, and the [`stream`](mix::stream) feed from a worker.
+//! - [`resample`]: a sound's samples at another rate, as the mixer makes them.
 //! - [`tags`]: the loop region a file's comments name.
 //! - [`error`]: what can go wrong, [`Error`].
 //! - `wav` (feature `wav`): `WavSource`, over the `hound` crate.
@@ -49,5 +50,6 @@ pub mod vorbis;
 pub mod wav;
 
 pub use error::Error;
+pub use mix::resample;
 pub use pcm::{Channels, Limits, Pcm, PcmFormat};
 pub use source::{PcmSource, SharedSource, Source, read_all};

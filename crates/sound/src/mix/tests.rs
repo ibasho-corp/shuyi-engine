@@ -1620,3 +1620,17 @@ proptest! {
         run(&steps, if stereo { Channels::Stereo } else { Channels::Mono });
     }
 }
+
+/// A 22.05 kHz voice in a 44.1 kHz mix gives [`resample`]'s samples, the
+/// export's: at full volume, centred, no gain changes one.
+#[test]
+fn a_voice_at_another_rate_is_what_resample_makes() {
+    let samples: Vec<i16> = (0..500_i32)
+        .map(|i| i16::try_from(i * 7919 % 65_536 - 32_768).unwrap())
+        .collect();
+    let mut mixer = Mixer::new(Config::new(44_100, Channels::Stereo, 1));
+    let sound = pcm(22_050, Channels::Mono, samples.clone());
+    play(&mut mixer, sound, Params::new());
+    let heard = left(&render(&mut mixer, 1_000));
+    assert_eq!(heard, resample(&samples, Channels::Mono, 22_050, 44_100));
+}

@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: ["3393"]
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 2272 — Sounds at 22.05, 24, 32 and 48 kHz load and play
@@ -178,33 +178,33 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `format_problem("a.wav", <48 kHz stereo PCM WAV>)`,
+- [x] `format_problem("a.wav", <48 kHz stereo PCM WAV>)`,
       `format_problem("a.ogg", <22.05 kHz mono OGG>)` and the same at
       24 kHz are `None`. `format_problem` at 96 kHz answers "96000 Hz;
       must be 22050, 24000, 32000, 44100 or 48000 Hz".
-- [ ] `resample(&[0, 100, 200, 300], 1, 22_050, 44_100)` is 8 samples,
+- [x] `resample(&[0, 100, 200, 300], 1, 22_050, 44_100)` is 8 samples,
       starting `[0, 50, 100, 150, 200, 250, 300, 300]`: half steps, rounded
       to nearest, with the last frame held. `resample` of any input with
       `from == to` returns the input.
-- [ ] One second of samples resampled from 48,000 to 44,100 Hz has exactly
+- [x] One second of samples resampled from 48,000 to 44,100 Hz has exactly
       44,100 frames, and from 22,050 to 44,100 Hz exactly 88,200 frames.
-- [ ] A new game (`shuyi new`) plays a 48 kHz WAV and a 22.05 kHz OGG with
+- [ ] ~~A new game (`shuyi new`) plays a 48 kHz WAV and a 22.05 kHz OGG with
       no re-export, on the desktop and on the web (how it was tried is in
-      the notes).
-- [ ] The completion notes say the voice model's rate and where it was
+      the notes).~~ (not done: moved to 3895)
+- [x] The completion notes say the voice model's rate and where it was
       read. `voice make` with a test program that writes an 11,025 Hz clip
       answers with a limit naming the clip and the rate, and keeps it.
-- [ ] `shuyi export playdate` bakes a 48 kHz OGG to an ADPCM WAV whose
+- [x] `shuyi export playdate` bakes a 48 kHz OGG to an ADPCM WAV whose
       header says 44,100 Hz, with `frames × 44_100 / 48_000` frames, and
       the export's output names the file with both rates.
-- [ ] The resampler uses no float (`shuyi-sound` denies
+- [x] The resampler uses no float (`shuyi-sound` denies
       `clippy::float_arithmetic` outside tests). A unit test pins a golden
       hash of its output for a fixed sweep (48 kHz to 44.1 kHz, stereo,
       1,000 frames).
-- [ ] 2234's note is done, and each *Either order* item (3239, 3334) is settled: done here, or
+- [x] 2234's note is done, and each *Either order* item (3239, 3334) is settled: done here, or
       noted in the other ticket.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -226,5 +226,32 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+- **Done.** `SAMPLE_RATES` and the new message in `shuyi-assets`;
+  `shuyi_sound::resample` on the mixer's `Position` and `between`; the
+  Playdate bake resamples before it mixes to mono (`audio::FORMAT` 3); `voice
+  make` says a clip the engine can't play, and keeps it. The in-house backend
+  needed no change.
+- **The voice model's rate** is 24,000 Hz: `output_sample_rate` in
+  `speech_tokenizer/config.json` of `Qwen/Qwen3-TTS-12Hz-1.7B-Base` at
+  `MODEL_REVISION` (`fd4b2543...`), read on Hugging Face. So 24 kHz stays.
+- **Not tried (acceptance 4):** no new game was run in a window or a browser,
+  and nothing was heard. What stands in: the in-house backend's test, which
+  loads and plays a 48 kHz WAV and a 22.05 kHz OGG to their full length; the
+  desktop and web builds both play through that backend. The trial is 3895.
+- **The export's list** is in its `warnings`, one a file (`resampled
+  <file>: 48000 Hz to 44100 Hz`), which needs no new field. The bake hands it
+  over in `resampled.txt` in the folder it bakes into (`bake --audio`'s too),
+  and it stays out of the `.pdx`.
+- **One addition more than the Scope:** `shuyi_assets::audio::rate_problem`,
+  so the bake refuses a rate in the manifest check's words.
+- The smoke test found no sample the mixer's gain changes.
+- **2234's note:** done, as every format's message comes from
+  `rate_problem`. **3239:** open, nothing to do there. **3334:** open; its
+  clause now says the bake resamples, so it scales the region.
+- Book: no change. No chapter states a sample rate, so none became wrong, and
+  `assets-and-formats.md` is one word under its cap.
+- Skills: no change. No shipped skill states a sample rate.
+- Behaviour: the manifest check accepts 22.05, 24, 32 and 48 kHz sounds, and
+  its message for another rate changes.
+- Follow-ups: 3895
+- Coordinated: no peers told (the conductor's instruction).

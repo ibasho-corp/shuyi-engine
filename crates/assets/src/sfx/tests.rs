@@ -503,7 +503,7 @@ fn the_manifests_check_reads_a_sound_effect_as_text_or_as_its_wav() {
     let stereo_at_8k = crate::audio::pcm16_wav(2, 8000, &[0; 4]);
     assert_eq!(
         format_problem("sfx/a.sfx.ron", &stereo_at_8k).as_deref(),
-        Some("8000 Hz; must be 44100 Hz")
+        Some("8000 Hz; must be 22050, 24000, 32000, 44100 or 48000 Hz")
     );
 }
 

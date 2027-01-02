@@ -23,6 +23,7 @@ use std::process::{Command, Stdio};
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use shuyi_assets::audio::format_problem;
 use shuyi_assets::voice::plan::VoicePlan;
 use shuyi_assets::voice::{Cast, ClipVariant};
 
@@ -375,14 +376,36 @@ pub fn make(
         }
         Err(e) => error = error.or(Some((codes::FILE, e))),
     }
+    answer(output, error, &folder)
+}
+
+/// `voice`'s answer of `output`, whose clips are in `folder`, with the
+/// `error` that stopped it, if one did.
+fn answer(
+    output: VoiceOutput,
+    error: Option<(codes::Code, String)>,
+    folder: &Path,
+) -> Answer<VoiceOutput> {
+    let made = output.made.iter();
+    let limits = made
+        .filter_map(|clip| unplayable(&clip.file, &folder.join(&clip.file)))
+        .collect();
     match error {
-        None => Answer::new(Op::Voice, true, output, Vec::new()),
+        None => Answer::new(Op::Voice, true, output, limits),
         Some((code, e)) => {
-            let mut answer = Answer::new(Op::Voice, false, output, Vec::new()).with_code(code);
+            let mut answer = Answer::new(Op::Voice, false, output, limits).with_code(code);
             answer.error = Some(e);
             answer
         }
     }
+}
+
+/// Why the engine can't play the clip `name`, just written to `file`, if it
+/// can't. It is kept all the same, as desktop play takes any rate: this is so
+/// that a model that writes another is noticed.
+fn unplayable(name: &str, file: &Path) -> Option<String> {
+    let why = format_problem(name, &fs::read(file).ok()?)?;
+    Some(format!("{name}: {why}"))
 }
 
 /// Runs `program` for `job`, whose voice's sample is `sample`, writing its

@@ -808,9 +808,28 @@ pub fn without_extension(file: &str) -> &str {
     }
 }
 
-/// The sample rate every file must have, so that it plays as it was made
-/// wherever the output runs at the same rate.
+/// The rate `.sfx.ron` sound effects are rendered at, and the one the
+/// Playdate plays at: its export resamples a file of another rate to it.
 pub const SAMPLE_RATE: u32 = 44_100;
+
+/// The sample rates a sound file may have. The player converts each to its
+/// output's rate, so no file needs a re-export.
+pub const SAMPLE_RATES: [u32; 5] = [22_050, 24_000, 32_000, SAMPLE_RATE, 48_000];
+
+/// Why a sound file at `rate` Hz isn't one the game can play, if it isn't:
+/// its rate must be one of [`SAMPLE_RATES`].
+#[must_use]
+pub fn rate_problem(rate: u32) -> Option<String> {
+    if SAMPLE_RATES.contains(&rate) {
+        return None;
+    }
+    let [others @ .., last] = SAMPLE_RATES;
+    let others: Vec<String> = others.iter().map(u32::to_string).collect();
+    Some(format!(
+        "{rate} Hz; must be {} or {last} Hz",
+        others.join(", ")
+    ))
+}
 
 /// The end of a sound effect's file name (`sfx/coin.sfx.ron`).
 pub const SFX_SUFFIX: &str = ".sfx.ron";
@@ -826,7 +845,7 @@ pub(crate) fn is_sfx(name: &str) -> bool {
 /// its content must match its extension (OGG Vorbis for `.ogg`, PCM or
 /// float WAV for `.wav`, FLAC for `.flac`, MP3 for `.mp3`, a sound
 /// effect's numbers for `.sfx.ron`), with one or two channels at
-/// [`SAMPLE_RATE`]. A `.flac`, `.mp3` or `.sfx.ron` file whose bytes are a
+/// one of [`SAMPLE_RATES`]. A `.flac`, `.mp3` or `.sfx.ron` file whose bytes are a
 /// WAV (a game's hook decoded or rendered them) is checked as a WAV, and
 /// one whose format's feature is off (`flac`, `mp3`, `sfx`) is told to
 /// turn it on. A `.sfx.ron` file's first problem is given with its line
@@ -876,15 +895,13 @@ fn wav_problem(bytes: &[u8]) -> Option<String> {
 }
 
 /// Why a sound of `channels` channels at `rate` Hz isn't something the
-/// game can play, if it isn't: it must be mono or stereo, at
-/// [`SAMPLE_RATE`].
+/// game can play, if it isn't: it must be mono or stereo, at one of
+/// [`SAMPLE_RATES`].
 fn playable_problem(channels: u16, rate: u32) -> Option<String> {
-    if !(1..=2).contains(&channels) {
-        Some(format!("{channels} channels; must be mono or stereo"))
-    } else if rate != SAMPLE_RATE {
-        Some(format!("{rate} Hz; must be {SAMPLE_RATE} Hz"))
+    if (1..=2).contains(&channels) {
+        rate_problem(rate)
     } else {
-        None
+        Some(format!("{channels} channels; must be mono or stereo"))
     }
 }
 
@@ -1992,20 +2009,35 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn file_headers_must_be_44_1_khz_mono_or_stereo() {
+    fn a_manifest_whose_sounds_are_at_48_khz_passes() {
+        let at_48k = |name: &str| {
+            Some(Cow::Owned(if has_extension(name, &["wav"]) {
+                wav(2, 48_000, 1)
+            } else {
+                ogg_file(48_000, 96_000)
+            }))
+        };
+        assert!(from_source("a.ron", FULL, &reading(&at_48k, Some(&at_48k))).is_ok());
+    }
+
+    #[test]
+    fn file_headers_must_have_an_accepted_rate_and_be_mono_or_stereo() {
         let ok = |name, bytes: Vec<u8>| format_problem(name, &bytes);
         assert_eq!(ok("a.wav", wav(1, 44_100, 1)), None);
         assert_eq!(ok("a.wav", wav(2, 44_100, 3)), None, "float WAV");
         assert_eq!(ok("a.ogg", ogg(1, 44_100)), None);
         assert_eq!(ok("a.ogg", ogg(2, 44_100)), None);
-        assert_eq!(
-            ok("a.wav", wav(2, 48_000, 1)).as_deref(),
-            Some("48000 Hz; must be 44100 Hz")
-        );
-        assert_eq!(
-            ok("a.ogg", ogg(2, 22_050)).as_deref(),
-            Some("22050 Hz; must be 44100 Hz")
-        );
+        assert_eq!(SAMPLE_RATES, [22_050, 24_000, 32_000, 44_100, 48_000]);
+        for rate in SAMPLE_RATES {
+            assert_eq!(ok("a.wav", wav(2, rate, 1)), None, "{rate}");
+            assert_eq!(ok("a.ogg", ogg(1, rate)), None, "{rate}");
+            assert_eq!(rate_problem(rate), None, "{rate}");
+        }
+        for rate in [8_000, 96_000] {
+            let why = format!("{rate} Hz; must be 22050, 24000, 32000, 44100 or 48000 Hz");
+            assert_eq!(ok("a.wav", wav(2, rate, 1)), Some(why.clone()));
+            assert_eq!(ok("a.ogg", ogg(2, rate)), Some(why));
+        }
         assert_eq!(
             ok("a.ogg", ogg(6, 44_100)).as_deref(),
             Some("6 channels; must be mono or stereo")
@@ -2495,12 +2527,12 @@ pub(crate) mod tests {
             ]
         );
         // A sound a game's hook decoded is a WAV, and checked as one.
-        let hooked = reading(&|_: &str| Some(Cow::Owned(wav(1, 22_050, 1))), None);
+        let hooked = reading(&|_: &str| Some(Cow::Owned(wav(1, 11_025, 1))), None);
         assert_eq!(
             errors_with(&coded(50, mp3_ms), &hooked),
             [
-                "a.ron:4: sound \"chime\": base/audio/sfx/chime.flac: 22050 Hz; must be 44100 Hz",
-                "a.ron:4: sound \"chime\": base/audio/sfx/chime.mp3: 22050 Hz; must be 44100 Hz",
+                "a.ron:4: sound \"chime\": base/audio/sfx/chime.flac: 11025 Hz; must be 22050, 24000, 32000, 44100 or 48000 Hz",
+                "a.ron:4: sound \"chime\": base/audio/sfx/chime.mp3: 11025 Hz; must be 22050, 24000, 32000, 44100 or 48000 Hz",
             ]
         );
     }

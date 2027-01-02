@@ -1795,3 +1795,37 @@ mod streamed {
         assert_eq!(game.hear(), [0; 4]);
     }
 }
+
+/// A file at a rate that isn't the output's loads as it is, and plays as long
+/// as its header says, as the samples [`shuyi_sound::resample`] makes of it.
+#[test]
+fn a_48_khz_wav_and_a_22_05_khz_ogg_play_to_their_length() {
+    use shuyi_sound::{Channels, resample};
+    const OGG: &[u8] = include_bytes!("../../../../../tools/sound-parity/corpus/fmt_22k_m.ogg");
+    let (mut backend, mut side) = backend_at(44_100);
+    let wav = wav_at(48_000, 4_800);
+    let clip = effect(&mut backend, &wav);
+    backend.play(&clip, 1.0, false);
+    let heard = left(&mut side, 5_000);
+    // 100 ms at 44.1 kHz.
+    assert_eq!(
+        shuyi_assets::audio::sound_length_ms("a.wav", &wav),
+        Some(100)
+    );
+    assert!(heard[..4_410].iter().all(|&sample| sample != 0));
+    assert_eq!(heard[4_410..], [0; 590]);
+
+    let source = shuyi_sound::vorbis::VorbisSource::new(OGG, &shuyi_sound::Limits::DEFAULT);
+    let mut source = source.unwrap_or_else(|e| panic!("{e}"));
+    let pcm = shuyi_sound::read_all(&mut source, &shuyi_sound::Limits::DEFAULT);
+    let pcm = pcm.unwrap_or_else(|e| panic!("{e}"));
+    let want = resample(pcm.samples(), Channels::Mono, 22_050, 44_100);
+    let ms = shuyi_assets::audio::sound_length_ms("a.ogg", OGG);
+    assert_eq!(ms, Some(1_000));
+    assert_eq!(want.len(), 44_100);
+    let clip = effect(&mut backend, OGG);
+    backend.play(&clip, 1.0, false);
+    let heard = left(&mut side, want.len() + 100);
+    assert_eq!(heard[..want.len()], want[..]);
+    assert_eq!(heard[want.len()..], [0; 100]);
+}

@@ -434,6 +434,11 @@ fn the_audios_mark_stays_out_of_the_package() {
     std::fs::create_dir_all(baked.join("audio")).unwrap();
     std::fs::write(baked.join("audio/blip.wav"), b"w").unwrap();
     std::fs::write(baked.join(AUDIO_MARKER), b"mark").unwrap();
+    let list = "a.ogg: 48000 Hz to 44100 Hz\n";
+    std::fs::write(baked.join(audio::RESAMPLED), list).unwrap();
+    // The export's output names each file it resampled.
+    let named: Vec<_> = resampled(&cx).into_iter().map(|w| w.message).collect();
+    assert_eq!(named, ["resampled a.ogg: 48000 Hz to 44100 Hz"]);
     let dirs = Dirs {
         source: dir.join("source"),
         obj: dir.join("obj"),
@@ -443,6 +448,8 @@ fn the_audios_mark_stays_out_of_the_package() {
     assert!(place_audio(&cx, &dirs).unwrap());
     assert!(dirs.source.join("audio/blip.wav").is_file());
     assert!(!dirs.source.join(AUDIO_MARKER).exists());
+    assert!(!dirs.source.join(audio::RESAMPLED).exists());
+    assert_eq!(resampled(&cx), Vec::<TargetProblem>::new());
     assert!(!baked.exists(), "the mark goes with the folder");
     std::fs::remove_dir_all(&dir).unwrap();
 }

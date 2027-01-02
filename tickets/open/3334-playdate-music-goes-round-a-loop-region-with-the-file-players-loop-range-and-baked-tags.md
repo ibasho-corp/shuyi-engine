@@ -69,14 +69,13 @@ None.
   opens the `.pda` that `pdc` makes of the WAV, so check first that `pdc`
   keeps the chunk; if it doesn't, the manifest it is. A region in frames
   of the source is the same frames in the baked file at the source's rate.
-  - **The cache.** Raise `audio::FORMAT` to 3. If the region goes in the
+  - **The cache.** Raise `audio::FORMAT`. If the region goes in the
     manifest, that isn't enough: read and check the tags for every track,
     outside the branch that a cached file skips.
-  - **Either order with 2272:** if 2272 is done, the bake resamples a
-    file that isn't at 44.1 kHz to `SAMPLE_RATE`, so scale the region's
-    start and length by `SAMPLE_RATE / rate`, rounded down, and test a
-    48 kHz track; if not, nothing to do (2272 scales a baked region when
-    it lands).
+  - **From 2272 (done):** the bake resamples a file that isn't at 44.1 kHz
+    to `SAMPLE_RATE` (`audio::FORMAT` is 3 now, so raise it past that), so
+    scale the region's start and length by `SAMPLE_RATE / rate`, rounded
+    down, and test a 48 kHz track.
   - **From 3393 (done):** `decode` opens a `VorbisSource`: take the region
     from its `loop_region()` (`crates/sound/src/vorbis.rs`), which checks
     the tags too.

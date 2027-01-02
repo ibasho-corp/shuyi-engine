@@ -352,9 +352,9 @@ fn flac_reads_a_sounds_header_and_a_tracks_length() {
     // from byte 18, then three of channels, five of bits a sample, and 36
     // of the sample count.
     let mut fast = FLAC.to_vec();
-    let rate = 48_000_u32 << 4 | u32::from(fast[20] & 0x0f);
+    let rate = 96_000_u32 << 4 | u32::from(fast[20] & 0x0f);
     fast[18..21].copy_from_slice(&rate.to_be_bytes()[1..]);
-    let refused = ["a.flac: 48000 Hz; must be 44100 Hz"];
+    let refused = ["a.flac: 96000 Hz; must be 22050, 24000, 32000, 44100 or 48000 Hz"];
     assert_eq!(shown(alone(&Flac, "a.flac", &fast)), refused);
     assert_eq!(
         shown(alone(&FlacTrack::default(), "a.flac", &fast)),
