@@ -9,7 +9,7 @@ effort: high
 status: done
 blocked_by: ["2558"]
 nick_input: none
-completed: 2027-01-01
+completed: 2027-01-02
 ---
 
 # 3762 — `BasicTools` for a turn game
@@ -358,6 +358,8 @@ Deviations:
 - `with_autobalance` wasn't in the Scope. With no `impl GameTools` in the
   grid stage, the `shuyi-balance-bots` skill's autobalance plan had
   nowhere to go but a whole `GameTools` of its own.
+  The skill's reference also called `play_tries`, which its example
+  doesn't import: it calls `play_try` now, and runs.
 - A stage module of a template gives `tools(game)` beside the type
   `Tools`, as `stages::tools()` calls it: a type of the engine's can't
   have a `new` that adds the stage's part. The type stays the stage's

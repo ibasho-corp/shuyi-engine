@@ -13,7 +13,7 @@ Add to the imports of `bots.rs`:
 use std::ops::RangeInclusive;
 use std::path::PathBuf;
 
-use shuyi::prelude::grid::{GridMap, MapText};
+use shuyi::prelude::grid::MapText;
 use shuyi::prelude::test::Knob;
 use shuyi_cli::{AutobalancePlan, Tunable};
 ```
@@ -75,7 +75,7 @@ and layout stay.
 ```rust
 /// The autobalance of the stage of `map`, written to `file` (`--apply`):
 /// [`HEROES`] judged by [`checks`], the stage changed by
-/// [`WandererStart`], each try played by `play_tries` from its seed alone.
+/// [`WandererStart`], each try played by `play_try` from its seed alone.
 pub fn tuning(map: GridMap<TerrainId, Feature>, file: PathBuf) -> Result<AutobalancePlan, String> {
     let checks = checks()?;
     Ok(AutobalancePlan::new(
@@ -93,9 +93,7 @@ pub fn tuning(map: GridMap<TerrainId, Feature>, file: PathBuf) -> Result<Autobal
             vec![Box::new(WandererStart)],
             Box::new(|map, entrant, seed, turns| {
                 let stage = Stage::new(map, 0)?;
-                let mut tries = play_tries(&stage, &HEROES[entrant], seed..seed + 1, turns)
-                    .map_err(|e| e.to_string())?;
-                tries.pop().ok_or_else(|| "no try".to_owned())
+                play_try(&stage, &HEROES[entrant], seed, turns).map_err(|e| e.to_string())
             }),
             Box::new(move |map| {
                 let at = |e: &dyn std::fmt::Display| format!("{}: {e}", file.display());
