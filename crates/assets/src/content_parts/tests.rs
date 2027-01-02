@@ -280,6 +280,10 @@ fn a_list_its_loader_and_its_load_print_what_they_hold() {
     let mut load = plan.start(&bundle);
     load.step();
     assert_eq!(format!("{load:?}"), "ContentLoad { done: 1, of: 5, .. }");
+
+    let printed = format!("{:?}", load.finish().unwrap());
+    assert!(printed.starts_with("Loaded(["), "{printed}");
+    assert!(printed.contains("Festivals\""), "{printed}");
 }
 
 #[test]

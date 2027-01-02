@@ -325,4 +325,8 @@ exclude_re = [
     # `vec![]` mutant is its own `Vec::new()`. The mutant that names a part
     # is caught, and so are those of the functions that do read parts.
     'functions\.rs:\d+:\d+: replace <impl PartFn<fn\(&Bundle\)-> Out> for F>::reads -> Vec<PartType> with vec!\[\]',
+    # `ContentLoad::finish` runs what is left of a load: with `<=` it never
+    # ends, so every test that loads hangs on it and the shard waits out its
+    # whole timeout.
+    'content_parts\.rs:\d+:\d+: replace < with <= in ContentLoad::finish',
 ]
