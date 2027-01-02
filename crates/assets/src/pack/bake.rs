@@ -18,6 +18,7 @@ use super::{Content, MAX_FIRST, PackInfo, Packed, folder, write_first};
 use crate::bundle::Bundle;
 use crate::error::{ContentError, codes};
 use crate::format::{AssetKind, Encode, Formats, RegisterError, read_now};
+use crate::image::sizes;
 
 /// A kind that can be baked: it has a binary form (serde, both ways), and
 /// two of it can be compared, for [`Bake::check`].
@@ -509,8 +510,11 @@ impl Bake {
     /// [`under_as`](Self::under_as) a format, that format's bytes), every
     /// other file its own bytes, and its index holds `bundle`'s fingerprint, which the pack
     /// then stands for. Import settings files go in as their own bytes
-    /// too, once they check ([`Formats::check_import_settings`]). Refuses
-    /// a source with errors: every one of them is returned.
+    /// too, once they check ([`Formats::check_import_settings`]). A picture
+    /// whose settings list smaller sizes gets a file of each made size too
+    /// ([`sizes`](mod@crate::image::sizes)). Refuses
+    /// a source with errors: every one of them is returned. A file of
+    /// `bundle` at a made size's path is one.
     pub fn bake(
         &self,
         formats: &Formats,
@@ -528,7 +532,8 @@ impl Bake {
         }
         let mut contents = BTreeMap::new();
         let mut files = Vec::new();
-        for path in bundle.files_under("") {
+        let sources = bundle.files_under("");
+        for &path in &sources {
             let source = match read_now(bundle, path) {
                 Ok(source) => source,
                 Err(e) => {
@@ -556,6 +561,26 @@ impl Bake {
                 }
                 Content::Baked(sections)
             };
+            if !kinds.iter().any(|kind| kind.own_format()) {
+                match sizes::files(formats, bundle, path) {
+                    Ok(made) => {
+                        for (made_path, bytes) in made {
+                            // The pack holds one file at a path.
+                            if sources.binary_search(&made_path.as_str()).is_ok() {
+                                errors.push(size_clash(bundle, &made_path, path));
+                            }
+                            files.push(BakedFile {
+                                path: made_path.clone(),
+                                shown: bundle.display_path(path),
+                                kinds: vec!["picture size"],
+                                source: 0,
+                            });
+                            contents.insert(made_path, Content::Raw(bytes));
+                        }
+                    }
+                    Err(e) => errors.extend(e),
+                }
+            }
             files.push(BakedFile {
                 path: path.to_owned(),
                 shown: bundle.display_path(path),
@@ -567,6 +592,7 @@ impl Bake {
         if !errors.is_empty() {
             return Err(errors);
         }
+        files.sort_by(|a, b| a.path.cmp(&b.path));
         let info = PackInfo::new(
             self.stamp.clone(),
             target.map(ToOwned::to_owned),
@@ -597,7 +623,8 @@ impl Bake {
     /// the bundle it was baked from: an asset this bake names that reads
     /// differently from the two with `formats` (which must have the pack's
     /// formats: [`register`](Self::register)), a file the pack lacks or
-    /// adds, or one kept as its own bytes that changed. None if the pack
+    /// adds, a made picture size that isn't what its source gives, or one
+    /// kept as its own bytes that changed. None if the pack
     /// is true to its sources.
     pub fn check(&self, formats: &Formats, source: &Bundle, pack: &Bundle) -> Vec<ContentError> {
         let (planned, mut errors) = self.planned(formats, source);
@@ -628,9 +655,34 @@ impl Bake {
                 None => {}
             }
         }
+        let mut made = BTreeSet::new();
+        for path in &sources {
+            if planned
+                .get(*path)
+                .is_some_and(|k| k.iter().any(|k| k.own_format()))
+            {
+                continue;
+            }
+            match sizes::files(formats, source, path) {
+                Ok(files) => {
+                    for (path, bytes) in files {
+                        let packed = pack.bytes(&path);
+                        if packed.as_deref() != Some(bytes.as_slice()) {
+                            let message = "the pack's picture size isn't what its source gives";
+                            errors.push(
+                                ContentError::new(pack.display_path(&path), message)
+                                    .with_code(codes::PACK_DIFFERS),
+                            );
+                        }
+                        made.insert(path);
+                    }
+                }
+                Err(e) => errors.extend(e),
+            }
+        }
         let sources: BTreeSet<&str> = sources.into_iter().collect();
         for path in pack.files_under("") {
-            if !sources.contains(path) {
+            if !sources.contains(path) && !made.contains(path) {
                 let message = "the pack has this file and the sources don't";
                 errors.push(
                     ContentError::new(pack.display_path(path), message)
@@ -640,4 +692,14 @@ impl Bake {
         }
         errors
     }
+}
+
+/// The error of the file of `bundle` at `made`, where a size of the
+/// picture at `picture` goes in the pack.
+fn size_clash(bundle: &Bundle, made: &str, picture: &str) -> ContentError {
+    let message = format!(
+        "the pack puts a smaller size of {} at this path: rename this file",
+        bundle.display_path(picture)
+    );
+    ContentError::new(bundle.display_path(made), message)
 }

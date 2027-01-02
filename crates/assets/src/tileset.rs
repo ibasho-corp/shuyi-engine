@@ -392,16 +392,8 @@ mod tests {
 
     #[test]
     fn a_map_is_painted_in_the_look_it_names_if_the_tileset_has_it() {
-        let table = ImageTable {
-            images: [(
-                "tiles.png",
-                crate::image::ImageInfo {
-                    width: 64,
-                    height: 64,
-                },
-            )]
-            .into(),
-        };
+        let info = crate::image::ImageInfo::new(64, 64);
+        let table = ImageTable::new([("tiles.png", info)].into());
         let own = Look::new([(TerrainId(0), rect(0))].into(), Vec::new());
         let indoor = Look::new([(TerrainId(0), rect(16))].into(), Vec::new());
         let tiles = TerrainTiles {

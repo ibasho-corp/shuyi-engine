@@ -17,7 +17,9 @@
 //! a texture of its own, uploaded only in a frame whose revision moved
 //! (`PaintedTextures`, in `painted.rs`), drawn with nearest-pixel sampling.
 //! An image's texture is made the first frame a sprite draws it
-//! (`ImageTextures`, in `image_textures.rs`; ADR-0128 §5). A sprite
+//! (`ImageTextures`, in `image_textures.rs`; ADR-0128 §5). A sprite of a
+//! whole image drawn small is drawn from one of the smaller sizes the
+//! image lists ([`Renderer::set_sizes`]), as `frame-png` draws it. A sprite
 //! atlas's page is a painted picture (`shuyi_ui::frame::atlas`, ADR-0157):
 //! uploaded the first frame a sprite draws it, and again in a frame
 //! whose page changed.
@@ -37,7 +39,9 @@ use std::collections::{HashMap, HashSet};
 use macroquad::prelude::*;
 use shuyi_assets::font::{FALLBACK_GLYPH, FontAtlasDef};
 use shuyi_assets::format::{AssetPath, DecodeCx, Formats};
-use shuyi_assets::image::{self as assets_image, ImageId, ImageRect, PNG_SIGNATURE};
+use shuyi_assets::image::{
+    self as assets_image, ImageId, ImageInfo, ImageRect, ImageTable, PNG_SIGNATURE, sizes,
+};
 use shuyi_ui::frame::Rgb;
 use shuyi_ui::frame::console::{ConsoleSpec, Layout, Placement, ScaleMode, frame_of, place};
 use shuyi_ui::frame::glyph_buffer::{
@@ -123,6 +127,45 @@ fn shaken(fit: &Layout, (dx, dy): (i32, i32)) -> Layout {
     }
 }
 
+/// The size and the smaller sizes of each image that lists some.
+type Sizes = HashMap<ImageId, (ImageInfo, Vec<u32>)>;
+
+/// The smaller sizes `images` lists.
+fn listed_sizes(images: &ImageTable) -> Sizes {
+    images
+        .ids()
+        .filter(|&id| !images.sizes(id).is_empty())
+        .filter_map(|id| Some((id, (images.info(id)?, images.sizes(id).to_vec()))))
+        .collect()
+}
+
+/// Takes the smaller sizes `images` lists into `sizes`. Where they differ,
+/// the next frame is painted, whatever it repeats.
+fn relist<K: PartialEq>(sizes: &mut Sizes, repeats: &mut Repeats<K>, images: &ImageTable) {
+    let listed = listed_sizes(images);
+    if listed != *sizes {
+        *sizes = listed;
+        repeats.forget();
+    }
+}
+
+/// `sprite` as it is drawn: from a smaller size of its image, with the
+/// size's longer side, or as it is. An image saved at another size since
+/// the start (`remade`) is picked for by that size.
+fn sized(
+    sizes: &Sizes,
+    remade: &HashMap<ImageId, (u16, u16)>,
+    sprite: &Sprite,
+) -> (Option<u32>, Sprite) {
+    let smaller = sizes.get(&sprite.image).and_then(|(info, made)| {
+        let info = remade
+            .get(&sprite.image)
+            .map_or(*info, |&(w, h)| ImageInfo::new(w.into(), h.into()));
+        sprite.at_size(info, made)
+    });
+    smaller.map_or((None, *sprite), |(side, sprite)| (Some(side), sprite))
+}
+
 /// Draws glyph buffers with a font atlas texture.
 pub struct Renderer {
     texture: Texture2D,
@@ -139,6 +182,9 @@ pub struct Renderer {
     /// The size of each image made again since the start, for what its
     /// sprites may show ([`src_fits`]).
     remade: HashMap<ImageId, (u16, u16)>,
+    /// The smaller sizes of the images that list some
+    /// ([`set_sizes`](Self::set_sizes)).
+    sizes: Sizes,
     /// The textures of the frame's painted pictures.
     painted: PaintedTextures<Texture2D>,
     /// How the frame fills the window ([`set_scale`](Self::set_scale)).
@@ -204,6 +250,7 @@ impl Renderer {
             images: ImageTextures::new(read),
             warned_images: HashSet::new(),
             remade: HashMap::new(),
+            sizes: HashMap::new(),
             painted: PaintedTextures::new(),
             scale: ScaleMode::Integer,
             stretch: Stretch::default(),
@@ -248,6 +295,19 @@ impl Renderer {
                 }
             }
         }
+    }
+
+    /// Draws a sprite of a whole image of `images` that lists smaller
+    /// sizes from the one its draw rectangle fits ([`Sprite::at_size`]).
+    /// A game's run calls it with its [`Look`](shuyi_platform::Look)'s
+    /// images; without it every sprite draws its image itself.
+    pub fn set_sizes(&mut self, images: &ImageTable) {
+        relist(&mut self.sizes, &mut self.repeats, images);
+    }
+
+    /// `sprite` as it is drawn ([`sized`]).
+    fn sized(&self, sprite: &Sprite) -> (Option<u32>, Sprite) {
+        sized(&self.sizes, &self.remade, sprite)
     }
 
     /// Sets the console background (the palette's `black`), which a
@@ -670,6 +730,9 @@ impl Renderer {
                 // scale.
                 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
                 let whole = (scale * unit).round().max(1.0) as u32;
+                // Picked by its rectangle in console pixels, as
+                // `frame-png` picks.
+                let (smaller, sprite) = self.sized(sprite);
                 for part in sprite.on_screen(whole) {
                     let c = part.clip;
                     #[allow(clippy::cast_precision_loss)] // physical pixels < 2^21
@@ -678,10 +741,13 @@ impl Renderer {
                         origin.1 + c.y as f32 / unit,
                         vec2(c.w as f32, c.h as f32) / unit,
                     );
-                    self.draw_sprite(&part, (x, y, size), (scale, unit));
+                    self.draw_sprite((&part, smaller), (x, y, size), (scale, unit));
                 }
             }
-            Item::Sprite(sprite) => self.draw_sprite(sprite, (x, y, size), (scale, unit)),
+            Item::Sprite(sprite) => {
+                let (smaller, sprite) = self.sized(sprite);
+                self.draw_sprite((&sprite, smaller), (x, y, size), (scale, unit));
+            }
             Item::Painted(painted) => self.draw_painted(painted, pictures, x, y, size),
             // One rectangle a run of whole console pixels, by
             // `frame::shape`'s rules, so the window equals `frame-png`.
@@ -704,14 +770,15 @@ impl Renderer {
     }
 
     /// Draws the visible part of `sprite` (its `clip`) at `(x, y)`, `size`
-    /// big: the matching part of its image, its texture made now if it has
+    /// big: the matching part of its image, or of its smaller size `smaller`
+    /// ([`sized`](Self::sized)), its texture made now if it has
     /// none yet, or a [`MISSING_COLOR`] rectangle if the image has no
     /// texture, or was saved too small for the sprite since the start
     /// (logged once per image). Its blend and masking take their material
     /// ([`masks`]), a console pixel `scale` camera units of `unit` pixels.
     fn draw_sprite(
         &mut self,
-        sprite: &Sprite,
+        (sprite, smaller): (&Sprite, Option<u32>),
         (x, y, size): (f32, f32, Vec2),
         (scale, unit): (f32, f32),
     ) {
@@ -731,11 +798,15 @@ impl Renderer {
         let (recolour, tint) = paint_choice(sprite.paint);
         let path = sprite.image.path();
         let formats = &self.formats;
-        let upload = |bytes: &[u8], recolour| match recolour {
-            None => upload(formats, path, bytes),
-            Some(recolour) => recoloured(formats, path, bytes, recolour),
+        let upload = |bytes: &[u8], packed: Option<&[u8]>, recolour| {
+            picture(formats, path, bytes, (smaller, packed)).map(|mut image| {
+                if let Some(recolour) = recolour {
+                    recolour_pixels(&mut image, recolour);
+                }
+                texture_of(&image)
+            })
         };
-        let texture = match self.images.texture(sprite.image, recolour, upload) {
+        let texture = match self.images.texture(sprite.image, smaller, recolour, upload) {
             Ok(texture) => texture,
             Err(missing) => {
                 self.unread |= missing == Missing::NotRead;
@@ -993,15 +1064,36 @@ pub(crate) fn upload(formats: &Formats, path: &str, bytes: &[u8]) -> Result<Text
     decode(formats, path, bytes).map(|image| texture_of(&image))
 }
 
-/// A texture of the picture file at `path` ([`pixels`]) recoloured as
-/// `recolour`, or why it can't be decoded.
-fn recoloured(
+/// The picture file at `path` ([`decode`]), or its smaller size `side`:
+/// `packed`, what a pack holds for it, if made from these bytes, else made
+/// from them now ([`sizes::made`]).
+fn picture(
     formats: &Formats,
     path: &str,
     bytes: &[u8],
-    recolour: Recolour,
-) -> Result<Texture2D, String> {
-    let mut picture = decode(formats, path, bytes)?;
+    (side, packed): (Option<u32>, Option<&[u8]>),
+) -> Result<Image, String> {
+    let Some(side) = side else {
+        return decode(formats, path, bytes);
+    };
+    let made = sizes::made(bytes, packed, side, || {
+        pixels(formats, path, bytes).map(|(width, height, rgba)| assets_image::Image {
+            width: width.into(),
+            height: height.into(),
+            rgba,
+        })
+    })?;
+    // Smaller than its source, whose sides fit `u16`.
+    let side = |px: u32| u16::try_from(px).map_err(|_| format!("{px} pixels is too wide"));
+    Ok(Image {
+        width: side(made.width)?,
+        height: side(made.height)?,
+        bytes: made.rgba,
+    })
+}
+
+/// Recolours every pixel of `picture` as `recolour` says.
+fn recolour_pixels(picture: &mut Image, recolour: Recolour) {
     for pixel in picture.bytes.as_chunks_mut::<4>().0 {
         let own = Rgb::new(pixel[0], pixel[1], pixel[2]);
         let rgb = match recolour {
@@ -1011,7 +1103,6 @@ fn recoloured(
         };
         pixel[..3].copy_from_slice(&[rgb.r, rgb.g, rgb.b]);
     }
-    Ok(texture_of(&picture))
 }
 
 /// `c` as macroquad's colour.
@@ -1229,5 +1320,60 @@ mod tests {
         assert!(pixels(&formats, "a.png", &png[..20]).is_err());
         // Each side fits macroquad's `u16`: a picture is at most 4096 wide.
         assert!(u16::try_from(assets_image::MAX_SIDE).is_ok());
+    }
+
+    /// The window draws the pixels `frame-png` draws: a small size is the
+    /// box filter of the picture, as the raster's is.
+    #[test]
+    fn a_smaller_size_is_the_box_filter_of_the_picture() {
+        let formats = Formats::standard();
+        let png = fixture!("picture.png");
+        let (width, height, rgba) = pixels(&formats, "a.png", png).unwrap();
+        let (width, height) = (u32::from(width), u32::from(height));
+        let made = picture(&formats, "a.png", png, (Some(10), None)).unwrap();
+        assert_eq!((made.width, made.height), (10, 6));
+        assert_eq!(made.bytes, sizes::downscale(width, height, &rgba, (10, 6)));
+        let own = picture(&formats, "a.png", png, (None, None)).unwrap();
+        assert_eq!(own.bytes, rgba);
+        assert!(picture(&formats, "a.png", &png[..20], (Some(10), None)).is_err());
+    }
+
+    #[test]
+    fn a_frame_repeated_across_new_sizes_is_painted_again() {
+        let images = ImageTable::new([("a.png", ImageInfo::new(64, 64))].into());
+        let (mut sizes, mut repeats) = (Sizes::new(), Repeats::default());
+        repeats.next(false, ());
+        repeats.next(true, ());
+        relist(&mut sizes, &mut repeats, &images);
+        assert_eq!(repeats.next(true, ()), Step::Shown, "the same sizes");
+        relist(&mut sizes, &mut repeats, &images.with_sizes("a.png", [16]));
+        assert_eq!(repeats.next(true, ()), Step::Direct);
+    }
+
+    #[test]
+    fn a_whole_picture_drawn_small_takes_a_listed_size() {
+        use shuyi_ui::frame::Rect as PxRect;
+        let info = ImageInfo::new(64, 64);
+        let images = ImageTable::new([("a.png", info), ("b.png", info)].into())
+            .with_sizes("a.png", [32, 16]);
+        let listed = listed_sizes(&images);
+        assert_eq!(listed.len(), 1);
+        let (a, b) = (images.id("a.png").unwrap(), images.id("b.png").unwrap());
+        let sprite = |id, side| {
+            let (src, dest) = (PxRect::new(0, 0, 64, 64), PxRect::new(0, 0, side, side));
+            Sprite::new(id, src, dest, Layer::Under)
+        };
+        let none = HashMap::new();
+        let (side, smaller) = sized(&listed, &none, &sprite(a, 20));
+        assert_eq!((side, smaller.src), (Some(32), PxRect::new(0, 0, 32, 32)));
+        for same in [sprite(a, 64), sprite(b, 20)] {
+            assert_eq!(sized(&listed, &none, &same), (None, same));
+        }
+        // Saved at another size since the start, it is no longer whole.
+        let saved = HashMap::from([(a, (128, 128))]);
+        assert_eq!(
+            sized(&listed, &saved, &sprite(a, 20)),
+            (None, sprite(a, 20))
+        );
     }
 }

@@ -29,6 +29,8 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
+use shuyi_assets::image::sizes;
+
 use crate::codec;
 use crate::contract::target::Level;
 use crate::project::{AppPart, FILE};
@@ -240,51 +242,11 @@ pub(crate) fn icon_file(file: &Path, path: &str) -> Result<Icon, String> {
 }
 
 /// `rgba`, a `width` × `height` picture of RGBA8 pixels, downscaled to
-/// `size` × `size`, in integers, so the same picture gives the same bytes
-/// everywhere (ADR-0061). Each pixel out is the mean of the pixels of its
-/// square in, from `x * width / size` up to `(x + 1) * width / size` (and
-/// the same down), in premultiplied alpha, so a transparent pixel adds
-/// nothing to the colour beside it; each mean is rounded half up.
+/// `size` × `size` by the box filter of a picture's smaller sizes
+/// ([`sizes::downscale`], ADR-0061), so the same picture gives the same
+/// bytes everywhere.
 pub fn downscale(width: u32, height: u32, rgba: &[u8], size: u32) -> Vec<u8> {
-    let bounds = |at: u32, whole: u32| {
-        let from = u64::from(at) * u64::from(whole) / u64::from(size);
-        let to = (u64::from(at) + 1) * u64::from(whole) / u64::from(size);
-        (from, to.max(from + 1))
-    };
-    let mut out = Vec::with_capacity(4 * size as usize * size as usize);
-    for y in 0..size {
-        let (top, bottom) = bounds(y, height);
-        for x in 0..size {
-            let (left, right) = bounds(x, width);
-            // The sum of alpha, and of each colour times its alpha.
-            let (mut alpha, mut colour) = (0_u64, [0_u64; 3]);
-            for row in top..bottom {
-                for column in left..right {
-                    let at = usize::try_from(4 * (row * u64::from(width) + column))
-                        .unwrap_or(usize::MAX);
-                    let Some(pixel) = rgba.get(at..at + 4) else {
-                        continue;
-                    };
-                    let a = u64::from(pixel[3]);
-                    alpha += a;
-                    for (sum, &c) in colour.iter_mut().zip(pixel) {
-                        *sum += u64::from(c) * a;
-                    }
-                }
-            }
-            let count = (bottom - top) * (right - left);
-            for sum in colour {
-                out.push(if alpha == 0 { 0 } else { half_up(sum, alpha) });
-            }
-            out.push(half_up(alpha, count));
-        }
-    }
-    out
-}
-
-/// `sum / count`, rounded half up, as a byte: the mean of bytes is one.
-fn half_up(sum: u64, count: u64) -> u8 {
-    u8::try_from((2 * sum + count) / (2 * count)).unwrap_or(u8::MAX)
+    sizes::downscale(width, height, rgba, (size, size))
 }
 
 /// Whether `name` can be the name players see: not empty, with no

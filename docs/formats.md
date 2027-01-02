@@ -1806,6 +1806,42 @@ The steps, in order:
 `with_rim` are its steps. A scale that would make a file over 16 MiB is an
 error.
 
+### The `sizes` section
+
+The smaller sizes a picture is also drawn at
+(`image::sizes::SizesSettings`), each its longer side in pixels:
+
+```ron
+// images/items/sword.png.meta: a 64 × 64 icon, also at 32 and 16
+(sizes: (px: [32, 16]))
+```
+
+A sprite is otherwise drawn nearest-neighbour from the picture itself, so
+one drawn at a quarter of its size shows every fourth pixel. Each size
+listed is the whole picture downscaled by a box filter in integers
+(`image::sizes::downscale`, the window icon's), the other side in
+proportion (64 × 32 at 32 is 32 × 16), so it is the same bytes everywhere.
+
+- **Which is drawn.** For a sprite of the whole picture, the smallest size
+  not under the longer side of its rectangle, and the picture itself when
+  there is none: above, a rectangle of 20 draws the 32, one of 64 the
+  picture. The rectangle is in the pixels of the buffer it is added to, so
+  the window's scale, a backdrop's zoom and `frame-png`'s `--scale` change
+  nothing. The window and `frame-png` pick alike.
+- **A part of a picture** (a sheet's cell, a nine-slice's edge) is drawn
+  from the picture itself. An icon that wants sizes is a file of its own.
+- **When they are made.** `shuyi bake` makes each into the pack, at
+  `<picture>@<size>`; a run from loose files makes one the first time a
+  sprite asks for it. A packed size made from other bytes than the picture
+  now has is made again.
+- **Errors.** A size of 0, or one not under the picture's longer side,
+  names the file. A folder's `_folder.meta` gives every picture in it the
+  sizes, so each must be bigger than all of them.
+- **A one-bit picture** in a PNG's place has no sizes.
+
+A game that draws with `shuyi-app`'s `Renderer` of its own gives it the
+sizes with `Renderer::set_sizes`.
+
 ## Hot reload
 
 A value read through the registry can reload when its files change on disk
@@ -2009,7 +2045,9 @@ under them. The code is `shuyi_assets::pack`; its reader builds without
   file the game bakes holds the assets read from it in their binary form
   (postcard), so loading it parses no text. Every other file (a picture
   the platform draws, a sound it plays) holds its own bytes. Each file is
-  compressed with LZ4 when that makes it smaller.
+  compressed with LZ4 when that makes it smaller. A picture whose settings
+  list [sizes](#the-sizes-section) has a file of each beside it, its raw
+  pixels, which adds to the pack.
 - **Loading from it.** The pack is a bundle layer, and the registry finds
   a baked file by its magic bytes, so the code that asks for an asset
   doesn't change. A game registers the pack's formats once:

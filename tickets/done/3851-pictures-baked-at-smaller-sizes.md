@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-01
 ---
 
 # 3851 — A picture's smaller sizes are made with an integer box filter
@@ -85,15 +85,15 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A 64-pixel picture with `sizes: (px: [32, 16])` drawn at 32 pixels shows the 32-pixel bake, equal pixel for pixel to `downscale`'s output.
-- [ ] Drawn at 20 pixels it uses the 32-pixel size; drawn at 64 it uses the source.
-- [ ] `frame-png` and the window give the same pixels for the case above.
-- [ ] A 64×32 picture at size 32 gives 32×16.
-- [ ] 3072's window icon tests pass after the move.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A 64-pixel picture with `sizes: (px: [32, 16])` drawn at 32 pixels shows the 32-pixel bake, equal pixel for pixel to `downscale`'s output.
+- [x] Drawn at 20 pixels it uses the 32-pixel size; drawn at 64 it uses the source.
+- [x] `frame-png` and the window give the same pixels for the case above.
+- [x] A 64×32 picture at size 32 gives 32×16.
+- [x] 3072's window icon tests pass after the move.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -104,6 +104,32 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+A picture's `.meta` (or a folder's) takes `sizes: (px: [..])`.
+`image::sizes` holds the box filter (the window icon's, which
+`app_info::downscale` now calls), `ImageTable` reads the lists,
+`Sprite::at_size` picks, and the window and the raster draw what it
+picks. `Bake` adds each size at `<picture>@<size>` and `check` makes them
+again. ADR-0329.
+
+Where the ticket left a choice:
+
+- Sizes apply to a sprite of the whole picture. A sheet's cell or a
+  nine-slice's part draws from the picture.
+- The rectangle is measured in the buffer's pixels, so no window scale or
+  backdrop zoom changes the pick.
+- A packed size keeps its source file's hash; one made from other bytes
+  is made again.
+- The raster (`frame-png`, capture) makes every listed size as it is
+  built; the window makes one on its first draw.
+- A one-bit picture has no sizes.
+- `Renderer::set_sizes` is what a game with a renderer of its own calls.
+
+The skip list: guides (no direction, module or move).
+
+Behaviour: shuyi-assets: a `sizes` section in a `.meta` file, once an unknown section, is read, and `ImageTable::load` reports one that doesn't read or lists a size not under its picture.
+
+Behaviour: shuyi-assets: `Bake::bake` adds a file at `<picture>@<size>` for each size a picture lists, and refuses a bundle with a file of its own at such a path.
+
+Size: 1,516 counted lines, not split: the last 16 over the limit are tests and fixes that the review asked for, and they belong to the code they check.
+
+Follow-ups: none

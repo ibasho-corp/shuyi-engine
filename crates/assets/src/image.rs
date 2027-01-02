@@ -23,6 +23,9 @@
 //!
 //! A tool that imports a picture cuts, copies, mirrors and recolours its
 //! pixels with the edits of [`edit`].
+//!
+//! A picture's settings file may list smaller sizes, made with a box
+//! filter ([`sizes`]), which a sprite drawn small is drawn from.
 use crate::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -33,6 +36,7 @@ use crate::bitmap::Bitmap;
 use crate::bundle::Bundle;
 use crate::error::{ContentError, all_ok};
 use crate::format::{AssetKind, AssetPath, DecodeCx, Format, Formats, read_now};
+use sizes::SizesSettings;
 
 #[cfg(any(
     feature = "jpeg",
@@ -42,6 +46,7 @@ use crate::format::{AssetKind, AssetPath, DecodeCx, Format, Formats, read_now};
 ))]
 mod codecs;
 pub mod edit;
+pub mod sizes;
 #[cfg(feature = "jpeg")]
 pub use codecs::{Jpeg, JpegInfo};
 #[cfg(feature = "jpeg-xl")]
@@ -316,6 +321,9 @@ pub struct Picture {
 pub struct ImageTable {
     /// Size by path.
     pub images: BTreeMap<&'static str, ImageInfo>,
+    /// The smaller sizes made of each picture that lists some ([`sizes`]),
+    /// in order.
+    made: BTreeMap<&'static str, Vec<u32>>,
 }
 
 /// The file at `path` of `bundle` with its bytes, or `None` with its error
@@ -351,7 +359,43 @@ impl ImageTable {
     /// The table of `images`, their sizes by path.
     #[must_use]
     pub const fn new(images: BTreeMap<&'static str, ImageInfo>) -> Self {
-        Self { images }
+        Self {
+            images,
+            made: BTreeMap::new(),
+        }
+    }
+
+    /// This table, with the picture at `path` listing the smaller sizes
+    /// `px` ([`sizes`]), as its settings file would: for a table built by
+    /// hand. A path the table lacks and a size not under the picture's
+    /// longer side change nothing.
+    #[must_use]
+    pub fn with_sizes(mut self, path: &str, px: impl Into<Vec<u32>>) -> Self {
+        let Some((&path, &info)) = self.images.get_key_value(path) else {
+            return self;
+        };
+        let mut px = px.into();
+        px.retain(|&side| side > 0 && side < info.width.max(info.height));
+        px.sort_unstable();
+        px.dedup();
+        if !px.is_empty() {
+            self.made.insert(path, px);
+        }
+        self
+    }
+
+    /// The smaller sizes of image `id` ([`sizes`]), in order, each the
+    /// longer side in pixels: none for most pictures.
+    pub fn sizes(&self, id: ImageId) -> &[u32] {
+        self.made.get(id.path()).map_or(&[], Vec::as_slice)
+    }
+
+    /// The size image `id` is drawn from in a rectangle whose longer side
+    /// is `dest` pixels: the smallest of [its sizes](Self::sizes) not under
+    /// it, or `None` for the picture itself ([`sizes::pick`]).
+    pub fn size_for(&self, id: ImageId, dest: u32) -> Option<u32> {
+        let info = self.info(id)?;
+        sizes::pick(self.sizes(id), info.width.max(info.height), dest)
     }
 
     /// Reads the size of every PNG in `bundle` but those at the paths in
@@ -398,41 +442,77 @@ impl ImageTable {
         files: impl IntoIterator<Item = (&'static str, impl AsRef<[u8]>)>,
     ) -> Result<Self, Vec<ContentError>> {
         let cx = DecodeCx::in_bundle(bundle).with_limits(formats.limits);
-        let mut images = BTreeMap::new();
+        let mut table = Self::default();
         let mut errors = Vec::new();
         for (path, bytes) in files {
             let file = AssetPath::in_bundle(bundle, path);
             match formats.decode::<ImageInfo>(&file, bytes.as_ref(), &cx) {
-                Ok(info) => {
-                    images.insert(path, info);
-                }
+                Ok(info) => table.add(&cx, &file, (path, info), bytes.as_ref(), &mut errors),
                 Err(e) => errors.extend(e),
             }
         }
-        all_ok(Self { images }, errors)
+        all_ok(table, errors)
+    }
+
+    /// Adds the picture at `path` of size `info`, whose bytes are `bytes`,
+    /// with the sizes its settings files list, or their errors, each once.
+    fn add(
+        &mut self,
+        cx: &DecodeCx<'_>,
+        file: &AssetPath,
+        (path, info): (&'static str, ImageInfo),
+        bytes: &[u8],
+        errors: &mut Vec<ContentError>,
+    ) {
+        self.images.insert(path, info);
+        if Bitmap::is_bitmap(bytes) {
+            return;
+        }
+        let listed = cx.import_settings::<SizesSettings>(file).and_then(|s| {
+            s.checked(info)
+                .map_err(|message| vec![ContentError::new(file.shown(), message)])
+        });
+        match listed {
+            Ok(px) if px.is_empty() => {}
+            Ok(px) => {
+                self.made.insert(path, px);
+            }
+            // A folder's broken settings file is every picture's: said once.
+            Err(found) => {
+                for e in found {
+                    if !errors.contains(&e) {
+                        errors.push(e);
+                    }
+                }
+            }
+        }
     }
 
     /// The table of `files` (bundle path and contents), or every problem
     /// found: a file that isn't a PNG (or a one-bit picture in a PNG's
     /// place), an empty image, or one with a side
-    /// over [`MAX_SIDE`]. Errors name each file as `bundle` shows it.
+    /// over [`MAX_SIDE`], or a size its settings file lists that isn't
+    /// under the picture's ([`sizes`]). Errors name each file as `bundle`
+    /// shows it.
     pub fn from_files(
         bundle: &Bundle,
         files: impl IntoIterator<Item = (&'static str, impl AsRef<[u8]>)>,
     ) -> Result<Self, Vec<ContentError>> {
-        let mut images = BTreeMap::new();
+        let cx = DecodeCx::in_bundle(bundle);
+        let mut table = Self::default();
         let mut errors = Vec::new();
         for (path, bytes) in files {
             match read_info(bytes.as_ref()) {
                 Ok(info) => {
-                    images.insert(path, info);
+                    let file = AssetPath::in_bundle(bundle, path);
+                    table.add(&cx, &file, (path, info), bytes.as_ref(), &mut errors);
                 }
                 Err(message) => {
                     errors.push(ContentError::new(bundle.display_path(path), message));
                 }
             }
         }
-        all_ok(Self { images }, errors)
+        all_ok(table, errors)
     }
 
     /// The id of the image at `path`, or `None` if the table lacks it.
@@ -731,6 +811,7 @@ mod tests {
             ImageTable::new([("a.png", SIZE)].into()),
             ImageTable {
                 images: [("a.png", SIZE)].into(),
+                made: BTreeMap::new(),
             }
         );
     }

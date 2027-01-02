@@ -37,7 +37,8 @@ use alloc::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use shuyi_assets::font::{FALLBACK_GLYPH, FontAtlasDef};
-use shuyi_assets::image::{ImageId, ImageRect};
+use shuyi_assets::image::sizes;
+use shuyi_assets::image::{ImageId, ImageRect, ImageTable};
 
 use crate::prelude::*;
 
@@ -167,6 +168,9 @@ pub struct Painter {
     clear: Rgb,
     /// The images there are; the others draw as `MISSING_COLOR`.
     images: BTreeMap<ImageId, Image>,
+    /// The smaller sizes of the images that list some: their longer sides,
+    /// and the pictures in the same order.
+    sizes: BTreeMap<ImageId, (Vec<u32>, Vec<Image>)>,
 }
 
 impl Painter {
@@ -185,7 +189,29 @@ impl Painter {
             atlas_image,
             clear,
             images,
+            sizes: BTreeMap::new(),
         }
+    }
+
+    /// This painter, with the smaller sizes `table` lists made of its
+    /// images ([`sizes`]): a sprite of a whole picture drawn small is
+    /// drawn from one, as the window draws it ([`Sprite::at_size`]).
+    #[must_use]
+    pub fn with_sizes(mut self, table: &ImageTable) -> Self {
+        for (&id, image) in &self.images {
+            let sides = table.sizes(id);
+            if sides.is_empty() {
+                continue;
+            }
+            let made = sides.iter().map(|&side| {
+                let keep = || Ok::<_, core::convert::Infallible>(image.clone());
+                let Ok(made) = sizes::made(&[], None, side, keep);
+                made
+            });
+            let made: Vec<Image> = made.collect();
+            self.sizes.insert(id, (sides.to_vec(), made));
+        }
+        self
     }
 
     /// Draws `buf` with each console pixel `scale` × `scale` pixels big.
@@ -366,11 +392,14 @@ impl Painter {
                 // In screen pixels: a half-step nine-slice's part is laid
                 // out there, any other sprite only scaled.
                 Item::Sprite(sprite) => {
+                    // Picked by its rectangle in the buffer's pixels, so
+                    // every scale shows the same size.
+                    let (image, sprite) = self.sized(sprite);
                     for part in sprite.on_screen(u32::try_from(scale).unwrap_or(1)) {
                         let c = part.clip;
                         let at = (corner.0 + i64::from(c.x), corner.1 + i64::from(c.y));
                         let dest = (at.0, at.1, c.w.into(), c.h.into());
-                        self.draw_sprite(out, &part, dest, (masks, scale));
+                        Self::draw_sprite(out, (&part, image), dest, (masks, scale));
                     }
                 }
                 Item::Painted(painted) => draw_painted(out, painted, pictures, to_px(painted.clip)),
@@ -382,17 +411,28 @@ impl Painter {
         }
     }
 
+    /// `sprite` as it is drawn, with the picture it is drawn from, if the
+    /// painter has its image: a smaller size of it, or the image itself.
+    fn sized(&self, sprite: &Sprite) -> (Option<&Image>, Sprite) {
+        let image = self.images.get(&sprite.image);
+        let smaller = self.sizes.get(&sprite.image).and_then(|(sides, made)| {
+            let (side, sprite) = sprite.at_size(image?.info(), sides)?;
+            let at = sides.iter().position(|&s| s == side)?;
+            Some((Some(made.get(at)?), sprite))
+        });
+        smaller.unwrap_or((image, *sprite))
+    }
+
     /// Draws the visible part of `sprite` into `dest`: the matching part
-    /// of its image, or a `MISSING_COLOR` rectangle. Its masking reads and
+    /// of `image`, or a `MISSING_COLOR` rectangle. Its masking reads and
     /// leaves `masks`, a console pixel `scale` pixels big.
     fn draw_sprite(
-        &self,
         out: &mut Image,
-        sprite: &Sprite,
+        (sprite, image): (&Sprite, Option<&Image>),
         dest: (i64, i64, i64, i64),
         (masks, scale): (&mut Masks, i64),
     ) {
-        let Some(image) = self.images.get(&sprite.image) else {
+        let Some(image) = image else {
             fill(out, dest, MISSING_COLOR);
             return;
         };
@@ -649,5 +689,7 @@ mod half_tests;
 mod mask_tests;
 #[cfg(test)]
 mod outline_tests;
+#[cfg(test)]
+mod size_tests;
 #[cfg(test)]
 mod tests;
