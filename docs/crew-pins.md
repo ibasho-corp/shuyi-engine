@@ -333,7 +333,7 @@ every pull request. The profile gains `land.host_checks`, `pr_ready`,
 | ibasho-corp/shuyi-crew#190 | Release 0.3.1 | nothing for the engine: the release this pin moves to |
 | ibasho-corp/shuyi-crew#191 | Public pages no longer name Nick's game | nothing for the engine: Shuyi Crew's own pages |
 
-## 2027-01-01: 0.3.1 → 0.4.1 (72 Shuyi Crew PRs), #0
+## 2027-01-01: 0.3.1 → 0.4.1 (72 Shuyi Crew PRs), #1307
 
 Shuyi Crew's `v0.4.1` (`b67697ee`), past its `v0.4.0`, moved by ticket
 4746. Shuyi Crew now reads and hears GitHub's pull requests itself, so the
