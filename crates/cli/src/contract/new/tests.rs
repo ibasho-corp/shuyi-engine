@@ -962,7 +962,7 @@ fn new_makes_the_game_in_an_empty_folder_only_unless_forced() {
         (out.template.as_str(), out.parts.as_slice()),
         (
             "shuyi-default",
-            &["base".to_owned(), "stage-top-down-grid".to_owned()][..]
+            &["base", "rules", "stage-top-down-grid"].map(str::to_owned)[..]
         )
     );
     assert!(out.files.contains(&"Cargo.toml".to_owned()));

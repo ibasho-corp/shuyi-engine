@@ -1,6 +1,7 @@
 //! `add rules`: the fenced rules crate, `crates/rules`, for a game that has
-//! none. The fence's files are the template's grid part's, as this `shuyi`
-//! embeds them, so there is one copy of each; only `lib.rs` is its own.
+//! none. The fence's files are the template's `rules` part's, as this
+//! `shuyi` embeds them, so there is one copy of each, and the manifest is
+//! the grid part's; only `lib.rs` is its own.
 //! Everything is worked out before the first write, so a game that is
 //! refused is left as it was.
 
@@ -18,22 +19,21 @@ use crate::template::{self, Answers, Fill};
 /// The name `add` takes in place of a module's.
 pub(super) const NAME: &str = "rules";
 
-/// The grid part's rules crate, in the built-in template.
-const PART: &str = "stages/top-down-grid/crates/rules";
+/// The fence's rules crate, in the built-in template.
+const FENCE: &str = "rules/crates/rules";
+
+/// The grid part's rules crate, in the built-in template: its manifest.
+const GRID: &str = "stages/top-down-grid/crates/rules";
 
 /// The starting `lib.rs`.
 const LIB: &str = include_str!("rules-lib.rs.tmpl");
 
-/// Where the grid part's notes for agents stop being about the fence and starts
-/// being about its stage.
-const STAGE_TEXT: &str = "\n`Stage` is the scene's data";
-
 /// A refusal or failure.
 type Failure = (codes::Code, String);
 
-/// A file of the grid part's rules crate, as text.
-fn part(name: &str) -> Result<String, Failure> {
-    let path = format!("{PART}/{name}");
+/// The file `name` of the built-in template's folder `folder`, as text.
+fn part(folder: &str, name: &str) -> Result<String, Failure> {
+    let path = format!("{folder}/{name}");
     template::built_in_file(&path)
         .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
         .ok_or_else(|| (codes::FILE, format!("the built-in template has no {path}")))
@@ -326,15 +326,11 @@ pub(super) fn add(game: &Path) -> Result<(AddOutput, Vec<String>), Failure> {
     fill.crate_name = crate_name;
     let rules_manifest = template::fill(
         "Cargo.toml.tmpl",
-        &part("Cargo.toml.tmpl")?,
+        &part(GRID, "Cargo.toml.tmpl")?,
         &fill,
         &Answers::default(),
     )
     .map_err(|e| (codes::FILE, e.to_string()))?;
-    let agents = part("AGENTS.md")?;
-    let agents = agents
-        .split_once(STAGE_TEXT)
-        .map_or(agents.as_str(), |(fence, _)| fence);
     let shuyi_ron = template::ron_merge::merge(
         &project_text,
         &format!("(\n    rules: \"{package}\",\n    check_keys: (\n        rust: [\"crates/rules/src\"],\n    ),\n)\n"),
@@ -343,10 +339,13 @@ pub(super) fn add(game: &Path) -> Result<(AddOutput, Vec<String>), Failure> {
 
     let mut files = vec![
         ("crates/rules/Cargo.toml", rules_manifest.clone()),
-        ("crates/rules/clippy.toml", part("clippy.toml")?),
-        ("crates/rules/tests/layers.rs", part("tests/layers.rs")?),
-        ("crates/rules/AGENTS.md", agents.to_owned()),
-        ("crates/rules/CLAUDE.md", part("CLAUDE.md")?),
+        ("crates/rules/clippy.toml", part(FENCE, "clippy.toml")?),
+        (
+            "crates/rules/tests/layers.rs",
+            part(FENCE, "tests/layers.rs")?,
+        ),
+        ("crates/rules/AGENTS.md", part(FENCE, "AGENTS.md")?),
+        ("crates/rules/CLAUDE.md", part(FENCE, "CLAUDE.md")?),
         ("crates/rules/src/lib.rs", LIB.to_owned()),
         ("Cargo.toml", workspace(root, &rules_manifest)?),
         ("crates/game/Cargo.toml", game_crate(game_doc, &package)?),

@@ -1,0 +1,15 @@
+# The idle game's part of the game crate's Cargo.toml: `shuyi new` merges
+# it into the base's.
+[features]
+# The scene's data describes its shape for `scene --shape`, in the tools
+# alone.
+tools = ["dep:schemars"]
+
+[dependencies]
+# The game's rules: pure and deterministic, over the engine's TurnRules.
+rules = { package = "{{crate_name}}-rules", path = "../rules" }
+# The save, and the record a crash report holds.
+serde.workspace = true
+ron.workspace = true
+# The shape of the scene's data, for the tools (`tools`).
+schemars = { workspace = true, optional = true }

@@ -1,0 +1,33 @@
+// The idle game's part of the play guide: `shuyi new` merges it into the
+// base's, which keeps its `about` and its title's scenario. The scene's data
+// is the rules' state (`/scene/data/honey`, `/count/0`); each scenario
+// starts at the title, whose Confirm opens the panels. An idle game is
+// never won nor lost.
+(
+    scenarios: [
+        (
+            name: "the panels open with the honey for one bee",
+            steps: [act("Confirm")],
+            expect: [
+                Is("/top_screen", "hub"),
+                Is("/scene/data/honey", "15"),
+                Is("/scene/data/rate", "0"),
+            ],
+        ),
+        (
+            name: "the first bee is bought and makes honey",
+            steps: [act("Confirm"), act("Confirm"), act("Down"), act("Confirm"), wait(5.0)],
+            expect: [
+                Is("/scene/data/count/0", "1"),
+                Is("/scene/data/rate", "1"),
+                Exists("/scene/data/seconds"),
+            ],
+        ),
+    ],
+    // The idle game's part of the ship bar: the title's Confirm opens the
+    // panels, whose header shows the honey and what is made each second.
+    ship: (
+        play: [act("Confirm")],
+        hud: ["/scene/data/honey", "/scene/data/rate"],
+    ),
+)

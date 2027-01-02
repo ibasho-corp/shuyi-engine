@@ -24,6 +24,7 @@ fn catalog() -> Catalog {
         by: by.into(),
         status,
         tickets: vec![],
+        no_perspective: false,
     };
     Catalog {
         root: PathBuf::from("/e"),

@@ -2992,6 +2992,9 @@ own gates as it is. Two short names stand for sets of answers:
   own part, and a `GameTools` of its own with a bot, records and every
   operation of the contract wired.
 
+`--kind idle` has no short name: it makes an idle game played on panels,
+with a rules crate and no perspective ([its guide](guides/idle.md)).
+
 Each has its crates, `shuyi.ron`, `AGENTS.md` (and `CLAUDE.md`), the
 engine's skill pack in `.claude/skills/` (all but the modules' skills,
 which `add` copies), CI with the gates (`fmt`, `clippy`, the tests, `check`, `check --target all`,

@@ -1,0 +1,20 @@
+[package]
+name = "{{crate_name}}-rules"
+description = "{{name}}'s rules: pure and deterministic, over Shuyi Engine's TurnRules"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+# The game's code calls it `rules` whatever the game is called.
+name = "rules"
+
+[lints]
+workspace = true
+
+[dependencies]
+# The large numbers, the turn rules, the clock in steps.
+shuyi-core.workspace = true
+# The state is the save.
+serde.workspace = true

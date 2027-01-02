@@ -1,0 +1,35 @@
+// The idle game's English: `shuyi new` merges it into the base's. A large
+// number is written short: 1.2K, 3.4M, then 1.23e45.
+{
+    // The line under the big number, which the number's own suffix starts.
+    "idle.honey": "{honey, number, ::compact-short}",
+    "idle.unit": "honey",
+    "idle.rate": "+{rate, number, ::compact-short} a second",
+
+    // The menu of pages, and the mark to click to leave.
+    "idle.sources": "Meadow",
+    "idle.improve": "Improve",
+    "screen.back": "Back",
+
+    // What makes honey. {count} is how many there are.
+    "idle.gather": "Gather {honey, number, ::compact-short} honey",
+    "idle.bee": "Bees",
+    "idle.hive": "Hives",
+    "idle.meadow": "Flower fields",
+    "idle.count": "×{count, number}",
+    "idle.each": "Each makes {each, number, ::compact-short} a second",
+    "idle.buy": "Buy for {price, number, ::compact-short}",
+
+    // The improvements. {count} is how often each was bought.
+    "idle.better.bee": "Rounder bees",
+    "idle.better.hive": "Deeper hives",
+    "idle.better.meadow": "Longer summers",
+    "idle.twice": "Twice the {each, number, ::compact-short} each makes",
+
+    // The last line.
+    "idle.help.menu": "{Cursor} choose · {Confirm} open · {Cancel} leave",
+    "idle.help.page": "{Cursor} choose · {Confirm} buy · {Cancel} back",
+    "idle.away": "While you were away: {percent, number, ::percent}",
+    "idle.welcome": "While you were away: {honey, number, ::compact-short} honey",
+    "idle.not_saved": "Couldn't save: the honey lasts until you leave",
+}

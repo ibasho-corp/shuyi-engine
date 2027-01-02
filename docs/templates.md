@@ -42,7 +42,9 @@ the questions it answers:
 
 A question none of them answers takes its default: the template's
 `default`, or a concern's first ready answer, so `shuyi new demo
---no-input` makes the same game as `--template grid`. `new` refuses a
+--no-input` makes the same game as `--template grid`. A game whose kinds
+all need no perspective (`no_perspective` in `docs/modules.ron`: `idle`)
+gets none when it names none. `new` refuses a
 folder that isn't empty; `--force` writes into it, and its answer lists
 the files it wrote over. Its answer (`--json`, the `new` schema) lists
 the files made, the parts, the modules turned on, the stages, the skills
@@ -411,7 +413,8 @@ gives:
 - `crash_record(game)`, its record of play for a crash report, or
   `None` when it isn't open (docs/crash-reports.md);
 - `Tools`, with `Tools::new(game)`: the game's `GameTools`, which add
-  the stage's and call `BasicTools` for the rest.
+  the stage's and call `BasicTools` for the rest. A module that has a
+  function `tools(game)` makes them by it instead (`idle-panels`).
 
 `stages.rs` declares the modules and names these for the base part, in
 the order the answers picked the stages (a part's place is the first
@@ -498,7 +501,9 @@ either way.
 | Part | When | What it writes |
 | ---- | ---- | -------------- |
 | `base` | always | The game crate on the short path (`BasicGame`, `BasicData`, `run_game`, `BasicTools`), its title, its flow (`flow/`: the flow screen between its stages, for a game with more than one), its door (`door/`: `Travel` and its keys, for a game with a move no part declares), its files (with its menu sounds: `files/audio.ron` and four `.sfx.ron` sound effects in `files/sfx/`, the `sfx` feature of `shuyi-assets` turned on, ticket 2225), `shuyi.ron`, `AGENTS.md`, CI with the gates, and its web build (`shuyi.ron`'s `web`, `crates/game/build.rs` and the web target in `rust-toolchain.toml`). Under `cargo shuyi run --watch` its text, palette, keymap and own part reload with no code of its own, a new own part starting it over at its first screen ([formats](formats.md#hot-reload), ADR-0164) |
-| `stage-top-down-grid` | `perspective` is `top-down-grid` | A top-down grid stage: a rules crate over `TurnRules` (with its fence, its `AGENTS.md`, and a `CLAUDE.md` that has Claude Code load it, ticket 3792), the stage's map, lights and seed as `BasicData`'s own part, and its tools (`--seed`, its scene, records, bots, its map's importer) |
+| `rules` | `perspective` is `top-down-grid`, or `kind` is `idle` | The fence of a rules crate, one copy for each part that writes its rules: Clippy's bans, the layers test, the head of its `AGENTS.md`, and a `CLAUDE.md` that has Claude Code load it (ticket 3792). `shuyi add rules` writes the same files |
+| `stage-top-down-grid` | `perspective` is `top-down-grid` | A top-down grid stage: its rules over `TurnRules` in that crate, the stage's map, lights and seed as `BasicData`'s own part, and its tools (`--seed`, its scene, records, bots, its map's importer) |
+| `idle` | `kind` is `idle` | An idle game on panels ([its guide](guides/idle.md)): its rules in that crate, counting in `BigNum`, and a `PageHost` of two pages of cards, its save with the time away, a playtest with its checks and two scenarios of `play.ron`. It takes the place of a stage, `idle-panels`, so the title starts it; it can't be picked with `stage-top-down-grid`, whose rules are the same file |
 | `private-files` | `private-files` is `yes` | The game's private files ([ADR-0111](adr/0111-a-games-private-files-a-second-repository-laid-over-its-files-whenever-checked-out.md)): `shuyi.ron`'s `private_assets` (the repository `{{private_url}}`, checked out into `private/` at the commit `private.rev` names), an empty `private.rev` (no pin yet), `/private/` in `.gitignore`, the CI step's action `.github/actions/private-files` (`ci.yml` then runs `private-assets --check` on each pull request), and a section of `AGENTS.md` and `README.md` |
 
 Its questions, after the catalog's (the perspectives among them):
@@ -512,8 +517,8 @@ Its questions, after the catalog's (the perspectives among them):
 grid` is `base` and the grid stage, as no answer at all is; neither has
 private files. CI makes a game with each
 short name, the grid one with private files and without the worked
-examples, runs its gates (`check-skills` among them) and builds it for
-the web.
+examples, and one with `--kind idle`, runs its gates (`check-skills`
+among them) and builds it for the web.
 
 ### The private files
 

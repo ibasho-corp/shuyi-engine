@@ -39,6 +39,9 @@ pub const MARKER: &str = "check-keys: keyboard picture";
 
 /// Key and controller-button types: only the key pipeline names them.
 const KEY_TYPES: [&str; 3] = ["Key::", "Chord::", "Button::"];
+/// What makes a button to press, the engine's widget (`shuyi-ui`'s
+/// `Button`), which shares a controller button's type name and names no key.
+const WIDGET_MAKERS: [&str; 3] = ["Button::new(", "Button::text_key(", "Button::labelled("];
 /// macroquad's keyboard: only `app/src/keys.rs` reads it.
 const PLATFORM_READS: [&str; 6] = [
     "KeyCode",
@@ -170,8 +173,11 @@ pub fn scan_rust(rules: &CheckKeys, rel: &str, source: &str) -> Vec<String> {
             continue;
         }
         if !key_file {
+            let code = WIDGET_MAKERS
+                .iter()
+                .fold(line.code.clone(), |code, maker| code.replace(maker, "("));
             for pattern in KEY_TYPES {
-                if contains_token(&line.code, pattern) {
+                if contains_token(&code, pattern) {
                     errors.push(format!(
                         "{rel}:{n}: names a key or button with `{pattern}` — {hint}"
                     ));
@@ -487,6 +493,11 @@ mod tests {
         // Other things called button are not controller buttons.
         let other = "let m = MouseButton::Left;\nlet b = Button;\nfn f(b: Button) {}\n";
         assert_eq!(rust(SCREEN, other), Vec::<String>::new());
+        // Nor is the engine's button widget, but a controller's beside it is.
+        let widget = "let b = [Button::new(\"a\"), Button::text_key(KEY), Button::labelled(l)];\n";
+        assert_eq!(rust(SCREEN, widget), Vec::<String>::new());
+        let both = "let b = (Button::text_key(KEY), Button::South);\n";
+        assert_eq!(rust(SCREEN, both).len(), 1);
     }
 
     #[test]

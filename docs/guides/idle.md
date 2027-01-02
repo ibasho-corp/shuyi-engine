@@ -1,36 +1,56 @@
 # Idle or management, played on panels
 
 - **Covers:** `kind/idle`
-- **Status:** planned
+- **Status:** ready
 - **Tickets:** 3614
 
-A game that is all menus, panels and numbers, with no board, no map and
-no stage: an idle or incremental game, a management sim, a trading game,
-a deck builder's collection screens. The player reads pages of cards and
-lists and presses buttons, often with the pointer alone, and the numbers
-grow between presses. The engine hands the time the game was closed to
-the rules as one command, and holds a large number in integers
-(`BigNum`). A template part will make `shuyi new
---kind idle` write such a game: a frame with a side menu and a header, a
-page of cards, a number that grows each step, and the gains of the time
-away (ticket 3614). That ticket writes this guide in full.
+A game that is all menus, panels and numbers, with no board and no map:
+an idle or incremental game, a management sim, a trading game, a deck
+builder's collection screens. The player reads pages of cards and lists
+and presses buttons, often with the pointer alone, and the numbers grow
+between presses.
 
-Such a game has no perspective, so it picks none. Its kind can share a
-game with another: a tactics game can keep its workshop on panels.
+Such a game has no perspective. `shuyi new` picks none for it when its
+kind is the only one named and no perspective is.
 
-## Until then
+## What starts it
 
-**What starts it.** The engine's template with no perspective, its
-`blank` short name: one screen, the title, ready for the rest.
+The engine's template, with the kind `idle`:
 
 ```bash
-shuyi new my-game --template blank --name "My Game"
+shuyi new my-game --no-input --kind idle --name "My Game"
 ```
 
-`--kind idle` fails until its part is built, naming these tickets.
+It writes a small idle game, complete: honey in big digits over a menu of
+two pages, three things that make it, each a card with a button, an
+improvement for each, the save, and the gains of the time away. The title
+starts it, and it plays by keys or by the pointer alone. Make it yours
+from the outside in:
 
-**The rules.** `blank` writes no rules crate. Add one of the game's own,
-over [`shuyi-core`](../../crates/core/), and keep every number in it:
+| File | What it holds |
+| ---- | ------------- |
+| `crates/game/files/en.ron` | Every name and line: bees, hives and honey are only words here |
+| `crates/rules/src/lib.rs` | The rules: the tables of prices and of what each source makes, then the state and its commands |
+| `crates/game/src/stages/idle_panels.rs` | The frame: the time, the save, the header, the last line, and the list of pages |
+| `crates/game/src/stages/idle_panels/page.rs` | A page of cards, which both pages are; `SOURCES_PAGE` and `IMPROVE_PAGE` list their rows |
+| `crates/game/src/stages/idle_panels/big.rs` | The number in big digits |
+| `crates/game/playtest.ron` | The longest a bot may take to each milestone |
+
+After a price changes, `cargo shuyi playtest` says how many seconds a bot
+takes to a thousand, a million and a hundred million, and the game's tests
+hold the first two.
+
+A game has one rules crate, and both this part and the grid stage write
+it, so `--kind idle` with `--perspective top-down-grid` is refused. A
+tactics game that wants a workshop on panels starts from `grid`, and adds
+a `PageHost` screen of its own.
+
+## What it uses
+
+All of it is in the default engine: no module to turn on.
+
+**The rules**, in the game's rules crate over
+[`shuyi-core`](../../crates/core/):
 
 - Implement `TurnRules`, the turn path. One step of the game's time is
   one command, and so is a press: buy, upgrade, reset. The same seed and
@@ -72,37 +92,35 @@ over [`shuyi-core`](../../crates/core/), and keep every number in it:
 - Don't keep a count in the screen: what the player owns is the rules',
   so a save holds it.
 
-**The panels.** The engine's widgets today are `Menu`, `PopupMenu` (a menu beside an entry
-that flips to stay in the frame), `ListCursor`,
-`Ask`, `NameEntry` and the wrapping and column helpers, and a `layout`
-places them in rows and columns (the
-`shuyi-screen` skill, *The engine's own screens and widgets*). The frame
-itself is a `PageHost` (`shuyi::ui::screens::pages`): a side menu and a
-header that stay while the page beside them, an ordinary screen, swaps,
-with a hook run every frame for the rules' time. A buy button and a
-pressable card are `Button` and `Card`, and a menu entry takes a picture
-(`MenuItem::with_picture`). The engine's own screens (options, key
-bindings, profiles) are used and left with the pointer alone. The rest
-of what a panel game needs is ticketed. Until a ticket lands, the screen
-paints that piece itself, as a view its skin draws, and its painter
-records a `Hit` for each area the pointer can press:
+**The panels**, in [`shuyi-ui`](../../crates/ui/):
+
+- `PageHost` (`shuyi::ui::screens::pages`): a side menu and a header that
+  stay while the page beside them, an ordinary screen, swaps, with a hook
+  run every frame for the rules' time. Its Back mark lets the pointer
+  alone leave.
+- `Card` and `Button`: an area pressed as one, and a button on it. Each
+  keeps its hover and press, so the page holds them from frame to frame.
+- `Menu`, `ListCursor`, `Ask` and the engine's own screens (options, key
+  bindings, profiles), used and left with the pointer alone (the
+  `shuyi-screen` skill, *The engine's own screens and widgets*).
+
+Every press is still an action or a click on a widget (the `shuyi-input`
+skill), and sends the rules the same command, so they never learn which it
+was.
+
+Until these tickets land, a screen paints the piece itself, as a view its
+skin draws, so the engine's widget replaces the painter and not the
+screen:
 
 | What | Ticket |
 | ---- | ------ |
 | Grids of tracks, and nodes anchored to a corner | 3266 |
 | Toggle, slider, choice, scroll panel, tab bar, tooltip | 3234 |
-| A slot grid for a long list | 4131 |
+| A slot grid for a long list, such as many improvements | 4131 |
 | A scroll bar | 4135 |
 | Toasts | 4102 |
 | Floating text that rises and fades | 3277 |
 | A statement that a game is played with the pointer alone, for `check --target` | 2432 |
-
-A game that paints one of these now keeps it behind a view of its own,
-so the engine's widget replaces the painter and not the screen.
-
-Every press is still an action (the `shuyi-input` skill): the screen
-turns a click on a hit into the action a key would give, so the rules
-never learn which it was.
 
 ## What not to use
 
@@ -119,6 +137,7 @@ never learn which it was.
 
 ## Which example to read
 
+The game `--kind idle` writes, first. Then
 [Embers](../../examples/embers/README.md): generators that make each
 other, upgrades, a prestige reset kept in the save, and the time away in
 slices, on one screen around a `Menu`. Its `playtest` says when two bots
