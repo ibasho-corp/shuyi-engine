@@ -4,6 +4,7 @@
 //! and the pointer never names the device or opens the first-key screen.
 
 use shuyi_platform::harness::Harness;
+use shuyi_ui::frame::hit::WidgetKey;
 use shuyi_ui::input::{Device, PadKind};
 use shuyi_ui::toy::{self, Lobby, Toy};
 use shuyi_ui::{KeyPrompt, RawInputEvent};
@@ -15,14 +16,8 @@ fn lobby() -> Harness<Toy> {
 
 /// The centre pixel of the lobby's row `item`, from the frame's hit areas.
 fn row(h: &Harness<Toy>, item: u32) -> (i32, i32) {
-    let hit = h
-        .game()
-        .buffer()
-        .hits()
-        .iter()
-        .find(|hit| hit.item == item)
-        .unwrap_or_else(|| panic!("no row {item}"));
-    (hit.rect.x + hit.rect.w / 2, hit.rect.y + hit.rect.h / 2)
+    (h.game().buffer().hit_center(WidgetKey::default(), item))
+        .unwrap_or_else(|| panic!("no row {item}"))
 }
 
 fn focus(h: &Harness<Toy>) -> usize {

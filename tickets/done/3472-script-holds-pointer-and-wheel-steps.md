@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 3472 — Holds, pointer and wheel steps in the script
@@ -74,7 +74,7 @@ None.
     a picture button): it clicks the hit area that a widget recorded for
     that item (`Hit`, `crates/ui/src/frame/hit.rs`). No such area is
     `SH0001`, listing the frame's hit areas.
-  - The lookup behind `ClickHit` is `GlyphBuffer::hit_centre(widget,
+  - The lookup behind `ClickHit` is `GlyphBuffer::hit_center(widget,
     item)`: the topmost match, clipped to the frame, its centre pixel. The
     Harness gets `point_hit` and `click_hit` over it, and the hand-written
     finders in `crates/ui/tests/it/cursor.rs`, `pointer_screens.rs` and
@@ -165,25 +165,25 @@ None.
 
 ## Acceptance criteria
 
-- [ ] On the toy game (`crates/ui/src/toy.rs`) or Hello, Grid, a script
+- [x] On the toy game (`crates/ui/src/toy.rs`) or Hello, Grid, a script
       `down Right, wait 0.5, up Right` plays 30 frames with Right held
       (a test reads the held input each frame).
-- [ ] `--click-text "Start"` on Hello, Grid's title opens the stage, as
+- [x] `--click-text "Start"` on Hello, Grid's title opens the stage (its button says "Play"), as
       `--act Confirm` does.
-- [ ] On a tick game, holding an action for 1 second steps the rules 60
+- [x] On a tick game, holding an action for 1 second steps the rules 60
       times with it held.
-- [ ] With two actions down and one let go, the other stays held.
-- [ ] A `play.ron` scenario holds a key, and another opens a right-click
+- [x] With two actions down and one let go, the other stays held.
+- [x] A `play.ron` scenario holds a key, and another opens a right-click
       menu on a slot that has no text, both with no debug channel.
-- [ ] A `ClickHit` that names nothing on the frame is `SH0001` and lists
+- [x] A `ClickHit` that names nothing on the frame is `SH0001` and lists
       what is there.
-- [ ] A script ending with a key down lets it go in one more frame and
+- [x] A script ending with a key down lets it go in one more frame and
       the answer has the limit.
-- [ ] Over the link (the link's test build), `hold` plays; `click-text`
+- [x] Over the link (the link's test build), `hold` plays; `click-text`
       is refused with the limit.
-- [ ] `check-keys` passes; the skill pack's examples build.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] `check-keys` passes; the skill pack's examples build.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -192,3 +192,34 @@ None.
   `examples/hello-grid/tests/it/playthrough.rs` by pointer.
 
 ## Completion notes
+
+A script now holds and lets go of keys, buttons and actions, and moves,
+clicks, drags and scrolls the pointer, in `run`, `scene`, `frame-png`,
+`clip`, `compare`, `step`, `verify`, MCP and (all but `click_text`) the
+live link. What a script leaves down is let go in one more frame, and the
+answer's limits say it; letting go of what isn't down is an error.
+
+Decisions beyond the scope:
+
+- `hold` is `{"hold": {"keys": "Right", "seconds": 0.5}}`, and `click_text`
+  is a struct (`{"click_text": {"text": "Play"}}`), so both take the fields
+  every other step does.
+- `pointer_down` and `pointer_up` are new: a drag needs them.
+- `--right` and `--double` change the click flag before them.
+- Hello, Grid's title button says "Play", not "Start": its criterion is
+  `--click-text Play` (a test).
+- The MCP tool list folds the script's step into one object of every key
+  (`fold_steps`, `crates/cli/src/mcp.rs`), so the new steps fit the list's
+  budget; `shuyi schema` keeps each variant.
+- `GlyphBuffer::hit_center` is new, and the tests' own hit finders use it.
+
+The pointer playthrough starts on the title and ends at `end`, won or
+lost, as the game's foe decides.
+
+The ship bar's `menus` (4051) takes click steps too: a route by clicks
+needs no `act("Confirm")`.
+
+Skills: `shuyi-input` and `shuyi-test` name the new steps.
+Follow-ups: none
+Size: 2955 counted lines, about half of them tests: the steps, the flags and the link are one feature that no half of ships alone.
+

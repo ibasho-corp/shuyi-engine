@@ -1477,6 +1477,52 @@ fn schema_value(text: &str, project: bool) -> Value {
     schema
 }
 
+/// The words of a folded step ([`fold_steps`]): what each key takes.
+const STEP_WORDS: &str = "One key. keys, pad, act: pressed a frame each; wait: seconds; crank: \
+     degrees; drop: a file; down/up, pad_down/up, act_down/up: held till let go; click_hit: a \
+     widget's item, for no text; point, click: console pixels; wheel: notches.";
+
+/// The script's step in `schema`, one object of every key instead of a
+/// `oneOf` of one object a key: the same keys and types, without each one's
+/// `additionalProperties` and `required`, and one description for all,
+/// while [`TOOLS_LIST_BUDGET`] counts every byte. `shuyi schema` and the
+/// resource `shuyi://schema/<tool>.input` keep the whole of it.
+fn fold_steps(schema: &mut Value) {
+    let Some(step) = schema.pointer_mut("/$defs/Step") else {
+        return;
+    };
+    let Some(variants) = step.get("oneOf").and_then(Value::as_array) else {
+        return;
+    };
+    let mut names = Vec::new();
+    let mut properties = Map::new();
+    for variant in variants {
+        match variant.get("properties").and_then(Value::as_object) {
+            Some(of) => {
+                for (name, property) in of {
+                    let mut property = property.clone();
+                    compact_below(&mut property);
+                    properties.insert(name.clone(), property);
+                }
+            }
+            None => names.extend(variant.get("const").cloned()),
+        }
+    }
+    *step = json!({
+        "description": STEP_WORDS,
+        "anyOf": [
+            { "enum": names },
+            {
+                "type": "object",
+                "properties": properties,
+                "additionalProperties": false,
+                "minProperties": 1,
+                "maxProperties": 1,
+            },
+        ],
+    });
+}
+
 /// The tool of `op`, as `tools/list` lists it: its output schema
 /// compacted ([`compact`]).
 fn tool_listing(op: Op, session: bool) -> Value {
@@ -1486,6 +1532,7 @@ fn tool_listing(op: Op, session: bool) -> Value {
     tool.insert("description".to_owned(), json!(description(op, session)));
     let mut input = schema_value(&input.text, takes_project(op, session));
     headless(&mut input);
+    fold_steps(&mut input);
     tool.insert("inputSchema".to_owned(), input);
     let mut output = output_schema(op, &output.text);
     compact(&mut output);

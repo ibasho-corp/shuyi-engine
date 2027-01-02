@@ -7,7 +7,7 @@
 //! area of a sorted item ([`Hit::drawn_as`]) follows its item's draw
 //! order ([`SortKey`], ADR-0196). Hits never show in a frame's snapshot.
 
-use crate::frame::glyph_buffer::{Layer, PxRect, SortKey};
+use crate::frame::glyph_buffer::{GlyphBuffer, Layer, PxRect, SortKey};
 
 /// Which widget of a screen a [`Hit`] belongs to, so a screen with two
 /// menus tells their hits apart. 0 unless the screen gives its widgets
@@ -110,10 +110,30 @@ pub(crate) fn hit_at(hits: &[Hit], x: i32, y: i32) -> Option<Hit> {
     hits.iter().rev().find(|h| h.rect.contains(x, y)).copied()
 }
 
+impl GlyphBuffer {
+    /// The console pixel at the centre of `widget`'s `item`: of the last of
+    /// its hit areas that shows (the one on top), the part in the frame.
+    /// `None` when none shows. What clicks an area with no words, and what
+    /// a test points at.
+    pub fn hit_center(&self, widget: WidgetKey, item: u32) -> Option<(i32, i32)> {
+        let frame = self.pixel_bounds();
+        self.hits()
+            .iter()
+            .rev()
+            .filter(|h| h.widget == widget && h.item == item)
+            .find_map(|h| {
+                let (left, top) = (h.rect.x.max(0), h.rect.y.max(0));
+                let right = h.rect.x.saturating_add(h.rect.w).min(frame.w);
+                let bottom = h.rect.y.saturating_add(h.rect.h).min(frame.h);
+                (left < right && top < bottom).then(|| (left.midpoint(right), top.midpoint(bottom)))
+            })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
+    use crate::frame::glyph_buffer::{Cell, Rect};
     use crate::frame::{ConsoleSpec, Rgb};
 
     fn blank() -> Cell {
@@ -180,5 +200,28 @@ mod tests {
         buf.hit(Rect::new(0, 0, 8, 16), WidgetKey(0), 0);
         buf.clear_hits();
         assert_eq!(buf.hit_at(1, 1), None);
+    }
+
+    #[test]
+    fn a_hits_centre_is_the_topmost_ones_part_in_the_frame() {
+        let mut buf = GlyphBuffer::new(10, 4, blank());
+        let menu = WidgetKey(1);
+        buf.hit(Rect::new(0, 0, 16, 16), menu, 0);
+        assert_eq!(buf.hit_center(menu, 0), Some((8, 8)));
+        buf.hit(Rect::new(32, 16, 16, 16), menu, 0);
+        assert_eq!(buf.hit_center(menu, 0), Some((40, 24)), "on top");
+        // One off the frame altogether is passed over; one partly off it
+        // is aimed at where it shows.
+        buf.hit(Rect::new(800, 0, 16, 16), menu, 0);
+        assert_eq!(buf.hit_center(menu, 0), Some((40, 24)));
+        buf.hit(Rect::new(-8, -8, 24, 24), menu, 2);
+        assert_eq!(buf.hit_center(menu, 2), Some((8, 8)));
+        assert_eq!(buf.hit_center(menu, 1), None);
+        assert_eq!(buf.hit_center(WidgetKey(0), 0), None);
+        // One that only touches the frame's edge shows nothing of itself.
+        buf.hit(Rect::new(80, 0, 16, 16), menu, 3);
+        buf.hit(Rect::new(0, 64, 16, 16), menu, 4);
+        assert_eq!(buf.hit_center(menu, 3), None);
+        assert_eq!(buf.hit_center(menu, 4), None);
     }
 }

@@ -33,7 +33,7 @@ use super::run::{self, MAX_IDLE_FRAMES, check_actions};
 use super::session::{Scene, Session};
 use super::{Answer, Op};
 use crate::codec::encode_gif;
-use crate::frame_png::{self, Image, MAX_SCALE, Script, then_frames};
+use crate::frame_png::{self, Image, MAX_SCALE, STEPS_HELP, Script, then_frames};
 use crate::game::{GameArg, GameOption, GameTools, check_start, code_of, game_arg};
 use crate::sha256;
 
@@ -473,6 +473,7 @@ pub fn clip(game: &dyn GameTools, root: &Path, input: &ClipInput) -> Answer<Clip
         let gif = write_gif(root, input, "clip.gif", &painted.frames, painted.cut)?;
         let limits = cut_limit(painted.cut, painted.max, input.max_frames)
             .into_iter()
+            .chain(frame_png::held_limit(&input.script))
             .collect();
         let output = ClipOutput {
             gif,
@@ -679,7 +680,8 @@ pub fn usage(command: &str, op: Op, options: &[GameOption]) -> String {
          --pad \"South\"        press and release each controller button in turn\n  \
          --act Confirm        press the game's action by its key, or else its button\n  \
          --wait 0.5           let that many seconds pass (60 frames a second, rounded up)\n  \
-         --drop a.txt         drop that file, from the game's folder, on the window\n\n\
+         --drop a.txt         drop that file, from the game's folder, on the window\n\
+         {STEPS_HELP}\n\n\
          --frames N           then run N frames (1/60 s each) with no input\n\
          --from N             the first frame painted, as run counts frames (0: the first)\n\
          --to N               the last frame that may be painted (the run's last by default)\n\
@@ -731,7 +733,7 @@ fn clip_arg(
         "--scale" => input.scale = Some(whole(arg, &value()?)?),
         "--max-frames" => input.max_frames = whole(arg, &value()?)?,
         "--max-bytes" => input.max_bytes = whole(arg, &value()?)?,
-        _ => return Ok(false),
+        _ => return frame_png::more_step(&mut input.script.steps, arg, value),
     }
     Ok(true)
 }
