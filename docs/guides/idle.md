@@ -23,9 +23,10 @@ shuyi new my-game --no-input --kind idle --name "My Game"
 
 It writes a small idle game, complete: honey in big digits over a menu of
 two pages, three things that make it, each a card with a button, an
-improvement for each, the save, and the gains of the time away. The title
-starts it, and it plays by keys or by the pointer alone. Make it yours
-from the outside in:
+improvement for each, the save, and the gains of the time away. Enter on
+the title starts it, and from there it plays by keys or by the pointer
+alone (a title that takes a click is ticket 4083). Make it yours from the
+outside in:
 
 | File | What it holds |
 | ---- | ------------- |
