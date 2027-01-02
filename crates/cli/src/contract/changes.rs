@@ -17,9 +17,10 @@
 
 mod defaults;
 mod lock;
+mod text;
 mod walk;
 
-use std::fmt::Write as _;
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -33,6 +34,7 @@ use super::{Answer, Op};
 pub use defaults::DefaultSite;
 use defaults::Dependencies;
 use lock::Pin;
+pub use text::{MIN_TEXT_BYTES, text, text_within};
 
 /// The change feed on the engine's site ([`super::new::ENGINE_SITE`]).
 pub const FEED_URL: &str = "https://shuyi.dev/changes/changes.json";
@@ -64,6 +66,11 @@ pub struct ChangesInput {
     /// engine's site's, `changes/changes.json`.
     #[serde(default)]
     pub feed: Option<String>,
+    /// The most bytes the command line's text may have
+    /// ([`MIN_TEXT_BYTES`] or more; `--max-bytes`). None: all of it. The
+    /// answer itself is whole either way, so no schema has it.
+    #[serde(skip)]
+    pub max_bytes: Option<usize>,
 }
 
 /// The place in the game's code a migration's `find` string occurs.
@@ -173,6 +180,10 @@ pub struct Entry {
     /// The pull requests of its commits past the game's pin (up to `to`
     /// of the answer).
     pub prs: Vec<u32>,
+    /// The commit's subject (`[2001] A timer takes a Step (#10)`) of each
+    /// ticket its lines and migrations name.
+    #[serde(default)]
+    pub subjects: Vec<String>,
     /// Whether the answer's range starts or ends inside it: some of its
     /// changes may already be in the game's engine (or, with `to`, past
     /// it), since the feed doesn't say which commit made which.
@@ -1093,6 +1104,7 @@ fn range(
                 .iter()
                 .filter_map(|c| c.pr.and_then(|pr| u32::try_from(pr).ok()))
                 .collect(),
+            subjects: subjects(entry),
             partial: start > 0 || end < end_of_entry,
             api: entry.api.clone(),
             breaking: entry.breaking.clone(),
@@ -1106,6 +1118,22 @@ fn range(
         });
     }
     (quiet, listed)
+}
+
+/// The subject of the commit that brought each ticket the lines and
+/// migrations of `entry` name, in its commits' order: a ticket's first.
+fn subjects(entry: &FeedEntry) -> Vec<String> {
+    let lines = entry.breaking.iter().chain(&entry.behavior);
+    let mut named: BTreeSet<&str> = lines
+        .map(|l| l.ticket.as_str())
+        .chain(entry.migrations.iter().map(|m| m.ticket.as_str()))
+        .collect();
+    entry
+        .commits
+        .iter()
+        .filter(|commit| commit.ticket.as_deref().is_some_and(|t| named.remove(t)))
+        .map(|commit| commit.subject.clone())
+        .collect()
 }
 
 /// The feed's migration `m`, with its call sites in `sources`.
@@ -1149,16 +1177,18 @@ fn holds_anything(entry: &Entry) -> bool {
 
 // --- The command line ---------------------------------------------------
 
-/// Reads `changes`'s arguments (not `--json`): `--from`, `--to` and
-/// `--feed`, each with its value, each once.
+/// Reads `changes`'s arguments (not `--json`): `--from`, `--to`, `--feed`
+/// and `--max-bytes`, each with its value, each once.
 pub fn parse_args(args: &[String]) -> Result<ChangesInput, String> {
     let mut input = ChangesInput::default();
+    let mut max_bytes = None;
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         let slot = match arg.as_str() {
             "--from" => &mut input.from,
             "--to" => &mut input.to,
             "--feed" => &mut input.feed,
+            "--max-bytes" => &mut max_bytes,
             flag if flag.starts_with("--") => return Err(format!("no flag {flag}")),
             other => return Err(format!("{other}: changes takes only flags")),
         };
@@ -1167,135 +1197,26 @@ pub fn parse_args(args: &[String]) -> Result<ChangesInput, String> {
             return Err(format!("{arg} given twice"));
         }
     }
+    if let Some(given) = max_bytes {
+        let max = given.parse().ok().filter(|&max| max >= MIN_TEXT_BYTES);
+        input.max_bytes = Some(max.ok_or_else(|| {
+            format!("--max-bytes {given}: a number of bytes, {MIN_TEXT_BYTES} or more")
+        })?);
+    }
     Ok(input)
 }
 
 /// `changes`'s usage, with `command` as the tool's name.
 pub fn usage(command: &str) -> String {
     format!(
-        "usage: {command} changes [--from <sha | X.Y.Z>] [--to <sha | X.Y.Z>] [--feed <file | URL>] [--json]\n\n\
+        "usage: {command} changes [--from <sha | X.Y.Z>] [--to <sha | X.Y.Z>] [--feed <file | URL>] [--max-bytes <n>] [--json]\n\n\
          What changed in the engine since the game's pin (its Cargo.lock's commit or release,\n\
-         or --from), up to the feed's newest commit (or --to): each entry's API lines, its\n\
-         Breaking: and Behaviour: lines and its migrations, with each place the game's files\n\
-         hold what a migration renames. It reads the change feed on the engine's site\n\
-         ({FEED_URL}), or --feed. Ok when nothing is new."
+         or --from), up to the feed's newest commit (or --to): the Breaking: lines first, then\n\
+         the migrations, with each place the game's files hold what one renames, the\n\
+         Behaviour: lines, and the API's lines last. --max-bytes keeps the first that fit and\n\
+         counts the rest. It reads the change feed on the engine's site ({FEED_URL}),\n\
+         or --feed. Ok when nothing is new."
     )
-}
-
-/// A `Breaking:` or `Behaviour:` line, for people.
-fn line_text(out: &mut String, kind: &str, line: &Line) {
-    let mut whose = vec![line.ticket.as_str()];
-    whose.extend(line.crates.iter().map(String::as_str));
-    // Writing to a `String` can't fail.
-    let _ = writeln!(out, "- {kind} ({}): {}", whose.join(", "), line.text);
-}
-
-/// A fenced block of `text`, with `lang`.
-fn fenced(out: &mut String, lang: &str, text: &str) {
-    let _ = writeln!(out, "```{lang}\n{}\n```\n", text.trim_end());
-}
-
-/// One entry, for people.
-fn entry_text(out: &mut String, entry: &Entry) {
-    let from = entry.from.as_deref().map_or("", short);
-    if !out.ends_with("\n\n") {
-        out.push('\n');
-    }
-    let _ = writeln!(out, "## {from}..{} ({})\n", short(&entry.to), entry.version);
-    if !entry.prs.is_empty() {
-        let prs: Vec<String> = entry.prs.iter().map(|pr| format!("#{pr}")).collect();
-        let _ = writeln!(out, "PRs: {}\n", prs.join(", "));
-    }
-    if entry.partial {
-        out.push_str(
-            "Partial: the range starts or ends inside this entry, so some of it may already \
-             be in your engine.\n\n",
-        );
-    }
-    for krate in &entry.api {
-        let _ = writeln!(out, "### {}\n", krate.krate);
-        if !krate.changed.is_empty() {
-            let diff: Vec<String> = krate
-                .changed
-                .iter()
-                .map(|c| format!("- {}\n+ {}", c.old, c.new))
-                .collect();
-            fenced(out, "diff", &diff.join("\n"));
-        }
-        for (name, lines) in [("Removed", &krate.removed), ("Added", &krate.added)] {
-            if !lines.is_empty() {
-                let _ = writeln!(out, "{name}:\n");
-                fenced(out, "text", &lines.join("\n"));
-            }
-        }
-    }
-    if !entry.breaking.is_empty() || !entry.behavior.is_empty() {
-        for line in &entry.breaking {
-            line_text(out, "Breaking", line);
-        }
-        for line in &entry.behavior {
-            line_text(out, "Behaviour", line);
-        }
-        out.push('\n');
-    }
-    for site in &entry.defaults {
-        let _ = writeln!(
-            out,
-            "- `{}:{}`: `{}` has its default features off and doesn't name `{}`, which the \
-             engine's default build now has: name it to keep that build, or leave it off",
-            site.file, site.line, site.krate, site.feature
-        );
-    }
-    if !entry.defaults.is_empty() {
-        out.push('\n');
-    }
-    for migration in &entry.migrations {
-        let _ = writeln!(
-            out,
-            "### Migration ({}): {}\n",
-            migration.ticket, migration.what
-        );
-        out.push_str("Before:\n\n");
-        fenced(out, "rust", &migration.before);
-        out.push_str("After:\n\n");
-        fenced(out, "rust", &migration.after);
-        if migration.find.iter().all(String::is_empty) {
-            out.push_str(
-                "Call sites: not searched (this migration has no find strings): look for its \
-                 \"before\" by hand.\n\n",
-            );
-        } else if migration.found.is_empty() {
-            out.push_str("Call sites: none in this game's code, data, scripts and workflows.\n\n");
-        } else {
-            out.push_str("Call sites:\n\n");
-            let sites: Vec<String> = migration
-                .found
-                .iter()
-                .map(|s| format!("{}:{}:{}: {}", s.file, s.line, s.column, s.text))
-                .collect();
-            fenced(out, "text", &sites.join("\n"));
-        }
-    }
-}
-
-/// What `changes` found, for an agent or a person: Markdown, a first line
-/// with the range, then each entry.
-pub fn text(output: &ChangesOutput) -> String {
-    let count = output.entries.len() + output.quiet as usize;
-    let mut out = format!(
-        "the engine: {} to {}, {count} {} ({} quiet)\n",
-        short(&output.from),
-        short(&output.to),
-        if count == 1 { "entry" } else { "entries" },
-        output.quiet
-    );
-    for entry in &output.entries {
-        entry_text(&mut out, entry);
-    }
-    if !output.entries.iter().any(holds_anything) {
-        out.push_str("\nNothing to change: the game's engine is current.\n");
-    }
-    out
 }
 
 #[cfg(test)]

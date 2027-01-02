@@ -117,27 +117,26 @@ jobs:
           current=$(jq -r '.ok' "$RUNNER_TEMP/changes.json")
           echo "current=$current" >> "$GITHUB_OUTPUT"
           if [ "$current" != true ]; then
+            # An issue's body holds at most 65 536 characters. The text puts
+            # what the game must act on first, keeps whole lines up to the
+            # bytes this heading leaves, and counts the rest.
+            limit=60000
+            {
+              echo "What changed in the engine since this game's pin, from \`cargo shuyi changes\`"
+              echo "(\`.github/workflows/engine-changes.yml\`, edited each week)."
+              echo
+            } > "$RUNNER_TEMP/heading.md"
+            max=$((limit - $(wc -c < "$RUNNER_TEMP/heading.md")))
             # Something new exits 1 with the answer on stdout; an error
             # (also 1 when the feed can't be read) has its code on stderr.
             status=0
-            cargo shuyi changes --feed "$feed" > "$RUNNER_TEMP/text.md" 2> "$RUNNER_TEMP/text.err" || status=$?
+            cargo shuyi changes --feed "$feed" --max-bytes "$max" > "$RUNNER_TEMP/text.md" 2> "$RUNNER_TEMP/text.err" || status=$?
             if [ "$status" != 1 ] || [ ! -s "$RUNNER_TEMP/text.md" ] || grep -q 'error\[SH' "$RUNNER_TEMP/text.err"; then
               cat "$RUNNER_TEMP/text.md" "$RUNNER_TEMP/text.err"
               echo "::error::cargo shuyi changes didn't answer (exit $status)"
               exit 1
             fi
-            {
-              echo "What changed in the engine since this game's pin, from \`cargo shuyi changes\`"
-              echo "(\`.github/workflows/engine-changes.yml\`, edited each week)."
-              echo
-              cat "$RUNNER_TEMP/text.md"
-            } > "$RUNNER_TEMP/body.md"
-            # An issue's body holds at most 65 536 characters.
-            if [ "$(wc -c < "$RUNNER_TEMP/body.md")" -gt 60000 ]; then
-              head -c 60000 "$RUNNER_TEMP/body.md" > "$RUNNER_TEMP/cut.md"
-              printf '\n\n…cut here: run `cargo shuyi changes` for the rest.\n' >> "$RUNNER_TEMP/cut.md"
-              mv "$RUNNER_TEMP/cut.md" "$RUNNER_TEMP/body.md"
-            fi
+            cat "$RUNNER_TEMP/heading.md" "$RUNNER_TEMP/text.md" > "$RUNNER_TEMP/body.md"
             cat "$RUNNER_TEMP/body.md"
           fi
       - name: Keep the engine-changes issue

@@ -287,6 +287,14 @@
             "minimum": 0
           }
         },
+        "subjects": {
+          "description": "The commit's subject (`[2001] A timer takes a Step (#10)`) of each\nticket its lines and migrations name.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
         "to": {
           "description": "Its range's last commit.",
           "type": "string"
