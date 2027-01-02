@@ -65,6 +65,22 @@ skin cuts itself is seen only if it is cut through the buffer
 To look at one frame by hand, call `watch_lost_text(true)` on its
 `GlyphBuffer`, draw, and read `lost_text()`.
 
+**A console that grows.** With `GameData::aspect` (or `BasicGame::aspect`) a
+game's console may grow by whole cells where the window's shape leaves bars:
+
+```rust
+fn aspect(&self) -> Aspect {
+    Aspect::expand(200, 64)
+}
+```
+
+`GameData::console` is then the smallest, and 200 × 64 cells the most. The
+text stays the size the smallest console gives it in that window, and the
+picked text size divides the grown console. Screens laid out as above need
+nothing more. `check_text_sizes` looks at such a game on its smallest,
+widest, tallest and largest console at every size, and names the console
+in what it finds. `Aspect::Keep`, the default, keeps the bars.
+
 `shuyi.ron`'s `text_px` and `capital_px` (what `cargo shuyi check` holds to
 a target's smallest readable text) are heights at the smallest size
 offered. The others are taller, so they pass wherever it does.

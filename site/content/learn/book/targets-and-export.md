@@ -43,6 +43,11 @@ A target's `scale` doesn't change the window. The window draws the game's own,
 [player picks](@/learn/book/saves-and-settings.md#the-language-motion-and-the-window), and
 `check --target` fails a target whose `scale` would show the frame at another size.
 
+Bars fill what is left of the window. `.aspect(Aspect::expand(80, 40))` on a `BasicGame`
+(`shuyi::ui::frame::Aspect`) grows the console into them instead, by whole cells, up to 80 by
+40 here: the target's frame is then the smallest, and a screen laid out from its buffer's
+size shows more.
+
 Here is Hello, Grid's stage on the desktop, 384 by 384 pixels in its colours, and on the
 Playdate, 400 by 240 in black and white, each palette colour drawn in the pattern its
 one-bit map gives it ([chapter 2](@/learn/book/frame-and-skins.md#on-a-target-s-screen)):

@@ -6,7 +6,7 @@ milestone: "Engine: accessibility"
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: todo
+status: in-progress
 blocked_by: ["2323", "2333", "4643"]
 nick_input: none
 completed:
@@ -34,7 +34,8 @@ screen draws at 2× in `Integer`, with bars of 160 pixels left and
 right. In `Fit` the bars are 116 pixels. A text console can't stretch,
 but it can grow by whole cells: the same cells, at the same scale, more
 of them. There it becomes 120 × 33 cells in `Integer` (bars of 12
-pixels, top and bottom) or 113 × 32 in `Fit` (bars of 7). Examples: a
+pixels, top and bottom), in `Fit` too, which snaps to a whole scale that
+fills nine tenths (`SNAP`). Examples: a
 roguelike that shows more of its map on a wide screen, a text
 adventure whose log gets wider, a farming game's map view on a tall
 phone-shaped browser window.
@@ -242,7 +243,7 @@ change. 2010's `api` job shows the new items.
   | 800 × 1280 | `Integer` | 100 × 64 (max rows) | 1×: 800 × 1024 at (0, 128) |
   | 640 × 400 | `Integer` | 100 × 32 (too small) | 1×: 800 × 512 at (-80, -56) |
   | 1280 × 800 | `Fit` | 102 × 32 | 1275 × 800 at (2, 0) |
-  | 1920 × 1080 | `Fit` | 113 × 32 | 1906 × 1080 at (7, 0) |
+  | 1920 × 1080 | `Fit` | 120 × 33 (snapped) | 2×: 1920 × 1056 at (0, 12) |
 
   Also: `Aspect::Keep` gives 100 × 32 on every row. A 40 × 20 console
   of 8 × 16 with `Aspect::expand(u16::MAX, u16::MAX)` in `Fit` on
@@ -288,6 +289,11 @@ change. 2010's `api` job shows the new items.
   `crates/platform/src/app/tests.rs` on a headless platform whose
   display changes between frames, where the presented buffer follows;
   the check on the four consoles and its failure.
+
+## Progress
+
+- Steps 1–7 done, with their tests. Next: 8 (hello-grid opted in
+  locally, screenshots), then the gates and the archive.
 
 ## Completion notes
 

@@ -54,7 +54,8 @@
 
     // `cargo shuyi check --target all`: the targets the game ships on (the
     // engine's profiles, `targets/` in its repository), each with its
-    // frame in pixels (48 × 24 cells of 8 × 16), its scale (`integer`, or
+    // frame in pixels (48 × 24 cells of 8 × 16; the smallest one, if the
+    // game's console grows, `Aspect::Expand`), its scale (`integer`, or
     // `fit` to fill the window, drawn sharp; it matches the game's
     // `GameSettings::DEFAULT_SCALE`) and its smallest text's height: the
     // font's cell and, of it, a capital letter's, which the check measures.

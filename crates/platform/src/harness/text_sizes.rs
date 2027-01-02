@@ -6,10 +6,10 @@ use core::fmt;
 use shuyi_assets::lang::{Lang, LangCode, TextPart};
 use shuyi_assets::message::Message;
 use shuyi_core::text::{Part, split_tokens};
-use shuyi_ui::GameData;
 use shuyi_ui::ctx::IdleMotion;
-use shuyi_ui::frame::{ConsoleSpec, GlyphBuffer, Rect};
+use shuyi_ui::frame::{Aspect, ConsoleSpec, GlyphBuffer, Rect};
 use shuyi_ui::settings::TextSpeed;
+use shuyi_ui::{Game, GameData};
 
 use super::Harness;
 use crate::alloc_prelude::*;
@@ -66,6 +66,9 @@ pub enum TextSizeProblem {
         /// The text size, by its label's text key
         /// ([`TextSize::label`](shuyi_ui::frame::console::TextSize::label)).
         size: &'static str,
+        /// The console it was looked at on, in columns and rows, for a
+        /// game whose console grows ([`GameData::aspect`]).
+        console: Option<(u16, u16)>,
         /// The screen on top instead; empty when none is open.
         shown: &'static str,
     },
@@ -76,6 +79,10 @@ pub enum TextSizeProblem {
         screen: &'static str,
         /// The text size, by its label's text key.
         size: &'static str,
+        /// The console it was looked at on, in columns and rows of the
+        /// game's own cells (before the text size), for a game whose
+        /// console grows ([`GameData::aspect`]).
+        console: Option<(u16, u16)>,
         /// The column the text starts in, past the frame's edge too.
         x: i32,
         /// The row it is on, past the frame's edge too.
@@ -89,27 +96,31 @@ pub enum TextSizeProblem {
 
 impl fmt::Display for TextSizeProblem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (Self::Missed {
+            screen,
+            size,
+            console,
+            ..
+        }
+        | Self::Lost {
+            screen,
+            size,
+            console,
+            ..
+        }) = self;
+        write!(f, "{screen} at {size}")?;
+        if let Some((cols, rows)) = console {
+            write!(f, " on {cols} × {rows} cells")?;
+        }
         match self {
-            Self::Missed {
-                screen,
-                size,
-                shown,
-            } => {
+            Self::Missed { shown, .. } => {
                 let shown = if shown.is_empty() { "no screen" } else { shown };
-                write!(f, "{screen} at {size}: its script ended on {shown}")
+                write!(f, ": its script ended on {shown}")
             }
             Self::Lost {
-                screen,
-                size,
-                x,
-                y,
-                text,
-                key,
+                x, y, text, key, ..
             } => {
-                write!(
-                    f,
-                    "{screen} at {size}: no room for {text:?} at column {x}, row {y}"
-                )?;
+                write!(f, ": no room for {text:?} at column {x}, row {y}")?;
                 match key {
                     Some(key) => write!(f, " (text key {key})"),
                     None => Ok(()),
@@ -126,6 +137,11 @@ impl fmt::Display for TextSizeProblem {
 /// [`TextRun::cut`](shuyi_ui::frame::TextRun::cut)). A stop whose script
 /// ends on another screen is a problem too. In the order of `stops`, each
 /// at every size.
+///
+/// A game whose console grows ([`GameData::aspect`]) is looked at on its
+/// smallest console, its widest, its tallest and its largest at each size,
+/// and a problem names the one it is on. The script runs on that console
+/// too, whatever the display.
 ///
 /// Each look is at a game fresh from `start`, in the size from its first
 /// frame on, with text boxes showing their text at once
@@ -152,20 +168,42 @@ pub fn check_text_sizes<G: GameData>(
 ) -> Vec<TextSizeProblem> {
     let mut problems = Vec::new();
     for stop in stops {
-        let sizes = start().ctx().text_sizes();
+        let mut first = start();
+        let sizes = first.ctx().text_sizes();
+        let consoles = consoles(first.game_mut());
         for (picked, size) in (0u8..).zip(&sizes) {
-            look(start(), stop, (picked, size.label), &mut problems);
+            for &console in &consoles {
+                look(start(), stop, (picked, size.label), console, &mut problems);
+            }
         }
     }
     problems
 }
 
+/// The smallest, the widest, the tallest and the largest console of `game`,
+/// each once, in columns and rows of its own cells: one that never grows
+/// has its own alone.
+fn consoles<G: GameData>(game: &mut Game<G>) -> Vec<(u16, u16)> {
+    let most = u16::MAX;
+    let mut consoles = Vec::new();
+    for (cols, rows) in [(0, 0), (most, 0), (0, most), (most, most)] {
+        // Held to the game's bounds.
+        game.set_frame_cells(cols, rows);
+        let held = game.frame_cells();
+        if !consoles.contains(&held) {
+            consoles.push(held);
+        }
+    }
+    consoles
+}
+
 /// Looks at `stop` in the fresh game `h`, at the text size `picked` of its
-/// list, named `size`.
+/// list, named `size`, on a console of `cols × rows` of its own cells.
 fn look<G: GameData>(
     mut h: Harness<G>,
     stop: &ScreenStop<G>,
     (picked, size): (u8, &'static str),
+    (cols, rows): (u16, u16),
     problems: &mut Vec<TextSizeProblem>,
 ) {
     let ctx = h.ctx_mut();
@@ -174,8 +212,14 @@ fn look<G: GameData>(
         s.text_size = picked;
         s.text_speed = TextSpeed::Instant;
     });
-    // The console is the size's before the script opens a screen.
-    h.game_mut().redraw();
+    // The console is the size's before the script opens a screen, and
+    // stays so while it runs.
+    h.app.hold_cells();
+    let game = h.game_mut();
+    game.set_frame_cells(cols, rows);
+    game.redraw();
+    let grows = game.ctx().game.aspect() != Aspect::Keep;
+    let console = grows.then_some((cols, rows));
     (stop.reach)(&mut h);
     let screen = stop.screen;
     let shown = h.top_screen();
@@ -183,6 +227,7 @@ fn look<G: GameData>(
         problems.push(TextSizeProblem::Missed {
             screen,
             size,
+            console,
             shown,
         });
         return;
@@ -199,6 +244,7 @@ fn look<G: GameData>(
         problems.push(TextSizeProblem::Lost {
             screen,
             size,
+            console,
             x,
             y,
             key: key_of(ctx.game.lang(), ctx.effective_lang(), &text),

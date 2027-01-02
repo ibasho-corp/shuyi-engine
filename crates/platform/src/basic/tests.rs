@@ -116,6 +116,11 @@ fn demo(files: &'static [(&'static str, &'static [u8])]) -> BasicGame<UiAction> 
     BasicGame::new(DEMO, Layer::table("files", files), |_| Box::new(Hello))
 }
 
+/// What `game`'s data says its console does in another window.
+fn ctx_aspect(game: BasicGame<UiAction>) -> Aspect {
+    game.ctx().unwrap_or_else(|e| panic!("{e}")).game.aspect()
+}
+
 #[test]
 fn it_starts_on_its_first_screen_in_the_keymaps_first_layout() {
     let game = demo(GOOD);
@@ -139,6 +144,9 @@ fn it_starts_on_its_first_screen_in_the_keymaps_first_layout() {
     assert_eq!(names, ["basic_reload"]);
     let small = ConsoleSpec::text(20, 10);
     assert_eq!(game.console(small).ctx().map(|c| c.console), Ok(small));
+    assert_eq!(ctx_aspect(game), Aspect::Keep);
+    let grows = Aspect::expand(60, 30);
+    assert_eq!(ctx_aspect(game.aspect(grows)), grows);
 }
 
 #[test]

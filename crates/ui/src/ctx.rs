@@ -38,7 +38,7 @@ use shuyi_core::{AwayFor, WallTime};
 use crate::audio::{AudioConfig, AudioQueue, MusicClock, SoundGroups, pick_from_pool};
 use crate::debug::gizmo::DebugView;
 use crate::frame::color::{ColorSet, EngineColor, Palette, Rgb};
-use crate::frame::console::{ConsoleSpec, ScaleMode, TextSize};
+use crate::frame::console::{Aspect, ConsoleSpec, ScaleMode, TextSize};
 use crate::frame::draw::{FOCUS_FRAME, FocusRow, PANEL_FRAME, PanelFrame, PanelKind, PanelLook};
 use crate::frame::flash::Flash;
 use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
@@ -133,8 +133,18 @@ pub trait GameData: Debug + Sized + 'static {
     /// The palette the game starts with, before the settings are read.
     fn palette_def(&self) -> &PaletteDef;
 
-    /// The console the game starts on ([`Ctx::console`]).
+    /// The console the game starts on ([`Ctx::console`]). With
+    /// [`Aspect::Expand`] ([`aspect`](Self::aspect)) it is the smallest the
+    /// game is shown on.
     fn console(&self) -> ConsoleSpec;
+
+    /// What the console does in a window of another shape: by default it
+    /// stays as it is, with bars around it ([`Aspect::Keep`]). With
+    /// [`Aspect::expand`] it grows by whole cells, so lay every screen out
+    /// from the buffer's size, at each drawing.
+    fn aspect(&self) -> Aspect {
+        Aspect::Keep
+    }
 
     /// The text sizes the player picks from
     /// ([`OptionRow::text_size`](crate::screens::options::OptionRow::text_size)),
@@ -577,8 +587,9 @@ pub struct Ctx<G: GameData> {
     /// ([`GameData::console`]) unless a front end sets its own before the
     /// [`Game`](crate::Game) starts, at the text size the player picked:
     /// the game changes it with
-    /// [`Settings::text_size`], so a screen reads it each time and never
-    /// keeps it.
+    /// [`Settings::text_size`], and with the window's shape under
+    /// [`Aspect::Expand`], so a screen reads it each time and never keeps
+    /// it.
     pub console: ConsoleSpec,
     /// How many times its size the font is drawn on `console`.
     glyph_scale: u8,

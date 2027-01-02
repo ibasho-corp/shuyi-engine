@@ -227,7 +227,10 @@ The display as it is now, in device pixels, and whether it shows colour
 (`Color::Rgba8`) or black and white (`OneBit`): the same
 `shuyi_assets::target::Color` a target profile's display names (ADR-0008
 §1). `App` hands it to the game's load (`Setup::display`), where a game
-may pick its console to fit.
+may pick its console to fit, and reads it again before the game's first
+frame and in every frame that runs the game: a console that grows to the
+window (`GameData::aspect`) follows it, so report a resized window at once,
+in the pixels `present` places the frame in.
 
 ### `present(&mut self, frame: &Frame)`
 
@@ -1015,7 +1018,8 @@ carries the lines and takes the picture and the heap snapshot.
 `shuyi_platform::session::SessionRecord`, whose `to_ron` is its text (a file
 named `*.session.ron`). A backend writes no capture code: `App` notes each value
 where it reads it (the frame's time, `wall_time`, `time_slept`, `system_events`, `poll_input`, `text_input`,
-`music_playing`, and `display`, `storage` and `facts` at the load).
+`music_playing`, `storage` and `facts` at the load, and `display` there and
+when it changes).
 
 `shuyi-app` records with debug tools on, and never without
 ([ADR-0074](adr/0074-session-records-from-real-builds-whole-sessions-kept-beside-the-saves-and-a-screens-own-state-hash.md)):

@@ -166,6 +166,12 @@ pub trait Scripts {
         self
     }
 
+    /// [`Harness::resize`].
+    fn resize(&mut self, width: u32, height: u32) -> &mut Self {
+        self.harness().resize(width, height);
+        self
+    }
+
     /// [`Harness::drop_file`].
     fn drop_file(&mut self, name: &str, bytes: Vec<u8>) -> &mut Self {
         self.harness().drop_file(name, bytes);

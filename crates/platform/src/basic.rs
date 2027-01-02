@@ -24,7 +24,7 @@ use shuyi_ui::basic::{BasicData, BasicReload, LANG_DIR, Own};
 #[cfg(feature = "dialogue")]
 use shuyi_ui::dialogue::preview::{DialogueFolder, DialoguePreview, PreviewGame};
 use shuyi_ui::frame::ConsoleSpec;
-use shuyi_ui::frame::console::ScaleMode;
+use shuyi_ui::frame::console::{Aspect, ScaleMode};
 use shuyi_ui::module::{Module, ModuleError};
 use shuyi_ui::settings::{Background, GameSettings};
 use shuyi_ui::{Ctx, Game, GameData, GameHooks, Screen};
@@ -139,6 +139,8 @@ pub struct BasicGame<A: ActionSet, T: Debug + 'static = (), P: GameSettings<Them
     formats: Option<AddFormats>,
     first: First<A, T, P>,
     console: ConsoleSpec,
+    /// What its console does in a window of another shape.
+    aspect: Aspect,
     screens: Option<Screens<A, T, P>>,
     modules: Option<Modules<A, T, P>>,
     crash_record: Option<CrashRecord<BasicData<A, T, P>>>,
@@ -211,6 +213,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
             formats: None,
             first,
             console: BASIC_CONSOLE,
+            aspect: Aspect::Keep,
             screens: None,
             modules: None,
             crash_record: None,
@@ -394,6 +397,19 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
         self
     }
 
+    /// The same game, whose console does what `aspect` says in a window of
+    /// another shape ([`GameData::aspect`]; [`Aspect::Keep`] until said).
+    /// With [`Aspect::expand`] it grows by whole cells, from
+    /// [`console`](Self::console) up, and `shuyi.ron`'s `frame` is the
+    /// smallest console's.
+    ///
+    /// [`GameData::aspect`]: shuyi_ui::GameData::aspect
+    #[must_use]
+    pub fn aspect(mut self, aspect: Aspect) -> Self {
+        self.aspect = aspect;
+        self
+    }
+
     /// The same game, with `screens` every screen it can show (its first
     /// alone until said).
     #[must_use]
@@ -528,7 +544,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
         let formats = self.format_set()?;
         let source = (self.written_in)();
         let data = BasicData::load_in(self.bundle(), self.console, self.own, formats, source)?;
-        let data = data.scale(self.scale_mode());
+        let data = data.scale(self.scale_mode()).with_aspect(self.aspect);
         let data = if self.controller {
             data
         } else {

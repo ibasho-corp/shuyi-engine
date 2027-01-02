@@ -1,10 +1,13 @@
 //! The console's size, which the game picks ([`ConsoleSpec`]), and how it
 //! fits the window: by a whole scale, or filling it
-//! ([`place`], ADR-0140).
+//! ([`place`], ADR-0140), and growing by whole cells to its shape if the
+//! game says so ([`Aspect`]).
 
+mod aspect;
 mod place;
 mod text_size;
 
+pub use aspect::{Aspect, expand};
 pub use place::{Factor, MAX_DRAW_PX, Placement, SNAP, ScaleMode, place, scale};
 pub use text_size::{MAX_GLYPH_SCALE, TextSize};
 

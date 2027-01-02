@@ -37,7 +37,7 @@ use shuyi_assets::pack::{Bake, Packed};
 use shuyi_assets::palette::{PaletteDef, PaletteRon, theme_problems};
 
 use crate::ctx::{Ctx, GameData};
-use crate::frame::console::ScaleMode;
+use crate::frame::console::{Aspect, ScaleMode};
 use crate::frame::{ConsoleSpec, EngineColor};
 use crate::module::{Hook, Install, Module};
 use crate::screen::Screen;
@@ -143,6 +143,8 @@ pub struct BasicData<A: ActionSet, T: Debug + 'static = (), P: GameSettings<Them
     themes: BTreeMap<String, PaletteDef>,
     fonts: FontTable,
     console: ConsoleSpec,
+    /// What the console does in a window of another shape.
+    aspect: Aspect,
     /// Whether the game takes a controller.
     controller: bool,
     /// Whether the game takes a pointer.
@@ -456,6 +458,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicData<A,
                 themes,
                 fonts,
                 console,
+                aspect: Aspect::Keep,
                 controller: true,
                 pointer: true,
                 scale: P::DEFAULT_SCALE,
@@ -497,6 +500,15 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicData<A,
     #[must_use]
     pub fn scale(mut self, mode: ScaleMode) -> Self {
         self.scale = mode;
+        self
+    }
+
+    /// The same data, of a game whose console does what `aspect` says in a
+    /// window of another shape ([`GameData::aspect`]). `BasicGame::aspect`
+    /// says it for a game on the short path.
+    #[must_use]
+    pub fn with_aspect(mut self, aspect: Aspect) -> Self {
+        self.aspect = aspect;
         self
     }
 
@@ -698,6 +710,12 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> GameData
 
     fn console(&self) -> ConsoleSpec {
         self.console
+    }
+
+    /// [`Aspect::Keep`], unless the game said otherwise
+    /// ([`BasicData::with_aspect`]).
+    fn aspect(&self) -> Aspect {
+        self.aspect
     }
 
     /// `true`, unless the game said otherwise

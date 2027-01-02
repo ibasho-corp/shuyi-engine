@@ -42,7 +42,7 @@ use crate::dialogue::text_box::{
 };
 use crate::dialogue::{DialoguePlayer, Plain, Step, TextBox, TextView, WaitView};
 use crate::frame::color::EngineColor;
-use crate::frame::console::{ConsoleSpec, ScaleMode, TextSize};
+use crate::frame::console::{Aspect, ConsoleSpec, ScaleMode, TextSize};
 use crate::frame::draw::{FocusRow, PanelFrame, PanelKind, PanelLook, TitlePlate};
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Item, Layer, Rect, Sprite};
 use crate::frame::key_cap::KeyCapStyle;
@@ -471,6 +471,10 @@ pub struct Toy {
     pub first_language: FirstLanguage,
     /// The console it starts on ([`GameData::console`]): 40 × 20 cells.
     pub console: ConsoleSpec,
+    /// What its console does in a window of another shape
+    /// ([`GameData::aspect`]): it stays as it is, until a test says
+    /// otherwise.
+    pub aspect: Aspect,
     /// The text sizes the player picks from ([`GameData::text_sizes`]):
     /// one, until [`with_two_text_sizes`](Toy::with_two_text_sizes).
     pub text_sizes: Vec<TextSize>,
@@ -781,6 +785,7 @@ impl Toy {
             level: None,
             first_language: FirstLanguage::System,
             console: ConsoleSpec::text(40, 20),
+            aspect: Aspect::Keep,
             text_sizes: vec![TextSize::new("toy.size.normal", 1)],
             themes: true,
             key_caps: None,
@@ -953,6 +958,10 @@ impl GameData for Toy {
 
     fn console(&self) -> ConsoleSpec {
         self.console
+    }
+
+    fn aspect(&self) -> Aspect {
+        self.aspect
     }
 
     fn text_sizes(&self) -> Vec<TextSize> {

@@ -5,6 +5,7 @@
 //! scripts are tested in `shuyi-ui`'s `tests/it`, over the toy's screens.
 
 mod added_sounds;
+mod aspect;
 mod bare;
 #[cfg(feature = "std")]
 mod basic_reload;

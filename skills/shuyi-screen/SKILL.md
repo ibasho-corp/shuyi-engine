@@ -320,6 +320,9 @@ Before writing one, look for it here:
   `TextSize`s: a bigger one leaves fewer cells, so lay every screen out
   from `buf.width()` and `buf.height()`, never from a constant, and test
   them with `shuyi::prelude::test::check_text_sizes`, one `ScreenStop` each.
+  `BasicGame::aspect(Aspect::expand(cols, rows))` (in
+  `shuyi::ui::frame`) grows the console by whole cells to the window's
+  shape, up to that many, in place of bars: same layout rule, same check.
   A game's own setting with a few values is
   `OptionRow::<MyGame>::choice(key, &[(value, "text.key")], get, set)`.
 - **One question, full screen** (`shuyi::ui::screens::question`):

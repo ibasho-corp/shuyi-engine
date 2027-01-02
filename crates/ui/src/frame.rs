@@ -62,7 +62,7 @@ pub mod text;
 pub mod transition;
 
 pub use color::{ColorSet, EngineColor, Palette, Rgb};
-pub use console::{ConsoleSpec, TextSize};
+pub use console::{Aspect, ConsoleSpec, TextSize};
 pub use gizmo::{GizmoItem, GizmoRole, GizmoShape, LabelText};
 pub use glyph_buffer::{
     Backdrop, BackdropScale, Blend, BoxStyle, Cell, GlyphBuffer, GlyphStyle, Item, Layer, MaskId,

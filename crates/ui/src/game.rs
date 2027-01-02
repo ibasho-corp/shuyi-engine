@@ -29,7 +29,7 @@ use crate::debug;
 use crate::debug::gizmo::{Gizmo, GizmoRole, Gizmos, READOUT};
 use crate::ease::millis;
 use crate::frame::EngineColor;
-use crate::frame::console::ConsoleSpec;
+use crate::frame::console::{ConsoleSpec, ScaleMode, expand};
 use crate::frame::glyph_buffer::{Backdrop, Cell, GlyphBuffer, Rect};
 use crate::frame::key_cap::KeyCaps;
 use crate::frame::transition::{TransitionLook, compose, progress};
@@ -301,8 +301,12 @@ pub struct Game<G: GameData> {
     ctx: Ctx<G>,
     hooks: GameHooks<G>,
     buffer: GlyphBuffer,
-    /// The console at its own size, before the player's text size.
+    /// The console the game started on, before the player's text size: the
+    /// smallest it is shown on.
     own_console: ConsoleSpec,
+    /// That console grown to the window ([`GameData::aspect`]), before the
+    /// player's text size.
+    grown_console: ConsoleSpec,
     /// The text size the buffer has, and the screen it was worked out for:
     /// what [`sync_text_size`](Self::sync_text_size) compares.
     text_size: (u8, ScreenColor),
@@ -421,6 +425,7 @@ impl<G: GameData> Game<G> {
                 .with_glyph_scale(ctx.glyph_scale())
                 .with_widths(ctx.widths().clone()),
             own_console,
+            grown_console: own_console,
             text_size: (ctx.settings().text_size, ctx.platform.screen),
             ctx,
             hooks,
@@ -1270,10 +1275,11 @@ impl<G: GameData> Game<G> {
     /// takes the shake's offset and, while a flash shows, its veil, in
     /// place of a fade's. With idle motion off they are dropped.
     ///
-    /// Once the player picks another text size ([`Settings::text_size`])
-    /// the frame is a new buffer of that size's console
-    /// ([`Ctx::console`]), and a look playing stops, as it plays between
-    /// two frames of one size.
+    /// Once the player picks another text size ([`Settings::text_size`]),
+    /// or the console grows to another window
+    /// ([`fit_window`](Self::fit_window)), the frame is a new buffer of
+    /// that console ([`Ctx::console`]), and a look playing stops, as it
+    /// plays between two frames of one size.
     ///
     /// [`Settings::text_size`]: crate::settings::Settings::text_size
     pub fn redraw(&mut self) {
@@ -1368,15 +1374,52 @@ impl<G: GameData> Game<G> {
         }
     }
 
-    /// Takes the text size the settings say, if it isn't the frame's: a
-    /// new buffer, and no frame kept of the old size.
+    /// Grows the console to a `window` (width, height, in window pixels)
+    /// its frame is scaled to by `mode`, as the game's
+    /// [aspect](GameData::aspect) lets it, by whole cells ([`expand`]).
+    /// Nothing with [`Aspect::Keep`](crate::frame::Aspect::Keep). The
+    /// platform calls it before the first frame is shown and before each
+    /// [`frame`](Self::frame).
+    pub fn fit_window(&mut self, window: (u32, u32), mode: ScaleMode) {
+        let fitted = expand(self.own_console, self.ctx.game.aspect(), mode, window);
+        self.set_frame_cells(fitted.cols, fitted.rows);
+    }
+
+    /// Makes the console `cols × rows` of the game's own cells, held to the
+    /// bounds of its [aspect](GameData::aspect): from the console it
+    /// started on, the smallest, up to the aspect's most. The player's text
+    /// size then divides it. If that changes it, the frame is drawn again.
+    /// Nothing with [`Aspect::Keep`](crate::frame::Aspect::Keep).
+    pub fn set_frame_cells(&mut self, cols: u16, rows: u16) {
+        let held = self.ctx.game.aspect().hold(self.own_console, cols, rows);
+        if held != self.grown_console {
+            self.grown_console = held;
+            self.remake_buffer();
+            self.redraw();
+        }
+    }
+
+    /// The console's columns and rows in the game's own cells, before the
+    /// player's text size ([`set_frame_cells`](Self::set_frame_cells)).
+    pub fn frame_cells(&self) -> (u16, u16) {
+        (self.grown_console.cols, self.grown_console.rows)
+    }
+
+    /// Takes the text size the settings say, if it isn't the frame's.
     fn sync_text_size(&mut self) {
         let wanted = (self.ctx.settings().text_size, self.ctx.platform.screen);
         if self.text_size == wanted {
             return;
         }
         self.text_size = wanted;
-        if self.ctx.use_text_size(self.own_console) {
+        self.remake_buffer();
+    }
+
+    /// Makes the frame and [`Ctx::console`] what the grown console is at the
+    /// player's text size: if that changes them, a new buffer, and no frame
+    /// kept of the old size.
+    fn remake_buffer(&mut self) {
+        if self.ctx.use_text_size(self.grown_console) {
             let blank = self.ctx.game.blank_cell(&self.ctx.palette);
             let mut buffer = GlyphBuffer::with_spec(self.ctx.console, blank)
                 .with_glyph_scale(self.ctx.glyph_scale());
@@ -1792,6 +1835,8 @@ fn plays_a_loop<V>(manifest: &AudioManifest, request: &AudioRequest<V>) -> bool 
         if manifest.sounds.get(cue).is_some_and(|s| s.looped))
 }
 
+#[cfg(test)]
+mod aspect_tests;
 mod effects;
 #[cfg(test)]
 mod frame_rate_tests;

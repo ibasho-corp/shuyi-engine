@@ -181,6 +181,11 @@ pub struct FrameRecord {
     /// since a clock may go back and `App` must see that again; 0 for the
     /// first frame ([`SessionRecord::start`]).
     pub dt: i64,
+    /// The display the game's console was fitted to
+    /// ([`Platform::display`](crate::Platform::display)), when it changes:
+    /// the window was resized.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display: Option<DisplayInfo>,
     /// The system's events.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub system: Vec<SystemEvent>,
@@ -429,6 +434,7 @@ pub(crate) struct Recorder {
     frame: FrameRecord,
     /// The last frame's time.
     now: u64,
+    display: Option<DisplayInfo>,
     present: bool,
     track: String,
     voice: String,
@@ -448,6 +454,7 @@ impl Recorder {
             on: true,
             frame: FrameRecord::default(),
             now: 0,
+            display: None,
             present: false,
             track: String::new(),
             voice: String::new(),
@@ -510,8 +517,17 @@ impl Recorder {
     ) {
         if self.on {
             self.record.display = display;
+            self.display = Some(display);
             self.record.platform = facts.clone();
             self.record.storage_complete = read_store(storage, &mut self.record.storage);
+        }
+    }
+
+    /// The display the game's console is fitted to.
+    pub(crate) fn display(&mut self, display: DisplayInfo) {
+        if self.on && self.display != Some(display) {
+            self.display = Some(display);
+            self.frame.display = Some(display);
         }
     }
 
