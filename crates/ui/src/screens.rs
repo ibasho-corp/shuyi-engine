@@ -43,6 +43,7 @@ use crate::frame::glyph_buffer::{GlyphBuffer, Rect};
 use crate::input::fixed;
 use crate::input::help_keys::SEPARATOR;
 use crate::layout::Node;
+use crate::prelude::*;
 use crate::text::ToArg;
 use crate::text::{StyledText, TextRole, styled_lines};
 use crate::widgets::Size;
