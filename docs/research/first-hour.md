@@ -1,9 +1,10 @@
 # The first hour: what a one-prompt browser game shows, and the same game built twice
 
-Asked by Nick on 2027-01-01: does the engine give an agent an environment
+Research for ticket 4925, asked by Nick on 2027-01-01: does the engine give an agent an environment
 that helps it build a game, or does it slow it down against one prompt for a
 three.js page? Ten agents studied one public recording and built the same
-small game twice. The tickets that follow from it are in
+small game twice; twenty more, a day later, studied the same maker's live games
+and uncut streams, and built a second game three ways. The tickets that follow from it are in
 [`ROADMAP.md`](../ROADMAP.md), *What 0.3.0 and 0.4.0 hold*, and name the
 moments below by their time.
 
