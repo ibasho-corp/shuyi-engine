@@ -192,3 +192,49 @@ fn a_part_in_steps_reads_again_what_any_of_its_steps_read() {
         assert_eq!(loaded.get::<Two>().0, both);
     }
 }
+
+/// A folder of maps: each one's name and text.
+struct Maps(Vec<(String, String)>);
+
+fn maps(bundle: &Bundle) -> Result<Maps, Vec<ContentError>> {
+    let maps = bundle.load_each("maps", "map", |file| {
+        Ok::<_, Vec<ContentError>>(file.text.to_owned())
+    })?;
+    Ok(Maps(maps.into_iter().collect()))
+}
+
+#[test]
+fn a_map_added_to_the_folder_a_part_listed_runs_it_again() {
+    let bundle = files(&[("maps/a.map", "#"), ("items", "egg")]);
+    let parts = ContentParts::new().part(maps).part(items);
+    let mut loaded = parts.build().unwrap().load(&bundle).unwrap();
+    for elsewhere in ["b.map", "mapsake/b.map", "maps/old/b.map"] {
+        let changed = write(&bundle, elsewhere, "##");
+        let new = loaded.reload(&bundle, &changed).unwrap();
+        assert!(new.is_empty(), "{elsewhere}");
+    }
+    let changed = write(&bundle, "maps/b.map", "##");
+    let new = loaded.reload(&bundle, &changed).unwrap();
+    assert!(new.has::<Maps>() && !new.has::<Items>());
+    let maps = loaded.get::<Maps>();
+    let maps: Vec<_> = maps
+        .0
+        .iter()
+        .map(|(n, t)| (n.as_str(), t.as_str()))
+        .collect();
+    assert_eq!(maps, [("a", "#"), ("b", "##")]);
+}
+
+#[test]
+fn a_file_a_part_only_asked_about_runs_it_again_when_it_appears() {
+    /// Whether the farm has a well.
+    struct Well(bool);
+    let well = |bundle: &Bundle| Ok::<_, Vec<ContentError>>(Well(bundle.has("well")));
+    let bundle = files(&GOOD);
+    let parts = ContentParts::new().part(well).build().unwrap();
+    let mut loaded = parts.load(&bundle).unwrap();
+    assert!(!loaded.get::<Well>().0);
+    let changed = write(&bundle, "well", "");
+    assert!(loaded.reload(&bundle, &changed).unwrap().has::<Well>());
+    assert!(loaded.get::<Well>().0);
+}

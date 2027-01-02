@@ -52,9 +52,7 @@
 //! [`Bundle::replace`] takes its new bytes, and [`hot`](crate::hot) values
 //! decode again.
 use alloc::borrow::Cow;
-use alloc::collections::BTreeMap;
-#[cfg(feature = "std")]
-use alloc::collections::BTreeSet;
+use alloc::collections::{BTreeMap, BTreeSet};
 
 use shuyi_core::ContentHash;
 
@@ -284,15 +282,19 @@ fn table_list(
     deep: bool,
     paths: &mut Vec<&'static str>,
 ) {
-    paths.extend(files.filter(|path| {
-        let rest = if dir.is_empty() {
-            Some(*path)
-        } else {
-            path.strip_prefix(dir)
-                .and_then(|rest| rest.strip_prefix('/'))
-        };
-        rest.is_some_and(|rest| deep || !rest.contains('/'))
-    }));
+    paths.extend(files.filter(|path| is_inside(path, dir, deep)));
+}
+
+/// Whether the file at `path` is inside `dir` (`""` for the root): directly
+/// inside it, or with `deep` also in any directory below it.
+fn is_inside(path: &str, dir: &str, deep: bool) -> bool {
+    let rest = if dir.is_empty() {
+        Some(path)
+    } else {
+        path.strip_prefix(dir)
+            .and_then(|rest| rest.strip_prefix('/'))
+    };
+    rest.is_some_and(|rest| deep || !rest.contains('/'))
 }
 
 /// Why a path handed to [`Layer::owned`] was refused: a layer's paths are
@@ -760,8 +762,11 @@ impl Bundle {
 
     /// Whether a layer this thread reads has the file at `path`. Unlike
     /// [`Bundle::bytes`], this reads nothing: the [`watch`]er isn't told,
-    /// and [`recording`] doesn't hear of it.
+    /// and [`recording`] doesn't hear of it. A value that reloads
+    /// ([`hot`](crate::hot)) does follow a file it only asked this about.
     pub fn has(&self, path: &str) -> bool {
+        #[cfg(feature = "std")]
+        note(|reads| reads.asked_about.insert(path.to_owned()));
         layer_with(self.read(), path).is_some()
     }
 
@@ -850,7 +855,7 @@ impl Bundle {
     /// layer. A missing directory yields an empty list. Use `""` for the
     /// root.
     pub fn files_in(&self, dir: &str) -> Vec<&'static str> {
-        list(self.read(), dir, false)
+        self.listed(dir, false)
     }
 
     /// Lists the paths (relative to a layer's root, `/`-separated, sorted,
@@ -858,7 +863,15 @@ impl Bundle {
     /// below it, in any layer. A missing directory yields an empty list.
     /// Use `""` for the whole bundle.
     pub fn files_under(&self, dir: &str) -> Vec<&'static str> {
-        list(self.read(), dir, true)
+        self.listed(dir, true)
+    }
+
+    /// The files inside `dir`, as [`list`] gives them, the listing noted for
+    /// [`reads_of`].
+    fn listed(&self, dir: &str, deep: bool) -> Vec<&'static str> {
+        #[cfg(feature = "std")]
+        note(|reads| reads.folders.insert((dir.to_owned(), deep)));
+        list(self.read(), dir, deep)
     }
 
     /// Parses every file of extension `ext` (without the dot) directly inside
@@ -1100,7 +1113,12 @@ fn tell_read(path: &str, found: bool) {
         watcher(path, found);
     }
     #[cfg(feature = "std")]
-    note_read(path, found);
+    note(|reads| {
+        if found {
+            reads.found.insert(path.to_owned());
+        }
+        reads.asked.insert(path.to_owned())
+    });
 }
 
 /// The first of `layers` that has the file at `path`, reading nothing of
@@ -1176,37 +1194,66 @@ pub fn watch(watcher: Watcher) -> Result<(), Watcher> {
     WATCHER.set(Box::new(watcher)).map_err(|watcher| *watcher)
 }
 
-/// The files a stretch of code asked for ([`reads_of`]).
-#[cfg(feature = "std")]
-#[derive(Debug, Default)]
+/// What a stretch of code asked any bundle ([`reads_of`]): all that what it
+/// made depends on. Without `std` nothing is noted, and it stays empty.
+#[derive(Debug, Clone, Default)]
 pub(crate) struct Reads {
     /// The paths [`Bundle::bytes`] found.
+    #[cfg(feature = "std")]
     pub(crate) found: BTreeSet<String>,
     /// The paths it was asked for, found or not.
     pub(crate) asked: BTreeSet<String>,
+    /// The paths [`Bundle::has`] was asked about, there or not.
+    asked_about: BTreeSet<String>,
+    /// The folders listed, each with whether the folders below it were too.
+    folders: BTreeSet<(String, bool)>,
+}
+
+impl Reads {
+    /// Whether a file among `changed` (paths in the bundle) is one of these
+    /// reads: asked for, asked about, or inside a folder that was listed,
+    /// so a file that appears is too.
+    #[cfg(feature = "std")]
+    pub(crate) fn touched_by<'a>(&self, changed: impl IntoIterator<Item = &'a String>) -> bool {
+        changed.into_iter().any(|path| {
+            self.asked.contains(path)
+                || self.asked_about.contains(path)
+                || self
+                    .folders
+                    .iter()
+                    .any(|(dir, deep)| is_inside(path, dir, *deep))
+        })
+    }
+
+    /// Adds `more` to these.
+    pub(crate) fn extend(&mut self, more: Self) {
+        #[cfg(feature = "std")]
+        self.found.extend(more.found);
+        self.asked.extend(more.asked);
+        self.asked_about.extend(more.asked_about);
+        self.folders.extend(more.folders);
+    }
 }
 
 #[cfg(feature = "std")]
 std::thread_local! {
-    /// What this thread has read inside [`reads_of`].
+    /// What this thread has asked inside [`reads_of`].
     static READS: core::cell::RefCell<Option<Reads>> = const { core::cell::RefCell::new(None) };
 }
 
-/// Notes a read for [`reads_of`], on this thread.
+/// Notes with `add` what was asked, for [`reads_of`] on this thread: nothing
+/// outside it. What `add` gives, whether that was new, is no matter.
 #[cfg(feature = "std")]
-fn note_read(path: &str, found: bool) {
+fn note(add: impl FnOnce(&mut Reads) -> bool) {
     READS.with_borrow_mut(|reads| {
         if let Some(reads) = reads {
-            reads.asked.insert(path.to_owned());
-            if found {
-                reads.found.insert(path.to_owned());
-            }
+            add(reads);
         }
     });
 }
 
-/// What `f` gives, and the files it asked any bundle for on this thread.
-/// Nested, the outer call sees the inner one's reads too.
+/// What `f` gives, and what it asked any bundle on this thread. Nested, the
+/// outer call sees the inner one's reads too.
 #[cfg(feature = "std")]
 pub(crate) fn reads_of<T>(f: impl FnOnce() -> T) -> (T, Reads) {
     /// Puts the outer log back, also when `f` panics.
@@ -1220,8 +1267,7 @@ pub(crate) fn reads_of<T>(f: impl FnOnce() -> T) -> (T, Reads) {
     let value = f();
     let reads = READS.take().unwrap_or_default();
     if let Some(outer) = &mut outer.0 {
-        outer.found.extend(reads.found.iter().cloned());
-        outer.asked.extend(reads.asked.iter().cloned());
+        outer.extend(reads.clone());
     }
     (value, reads)
 }
@@ -2194,6 +2240,77 @@ mod tests {
 
     /// Settings in a folder, none beside the file.
     static SETTINGS: &[(&str, &[u8])] = &[("images/_folder.meta", b"(flip: (flip: true))")];
+
+    /// Whether a change at `path` touches what `f` asked [`merged`].
+    fn touches<T>(path: &str, f: impl FnOnce(&Bundle) -> T) -> bool {
+        let (_, reads) = reads_of(|| f(&merged()));
+        reads.touched_by(&[path.to_owned()])
+    }
+
+    #[test]
+    fn a_listed_folder_is_touched_by_a_file_new_in_it() {
+        let shallow = |path| touches(path, |b| b.files_in("data"));
+        assert!(shallow("data/new.ron"));
+        assert!(!shallow("data/deep/new.ron"));
+        assert!(!shallow("database/new.ron"));
+        assert!(!shallow("new.ron"));
+        assert!(!shallow("data"));
+        let deep = |path| touches(path, |b| b.files_under("data"));
+        assert!(deep("data/new.ron") && deep("data/deep/new.ron"));
+        assert!(!deep("database/new.ron") && !deep("new.ron"));
+        // The root, and a folder that isn't there yet.
+        assert!(touches("new.ron", |b| b.files_in("")));
+        assert!(!touches("data/new.ron", |b| b.files_in("")));
+        assert!(touches("data/new.ron", |b| b.files_under("")));
+        assert!(touches("maps/a.map", |b| b.files_in("maps")));
+        // `load_each` lists its folder.
+        assert!(touches("maps/a.map", |b| {
+            b.load_each("maps", "map", |_| Ok::<_, Vec<ContentError>>(()))
+        }));
+    }
+
+    #[test]
+    fn a_file_asked_for_or_about_touches_and_no_change_doesnt() {
+        assert!(touches("data/nope.ron", |b| b.has("data/nope.ron")));
+        assert!(touches("data/nope.ron", |b| b.bytes("data/nope.ron")));
+        assert!(!touches("data/other.ron", |b| b.has("data/nope.ron")));
+        let (_, reads) = reads_of(|| merged().files_under(""));
+        assert!(!reads.touched_by(&[]));
+        // Any one of the changes is enough.
+        let (_, reads) = reads_of(|| merged().has("b"));
+        assert!(reads.touched_by(&["a".to_owned(), "b".to_owned()]));
+    }
+
+    #[test]
+    fn nested_reads_are_the_outer_call_s_too_and_not_the_other_way() {
+        let bundle = merged();
+        let (inner, outer) = reads_of(|| {
+            let _ = bundle.has("before");
+            let ((), inner) = reads_of(|| {
+                let _ = bundle.files_in("maps");
+                let _ = bundle.has("inside");
+                let _ = bundle.bytes("top.txt");
+            });
+            let _ = bundle.files_under("after");
+            inner
+        });
+        let touched = |reads: &Reads, path: &str| reads.touched_by(&[path.to_owned()]);
+        for path in ["maps/a.map", "inside", "top.txt"] {
+            assert!(touched(&inner, path) && touched(&outer, path), "{path}");
+        }
+        for path in ["before", "after/x/y"] {
+            assert!(!touched(&inner, path) && touched(&outer, path), "{path}");
+        }
+        // Only a file's bytes are in a recording.
+        let ((), found) = recording(|| {
+            let _ = bundle.has("top.txt");
+            let _ = bundle.files_under("");
+        });
+        assert!(found.is_empty(), "{found:?}");
+        // Outside a call, nothing is kept.
+        let _ = bundle.files_under("");
+        assert!(!touched(&reads_of(|| ()).1, "top.txt"));
+    }
 
     /// The only test that sets the watcher: it is process-wide.
     #[test]

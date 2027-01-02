@@ -2,8 +2,9 @@
 //! through the registry by id, which remembers every file its decode asked
 //! for: the file itself, the files its format read through [`DecodeCx`]
 //! (an atlas's picture, a level's tileset) and its import settings, found
-//! or not. When the platform says files changed, [`Hot::refresh`] decodes
-//! it again if one of them did. If the new decode fails, the old value
+//! or not; and every folder it listed. When the platform says files
+//! changed, [`Hot::refresh`] decodes it again if one of them did, or if one
+//! is in such a folder, a new one too. If the new decode fails, the old value
 //! stays and the errors come back ([`Reload::Failed`]), so a broken file
 //! never takes a running game down.
 //!
@@ -53,13 +54,12 @@ pub use with_std::Hot;
 
 #[cfg(feature = "std")]
 mod with_std {
-    use alloc::collections::BTreeSet;
     use alloc::sync::Arc;
     use core::fmt;
     use core::ops::Deref;
 
     use super::Reload;
-    use crate::bundle::{Bundle, reads_of};
+    use crate::bundle::{Bundle, Reads, reads_of};
     use crate::error::ContentError;
     use crate::format::{AssetKind, Formats};
     use crate::prelude::*;
@@ -72,10 +72,10 @@ mod with_std {
         id: String,
         formats: Arc<Formats>,
         bundle: Bundle,
-        /// The files its decode asked for, found or not: one that isn't
+        /// What its decode asked the bundle, found or not: a file that isn't
         /// there yet (a `.meta` file) reloads it when it appears. After a
-        /// failed decode, also those of the decode before.
-        reads: BTreeSet<String>,
+        /// failed decode, also what the decode before asked.
+        reads: Reads,
     }
 
     impl<T: AssetKind> Hot<T> {
@@ -96,7 +96,7 @@ mod with_std {
                 id: id.to_owned(),
                 formats: Arc::clone(formats),
                 bundle: bundle.clone(),
-                reads: reads.asked,
+                reads,
             })
         }
 
@@ -106,29 +106,31 @@ mod with_std {
         }
 
         /// The files its decode asked for, sorted: a change to any of them
-        /// reloads it.
+        /// reloads it. Those it only asked [`Bundle::has`] about, and those
+        /// of a folder it listed, reload it too and aren't here.
         pub fn reads(&self) -> impl Iterator<Item = &str> {
-            self.reads.iter().map(String::as_str)
+            self.reads.asked.iter().map(String::as_str)
         }
 
-        /// Decodes it again if a file it read is among `changed` (paths in
+        /// Decodes it again if a file it read, or asked [`Bundle::has`]
+        /// about, or one in a folder it listed is among `changed` (paths in
         /// the bundle, as [`Bundle::bytes`] takes them). A value that fails
         /// keeps the old one, and tries again the next time one of its
         /// files changes.
         pub fn refresh(&mut self, changed: &[String]) -> Reload {
-            if !changed.iter().any(|path| self.reads.contains(path)) {
+            if !self.reads.touched_by(changed) {
                 return Reload::Unchanged;
             }
             let (decoded, reads) = reads_of(|| self.formats.load::<T>(&self.bundle, &self.id));
             match decoded {
                 Ok(value) => {
                     self.value = value;
-                    self.reads = reads.asked;
+                    self.reads = reads;
                     Reload::Reloaded
                 }
                 Err(errors) => {
                     // A file the broken one names may be what is missing.
-                    self.reads.extend(reads.asked);
+                    self.reads.extend(reads);
                     Reload::Failed(errors)
                 }
             }

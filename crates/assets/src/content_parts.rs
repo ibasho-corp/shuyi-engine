@@ -69,7 +69,7 @@ use alloc::sync::Arc;
 use core::any::{Any, TypeId, type_name};
 use core::fmt;
 
-use crate::bundle::Bundle;
+use crate::bundle::{Bundle, Reads};
 use crate::error::ContentError;
 use crate::prelude::*;
 
@@ -497,20 +497,19 @@ struct Ran {
     failed: bool,
     /// Its errors and warnings.
     problems: Vec<ContentError>,
-    /// The files it asked for, found or not (none without `std`).
-    reads: BTreeSet<String>,
+    /// What it asked the bundle (nothing without `std`).
+    reads: Reads,
 }
 
-/// What `f` gives, and the files it asked a bundle for, found or not
-/// (without `std`, none is known).
-fn asked<T>(f: impl FnOnce() -> T) -> (T, BTreeSet<String>) {
+/// What `f` gives, and what it asked a bundle (without `std`, nothing is
+/// known).
+fn asked<T>(f: impl FnOnce() -> T) -> (T, Reads) {
     #[cfg(feature = "std")]
     {
-        let (value, reads) = crate::bundle::reads_of(f);
-        (value, reads.asked)
+        crate::bundle::reads_of(f)
     }
     #[cfg(not(feature = "std"))]
-    (f(), BTreeSet::new())
+    (f(), Reads::default())
 }
 
 /// How far a load in steps is ([`ContentLoad::step`]).
