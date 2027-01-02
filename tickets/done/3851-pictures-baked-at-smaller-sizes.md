@@ -130,4 +130,6 @@ Behaviour: shuyi-assets: a `sizes` section in a `.meta` file, once an unknown se
 
 Behaviour: shuyi-assets: `Bake::bake` adds a file at `<picture>@<size>` for each size a picture lists, and refuses a bundle with a file of its own at such a path.
 
+Size: 1,516 counted lines, not split: the last 16 over the limit are tests and fixes that the review asked for, and they belong to the code they check.
+
 Follow-ups: none
