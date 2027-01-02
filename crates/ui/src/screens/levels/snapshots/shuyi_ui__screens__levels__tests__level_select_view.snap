@@ -102,6 +102,7 @@ LevelSelectView {
         widget: WidgetKey(
             0,
         ),
+        active: true,
     },
     help: StyledText {
         spans: [

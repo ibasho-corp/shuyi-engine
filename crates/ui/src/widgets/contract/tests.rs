@@ -313,7 +313,7 @@ fn a_menu_uses_up_and_down_and_gives_left_and_right_away() {
 fn a_menu_without_wrap_gives_up_and_down_away_at_its_ends() {
     let mut c = ctx();
     let mut menu = tools().without_wrap();
-    assert!(Widget::<Toy>::keeps(&menu).is_empty());
+    assert_eq!(Widget::<Toy>::keeps(&menu), []);
     let used = [
         (CursorUp, Handled::Unused),
         (CursorDown, Handled::Used),
@@ -338,7 +338,7 @@ fn a_menu_painted_without_the_focus_is_inactive() {
     let mut view = menu.view();
     view.active = false;
     let mut expected = frame(&c);
-    glyph::paint(&c, &view, &mut expected, 1, 1);
+    menu::glyph::paint(&c, &view, &mut expected, 1, 1);
     assert_eq!(buf, expected);
     assert_ne!(buf, active);
 }

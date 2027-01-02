@@ -1,0 +1,24 @@
+---
+source: crates/ui/src/widgets/look/tests.rs
+expression: buf.to_snapshot(&c.palette)
+---
+┌───────────────────┐
+│ Continue          │
+│ Load no save      │
+│ Quit              │
+├───────────────────┤
+│                   │
+└───────────────────┘
+--- colours ---
+aaaaaaaaaaaaaaaaaaaaa
+abbbbbbbbbbbbbbbbbbba
+accccccdddddddcccccca
+abbbbbbbbbbbbbbbbbbba
+aaaaaaaaaaaaaaaaaaaaa
+abbbbbbbbbbbbbbbbbbba
+aaaaaaaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:border bg:panel
+b = fg:text bg:panel
+c = fg:text_dim bg:panel
+d = fg:warning bg:panel
