@@ -32,7 +32,8 @@ use crate::frame::EngineColor;
 use crate::frame::console::ConsoleSpec;
 use crate::frame::glyph_buffer::{Backdrop, Cell, GlyphBuffer, Rect};
 use crate::frame::key_cap::KeyCaps;
-use crate::frame::transition::{TransitionLook, compose, progress};
+use crate::frame::painted::HeldPictures;
+use crate::frame::transition::{TransitionLook, compose_holding, progress};
 use crate::frame_cap::{FrameCap, Pacing};
 use crate::input::crank::{Crank, Notches, only_on_the_crank};
 use crate::input::frame_seconds;
@@ -356,12 +357,14 @@ pub struct Game<G: GameData> {
 const FRAME_RATE_MS: u64 = 1000;
 
 /// A screen transition look playing: the look, the frame shown before it
-/// (the screens' drawing alone), and the clock's milliseconds when it
-/// started ([`Ctx::clock_ms`]).
+/// (the screens' drawing alone), the clock's milliseconds when it
+/// started ([`Ctx::clock_ms`]), and the screens' own painted pictures while
+/// the frame shows that one's.
 struct Playing {
     look: TransitionLook,
     from: GlyphBuffer,
     start_ms: u64,
+    held: HeldPictures,
 }
 
 impl Playing {
@@ -1257,8 +1260,10 @@ impl<G: GameData> Game<G> {
     /// A screen transition look asked for ([`Ctx::transition_look`],
     /// ADR-0230) starts here, from the screens' last drawing, at
     /// [`Ctx::clock_s`]; while it plays, the stack's drawing is composed
-    /// with it ([`compose`]) before the modules draw over it, and once its
-    /// time is up the frame is the stack's alone. The frame is
+    /// with it ([`compose`](crate::frame::transition::compose)) before the
+    /// modules draw over it, and once its time is up the frame is the
+    /// stack's alone. The screens draw over their own painted pictures, never
+    /// over those the look shows of the old frame. The frame is
     /// [sealed](GlyphBuffer::seal) after the screens draw and at the end,
     /// so its items are in draw order however they were added. With idle motion off
     /// ([`IdleMotion::Off`]) it is dropped, and a cut stops the look
@@ -1278,6 +1283,10 @@ impl<G: GameData> Game<G> {
     /// [`Settings::text_size`]: crate::settings::Settings::text_size
     pub fn redraw(&mut self) {
         self.sync_text_size();
+        // Before a look starts or a screen draws: both read the table.
+        if let Some(playing) = &mut self.look {
+            playing.held.give_back(self.buffer.pictures_mut());
+        }
         if let Some(look) = self.ctx.take_transition_look() {
             self.start_look(look);
         }
@@ -1418,6 +1427,7 @@ impl<G: GameData> Game<G> {
             look,
             from,
             start_ms: self.ctx.clock_ms(),
+            held: HeldPictures::default(),
         });
     }
 
@@ -1425,14 +1435,15 @@ impl<G: GameData> Game<G> {
     /// progress; a look whose time is up ends, and the frame is the
     /// stack's.
     fn compose_look(&mut self) {
-        let Some(playing) = &self.look else {
+        let Some(playing) = &mut self.look else {
             return;
         };
         let permille = playing.progress(self.ctx.clock_ms());
         if permille >= 1000 {
             self.look = None;
         } else {
-            compose(playing.look, &playing.from, &mut self.buffer, permille);
+            let (from, held) = (&playing.from, &mut playing.held);
+            compose_holding(playing.look, from, &mut self.buffer, permille, held);
         }
     }
 

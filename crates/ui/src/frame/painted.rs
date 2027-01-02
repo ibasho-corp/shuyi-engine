@@ -169,9 +169,9 @@ impl Clone for Painted {
     }
 
     /// Copies the bytes into its own lists, which keep their memory when
-    /// the two are as big. Not skipped when the revisions are equal: a
-    /// picture taken out and put in again starts its revisions over, so
-    /// an equal revision doesn't always mean equal pixels.
+    /// the two are as big. Not skipped when the revisions are equal: each
+    /// table counts its own, so an equal revision in two tables doesn't
+    /// mean equal pixels.
     fn clone_from(&mut self, source: &Self) {
         self.revision = source.revision;
         self.width = source.width;
@@ -519,19 +519,46 @@ impl PaintedSprite {
 /// Its [`clone_from`](Clone::clone_from) keeps each picture both tables
 /// name, copying into its memory, and allocates only for a picture the
 /// source has and it hasn't.
-#[derive(Default, PartialEq, Eq, Debug)]
+///
+/// Two tables are equal when their pictures are.
+#[derive(Default)]
 pub struct PaintedTable {
     pictures: BTreeMap<PaintedId, Painted>,
+    /// Past the revision of every picture taken out: where one put in
+    /// under an id the table lacks starts, so no revision names two
+    /// pictures. 0 until one is taken out.
+    floor: u32,
+}
+
+/// Without the floor: two tables that show the same are equal, whatever
+/// each had before.
+impl PartialEq for PaintedTable {
+    fn eq(&self, other: &Self) -> bool {
+        self.pictures == other.pictures
+    }
+}
+
+impl Eq for PaintedTable {}
+
+/// Without the floor, as its equality.
+impl fmt::Debug for PaintedTable {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PaintedTable")
+            .field("pictures", &self.pictures)
+            .finish()
+    }
 }
 
 impl Clone for PaintedTable {
     fn clone(&self) -> Self {
         Self {
             pictures: self.pictures.clone(),
+            floor: self.floor,
         }
     }
 
     fn clone_from(&mut self, source: &Self) {
+        self.floor = source.floor;
         self.pictures
             .retain(|id, _| source.pictures.contains_key(id));
         for (&id, picture) in &source.pictures {
@@ -558,13 +585,18 @@ impl PaintedTable {
     }
 
     /// The picture `id`, made by `make` if the table hasn't one, whatever
-    /// its size: put another in with [`insert`](Self::insert).
+    /// its size: put another in with [`insert`](Self::insert). One made
+    /// starts past the revision of any taken out
+    /// ([`remove`](Self::remove)).
     pub fn get_or_insert_with(
         &mut self,
         id: PaintedId,
         make: impl FnOnce() -> Painted,
     ) -> &mut Painted {
-        self.pictures.entry(id).or_insert_with(make)
+        match self.pictures.entry(id) {
+            Entry::Occupied(slot) => slot.into_mut(),
+            slot @ Entry::Vacant(_) => put(slot, make(), self.floor),
+        }
     }
 
     /// The picture `id` if its [tag](Painted::tag) is `tag`; otherwise the
@@ -594,20 +626,25 @@ impl PaintedTable {
     ) -> &mut Painted {
         match self.pictures.entry(id) {
             Entry::Occupied(slot) if !tag.is_empty() && slot.get().tag == tag => slot.into_mut(),
-            slot => put(slot, make().tagged(tag)),
+            slot => put(slot, make().tagged(tag), self.floor),
         }
     }
 
     /// Puts `picture` in as `id`, in place of any it had: its revision
-    /// moves past the old one's, so it never names the old pixels. It
+    /// moves past the old one's, or past that of any taken out
+    /// ([`remove`](Self::remove)), so it never names the old pixels. It
     /// keeps its own [tag](Painted::tag).
     pub fn insert(&mut self, id: PaintedId, picture: Painted) -> &mut Painted {
-        put(self.pictures.entry(id), picture)
+        put(self.pictures.entry(id), picture, self.floor)
     }
 
-    /// Takes the picture `id` out.
+    /// Takes the picture `id` out. One put in later, as `id` or as another
+    /// the table lacks, starts at a revision past it: a painter that still
+    /// has the old one uploads the new.
     pub fn remove(&mut self, id: PaintedId) -> Option<Painted> {
-        self.pictures.remove(&id)
+        let picture = self.pictures.remove(&id)?;
+        self.floor = self.floor.max(picture.revision.wrapping_add(1));
+        Some(picture)
     }
 
     /// Every picture, by id.
@@ -640,7 +677,7 @@ impl PaintedTable {
                 kept.carry_tag(&picture.tag);
                 kept
             }
-            slot => put(slot, picture),
+            slot => put(slot, picture, self.floor),
         }
     }
 
@@ -649,32 +686,43 @@ impl PaintedTable {
     /// (ADR-0078 §3), copied only when it differs (into the old one's
     /// memory, at a revision past it), its tag always.
     pub(crate) fn absorb(&mut self, id: PaintedId, picture: &Painted) {
-        match self.pictures.get_mut(&id) {
-            Some(old) if old.same_look(picture) => old.carry_tag(&picture.tag),
-            Some(old) => {
-                let revision = old.revision.wrapping_add(1);
-                old.clone_from(picture);
-                old.revision = revision;
+        match self.pictures.entry(id) {
+            Entry::Occupied(slot) => {
+                let old = slot.into_mut();
+                if old.same_look(picture) {
+                    old.carry_tag(&picture.tag);
+                } else {
+                    let revision = old.revision.wrapping_add(1);
+                    old.clone_from(picture);
+                    old.revision = revision;
+                }
             }
-            None => {
-                self.pictures.insert(id, picture.clone());
+            slot @ Entry::Vacant(_) => {
+                put(slot, picture.clone(), self.floor);
             }
         }
     }
 }
 
 /// Puts `picture` in `slot`: over another, at a revision past the old
-/// one's.
-fn put(slot: Entry<'_, PaintedId, Painted>, mut picture: Painted) -> &mut Painted {
+/// one's; where there is none, at its own or at the table's `floor`, the
+/// larger.
+fn put(slot: Entry<'_, PaintedId, Painted>, mut picture: Painted, floor: u32) -> &mut Painted {
     match slot {
         Entry::Occupied(mut slot) => {
             picture.revision = slot.get().revision.wrapping_add(1);
             slot.insert(picture);
             slot.into_mut()
         }
-        Entry::Vacant(slot) => slot.insert(picture),
+        Entry::Vacant(slot) => {
+            picture.revision = picture.revision.max(floor);
+            slot.insert(picture)
+        }
     }
 }
+
+mod held;
+pub(crate) use held::HeldPictures;
 
 #[cfg(test)]
 mod tests;

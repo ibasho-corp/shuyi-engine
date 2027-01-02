@@ -534,3 +534,73 @@ fn its_debug_text_shows_a_tags_length_only_when_it_has_one() {
     let tagged = format!("{:?}", Painted::rgba(2, 2).tagged(b"level 3"));
     assert_eq!(tagged, format!("{} tag=7B)", &plain[..plain.len() - 1]));
 }
+
+/// Puts a picture in the table as `id`, each way there is, over none.
+type PutIn = fn(&mut PaintedTable, PaintedId, Painted);
+
+/// Every way a table takes a picture it has none of.
+const PUT_IN: [(&str, PutIn); 5] = [
+    ("insert", |table, id, picture| {
+        table.insert(id, picture);
+    }),
+    ("update", |table, id, picture| {
+        table.update(id, picture);
+    }),
+    ("tagged_or_insert_with", |table, id, picture| {
+        table.tagged_or_insert_with(id, b"tag", || picture);
+    }),
+    ("get_or_insert_with", |table, id, picture| {
+        table.get_or_insert_with(id, || picture);
+    }),
+    ("absorb", |table, id, picture| table.absorb(id, &picture)),
+];
+
+/// A 2 × 1 picture painted `times` times.
+fn painted(times: u32) -> Painted {
+    let mut picture = Painted::rgba(2, 1);
+    for _ in 0..times {
+        picture.pixels_mut()[0] = 1;
+    }
+    picture
+}
+
+#[test]
+fn a_picture_put_in_after_one_was_taken_out_has_a_revision_past_it() {
+    let (map, other) = (PaintedId::new("map"), PaintedId::new("other"));
+    for (name, put_in) in PUT_IN {
+        let revision = |table: &PaintedTable, id| table.get(id).map(Painted::revision);
+        let mut table = PaintedTable::default();
+        // Nothing taken out yet: its own revision.
+        put_in(&mut table, map, painted(3));
+        assert_eq!(revision(&table, map), Some(3), "{name}");
+        assert_eq!(table.remove(map).map(|p| p.revision()), Some(3));
+        assert_eq!(table.remove(map), None);
+        // Of a lower, the same and a higher revision.
+        for (times, want) in [(1, 4), (4, 5), (9, 9)] {
+            put_in(&mut table, map, painted(times));
+            assert_eq!(revision(&table, map), Some(want), "{name} {times}");
+            table.remove(map);
+        }
+        // One of a lower revision taken out lowers nothing, and a copy
+        // of the table starts where it does.
+        put_in(&mut table, other, painted(0));
+        let mut into = PaintedTable::default();
+        into.clone_from(&table);
+        for mut copy in [table.clone(), into, table] {
+            put_in(&mut copy, map, painted(0));
+            assert_eq!(revision(&copy, map), Some(10), "{name}");
+        }
+    }
+}
+
+#[test]
+fn tables_of_the_same_pictures_are_equal_whatever_was_taken_out() {
+    let map = PaintedId::new("map");
+    let mut table = PaintedTable::default();
+    table.insert(map, painted(5));
+    table.remove(map);
+    assert_eq!(table, PaintedTable::default());
+    assert_eq!(format!("{table:?}"), "PaintedTable { pictures: {} }");
+    table.insert(map, painted(0));
+    assert_ne!(table, PaintedTable::default());
+}
