@@ -881,9 +881,12 @@ fn every_games_workflows_are_the_same_and_the_engines_export_is_theirs() {
         names,
         [
             ".github/workflows/ci.yml",
+            ".github/workflows/codeql.yml",
             ".github/workflows/engine-changes.yml",
             EXPORT_WORKFLOW,
-            RELEASE_WORKFLOW
+            RELEASE_WORKFLOW,
+            ".github/workflows/scorecard.yml",
+            ".github/workflows/security.yml"
         ]
     );
     for (short, plan) in &games {

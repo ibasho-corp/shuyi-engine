@@ -2062,7 +2062,7 @@ fn a_new_game_gets_the_supply_chain_checks() {
 
 /// `ci-result` needs every other job of the game's `ci.yml`, runs whatever
 /// they did, and fails on a failed or cancelled one, not on a skipped one.
-/// CodeQL is skipped on a private repository.
+/// `CodeQL` is skipped on a private repository.
 #[test]
 fn a_new_games_ci_result_needs_every_job() {
     for name in ["blank", "grid"] {
@@ -2098,6 +2098,12 @@ fn a_new_games_ci_result_needs_every_job() {
         assert_eq!(
             codeql["jobs"]["analyze"]["if"].as_str(),
             Some("${{ !github.event.repository.private }}"),
+            "{name}"
+        );
+        let scorecard: serde_norway::Value =
+            serde_norway::from_str(&text_of(&plan, ".github/workflows/scorecard.yml")).unwrap();
+        assert_eq!(
+            scorecard["jobs"]["analysis"]["if"], codeql["jobs"]["analyze"]["if"],
             "{name}"
         );
     }

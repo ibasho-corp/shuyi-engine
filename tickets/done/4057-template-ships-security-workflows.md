@@ -190,8 +190,9 @@ crate, `check-pins` rule 8 holds both lines in both files, and rustix is
 
 - No split: 657 counted lines, and `all` found one bump.
 - CodeQL and Scorecard have no weekly schedule: a scheduled run's event
-  may not say whether the repository is private. A private repository's
-  Scorecard run keeps its report and uploads nothing to code scanning.
+  may not say whether the repository is private. Scorecard's job is skipped
+  on a private repository, like CodeQL's, and uploads no artifact: in a
+  game, only `export.yml` does.
 - `security.yml` is not part of `ci-result`, as the scope asks `ci.yml`'s
   jobs; the `shuyi-gates` skill and the book say so.
 - `.github/dependabot.yml` already listed the template's workflows, and

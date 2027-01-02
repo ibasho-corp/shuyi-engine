@@ -13,7 +13,7 @@ bab65c9f06a909b2 .github/workflows/codeql.yml
 d906fc09dcc4789f .github/workflows/engine-changes.yml
 51cb9552739426f2 .github/workflows/export.yml
 a2b9a7702e699e4b .github/workflows/release.yml
-e631eaa658e5dfa6 .github/workflows/scorecard.yml
+e8d5c7751b344cb5 .github/workflows/scorecard.yml
 ee5bcb837238487f .github/workflows/security.yml
 bbfc3b0a065270ea .github/zizmor.yml
 7798fc67608aa8a1 .gitignore
@@ -67,7 +67,7 @@ d906fc09dcc4789f .github/workflows/engine-changes.yml
 51cb9552739426f2 .github/workflows/export.yml
 690ba812fb5da2d7 .github/workflows/playtest.yml
 a2b9a7702e699e4b .github/workflows/release.yml
-e631eaa658e5dfa6 .github/workflows/scorecard.yml
+e8d5c7751b344cb5 .github/workflows/scorecard.yml
 ee5bcb837238487f .github/workflows/security.yml
 bbfc3b0a065270ea .github/zizmor.yml
 7798fc67608aa8a1 .gitignore
@@ -133,7 +133,7 @@ d906fc09dcc4789f .github/workflows/engine-changes.yml
 51cb9552739426f2 .github/workflows/export.yml
 5b56ab1485eea2f4 .github/workflows/private-fold.yml
 a2b9a7702e699e4b .github/workflows/release.yml
-e631eaa658e5dfa6 .github/workflows/scorecard.yml
+e8d5c7751b344cb5 .github/workflows/scorecard.yml
 ee5bcb837238487f .github/workflows/security.yml
 bbfc3b0a065270ea .github/zizmor.yml
 49ee40e211c25cec .gitignore
