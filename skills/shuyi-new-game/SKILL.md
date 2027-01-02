@@ -109,9 +109,10 @@ game one part at a time.
    and the engine's Snake example. A guide marked planned says what not to use
    meanwhile. A game with no stage, all menus, panels and numbers (an
    idle or management game), is `--kind idle` and no `--template`: a small
-   idle game to change, with a rules crate (the guide *Idle or management,
-   played on panels*, `idle.md`, says file by file). Else pick a template by its short name. `blank` is one
-   screen, the title. `grid` adds a turn-based grid stage, with its
+   idle game to change, with a rules crate (file by file in the guide *Idle
+   or management, played on panels*, `idle.md`; a bigger example:
+   `examples/embers`). Else pick a template by its short name. `blank` is
+   one screen, the title. `grid` adds a turn-based grid stage, with its
    rules in a crate of their own, a bot and records. `--engine-rev
    <commit>` pins the engine to a commit:
 
