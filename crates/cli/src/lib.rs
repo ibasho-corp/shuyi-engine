@@ -314,7 +314,8 @@ commands:
                                      --count, frames over time as a sheet, an APNG or a
                                      GIF; --preview: the game's preview.png from its
                                      {file}'s `preview`; --shot NAME, --shots: its
-                                     pictures in shots/ from its `shots` (frame-png --help)
+                                     pictures in shots/ from its `shots`; --gallery: which of
+                                     its `gallery` changed (frame-png --help)
   bench [--target <id>] [--scenario <name>] [--out <dir>] [--no-instructions]
                                      gate each *.bench.ron scenario's instructions (Valgrind),
                                      heap peak and package size against its targets' budgets;
@@ -1101,6 +1102,15 @@ fn frame_png(project: &Project, args: &[String], game: &dyn GameTools) -> u8 {
         println!("{}", usage());
         return 0;
     }
+    if args.iter().any(|a| a == "--gallery") {
+        return match gallery_args(args) {
+            Ok((only, out)) => frame_png_gallery(project, &only, &out, game),
+            Err(e) => {
+                eprintln!("{e}\n\n{}", usage());
+                2
+            }
+        };
+    }
     let kept = ["--preview", "--shot", "--shots"];
     let parsed = match args {
         [only] if only == "--preview" => frame_png::preview::options(project, game.frame_options()),
@@ -1158,6 +1168,55 @@ fn frame_png_shots(project: &Project, game: &dyn GameTools) -> u8 {
             1
         }
     }
+}
+
+/// What `frame-png --gallery`'s `args` ask for: `--only`'s names (none for
+/// all) and `--out`'s folder, each at most once.
+fn gallery_args(args: &[String]) -> Result<(Vec<String>, PathBuf), String> {
+    let (mut gallery, mut only, mut out) = (false, None, None);
+    let mut words = args.iter();
+    while let Some(word) = words.next() {
+        let mut value = || {
+            words
+                .next()
+                .filter(|v| !v.is_empty() && !v.starts_with("--"))
+                .ok_or_else(|| format!("{word} takes a value"))
+        };
+        match word.as_str() {
+            "--gallery" if !gallery => gallery = true,
+            "--only" if only.is_none() => {
+                only = Some(value()?.split(',').map(str::to_owned).collect::<Vec<_>>());
+            }
+            "--out" if out.is_none() => out = Some(PathBuf::from(value()?)),
+            _ => {
+                return Err(format!(
+                    "--gallery takes only --only and --out, each once, not {word}"
+                ));
+            }
+        }
+    }
+    let out = out.unwrap_or_else(|| PathBuf::from(frame_png::gallery::OUT_DIR));
+    Ok((only.unwrap_or_default(), out))
+}
+
+/// `frame-png --gallery`: prints what changed, then each entry that failed;
+/// 1 if one did.
+fn frame_png_gallery(project: &Project, only: &[String], out: &Path, game: &dyn GameTools) -> u8 {
+    let drawn = match frame_png::gallery::draw(project, game, only, out) {
+        Ok(drawn) => drawn,
+        Err(e) => {
+            eprintln!("frame-png: {e}");
+            return 2;
+        }
+    };
+    let said = drawn.report();
+    if !said.is_empty() {
+        println!("{said}");
+    }
+    for (name, error) in &drawn.failed {
+        eprintln!("frame-png: `{name}` failed: {error}");
+    }
+    u8::from(!drawn.failed.is_empty())
 }
 
 /// Writes what `options` ask of `game`, printing its summary, with the

@@ -131,6 +131,13 @@ each in a `shots` part of `shuyi.ron`, with its arguments (`shots: {"title": (ar
 that differs, and fails on a file in `shots/` that no shot names too. This book's pictures
 of Hello, Grid are its shots.
 
+For the states you look at while you work, which no test keeps, write a `gallery` part of
+the same kind (`gallery: {"shop": (args: ["--keys", "Down Enter"])}`).
+`cargo shuyi frame-png --gallery` draws them all into `target/shuyi/gallery`, and names the
+ones `changed` or `new` since its last run. Several of them are also put on one numbered
+sheet, `changed.png`, so you look at one picture. `--only title,shop-*` draws some, and
+`--out` another folder: draw two commits into one to compare them.
+
 That picture is the raster's, painted in software. To check that your window draws the
 same pixels, give your game a `capture` feature (`capture = ["shuyi-app/capture"]`) and a
 plan, a RON file of the same steps with captures between them:

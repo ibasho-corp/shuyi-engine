@@ -60,7 +60,9 @@ look can change, or be another device's, without touching the logic.
    ```
 
    `run` answers with the top screen, the screens on the stack and the
-   frame as text. Look at the picture `frame-png` draws.
+   frame as text. Look at the picture `frame-png` draws. With a
+   `gallery` part in `shuyi.ron`, `frame-png --gallery` shows which of
+   its states your change moved (`shuyi-test`, *A look as a picture*).
 6. **Test it** through the Harness, reading its view, and run the gates
    (`shuyi-gates`). With a `screen_skin` part in `shuyi.ron`, `lint`
    (`SH2105`) fails a `draw` that does more than paint its view.

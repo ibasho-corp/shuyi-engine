@@ -158,6 +158,11 @@ pub struct Config {
     /// ([`crate::frame_png::kept`]); empty when absent. A name is lowercase
     /// letters, digits and `-` ([`Shot::check_name`]).
     pub shots: BTreeMap<String, Shot>,
+    /// `frame-png --gallery`: states of the game to look at while working,
+    /// by name, never kept or checked ([`crate::frame_png::gallery`]);
+    /// empty when absent. A name is a shot's, but for the sheet's
+    /// (`changed`, `changed-2`, …).
+    pub gallery: BTreeMap<String, Shot>,
     /// `reveal prepare`: what the reveal kit holds, the game's evidence
     /// before its first public footage.
     pub reveal: Option<Reveal>,
@@ -287,6 +292,9 @@ impl Config {
             .map_err(|e| e.to_string())?;
         for name in config.shots.keys() {
             Shot::check_name(name).map_err(|e| format!("shots: {e}"))?;
+        }
+        for name in config.gallery.keys() {
+            crate::frame_png::gallery::check_name(name).map_err(|e| format!("gallery: {e}"))?;
         }
         Ok(config)
     }
@@ -665,8 +673,9 @@ impl Preview {
 
 /// `frame-png --shot <name>`: one of the game's pictures, a still frame in
 /// `shots/<name>.png` at the project's root, which a test of the game keeps
-/// equal to what these arguments make ([`crate::frame_png::kept`]). Build
-/// it with [`Shot::new`] (ADR-0039).
+/// equal to what these arguments make ([`crate::frame_png::kept`]). The
+/// `gallery` part's entries are the same, kept nowhere
+/// ([`crate::frame_png::gallery`]). Build it with [`Shot::new`] (ADR-0039).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 #[non_exhaustive]

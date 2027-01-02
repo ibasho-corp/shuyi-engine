@@ -30,6 +30,9 @@
 //! `shots/<name>.png` that the book shows and a test of the game keeps equal
 //! to what the part makes ([`kept::check_shots`]).
 //!
+//! With `--gallery`, it draws the states `shuyi.ron`'s `gallery` part
+//! names and says which changed since the last time ([`gallery`]).
+//!
 //! [`Painter`] decodes a game's font atlas and images and paints with the
 //! raster, `shuyi_ui::frame::raster`: the reference picture of a
 //! frame, which `shuyi-app` must match. Its module docs say what it draws.
@@ -54,6 +57,7 @@ use shuyi_ui::{Game, GameData};
 use crate::codec::{decode_png, encode_apng, encode_gif, encode_png, gif_delay};
 use crate::game::{GameArg, GameOption, GameTools, game_arg};
 
+pub mod gallery;
 pub mod kept;
 pub mod preview;
 pub mod sheet;
@@ -185,6 +189,7 @@ usage: {command} frame-png <out.png> [steps] [options]
        {command} frame-png --preview
        {command} frame-png --shot NAME
        {command} frame-png --shots
+       {command} frame-png --gallery [--only NAMES] [--out DIR]
 
 Starts the game in the test Harness, runs the steps in the order given,
 and writes the frame to <out.png> (a relative path is from the project's
@@ -200,6 +205,15 @@ part (its `args`, as typed after <out.png>), which the book shows. --shots,
 alone, writes every shot, then fails on a file of {shots}/ no shot names,
 which it leaves for you to remove. A test of the game fails when a shot
 is stale.
+
+--gallery draws each state shuyi.ron's `gallery` part names (as `shots`,
+kept and checked nowhere) and prints which are `changed` or `new` since
+the pictures in DIR ({gallery} unless said, from the project's
+root), and how many are the `same`. With more than one changed or new,
+DIR/changed.png shows them, numbered as listed, {tiles} to a sheet
+(changed-2.png after it). --only takes names, or a start and `*`,
+comma-separated (`title,shop-*`). An entry that fails is named, the
+others are drawn, and the exit code is 1.
 
 steps (each may repeat):
   --keys \"F2 Up f\"   press and release each key chord in turn
@@ -234,6 +248,8 @@ frames over time (with --count; without it, one frame):
 ",
         preview = preview::FILE,
         shots = kept::FOLDER,
+        gallery = gallery::OUT_DIR,
+        tiles = gallery::SHEET_TILES,
     );
     for option in options {
         let name = match option.value {

@@ -217,6 +217,13 @@ colours or the frame's text.
    options (`--seed`) follow (`cargo shuyi frame-png --help` lists
    them). The picture is for review: tests read state.
 
+   After a change, name the states worth a look in `shuyi.ron`, as
+   `shots` is written (`gallery: {"title": (args: [])}`), and run `cargo
+   shuyi frame-png --gallery`: it names what `changed` or is `new` since
+   its last run and puts several on one sheet,
+   `target/shuyi/gallery/changed.png`. Open that, not each picture.
+   `--only title,shop-*` draws some.
+
    Motion is checked with a sheet: `--every <seconds> --count <n>`
    paints `n` frames, the first right after the steps, as one picture
    with each frame under its time (`+50ms`):

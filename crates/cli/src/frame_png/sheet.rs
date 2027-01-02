@@ -2,7 +2,9 @@
 //! [`Capture`](super::Capture) in one picture, left to right then top to
 //! bottom, each under a strip with its time since the script ended
 //! (`+50ms`). The strips are drawn in the tool's own 3 × 5 pixel font at
-//! twice its size: the labels are the tool's, not a game's text.
+//! twice its size: the labels are the tool's, not a game's text. The sheet
+//! `frame-png --gallery` writes of what changed is laid out the same, each
+//! picture under its number ([`gallery`](super::gallery)).
 
 use super::{Image, Shot};
 
@@ -38,9 +40,26 @@ const LABEL_TOP: u32 = 2;
 /// taller than 16 384 pixels: that error names its size and suggests a
 /// smaller `--scale` or other `--columns`.
 pub fn build(shots: &[Shot], every: u32, columns: Option<u32>) -> Result<Image, String> {
-    let count = u32::try_from(shots.len()).map_err(|_| "too many frames for a sheet")?;
-    let cell_width = shots.iter().map(|s| s.image.width).max().unwrap_or(0);
-    let cell_height = shots.iter().map(|s| s.image.height).max().unwrap_or(0);
+    let tiles: Vec<(&Image, String)> = (0..)
+        .zip(shots)
+        .map(|(i, shot): (u64, &Shot)| {
+            let millis = i * u64::from(every) * 1000 / 60;
+            (&shot.image, format!("+{millis}ms"))
+        })
+        .collect();
+    lay(&tiles, columns)
+}
+
+/// The pictures of `tiles` as one sheet, each under a strip with its label
+/// (in the sheet's own font, which has digits, `+`, `m` and `s`), placed
+/// as [`build`] places frames.
+///
+/// # Errors
+/// As [`build`]'s.
+pub(crate) fn lay(tiles: &[(&Image, String)], columns: Option<u32>) -> Result<Image, String> {
+    let count = u32::try_from(tiles.len()).map_err(|_| "too many frames for a sheet")?;
+    let cell_width = tiles.iter().map(|(image, _)| image.width).max().unwrap_or(0);
+    let cell_height = tiles.iter().map(|(image, _)| image.height).max().unwrap_or(0);
     let layout = Layout::new(count, columns, cell_width, cell_height)?;
     let (width, height) = (layout.width(), layout.height());
     if width > MAX_SIDE || height > MAX_SIDE {
@@ -55,16 +74,10 @@ pub fn build(shots: &[Shot], every: u32, columns: Option<u32>) -> Result<Image, 
         u32::try_from(height).unwrap_or(0),
     );
     let mut sheet = Image::filled(width, height, BACKGROUND);
-    for (i, shot) in (0..).zip(shots) {
+    for (i, (image, label)) in (0..).zip(tiles) {
         let (x, y) = layout.cell(i);
-        let millis = u64::from(i) * u64::from(every) * 1000 / 60;
-        draw_text(
-            &mut sheet,
-            &format!("+{millis}ms"),
-            (x, y + LABEL_TOP),
-            x + cell_width,
-        );
-        sheet.blit(&shot.image, (x, y + LABEL_HEIGHT));
+        draw_text(&mut sheet, label, (x, y + LABEL_TOP), x + cell_width);
+        sheet.blit(image, (x, y + LABEL_HEIGHT));
     }
     Ok(sheet)
 }
