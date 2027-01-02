@@ -208,10 +208,10 @@ mod tests {
         /// and doesn't end the frame.
         fn draw(&mut self, table: &PaintedTable, id: PaintedId) {
             let picture = table.get(id).unwrap();
-            let (made, handed) = (&mut self.made, RefCell::new(&mut self.handed));
+            let (count, handed) = (&mut self.made, RefCell::new(&mut self.handed));
             let hand = |rgba: &[u8]| handed.borrow_mut().push((rgba.as_ptr(), rgba.len()));
             let make = |rgba: &[u8]| {
-                *made += 1;
+                *count += 1;
                 hand(rgba);
                 Fake(RefCell::new(rgba.to_vec()))
             };

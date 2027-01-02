@@ -817,12 +817,12 @@ impl Renderer {
             texture.update_from_bytes(width.into(), height.into(), rgba);
         };
         let update_part = |texture: &Texture2D, part: PxRect, rgba: &mut Vec<u8>| {
-            let side = |px: i32| u16::try_from(px).unwrap_or(0);
+            let short = |px: i32| u16::try_from(px).unwrap_or(0);
             // An image owns its bytes: lent the list, which comes back.
             let image = Image {
                 bytes: core::mem::take(rgba),
-                width: side(part.w),
-                height: side(part.h),
+                width: short(part.w),
+                height: short(part.h),
             };
             texture.update_part(&image, part.x, part.y, part.w, part.h);
             *rgba = image.bytes;

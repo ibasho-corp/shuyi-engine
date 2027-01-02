@@ -335,9 +335,9 @@ level and the rooms seen:
 
 {{ snippet(file="src/frame.rs", anchor="minimap") }}
 
-The tag isn't drawn or in a snapshot, and is copied with the
+The tag isn't drawn or in a snapshot, and is copied with its
 picture. Put in it everything the picture
-depends on, as bytes and not a hash of them: two inputs with one hash
+depends on, as bytes, not a hash of them: two inputs with one hash
 would leave an old picture on screen. The test reads the revision and
 the tag:
 
@@ -350,7 +350,7 @@ game loads (`(from: "sprites/", page_size: 1024, padding: 1)`). Its pages
 go in the frame as painted pictures with `shuyi::ui::frame::atlas::show`,
 and `atlas::sprite` places one of its sprites. A picture made while the
 game runs (a player's avatar) goes in with `atlas::insert`: it takes free
-space on a page, or a new page, and only its pixels are sent to
+space on a page, or a new one, and only its pixels are sent to
 the graphics card. `write_rect` does that for a part of any `Painted::rgba`.
 
 A game with many made-up people (villagers, monsters in colour variants) can build each
