@@ -3,6 +3,7 @@ id: "4926"
 title: "`shuyi changes` finds a migration's find string that spans two lines"
 type: bug
 milestone: After MVP
+tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: low
 status: todo
