@@ -168,12 +168,12 @@ function, whose arguments after the bundle are the values it reads:
 {{ snippet(file="src/assets.rs", anchor="parts") }}
 
 `ContentParts` finds the order. When the crops are broken, the prices aren't checked, so
-you see one error and no false ones. `load` reads everything at once; `start` reads a
+you see no false errors. `load` reads everything at once; `start` reads a
 part a step, for a [loading card](@/learn/book/targets-and-export.md#size-and-speed).
 
 `loaded.get::<Prices>()` hands out a value. Keep `loaded` too, and a module's `reloaded`
 hook can call `loaded.reload(bundle, changed)`, which reads again only what a changed
-file touches, and keeps every old value if anything is wrong. For a file that stands
+file touches, and keeps every old value if anything is wrong. For a file
 alone, [`Hot<T>`](#reloading-while-the-game-runs) is enough.
 
 ## Decimal numbers
@@ -280,8 +280,7 @@ cargo shuyi font-atlas --wide files-src/my-16x16.bdf files-src/ter-u16n.bdf crat
 ```
 
 The atlas then keeps the wide font's glyphs of every character the text uses that the
-narrow font lacks, and of the characters `shuyi.ron`'s `font_atlas.wide_glyphs` names
-(a name entry's letters, say).
+narrow font lacks, and of the characters `shuyi.ron`'s `font_atlas.wide_glyphs` names.
 
 Japanese and Chinese write many of the same characters with one code point but each in
 its own shape (直, 骨, 角). A game in both gives a wide font for each, as a named
@@ -292,7 +291,7 @@ cargo shuyi font-atlas --wide ja=files-src/ja-16.bdf --wide zh-Hans=files-src/zh
 ```
 
 Each language pack names the set it draws from in its `lang.ron`, and a Chinese one says
-its quotes, ellipsis and dash (`“ ” ‘ ’ … —`) are wide, as Chinese writes them:
+its quotes, ellipsis and dash (`“ ” ‘ ’ … —`) are wide:
 
 ```ron
 (name: "简体中文", made_by: Machine, wide_font: Some("zh-Hans"), wide_punctuation: true)
@@ -369,30 +368,29 @@ form by form: each wording of a `{device, select, …}` must fit the box.
 
 A picture with words in it, a shop sign or a title logo, can differ by language. A
 language's folder may hold `files/`, its copy of any of the game's files at the same
-path: `lang/ja/files/title/end.png` is the Japanese `title/end.png`. Nothing reads them
-as text, and they bake into the pack like any other file. A screen asks for the path
+path: `lang/ja/files/title/end.png` is the Japanese `title/end.png`. They
+bake into the pack like any other file. A screen asks for the path
 each time it draws, `ctx.localized("lang", "title/end.png", |p| images.id(p).is_some())`,
 so a change of language shows the right picture at once. It looks along the language's chain (`pt-BR`, then `pt`) for the first copy
 the game has, and gives the plain path when there is none. A target that needs its own
 copy of a language's picture puts it at the same path in its folder
 (`assets@playdate/lang/ja/files/title/end.png`); without one, the language's copy wins
-over the target's plain one, since the words matter more.
+over the target's plain one.
 
 ## Voices
 
 A language's voice clips sit in its voice folder, one per dialogue line, listed in its
 manifest (`voice::from_source`), and its cast says which voice says each speaker's lines
 (`voice::cast_from_source`). The game's own tool makes the clips, and the engine tells it
-what to do:
-`voice::plan::plan` takes the dialogue, the scenes to voice, the cast and the manifest's
+what to do: `voice::plan::plan` takes the dialogue, the scenes to voice, the cast and the manifest's
 clips, with three answers only the game knows: which clips a line needs (one, one per
 variant, or none for a reply nobody says aloud), the words a clip says, and whether a
-generated clip's voice changed (its sample was redone, say). It gives back every clip
+generated clip's voice changed. It gives back every clip
 wanted, with the line before it, and which to make and why (`Why::Missing`, `Words`,
 `Direction`, `Recast`, or the tool's own reason), which a person must record again, which
 to delete, and which lines no voice is cast to say. A clip of a scene that isn't voiced is
 kept while its line is there. `voice::plan::recording_script(&plan, "guide")` lists one
-voice's lines in script order, for a recording session.
+voice's lines in script order.
 
 The engine has one such tool: `shuyi voice make` runs Qwen3-TTS, a speech model, as a
 separate program on your machine, copying each voice from a sample. A cast for it is a
@@ -421,8 +419,7 @@ it wrote with its size and SHA-256, so the same script run twice shows the same 
 a traceback comes back at the script's line, and a promised file it didn't write is an
 error (`SH3025`). Blender is the one `shuyi.ron`'s `blender:` names, else the one on
 `PATH`, else one in the usual install folders, and `cargo shuyi doctor` says which. A
-`.glb` is checked for glTF 2.0 for now: loading it as meshes comes with the engine's 3D
-slice.
+`.glb` is checked for glTF 2.0; loading its meshes comes with the 3D slice.
 
 ## Layers
 
@@ -432,8 +429,7 @@ it has. A player's **mod**, a change a player makes to a game, is such a layer; 
 desktop, `shuyi::app::read_folder` reads a folder on disk into one, and
 `read_folder_keeping` reads one leaving out the files a function of their path refuses
 (a `README.md`, an editor's backups), at the read and each time a debug build looks at
-the folder again. On the web, where
-there are no folders, `shuyi::app::page::page_layer` reads the text files the game's
+the folder again. On the web, `shuyi::app::page::page_layer` reads the text files the game's
 page hands it (as the [playground](@/learn/playground.md) does with Hello, Grid), and `page::report` tells the
 page what was wrong with them: load your data with the layer laid first, and lay it only
 if that works. A game started with `run_game` does all that with no code of its own.
@@ -442,7 +438,7 @@ if that works. A game started with `run_game` does all that with no code of its 
 
 {% newcomer(to="rust", topic="`BTreeMap` and bytes") %}
 `BTreeMap` is a list of values looked up by a key. `b"..."` is text as raw
-bytes, which is what a file holds, and `.to_vec()` makes it a list you own.
+bytes, and `.to_vec()` makes it a list you own.
 `.to_owned()` does the same for a `&str`.
 {% end %}
 
