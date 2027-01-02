@@ -315,13 +315,14 @@ colors. `OptionRow::theme()` lists them after `palette.ron`, by the text `theme.
 
 ### The language, motion and the window
 
-The language the player reads is a profile setting too: `settings.language`,
+The player's language is a profile setting too: `settings.language`,
 `None` until they pick. Until then, each start shows the game's language that fits
 the system's, else the one the game is written in: `GameData::first_language` answers
 `FirstLanguage::System`. `FirstLanguage::Source` always starts in the game's own
 language, and `FirstLanguage::Fixed(tag)` in one. `OptionRow::language()` is its row,
 each language shown by its own name ("Português"), and every screen changes at once.
-Restore defaults keeps it, so nobody is switched to a language they can't read.
+Restore defaults keeps it, so nobody gets a language they can't read.
+`export --lang ja` builds Japanese alone.
 
 Three settings are for players who need the screen to move or flash less:
 `settings.motion` (`Motion::Full` or `Reduced`), `settings.shake_strength` (0 to 100)

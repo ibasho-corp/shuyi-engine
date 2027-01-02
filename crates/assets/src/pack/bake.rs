@@ -18,6 +18,7 @@ use super::{Content, MAX_FIRST, PackInfo, Packed, folder, write_first};
 use crate::bundle::Bundle;
 use crate::error::{ContentError, codes};
 use crate::format::{AssetKind, Encode, Formats, RegisterError, read_now};
+use crate::lang::LangCode;
 
 /// A kind that can be baked: it has a binary form (serde, both ways), and
 /// two of it can be compared, for [`Bake::check`].
@@ -469,6 +470,11 @@ impl Bake {
         let mut errors = Vec::new();
         let mut types: BTreeMap<&str, TypeId> = BTreeMap::new();
         for (kind, which) in &self.plan {
+            // An asset named in a folder the bundle leaves out
+            // (`Bundle::without`) is left out with it.
+            if matches!(which, Which::Id(id) if bundle.hides(id)) {
+                continue;
+            }
             let first = *types.entry(kind.name()).or_insert(kind.type_id());
             if first != kind.type_id() {
                 let message = format!(
@@ -516,6 +522,37 @@ impl Bake {
         formats: &Formats,
         bundle: &Bundle,
         target: Option<&str>,
+    ) -> Result<Baked, Vec<ContentError>> {
+        self.baked(formats, bundle, target, None)
+    }
+
+    /// Bakes as [`bake`](Self::bake) does, and records that the pack was
+    /// baked for the one language `lang` ([`PackInfo::lang`]). `bundle` is
+    /// the game's without the other languages' folders
+    /// ([`Bundle::without`], [`folders_off_chain`](crate::lang::folders_off_chain)):
+    /// an asset this bake names in one of them is left out, and the pack's
+    /// content is the fingerprint of what it carries.
+    ///
+    /// # Errors
+    ///
+    /// As [`bake`](Self::bake)'s.
+    pub fn bake_for_language(
+        &self,
+        formats: &Formats,
+        bundle: &Bundle,
+        target: Option<&str>,
+        lang: &LangCode,
+    ) -> Result<Baked, Vec<ContentError>> {
+        self.baked(formats, bundle, target, Some(lang))
+    }
+
+    /// [`bake`](Self::bake), for the language `lang` if any.
+    fn baked(
+        &self,
+        formats: &Formats,
+        bundle: &Bundle,
+        target: Option<&str>,
+        lang: Option<&LangCode>,
     ) -> Result<Baked, Vec<ContentError>> {
         let (planned, mut errors) = self.planned(formats, bundle);
         errors.extend(formats.check_import_settings(bundle));
@@ -567,11 +604,12 @@ impl Bake {
         if !errors.is_empty() {
             return Err(errors);
         }
-        let info = PackInfo::new(
+        let mut info = PackInfo::new(
             self.stamp.clone(),
             target.map(ToOwned::to_owned),
             bundle.fingerprint(),
         );
+        info.lang = lang.map(|lang| lang.as_str().to_owned());
         Ok(Baked {
             bytes: write_first(&info, &self.first, &contents),
             files,

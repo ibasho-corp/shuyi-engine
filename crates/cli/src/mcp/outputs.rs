@@ -192,6 +192,7 @@ fn more_fields(op: Op, session: bool) -> &'static [(&'static str, PathRole)] {
             ("audio", Writes),
             // A folder read; `content_folder` checks it with `inside`.
             ("content", Reads),
+            ("lang", NotAPath),
             // The pack and its sheet, written over.
             ("out", Writes),
             ("sheet", Writes),
@@ -238,6 +239,7 @@ fn more_fields(op: Op, session: bool) -> &'static [(&'static str, PathRole)] {
             ("detect_recipient", Reads),
             ("edition", NotAPath),
             ("label", NotAPath),
+            ("lang", NotAPath),
             // The package's folder, replaced.
             ("out", Writes),
             ("recipient", NotAPath),

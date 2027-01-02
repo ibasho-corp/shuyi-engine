@@ -25,6 +25,13 @@
         "null"
       ]
     },
+    "lang": {
+      "description": "Carry this language only (`ja`): needs a build with a pack.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "out": {
       "description": "The folder the package goes in, from the game's folder;\n`dist/export/<target>` without it.",
       "type": [
@@ -74,7 +81,7 @@
       "default": ""
     },
     "with": {
-      "description": "Features of the game's package to turn on for this build only (a\nmeasuring build, say): each one the package has.",
+      "description": "Features of the game's package to turn on for this build only: each\none the package has.",
       "type": "array",
       "default": [],
       "items": {
@@ -82,7 +89,7 @@
       }
     },
     "without": {
-      "description": "Features of `shuyi.ron`'s `export.features` (or the target's own\nlist, `export.targets.<target>.features`) to leave off this build (a\nbuild without the files a feature needs, say).",
+      "description": "Features of `shuyi.ron`'s `export.features` (or the target's own\nlist, `export.targets.<target>.features`) to leave off this build.",
       "type": "array",
       "default": [],
       "items": {

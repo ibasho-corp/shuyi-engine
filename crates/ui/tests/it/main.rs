@@ -17,6 +17,7 @@ mod memory_tags;
 mod message_log;
 mod modules;
 mod mouse_buttons;
+mod one_language;
 mod pages;
 mod parses;
 mod perf;

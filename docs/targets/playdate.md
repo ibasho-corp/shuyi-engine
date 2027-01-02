@@ -99,7 +99,16 @@ shows a hint while the crank is docked, by the text key `crank.unfold`.
 The language the player set in the device's Settings is the system's
 language a new player starts in (`FirstLanguage::System`): English gives
 `en` and Japanese `ja`, when the game has a pack for it. A build that
-ships one language starts in it with `FirstLanguage::Fixed` instead.
+ships one language starts in it instead.
+
+For one build per language, run `cargo shuyi export playdate --release
+--lang ja` once for each. Its pack leaves the other languages' folders out,
+the `.pdx`'s name ends in `-ja`, and `pdxinfo` says `Game (ja)` with the
+bundle id `com.example.game.ja` (the tag in lower case, so `zh-Hans` gives
+`.zh-hans`). The builds then sit side by side on one device, each keeping
+its saves in its own `Data/<bundle id>` folder. The SDK (3.1.2, *Inside
+Playdate*) asks for a bundle id in reverse DNS notation and lists no other
+rule for its characters; a tag holds letters, digits and `-` alone.
 
 ## The game's stack
 

@@ -41,7 +41,7 @@ use crate::frame::console::ScaleMode;
 use crate::frame::{ConsoleSpec, EngineColor};
 use crate::module::{Hook, Install, Module};
 use crate::screen::Screen;
-use crate::settings::GameSettings;
+use crate::settings::{FirstLanguage, GameSettings};
 use crate::text::check_key_placeholders;
 
 /// The English screen text by key, in the bundle: the text of the language
@@ -662,6 +662,15 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> GameData
 
     fn lang(&self) -> &Lang {
         &self.lang
+    }
+
+    /// The language of a one-language build: its pack's, if the bundle
+    /// holds one baked for a language (`shuyi bake --lang`,
+    /// [`Bundle::language`]); else the system's.
+    fn first_language(&self) -> FirstLanguage {
+        self.bundle
+            .language()
+            .map_or(FirstLanguage::System, FirstLanguage::Fixed)
     }
 
     fn keymap_def(&self) -> &KeymapDef<A> {

@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: todo
+status: done
 blocked_by: ["2226", "2349", "2278", "3004"]
 nick_input: none
-completed:
+completed: 2027-01-01
 ---
 
 # 3059 — A one-language build
@@ -290,46 +290,46 @@ and the start in its language stand alone.
 
 ## Acceptance criteria
 
-- [ ] `Bundle::without(vec!["lang/fr".into()])` gives no
+- [x] `Bundle::without(vec!["lang/fr".into()])` gives no
       `lang/fr/ui.ron` through `bytes`, `has`, `files_in` and
       `files_under`, in any layer; hiding `lang/pt` keeps
       `lang/pt-BR/ui.ron` (unit tests).
-- [ ] With packs `fr`, `pt` and `pt-BR`, `folders_off_chain` gives
+- [x] With packs `fr`, `pt` and `pt-BR`, `folders_off_chain` gives
       `["lang/fr"]` for `pt-BR`, `["lang/fr", "lang/pt-BR"]` for `pt`,
       and every pack's folder for the source (unit tests).
-- [ ] `shuyi bake --lang ja` on the fake game writes
+- [x] `shuyi bake --lang ja` on the fake game writes
       `target/shuyi/game-ja.shuyipak`. It holds the source's folder and
       `lang/ja/` with its `files/` copy, and nothing under `lang/fr/`,
       `lang/pt/` or `lang/pt-BR/`. Its answer lists those folders, and
       the pack's `Pack::info().lang` is `ja` (test in
       `contract/bake/tests.rs`).
-- [ ] `--lang JA` gives the same pack as `--lang ja`; `--lang 7` exits
+- [x] `--lang JA` gives the same pack as `--lang ja`; `--lang 7` exits
       2 with `WRONG_ARGUMENTS`; `--lang de` gives the `language` code
       and names the game's languages; a game with no languages' folder
       gives `NOT_OFFERED` (tests).
-- [ ] `bake --lang ja --check` finds no difference in the pack `bake
+- [x] `bake --lang ja --check` finds no difference in the pack `bake
       --lang ja` wrote, and refuses the one `bake --lang fr` wrote (unit
       test); `content_args` holds `--lang` (unit test).
-- [ ] A pack of the version before is refused with "bake it again", and
+- [x] A pack of the version before is refused with "bake it again", and
       the snapshot of the binary form holds the new index.
-- [ ] The `ja` pack's `Pack::info().content` equals
+- [x] The `ja` pack's `Pack::info().content` equals
       `bundle.without(folders).fingerprint()` and differs from the full
       bundle's `fingerprint()`; a hidden file's bytes changed leave it
       the same (unit tests).
-- [ ] A `Ctx` whose game loads its `Lang` from the `ja` pack, and
+- [x] A `Ctx` whose game loads its `Lang` from the `ja` pack, and
       answers `first_language` from `PackInfo::lang_code`, starts in
       `ja`; `languages_offered` gives the source and `ja` only
       (integration test in `crates/ui/tests/it/`).
-- [ ] A release export's `ExportCx::bake_pack` with `lang` `ja`, on the
+- [x] A release export's `ExportCx::bake_pack` with `lang` `ja`, on the
       fake game with a `packed` feature, writes the one-language pack and
       proves it; `ExportCx::base` ends in `-ja`, after the edition and the
       target; the report has `lang`. With no `packed` feature, or in a
       debug export, `--lang` is refused with the `language` code (unit
       tests).
-- [ ] The schemas have their line in `versions.json`, and
+- [x] The schemas have their line in `versions.json`, and
       `contract::VERSION` rose only for a break (`cargo xtask contract`
       passes).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -344,5 +344,41 @@ and the start in its language stand alone.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+`shuyi bake --lang <tag>` and `shuyi export <target> --lang <tag>` make a
+build in one language. The pack (version 36) records the tag, its layer
+says it (`Layer::in_language`, `Bundle::language`), and a game on the short
+path starts in it with no code of its own. The Playdate's `pdxinfo` names
+the language in its `name` and `bundleID`; the SDK (3.1.2, *Inside
+Playdate*) asks for reverse DNS notation and lists no other rule, which
+`docs/targets/playdate.md` records.
+
+Deviations:
+
+- `bake` and `export` only gain fields, so `contract::VERSION` stays and
+  `versions.json` has no new line (`docs/contract.md`, *The schemas*).
+- A few input descriptions of `bake` and `export` are shorter, to keep the
+  MCP tool list under its budget.
+- The PR passes 1,000 counted lines: `export --lang` was finished and
+  tested with `bake --lang`, so it stays here and no ticket takes it.
+- `bake --check` refuses a pack of another language whether the check
+  names a language or none.
+
+Breaking: shuyi-assets: pack format: `pack::VERSION` is 36, so a pack baked before is refused; bake it again
+
+```migration
+since: 0.1.1
+what: A pack is version 36 and records the language it was baked for, so a pack baked before is refused.
+old: pack version 35
+new: pack version 36
+before: |
+  (a .shuyipak file baked before this change)
+after: |
+  cargo shuyi bake
+```
+
+Behaviour: shuyi-ui: a game on the short path whose pack was baked for one language starts in it (`BasicData::first_language`)
+Book: updated (`site/content/learn/book/saves-and-settings.md`).
+Skills: updated (`shuyi-ship`).
+Game: game#1049
+Coordinated: no peers told (the conductor's instruction)
+Follow-ups: none

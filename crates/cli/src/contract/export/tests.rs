@@ -119,6 +119,8 @@ fn the_report_for_people_names_the_package_its_sizes_and_warnings() {
         target: "windows".to_owned(),
         profile: "desktop".to_owned(),
         version: "0.1.0".to_owned(),
+        lang: None,
+        without: Vec::new(),
         out: "dist/export/windows".to_owned(),
         package: "g-0.1.0-windows.zip".to_owned(),
         folder: "g-0.1.0-windows".to_owned(),

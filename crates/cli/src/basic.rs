@@ -42,7 +42,7 @@ use shuyi_core::tick::{TickRecord, TickSim};
 use shuyi_platform::BasicGame;
 use shuyi_platform::harness::Harness;
 use shuyi_platform::session::{SessionRecord, Stamps};
-use shuyi_ui::basic::{BasicData, ENGLISH_RON, FONT_PNG, PALETTE_RON};
+use shuyi_ui::basic::{BasicData, ENGLISH_RON, FONT_PNG, LANG_DIR, PALETTE_RON};
 use shuyi_ui::frame::EngineColor;
 use shuyi_ui::frame::console::ScaleMode;
 use shuyi_ui::input::fit::{Controls, GameControls, ScreenActions};
@@ -626,7 +626,8 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> GameTools
             self.game.bake(),
             self.game.bundle(),
             self.game.format_set().map_err(|e| in_lines(&e))?,
-        ))
+        )
+        .with_languages(LANG_DIR))
     }
 }
 

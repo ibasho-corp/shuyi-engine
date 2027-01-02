@@ -146,6 +146,14 @@
             "type": "string"
           }
         },
+        "lang": {
+          "description": "The one language the pack was baked for (`--lang`), by its\ncanonical tag.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
         "load_pack_us": {
           "description": "How long opening the pack and reading every baked asset from it\ntook, in microseconds: the fastest of a few runs.",
           "type": "integer",
@@ -200,6 +208,14 @@
             "string",
             "null"
           ]
+        },
+        "without": {
+          "description": "The folders of the languages it leaves out for that.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
         }
       },
       "additionalProperties": false,

@@ -59,7 +59,8 @@ use alloc::collections::BTreeSet;
 use shuyi_core::ContentHash;
 
 use crate::error::ContentError;
-use crate::pack::{LazyPack, Problem, SourceFiles};
+use crate::lang::LangCode;
+use crate::pack::{LazyPack, Problem, SourceFiles, folder, under};
 use crate::prelude::*;
 
 mod fingerprint;
@@ -374,6 +375,9 @@ pub struct Layer {
     /// every file of a bundle (a pack's layer, [`Layer::standing_for`]):
     /// [`Bundle::fingerprint`] then takes that, and not its files.
     pub stands_for: Option<ContentHash>,
+    /// The language a pack this layer holds was baked for
+    /// (`shuyi bake --lang`), as its canonical tag ([`Bundle::language`]).
+    pub lang: Option<&'static str>,
 }
 
 impl Layer {
@@ -468,6 +472,7 @@ impl Layer {
             test: false,
             left_out: &[],
             stands_for: None,
+            lang: None,
         }
     }
 
@@ -493,6 +498,16 @@ impl Layer {
     pub const fn leaving_out(self, paths: &'static [&'static str]) -> Self {
         Self {
             left_out: paths,
+            ..self
+        }
+    }
+
+    /// This layer, holding a build of the one language `tag`, as a pack's
+    /// layer baked for one does ([`lang`](Self::lang)).
+    #[must_use]
+    pub const fn in_language(self, tag: &'static str) -> Self {
+        Self {
+            lang: Some(tag),
             ..self
         }
     }
@@ -570,6 +585,9 @@ pub struct Bundle {
     layers: Vec<Layer>,
     /// How many layers ship (they come first).
     shipped: usize,
+    /// The folders no read sees ([`Bundle::without`]), with no `/` at
+    /// their ends.
+    without: Vec<String>,
 }
 
 impl Bundle {
@@ -579,7 +597,52 @@ impl Bundle {
         // A stable sort: each group keeps the order it was given in.
         layers.sort_by_key(|layer| layer.test);
         let shipped = layers.iter().filter(|layer| !layer.test).count();
-        Self { layers, shipped }
+        Self {
+            layers,
+            shipped,
+            without: Vec::new(),
+        }
+    }
+
+    /// This bundle with every file under a folder of `dirs` (`lang/fr`)
+    /// gone, in every layer: no read or listing finds one, and
+    /// [`fingerprint`](Self::fingerprint) counts none. A folder is a whole
+    /// part of a path, so hiding `lang/pt` keeps `lang/pt-BR/ui.ron`. The
+    /// folders already gone stay gone.
+    ///
+    /// ```
+    /// use shuyi_assets::bundle::{Bundle, Layer};
+    ///
+    /// static FILES: &[(&str, &[u8])] =
+    ///     &[("lang/pt-BR/ui.ron", b"{}"), ("lang/pt/ui.ron", b"{}")];
+    /// let bundle = Bundle::new(vec![Layer::table("base", FILES)]).without(vec!["lang/pt".into()]);
+    /// assert_eq!(bundle.files_under("lang"), ["lang/pt-BR/ui.ron"]);
+    /// ```
+    #[must_use]
+    pub fn without(mut self, dirs: Vec<String>) -> Self {
+        self.without
+            .extend(dirs.into_iter().map(|dir| folder(&dir).to_owned()));
+        self
+    }
+
+    /// Whether `path` is a file [`without`](Self::without) took away.
+    pub(crate) fn hides(&self, path: &str) -> bool {
+        self.without.iter().any(|dir| under(path, dir))
+    }
+
+    /// The first layer this thread reads that has the file at `path`, unless
+    /// the file is hidden.
+    fn layer_with(&self, path: &str) -> Option<&Layer> {
+        layer_with(self.read(), path).filter(|_| !self.hides(path))
+    }
+
+    /// The shipped language a pack's layer says it was baked for
+    /// (`shuyi bake --lang`), if one does: the language a one-language
+    /// build starts in ([`Layer::lang`]).
+    #[must_use]
+    pub fn language(&self) -> Option<LangCode> {
+        let tag = self.shipped().iter().find_map(|layer| layer.lang)?;
+        LangCode::parse(tag).ok()
     }
 
     /// The bundle of `layers` for `target` (ADR-0008 §4): each of
@@ -626,7 +689,7 @@ impl Bundle {
     /// it: whether it is the game's own, a mod's, or a target's
     /// ([`Layer::target`]).
     pub fn layer_of(&self, path: &str) -> Option<&Layer> {
-        layer_with(self.read(), path)
+        self.layer_with(path)
     }
 
     /// Every layer, in the order files are read from them.
@@ -707,7 +770,8 @@ impl Bundle {
     /// reads a pack file by file hands them out owned, and reads as missing
     /// a file it can't read now (ADR-0128 §1, §2).
     pub fn bytes(&self, path: &str) -> Option<Cow<'static, [u8]>> {
-        let bytes = find(self.read(), path).and_then(|(_, bytes)| bytes.ok());
+        let found = find(self.read(), path).filter(|_| !self.hides(path));
+        let bytes = found.and_then(|(_, bytes)| bytes.ok());
         tell_read(path, bytes.is_some());
         bytes
     }
@@ -745,6 +809,7 @@ impl Bundle {
     /// ```
     pub fn versions(&self, path: &str) -> Vec<LayerCopy> {
         let copies: Option<Vec<LayerCopy>> = copies(self.read(), path)
+            .filter(|_| !self.hides(path))
             .map(|(layer, bytes)| {
                 Some(LayerCopy {
                     layer: layer.name,
@@ -762,7 +827,7 @@ impl Bundle {
     /// [`Bundle::bytes`], this reads nothing: the [`watch`]er isn't told,
     /// and [`recording`] doesn't hear of it.
     pub fn has(&self, path: &str) -> bool {
-        layer_with(self.read(), path).is_some()
+        self.layer_with(path).is_some()
     }
 
     /// Whether every file under folder `dir` (`title` or `title/`; `""` for
@@ -817,6 +882,7 @@ impl Bundle {
         let first = disk.clone().next();
         disk.find(|layer| layer.files.has(path))
             .or(first)
+            .filter(|_| !self.hides(path))
             .is_some_and(|layer| layer.replace(path, bytes))
     }
 
@@ -835,7 +901,7 @@ impl Bundle {
     /// the shipped one. `None` without test layers, inside [`story_only`],
     /// and for a path only one of the two has.
     pub fn test_part(&self, path: &str) -> Option<(String, Cow<'static, str>)> {
-        if story_only_now() {
+        if story_only_now() || self.hides(path) {
             return None;
         }
         layer_with(self.shipped(), path)?;
@@ -850,7 +916,7 @@ impl Bundle {
     /// layer. A missing directory yields an empty list. Use `""` for the
     /// root.
     pub fn files_in(&self, dir: &str) -> Vec<&'static str> {
-        list(self.read(), dir, false)
+        self.listed(dir, false)
     }
 
     /// Lists the paths (relative to a layer's root, `/`-separated, sorted,
@@ -858,7 +924,14 @@ impl Bundle {
     /// below it, in any layer. A missing directory yields an empty list.
     /// Use `""` for the whole bundle.
     pub fn files_under(&self, dir: &str) -> Vec<&'static str> {
-        list(self.read(), dir, true)
+        self.listed(dir, true)
+    }
+
+    /// [`list`] of the layers this thread reads, less the hidden files.
+    fn listed(&self, dir: &str, deep: bool) -> Vec<&'static str> {
+        let mut paths = list(self.read(), dir, deep);
+        paths.retain(|path| !self.hides(path));
+        paths
     }
 
     /// Parses every file of extension `ext` (without the dot) directly inside
@@ -961,7 +1034,7 @@ impl Bundle {
     /// read from (`base/data/x.ron`), or of the first layer that is neither
     /// private nor test files when no layer has it.
     pub fn display_path(&self, path: &str) -> String {
-        let layer = layer_with(self.read(), path);
+        let layer = self.layer_with(path);
         match layer.or_else(|| self.home()) {
             Some(layer) => format!("{}/{path}", layer.name),
             None => path.to_owned(),
@@ -1324,6 +1397,70 @@ pub fn story_only<T>(f: impl FnOnce() -> T) -> T {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    static SPOKEN: &[(&str, &[u8])] = &[
+        ("lang/fr/ui.ron", b"fr"),
+        ("lang/pt-BR/ui.ron", b"pt-BR"),
+        ("lang/pt/files/a.png", b"pt a"),
+        ("lang/pt/ui.ron", b"pt"),
+    ];
+
+    static OVER_SPOKEN: &[(&str, &[u8])] = &[("lang/fr/ui.ron", b"over")];
+
+    #[test]
+    fn a_bundle_without_a_folder_reads_none_of_it_in_any_layer() {
+        let bundle = Bundle::new(vec![
+            Layer::table("over", OVER_SPOKEN),
+            Layer::table("base", SPOKEN),
+            Layer::table("tests", SPOKEN).test(),
+        ])
+        .without(vec!["lang/fr/".into(), "lang/pt".into()]);
+        for hidden in ["lang/fr/ui.ron", "lang/pt/ui.ron", "lang/pt/files/a.png"] {
+            assert_eq!(bundle.bytes(hidden), None, "{hidden}");
+            assert_eq!(bundle.file(hidden), None, "{hidden}");
+            assert!(!bundle.has(hidden), "{hidden}");
+            assert!(bundle.layer_of(hidden).is_none(), "{hidden}");
+            assert!(bundle.versions(hidden).is_empty(), "{hidden}");
+            assert!(bundle.test_part(hidden).is_none(), "{hidden}");
+            assert!(bundle.source(hidden).is_err(), "{hidden}");
+        }
+        // A folder is a whole part of the path.
+        assert_eq!(bundle.file("lang/pt-BR/ui.ron").as_deref(), Some("pt-BR"));
+        assert_eq!(bundle.files_under("lang"), ["lang/pt-BR/ui.ron"]);
+        assert_eq!(bundle.files_in("lang/pt"), Vec::<&str>::new());
+        assert_eq!(bundle.files_in("lang/pt-BR"), ["lang/pt-BR/ui.ron"]);
+        let each = bundle.load_each("lang/pt", "ron", |_| Ok::<(), Vec<NotText>>(()));
+        assert_eq!(each.map(|each| each.len()), Ok(0));
+    }
+
+    #[test]
+    fn a_hidden_file_counts_for_nothing_in_the_fingerprint() {
+        static LEFT: &[(&str, &[u8])] = &[("lang/pt-BR/ui.ron", b"pt-BR")];
+        static CHANGED: &[(&str, &[u8])] = &[
+            ("lang/fr/ui.ron", b"changed"),
+            ("lang/pt-BR/ui.ron", b"pt-BR"),
+        ];
+        let without = |files: &'static [(&str, &[u8])]| {
+            Bundle::new(vec![Layer::table("base", files)])
+                .without(vec!["lang/fr".into(), "lang/pt".into()])
+                .fingerprint()
+        };
+        let left = Bundle::new(vec![Layer::table("base", LEFT)]).fingerprint();
+        assert_eq!(without(SPOKEN), left);
+        assert_eq!(without(CHANGED), left);
+        // A layer standing for a bundle: what it stands for while none of
+        // its files is hidden, else what is left of it.
+        let stood = Layer::table("pack", SPOKEN).standing_for(ContentHash(7));
+        let pack = |dirs: &[&str]| {
+            let dirs = dirs.iter().map(|&dir| dir.to_owned()).collect();
+            Bundle::new(vec![stood, Layer::table("under", OVER_SPOKEN)])
+                .without(dirs)
+                .fingerprint()
+        };
+        assert_eq!(pack(&[]), ContentHash(7));
+        assert_eq!(pack(&["lang/de"]), ContentHash(7));
+        assert_eq!(pack(&["lang/fr", "lang/pt"]), left);
+    }
 
     /// `files` as [`files!`](crate::files) gives it.
     const fn embedded(files: &'static [(&'static str, &'static [u8])]) -> Embedded {

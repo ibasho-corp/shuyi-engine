@@ -1,6 +1,6 @@
 // The blank template's files, for the tests that load a game on the
-// short path: `include!`d by ui's, platform's and cli's `basic` tests and
-// by platform's `basic_reload`. Not a module of its own.
+// short path: `include!`d by ui's, platform's and cli's `basic` tests,
+// by platform's `basic_reload` and ui's `one_language`. Not a module of its own.
 
 // The template's English with its `{{name}}` filled, as `shuyi new` fills
 // it: `the_templates_english_is_filled_as_a_new_games_is` holds the two

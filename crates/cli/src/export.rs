@@ -72,8 +72,10 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::OnceLock;
 
 use serde::Deserialize;
+use shuyi_assets::lang::LangCode;
 
 pub(crate) use self::desktop::assembler;
 pub use self::desktop::{SNIPER, windres};
@@ -264,6 +266,8 @@ pub enum ExportError {
     BuildPath(String),
     /// The target has no run step yet.
     NoRunStep(String),
+    /// No build in the language `--lang` names can be made.
+    Language(String),
 }
 
 impl ExportError {
@@ -275,6 +279,7 @@ impl ExportError {
             Self::Build(_) => codes::PACKAGE,
             Self::BuildPath(_) => codes::BUILD_PATH,
             Self::NoRunStep(_) => codes::NO_EXPORTER,
+            Self::Language(_) => codes::LANGUAGE,
         }
     }
 
@@ -285,7 +290,8 @@ impl ExportError {
             | Self::Setup(m)
             | Self::Build(m)
             | Self::BuildPath(m)
-            | Self::NoRunStep(m) => m.clone(),
+            | Self::NoRunStep(m)
+            | Self::Language(m) => m.clone(),
         }
     }
 }
@@ -341,6 +347,11 @@ pub struct ExportCx {
     pub gpu: GpuChoice,
     /// The edition it builds, if `--edition` named one.
     pub edition: Option<EditionBuild>,
+    /// The one language its pack is baked for, if `--lang` named one: its
+    /// canonical tag.
+    pub lang: Option<String>,
+    /// The folders that pack left out, once it is baked.
+    pub left_out: OnceLock<Vec<String>>,
 }
 
 /// What an export takes of the edition it builds, beside the package, the
@@ -463,7 +474,8 @@ impl ExportCx {
         let edition = edition
             .map(|(name, edition)| EditionBuild::of(root, name, edition, &turned_on))
             .transpose()?;
-        Ok(Self {
+        let lang = tag_of(input)?;
+        let made = Self {
             target: exporter.id().to_owned(),
             profile: exporter.profile().to_owned(),
             workspace: crate::web::workspace_root(root),
@@ -494,18 +506,61 @@ impl ExportCx {
                 .as_ref()
                 .map_or_else(GpuChoice::default, |part| part.gpu),
             edition,
-        })
+            lang,
+            left_out: OnceLock::new(),
+        };
+        // The Playdate always ships a pack; a desktop or web build ships one
+        // only as `packs` says.
+        if made.lang.is_some() && !made.packs() && made.profile != "playdate" {
+            return Err(ExportError::Language(format!(
+                "--lang: this {} build ships no pack, so its files are built into the program \
+                 and no language can be left out: export with --release and a `{PACKED}` feature \
+                 of `{}` (docs/formats.md, The pack)",
+                made.target, made.package
+            )));
+        }
+        Ok(made)
     }
 
     /// The package's name without its extension: `<program>-<version>-<target>`,
-    /// or `<program>-<version>-<edition>-<target>` for an edition.
+    /// or `<program>-<version>-<edition>-<target>` for an edition, then
+    /// `-<tag>` for a build in one language.
     pub fn base(&self) -> String {
-        match &self.edition {
+        let name = match &self.edition {
             Some(edition) => format!(
                 "{}-{}-{}-{}",
                 self.bin, self.version, edition.name, self.target
             ),
             None => format!("{}-{}-{}", self.bin, self.version, self.target),
+        };
+        match &self.lang {
+            Some(lang) => format!("{name}-{lang}"),
+            None => name,
+        }
+    }
+
+    /// The failure of the pack's bake `answer`, whose messages are
+    /// `problems`: [`ExportError::Language`] where no build in the language
+    /// asked for can be made.
+    pub(crate) fn pack_failed(
+        answer: &crate::contract::Answer<crate::contract::bake::BakeOutput>,
+        problems: &[String],
+    ) -> ExportError {
+        let message = format!("the pack: {}", problems.join("; "));
+        if answer.code.as_deref() == Some(codes::LANGUAGE.0) {
+            ExportError::Language(message)
+        } else {
+            ExportError::Build(message)
+        }
+    }
+
+    /// Keeps the folders the pack `answer` made left out, for the report.
+    pub(crate) fn keep_left_out(
+        &self,
+        answer: &crate::contract::Answer<crate::contract::bake::BakeOutput>,
+    ) {
+        if let Some(pack) = answer.result.as_ref().and_then(|out| out.pack.as_ref()) {
+            let _ = self.left_out.set(pack.without.clone());
         }
     }
 
@@ -597,15 +652,14 @@ impl ExportCx {
                 .edition
                 .as_ref()
                 .and_then(|edition| edition.content.clone()),
+            lang: self.lang.clone(),
             ..BakeInput::default()
         };
         let baked = bake(game, project, &input);
         if !baked.ok {
-            return Err(ExportError::Build(format!(
-                "the pack: {}",
-                problems_of(&baked).join("; ")
-            )));
+            return Err(Self::pack_failed(&baked, &problems_of(&baked)));
         }
+        self.keep_left_out(&baked);
         input.check = true;
         let checked = bake(game, project, &input);
         if checked.ok {
@@ -851,6 +905,8 @@ impl ExportCx {
             pack: None,
             gpu: None,
             recipient: None,
+            lang: self.lang.clone(),
+            without: self.left_out.get().cloned().unwrap_or_default(),
         }
     }
 
@@ -1095,6 +1151,16 @@ fn present(root: &Path, listed: &[Beside], key: &str) -> Result<Vec<Beside>, Exp
         }
     }
     Ok(found)
+}
+
+/// The canonical tag of the language `input` asks for, if it asks.
+fn tag_of(input: &ExportInput) -> Result<Option<String>, ExportError> {
+    let Some(tag) = &input.lang else {
+        return Ok(None);
+    };
+    let code =
+        LangCode::parse(tag).map_err(|e| ExportError::Language(format!("--lang `{tag}`: {e}")))?;
+    Ok(Some(code.to_string()))
 }
 
 /// The edition `name` of `project`'s `editions`, with its name, if `name` is

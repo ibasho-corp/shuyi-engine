@@ -30,6 +30,8 @@ fn cx(release: bool) -> ExportCx {
         wasm_opt: crate::project::WasmOptRule::Required,
         gpu: crate::project::GpuChoice::default(),
         edition: None,
+        lang: None,
+        left_out: std::sync::OnceLock::new(),
     }
 }
 
@@ -321,6 +323,26 @@ fn the_pdxinfo_is_the_app_part() {
          version=1.2.0\nbuildNumber=7\nimagePath=launcher\n"
     );
     assert!(!pdxinfo(&part, "1.2.0", false).contains("imagePath"));
+}
+
+#[test]
+fn a_build_in_one_language_names_it_in_its_pdxinfo_pack_and_folder() {
+    let mut part = AppPart::new("Moon Garden", "com.example.moon-garden");
+    part.publisher = "Example Games".to_owned();
+    let mut built = cx(true);
+    assert_eq!(
+        info_of(&built, &part, false),
+        pdxinfo(&part, "1.2.0", false)
+    );
+    assert_eq!(bake_input(&built).lang, None);
+    built.lang = Some("zh-Hans".to_owned());
+    assert_eq!(
+        info_of(&built, &part, false),
+        "name=Moon Garden (zh-Hans)\nauthor=Example Games\n\
+         bundleID=com.example.moon-garden.zh-hans\nversion=1.2.0\nbuildNumber=1\n"
+    );
+    assert_eq!(bake_input(&built).lang.as_deref(), Some("zh-Hans"));
+    assert_eq!(built.base(), "moon-garden-1.2.0-playdate-zh-Hans");
 }
 
 /// A checker of black and transparent, `side` a side.

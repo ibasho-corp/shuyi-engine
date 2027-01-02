@@ -136,6 +136,31 @@ pub enum FirstLanguage {
     /// The source language.
     Source,
     /// This language: a build that ships one.
+    ///
+    /// A build made in one language (`shuyi bake --lang`) says which in
+    /// its pack ([`PackInfo::lang_code`](shuyi_assets::pack::PackInfo::lang_code),
+    /// or [`Bundle::language`](shuyi_assets::bundle::Bundle::language) of a
+    /// bundle with its layer), and the game answers with it:
+    ///
+    /// ```
+    /// use shuyi_assets::lang::LangCode;
+    /// use shuyi_assets::pack::PackInfo;
+    /// use shuyi_core::ContentHash;
+    /// use shuyi_ui::settings::FirstLanguage;
+    ///
+    /// fn first_language(info: &PackInfo) -> FirstLanguage {
+    ///     match info.lang_code() {
+    ///         Some(code) => FirstLanguage::Fixed(code),
+    ///         None => FirstLanguage::System,
+    ///     }
+    /// }
+    ///
+    /// let mut info = PackInfo::new("my-game 1", None, ContentHash(1));
+    /// assert_eq!(first_language(&info), FirstLanguage::System);
+    /// info.lang = Some("ja".to_owned());
+    /// let japanese = LangCode::new("ja").unwrap();
+    /// assert_eq!(first_language(&info), FirstLanguage::Fixed(japanese));
+    /// ```
     Fixed(LangCode),
 }
 

@@ -85,6 +85,25 @@ pub use source::{LineKind, SourceLine, SourceText, names_key};
 pub use tag::{LangCode, TagError};
 pub use texts::{TextAt, TextPart};
 
+/// The folders of the packs of `lang` that a build in `code` leaves out, in
+/// tag order, each `<languages>/<tag>`: every pack not on
+/// [`Lang::chain`] of `code`. The source's folder is never one, as every
+/// chain ends at it. Hand them to
+/// [`Bundle::without`](crate::bundle::Bundle::without), and bake with
+/// [`Bake::bake_for_language`](crate::pack::Bake::bake_for_language).
+#[must_use]
+pub fn folders_off_chain(languages: &str, lang: &Lang, code: &LangCode) -> Vec<String> {
+    let dir = languages.trim_end_matches('/');
+    let kept = lang.chain(code);
+    lang.codes()
+        .filter(|tag| !kept.contains(tag))
+        .map(|tag| match dir {
+            "" => tag.as_str().to_owned(),
+            _ => format!("{dir}/{}", tag.as_str()),
+        })
+        .collect()
+}
+
 /// File name of a language's screen text.
 const UI_FILE: &str = "ui.ron";
 

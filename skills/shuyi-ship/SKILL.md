@@ -80,8 +80,9 @@ Ship only what `check --target` passes.
      `Contents/Resources`; on the web beside `index.html`), when the
      game's package has a `packed` feature, as a new game's has: the
      export bakes it (step 6), proves it equal to the files, and builds the
-     program with `packed`, which reads it in place of embedding them.
-     `cargo run` keeps the embedded files. A game of its own shape adds the
+     program with `packed`, which reads it.
+     `--lang ja` builds one language.
+     `cargo run` embeds the files. A game of its own shape adds the
      feature, a `GameTools::bake`, and opens
      `shuyi::app::pack_beside_program(env!("CARGO_PKG_NAME"), stamp)` under
      it.
@@ -92,7 +93,7 @@ Ship only what `check --target` passes.
    - Before a desktop package goes out, start it with no window:
      `cargo shuyi try-package dist/export/windows/<package>.zip`, on its own
      system. It loads the real pack, plays 60 frames in memory and prints a
-     report; exit code 0 is a pass. `--saves <folder>` gives it an old save
+     report; exit code 0 passes. `--saves <folder>` gives it an old save
      to read, and `--script <file.ron>` the steps to reach it
      (`(steps: [act("Confirm")])`). It sees no picture and hears no sound.
    - `export: (gpu: fast)` asks a two-chip laptop for the fast one (Windows,

@@ -199,6 +199,8 @@ pub const GLTF_OUTPUT: Code = Code("SH3026");
 /// `no-keyboard`: `check --target` was asked about a target with no
 /// keyboard, for a game that takes no controller.
 pub const NO_KEYBOARD: Code = Code("SH3027");
+/// No build in the language asked for (`bake --lang`, `export --lang`).
+pub const LANGUAGE: Code = Code("SH3028");
 
 /// A code's class: what kind of fix it asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -986,6 +988,15 @@ pub static TABLE: &[Entry] = &[
         "The game takes no controller, and the target has no keyboard",
         "take the target out of shuyi.ron's `targets`, or let the game take a controller (drop \
          its `no_controller`) and give the target a table of buttons in the keymap file"
+    ),
+    row!(
+        LANGUAGE,
+        "language",
+        Operation,
+        "SH3028",
+        "No build in that language can be made",
+        "name a language the game has a pack for, or its source; `export --lang` also needs a \
+         build that ships a pack (`--release` and a `packed` feature)"
     ),
 ];
 

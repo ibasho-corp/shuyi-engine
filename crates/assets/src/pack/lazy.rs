@@ -129,9 +129,8 @@ impl LazyPack<'static> {
     /// is kept for the rest of the run (leaked once, ADR-0128 §1), as a pack
     /// opened whole is ([`Pack::into_layer`]).
     pub fn into_layer(self, name: &'static str) -> Layer {
-        let content = self.info.content;
         let files: &'static Self = Box::leak(Box::new(self));
-        Layer::of(name, Files::Pack(files)).standing_for(content)
+        files.info.describe(Layer::of(name, Files::Pack(files)))
     }
 
     /// The bytes of the file at `path` as a layer reads them: lent once

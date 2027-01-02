@@ -323,7 +323,7 @@ impl Index {
     /// assert_eq!(bundle.file("a.txt").as_deref(), Some("a"));
     /// ```
     pub fn into_layer(self, name: &'static str, source: &'static dyn Source) -> Layer {
-        let content = self.listing.info.content;
+        let info = self.listing.info.clone();
         let spans = self
             .spans()
             .map(|(dir, range)| SourceSpan {
@@ -362,6 +362,6 @@ impl Index {
             source,
             failures: OnceBox::new(),
         }));
-        Layer::of(name, Files::Source(files)).standing_for(content)
+        info.describe(Layer::of(name, Files::Source(files)))
     }
 }
