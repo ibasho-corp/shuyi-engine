@@ -234,3 +234,8 @@ required-features = ["net"]
 # runs it under Xvfb, and `web-render` in headless Chromium (ticket 2019).
 name = "render_card"
 required-features = ["capture"]
+
+[[example]]
+# A game that saves only as it stops (ticket 4633): `tests/session_end.rs`
+# ends it as the system does, in CI's `render` job, and finds its save.
+name = "stop_save"

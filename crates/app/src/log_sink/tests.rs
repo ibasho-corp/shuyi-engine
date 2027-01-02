@@ -316,6 +316,10 @@ fn each_way_a_run_ends_is_said_in_its_last_line_and_the_next_start_is_quiet() {
     for (why, said) in [
         (End::Game, "the game quit"),
         (End::Window, "the window was asked to close"),
+        (
+            End::System,
+            "the system ended it (a sign-out, a shutdown or a signal)",
+        ),
         (End::Panic, "a panic"),
     ] {
         let dir = temp();
@@ -407,8 +411,15 @@ fn a_file_that_promised_no_last_line_gets_none() {
 
 #[test]
 fn the_quit_causes_have_their_last_lines() {
-    assert_eq!(End::from(QuitCause::Game), End::Game);
-    assert_eq!(End::from(QuitCause::Window), End::Window);
+    for (cause, by_system, end) in [
+        (QuitCause::Window, false, End::Window),
+        (QuitCause::Window, true, End::System),
+        // A game that had quit by itself when the system's word came.
+        (QuitCause::Game, true, End::Game),
+        (QuitCause::Game, false, End::Game),
+    ] {
+        assert_eq!(End::of(cause, by_system), end, "{cause:?} {by_system}");
+    }
 }
 
 /// The one test of the process's installed sink: it is set once.
