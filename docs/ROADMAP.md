@@ -1963,7 +1963,7 @@ What the same game, now Tarrowby Idle
 | 4630 (done) | The player can turn on a line with the frame rate, in any build |
 | 4631 | The frame-rate line shows how long the graphics chip took |
 | 4632 (done) | The log of every build says how the run ended, and the next start says when one didn't |
-| 4633 | Signing out or shutting the computer down lets a game save, as closing its window does |
+| 4633 (done) | Signing out or shutting the computer down lets a game save, as closing its window does |
 | 4598 | A page to translate a game's text line by line, for a person who is not a programmer (after 3885) |
 | 4599 | The translation page shows a picture of where a line is used, and sends the work as pull requests (after 4598) |
 | 4641 | Text runs draw Chinese: a language names its text fonts, and `text-font` bakes only the characters its text uses (after 4195) |
