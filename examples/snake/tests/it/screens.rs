@@ -164,3 +164,16 @@ fn the_pause_has_options_whether_cancel_or_a_lost_focus_opened_it() {
     h.system(SystemEvent::FocusGained);
     options(&mut h);
 }
+
+/// The same on a device's start, which hands the platform the game's menu.
+#[test]
+fn a_game_started_as_on_a_device_pauses_with_its_options() {
+    let mut h = shuyi::prelude::test::Harness::start(snake::game().start())
+        .unwrap_or_else(|e| panic!("{e}"));
+    h.act(UiAction::Confirm);
+    h.system(SystemEvent::FocusLost);
+    assert_eq!(h.screens(), ["title", "stage", "pause"]);
+    h.system(SystemEvent::FocusGained).act(UiAction::Down);
+    let row = h.screen::<PauseMenu>().and_then(PauseMenu::focused_row);
+    assert_eq!(row, Some("pause.options"));
+}

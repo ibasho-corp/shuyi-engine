@@ -115,9 +115,8 @@ None.
   `BasicGame::pause_menu` or `Harness::with_pause_menu`, and called by the
   game's stage.
 - Both overlays darken by `OVERLAY_DARKENING` (half); `with_darkening(percent)`
-  sets it. Deviation from step 3: the darkening is drawn by each screen's
-  `draw` through `glyph::darken`, not inside `paint_pause` and `paint_over`,
-  so the views are as they were. A skin of a game's own calls `darken` too.
+  sets it. The views carry it as `darkening` and the glyph painters draw it, so
+  `PauseMenu::new()` gives the view it gave, with that one field added.
 - Snake's pause has Options.
 
 Follow-ups: none

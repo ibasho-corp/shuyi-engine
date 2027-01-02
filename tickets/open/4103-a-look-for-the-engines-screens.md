@@ -60,7 +60,7 @@ Amended 2026-12-22 (audit): the look also reaches the level select and the engin
   from the look's palette theme; if not, 4102 does.
 - **From 4159 (done):** the look file may set how dark the screen under the
   pause and the end of a run gets (`with_darkening` on each, default
-  `OVERLAY_DARKENING`, drawn by `screens::run::glyph::darken`), and the
+  `OVERLAY_DARKENING`, the views' `darkening`), and the
   pause menu's own rows (`PauseMenu::with_row`) take the look.
 - Three built-in looks: clean, retro and dark sci-fi.
 - A `shuyi check` rule, and ADR-0007's parts: a `Format`, a fuzz-style

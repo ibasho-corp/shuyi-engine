@@ -290,11 +290,13 @@ impl PauseMenu {
     /// The screen as it is now, as plain data for a skin to paint
     /// ([`glyph::paint_pause`]).
     pub fn view<G: GameData>(&self, ctx: &Ctx<G>) -> PauseMenuView {
-        PauseMenuView::new(
+        let mut view = PauseMenuView::new(
             ctx.text(PAUSE_TITLE).to_owned(),
             self.menu.view(),
             help(ctx, PAUSE_HELP),
-        )
+        );
+        view.darkening = self.darkening;
+        view
     }
 }
 
@@ -322,7 +324,6 @@ impl<G: GameData> Screen<G> for PauseMenu {
     }
 
     fn draw(&self, ctx: &Ctx<G>, buf: &mut GlyphBuffer) {
-        glyph::darken(buf, self.darkening);
         glyph::paint_pause(ctx, &self.view(ctx), buf);
     }
 
@@ -419,6 +420,7 @@ impl RunOver {
             help(ctx, OVER_HELP),
         );
         view.lines = self.lines.iter().map(|l| ctx.label(l)).collect();
+        view.darkening = self.darkening;
         view
     }
 }
@@ -446,7 +448,6 @@ impl<G: GameData> Screen<G> for RunOver {
     }
 
     fn draw(&self, ctx: &Ctx<G>, buf: &mut GlyphBuffer) {
-        glyph::darken(buf, self.darkening);
         glyph::paint_over(ctx, &self.view(ctx), buf);
     }
 
