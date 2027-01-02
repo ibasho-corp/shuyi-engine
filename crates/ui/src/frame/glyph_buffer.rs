@@ -42,6 +42,7 @@
 mod backdrop;
 mod caps;
 mod copy;
+#[cfg(feature = "grid")]
 mod laid;
 mod lost;
 mod readers;
