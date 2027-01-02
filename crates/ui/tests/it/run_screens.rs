@@ -5,6 +5,7 @@
 
 use shuyi_platform::SystemEvent;
 use shuyi_platform::harness::Harness;
+use shuyi_ui::basic::BasicData;
 use shuyi_ui::frame::GlyphBuffer;
 use shuyi_ui::screens::run::{PauseMenu, RunChoice, RunOver};
 use shuyi_ui::text::Label;
@@ -182,5 +183,79 @@ fn a_lost_focus_over_another_screen_opens_nothing() {
     h.system(SystemEvent::FocusLost);
     h.system(SystemEvent::FocusGained)
         .system(SystemEvent::FocusLost);
+    assert_eq!(h.screens(), ["stage", "pause"]);
+}
+
+/// What the row of [`with_options`] opens: a screen Cancel pops.
+#[derive(Debug)]
+struct Options;
+
+impl Screen<Toy> for Options {
+    // check-text: not player text, the screen's id
+    fn name(&self) -> &'static str {
+        "options"
+    }
+
+    fn update(&mut self, _: &mut ToyCtx, input: &FrameInput<Action>) -> Transition<Toy> {
+        if input.actions.contains(&Action::Cancel) {
+            return Transition::Pop;
+        }
+        Transition::None
+    }
+
+    fn draw(&self, _: &ToyCtx, _: &mut GlyphBuffer) {}
+}
+
+/// The toy's pause menu with an Options row.
+fn with_options() -> PauseMenu {
+    PauseMenu::new().with_row::<Toy>("options.title", |_| Box::new(Options))
+}
+
+/// The stage with [`with_options`] over it, as a lost focus opens it.
+fn paused_with_options() -> Harness<Toy> {
+    let mut h = stage()
+        .with_pause_on_focus_lost("stage")
+        .with_pause_menu(with_options);
+    h.system(SystemEvent::FocusLost);
+    assert_eq!(h.screens(), ["stage", "pause"]);
+    h
+}
+
+#[test]
+fn a_row_opens_by_a_key_and_cancel_there_comes_back_to_it() {
+    let mut h = paused_with_options();
+    h.system(SystemEvent::FocusGained)
+        .act(Action::CursorDown)
+        .act(Action::Confirm);
+    assert_eq!(h.screens(), ["stage", "pause", "options"]);
+    h.act(Action::Cancel);
+    assert_eq!(h.screens(), ["stage", "pause"]);
+    let row = h.screen::<PauseMenu>().and_then(PauseMenu::focused_row);
+    assert_eq!(row, Some("options.title"));
+    assert_eq!(chose(&h), []);
+}
+
+#[test]
+fn a_row_opens_by_a_click() {
+    let mut h = paused_with_options();
+    h.system(SystemEvent::FocusGained).click_text("Options");
+    assert_eq!(h.screens(), ["stage", "pause", "options"]);
+    h.act(Action::Cancel);
+    let row = h.screen::<PauseMenu>().and_then(PauseMenu::focused_row);
+    assert_eq!(row, Some("options.title"));
+}
+
+/// A row made for another game's data opens nothing.
+#[test]
+fn a_row_of_another_games_data_opens_nothing() {
+    let menu =
+        || PauseMenu::new().with_row::<BasicData<Action>>("options.title", |_| panic!("opened"));
+    let mut h = stage()
+        .with_pause_on_focus_lost("stage")
+        .with_pause_menu(menu);
+    h.system(SystemEvent::FocusLost)
+        .system(SystemEvent::FocusGained)
+        .act(Action::CursorDown)
+        .act(Action::Confirm);
     assert_eq!(h.screens(), ["stage", "pause"]);
 }

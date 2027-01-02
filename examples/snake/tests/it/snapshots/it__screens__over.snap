@@ -21,27 +21,29 @@ expression: h.snapshot()
 abbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaacccccccca
 dddddddddddddddddddddddddddddddddddddddddddddddddd
 ddeeeeeeffffffffffffffffffffffffffffffffffeeeeeedd
-ddeeeeeefcccccccccccbbbbbbbbbccccccccccccfeeeeeedd
-ddeeeeeefccccccccccccccccccccccccccccccccfeeeeeedd
-ddeeeeeefccccccccccccccccccccccccccccccccfeeeeeedd
-ddeeeeeefcccccfffffffffffffffffffffccccccfeeeeeedd
-ddeeeeeefcccccfgggggggggggggggggggfccccccfeeeeeedd
-ddeeeeeefcccccfcccccccccccccccccccfccccccfeeeeeedd
-ddeeeeeefcccccfffffffffffffffffffffccccccfeeeeeedd
-ddeeeeeefchhhhhiiiiiiiiiihhhhhhhhhiiiiiicfeeeeeedd
+ddeeeeeefggggggggggghhhhhhhhhggggggggggggfeeeeeedd
+ddeeeeeefggggggggggggggggggggggggggggggggfeeeeeedd
+ddeeeeeefggggggggggggggggggggggggggggggggfeeeeeedd
+ddeeeeeefgggggfffffffffffffffffffffggggggfeeeeeedd
+ddeeeeeefgggggfiiiiiiiiiiiiiiiiiiifggggggfeeeeeedd
+ddeeeeeefgggggfgggggggggggggggggggfggggggfeeeeeedd
+ddeeeeeefgggggfffffffffffffffffffffggggggfeeeeeedd
+ddeeeeeefgjjjjjkkkkkkkkkkjjjjjjjjjkkkkkkgfeeeeeedd
 ddeeeeeeffffffffffffffffffffffffffffffffffeeeeeedd
-ddeeeeeeeeeeeejjeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedd
-ddeeeeeeeeeeeekkeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedd
+ddeeeeeeeeeeeelleeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedd
+ddeeeeeeeeeeeemmeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedd
 dddddddddddddddddddddddddddddddddddddddddddddddddd
 --- legend ---
-a = fg:panel bg:panel
-b = fg:highlight bg:panel
-c = fg:text bg:panel
-d = fg:wall_fg bg:wall_bg
-e = fg:floor_fg bg:panel
+a = fg:#0b0b0e bg:#0b0b0e
+b = fg:#806c2d bg:#0b0b0e
+c = fg:#72726e bg:#0b0b0e
+d = fg:#464650 bg:#1e1e27
+e = fg:#1a1a1f bg:#0b0b0e
 f = fg:border bg:panel
-g = fg:panel bg:focus
-h = fg:key bg:panel
-i = fg:text_dim bg:panel
-j = fg:body bg:panel
-k = fg:head bg:panel
+g = fg:text bg:panel
+h = fg:highlight bg:panel
+i = fg:panel bg:focus
+j = fg:key bg:panel
+k = fg:text_dim bg:panel
+l = fg:#35642d bg:#0b0b0e
+m = fg:#6c803d bg:#0b0b0e

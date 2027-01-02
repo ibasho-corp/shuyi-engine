@@ -9,11 +9,11 @@ expression: h.snapshot()
 ▓▓· · ·│              Paused             │· · · ▓▓
 ▓▓· · ·│      ┌───────────────────┐      │· · · ▓▓
 ▓▓· · ·│      │ Resume            │      │· · · ▓▓
+▓▓· · ·│      │ Options           │      │· · · ▓▓
 ▓▓· · ·│      │ Back to the title │      │· · · ▓▓
 ▓▓· · ·│      └───────────────────┘      │· · · ▓▓
 ▓▓· · ·│ Enter choose · Backspace resume │· · · ▓▓
 ▓▓· · ·└─────────────────────────────────┘· · · ▓▓
-▓▓· · · · · · · · · · · · · · · · · · · · · · · ▓▓
 ▓▓· · · · · · · · · · · · · · · · · · · · · · · ▓▓
 ▓▓· · · · · · · · · · · · · · · · · · · · · · · ▓▓
 ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
@@ -22,24 +22,26 @@ abbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaacccccccca
 dddddddddddddddddddddddddddddddddddddddddddddddddd
 ddeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedd
 ddeeeeefffffffffffffffffffffffffffffffffffeeeeeedd
-ddeeeeefccccccccccccccbbbbbbcccccccccccccfeeeeeedd
-ddeeeeefccccccfffffffffffffffffffffccccccfeeeeeedd
-ddeeeeefccccccfgggggggggggggggggggfccccccfeeeeeedd
-ddeeeeefccccccfcccccccccccccccccccfccccccfeeeeeedd
-ddeeeeefccccccfffffffffffffffffffffccccccfeeeeeedd
-ddeeeeefchhhhhiiiiiiiiiihhhhhhhhhiiiiiiicfeeeeeedd
+ddeeeeefgggggggggggggghhhhhhgggggggggggggfeeeeeedd
+ddeeeeefggggggfffffffffffffffffffffggggggfeeeeeedd
+ddeeeeefggggggfiiiiiiiiiiiiiiiiiiifggggggfeeeeeedd
+ddeeeeefggggggfgggggggggggggggggggfggggggfeeeeeedd
+ddeeeeefggggggfgggggggggggggggggggfggggggfeeeeeedd
+ddeeeeefggggggfffffffffffffffffffffggggggfeeeeeedd
+ddeeeeefgjjjjjkkkkkkkkkkjjjjjjjjjkkkkkkkgfeeeeeedd
 ddeeeeefffffffffffffffffffffffffffffffffffeeeeeedd
-ddeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedd
 ddeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedd
 ddeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeedd
 dddddddddddddddddddddddddddddddddddddddddddddddddd
 --- legend ---
-a = fg:panel bg:panel
-b = fg:highlight bg:panel
-c = fg:text bg:panel
-d = fg:wall_fg bg:wall_bg
-e = fg:floor_fg bg:panel
+a = fg:#0b0b0e bg:#0b0b0e
+b = fg:#806c2d bg:#0b0b0e
+c = fg:#72726e bg:#0b0b0e
+d = fg:#464650 bg:#1e1e27
+e = fg:#1a1a1f bg:#0b0b0e
 f = fg:border bg:panel
-g = fg:panel bg:focus
-h = fg:key bg:panel
-i = fg:text_dim bg:panel
+g = fg:text bg:panel
+h = fg:highlight bg:panel
+i = fg:panel bg:focus
+j = fg:key bg:panel
+k = fg:text_dim bg:panel

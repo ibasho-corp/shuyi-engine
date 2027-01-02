@@ -58,10 +58,10 @@ Amended 2026-12-22 (audit): the look also reaches the level select and the engin
   the look; if not, 3201 does.
 - **Either order with 4102:** if 4102 is done, its HUD takes its colours
   from the look's palette theme; if not, 4102 does.
-- **Either order with 4159:** if 4159 is done, the look file may set how
-  dark the screen under the pause and the end of a run gets, and the pause
-  menu's own rows take the look. If not, 4159 adds the strength where the
-  look can read it.
+- **From 4159 (done):** the look file may set how dark the screen under the
+  pause and the end of a run gets (`with_darkening` on each, default
+  `OVERLAY_DARKENING`, the views' `darkening`), and the
+  pause menu's own rows (`PauseMenu::with_row`) take the look.
 - Three built-in looks: clean, retro and dark sci-fi.
 - A `shuyi check` rule, and ADR-0007's parts: a `Format`, a fuzz-style
   test, the golden row (`look: ron`) and the fuzz registry's entry

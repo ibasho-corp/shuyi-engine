@@ -135,6 +135,7 @@ pub fn game() -> BasicGame<UiAction, Own, Prefs> {
     .background(Background::KEEP_RUNNING.paused())
     // check-text: not player text, the screen's id
     .pause_on_focus_lost("stage")
+    .pause_menu(screens::pause_menu)
 }
 
 /// What made this build, for its records: the game's id and version and

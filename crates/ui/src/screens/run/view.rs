@@ -4,6 +4,7 @@
 //! [`RunOver::view`](super::RunOver::view)) and a skin paints it
 //! ([`super::glyph`] today).
 
+use super::OVERLAY_DARKENING;
 use crate::prelude::*;
 use crate::text::StyledText;
 use crate::widgets::MenuView;
@@ -20,13 +21,21 @@ pub struct PauseMenuView {
     pub menu: MenuView,
     /// The help line: what the keys do here.
     pub help: StyledText,
+    /// How much the screen under it is darkened, in hundredths
+    /// ([`OVERLAY_DARKENING`] to start with).
+    pub darkening: u8,
 }
 
 impl PauseMenuView {
     /// The pause menu titled `title`, its choices `menu`, under them
     /// `help`.
     pub fn new(title: String, menu: MenuView, help: StyledText) -> Self {
-        Self { title, menu, help }
+        Self {
+            title,
+            menu,
+            help,
+            darkening: OVERLAY_DARKENING,
+        }
     }
 }
 
@@ -46,6 +55,9 @@ pub struct RunOverView {
     pub menu: MenuView,
     /// The help line: what the keys do here.
     pub help: StyledText,
+    /// How much the screen under it is darkened, in hundredths
+    /// ([`OVERLAY_DARKENING`] to start with).
+    pub darkening: u8,
 }
 
 impl RunOverView {
@@ -57,6 +69,7 @@ impl RunOverView {
             lines: Vec::new(),
             menu,
             help,
+            darkening: OVERLAY_DARKENING,
         }
     }
 }

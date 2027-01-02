@@ -36,7 +36,7 @@ pub fn every(ctx: &mut Ctx<Data>) -> Vec<Box<dyn Screen<Data>>> {
         Box::new(Title),
         Box::new(OptionsScreen::new(option_rows)),
         Box::new(Stage::new(ctx)),
-        Box::new(PauseMenu::new()),
+        Box::new(pause_menu()),
         Box::new(over(Outcome::Filled, 0, 0)),
     ]
 }
@@ -54,6 +54,15 @@ fn option_rows(_: &Ctx<Data>) -> Vec<OptionRow<Data>> {
             ),
         ),
     ]
+}
+
+/// The pause menu: the engine's, with the Options row. The stage opens it,
+/// and the platform does when the window loses focus.
+pub fn pause_menu() -> PauseMenu {
+    // check-text: not player text, a text key
+    PauseMenu::new().with_row::<Data>("pause.options", |_| {
+        Box::new(OptionsScreen::new(option_rows))
+    })
 }
 
 /// The title's font: `files/fonts/title.fnt`.
@@ -329,7 +338,7 @@ impl Screen<Data> for Stage {
         }
         // Back from a suspend, the run waits in the menu.
         if input.resumed() || input.actions.contains(&UiAction::Cancel) {
-            return Transition::Push(Box::new(PauseMenu::new()));
+            return Transition::Push(Box::new(pause_menu()));
         }
         Transition::None
     }

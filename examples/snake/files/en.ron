@@ -41,6 +41,7 @@
     "pause.title": "Paused",
     "pause.resume": "Resume",
     "pause.quit": "Back to the title",
+    "pause.options": "Options",
     "pause.help": "{confirm} choose · {cancel} resume",
 
     // The engine's end of a run: its title and line are the game's.

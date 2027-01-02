@@ -1,0 +1,44 @@
+---
+source: crates/ui/src/screens/run/tests.rs
+expression: buf.to_snapshot(&ctx.palette)
+---
+##################################################
+##################################################
+##################################################
+############┌───────────────────────┐#############
+############│         Paused        │#############
+############│ ╔═══════════════════╗ │#############
+############│ ║ Resume            ║ │#############
+############│ ║ Back to the title ║ │#############
+############│ ╚═══════════════════╝ │#############
+############│  f choose · d resume  │#############
+############└───────────────────────┘#############
+##################################################
+##################################################
+##################################################
+##################################################
+--- colours ---
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbaaaaaaaaaaaaa
+aaaaaaaaaaaabcccccccccddddddccccccccbaaaaaaaaaaaaa
+aaaaaaaaaaaabcbbbbbbbbbbbbbbbbbbbbbcbaaaaaaaaaaaaa
+aaaaaaaaaaaabcbeeeeeeeeeeeeeeeeeeebcbaaaaaaaaaaaaa
+aaaaaaaaaaaabcbcccccccccccccccccccbcbaaaaaaaaaaaaa
+aaaaaaaaaaaabcbbbbbbbbbbbbbbbbbbbbbcbaaaaaaaaaaaaa
+aaaaaaaaaaaabccfffffffffffffffffffccbaaaaaaaaaaaaa
+aaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:#640000 bg:#640404
+b = fg:border bg:panel
+c = fg:text bg:panel
+d = fg:highlight bg:panel
+e = fg:panel bg:focus
+f = fg:text_dim bg:panel
+--- overlays ---
+over  sprite 0,0 16x16  a.png 0,0 16x16 bright=128

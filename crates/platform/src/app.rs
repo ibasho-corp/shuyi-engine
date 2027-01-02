@@ -426,6 +426,9 @@ pub struct Start<G: GameData> {
     /// The screen over which a lost focus opens the engine's pause menu,
     /// if the game names one ([`Start::pause_on_focus_lost`]).
     pub pause_over: Option<&'static str>,
+    /// What makes the pause menu a lost focus opens, if the game says
+    /// ([`Start::pause_menu`]).
+    pub pause_menu: Option<fn() -> PauseMenu>,
 }
 
 impl<G: GameData> Start<G> {
@@ -470,6 +473,7 @@ impl<G: GameData> Start<G> {
             background: None,
             scale: None,
             pause_over: None,
+            pause_menu: None,
         }
     }
 
@@ -510,6 +514,21 @@ impl<G: GameData> Start<G> {
     #[must_use]
     pub fn pause_on_focus_lost(mut self, screen: &'static str) -> Self {
         self.pause_over = Some(screen);
+        self
+    }
+
+    /// The same start where the pause menu a lost focus opens
+    /// ([`pause_on_focus_lost`](Self::pause_on_focus_lost)) is the one
+    /// `menu` makes, with the game's rows ([`PauseMenu::with_row`]),
+    /// instead of [`PauseMenu::new`]. A stage that opens the menu itself
+    /// calls the same function.
+    ///
+    /// [`PauseMenu`]: shuyi_ui::screens::run::PauseMenu
+    /// [`PauseMenu::new`]: shuyi_ui::screens::run::PauseMenu::new
+    /// [`PauseMenu::with_row`]: shuyi_ui::screens::run::PauseMenu::with_row
+    #[must_use]
+    pub fn pause_menu(mut self, menu: fn() -> PauseMenu) -> Self {
+        self.pause_menu = Some(menu);
         self
     }
 
@@ -906,6 +925,8 @@ pub struct App<G: GameData> {
     /// The screen over which a lost focus opens the pause menu
     /// ([`Start::pause_on_focus_lost`]).
     pause_over: Option<&'static str>,
+    /// What makes that menu ([`Start::pause_menu`]).
+    pause_menu: fn() -> PauseMenu,
     clock: Clock,
     /// The time the game missed and hasn't been told.
     missed: Missed,
@@ -988,6 +1009,7 @@ impl<G: GameData> App<G> {
             background,
             scale,
             pause_over,
+            pause_menu,
         } = start;
         let mut app = Self::in_phase(
             Phase::Loading {
@@ -1002,6 +1024,9 @@ impl<G: GameData> App<G> {
         app.game_hash = state_hash;
         app.crash_record = crash_record;
         app.pause_over = pause_over;
+        if let Some(menu) = pause_menu {
+            app.pause_menu = menu;
+        }
         if let Some(policy) = background {
             app.background = policy;
         }
@@ -1032,6 +1057,7 @@ impl<G: GameData> App<G> {
             look,
             on_system,
             pause_over: None,
+            pause_menu: PauseMenu::new,
             clock: Clock::default(),
             missed: Missed::default(),
             wall: Wall::default(),
@@ -1094,6 +1120,12 @@ impl<G: GameData> App<G> {
     /// ([`Start::pause_on_focus_lost`]).
     pub fn set_pause_on_focus_lost(&mut self, screen: &'static str) {
         self.pause_over = Some(screen);
+    }
+
+    /// Makes the pause menu a lost focus opens with `menu`
+    /// ([`Start::pause_menu`]).
+    pub fn set_pause_menu(&mut self, menu: fn() -> PauseMenu) {
+        self.pause_menu = menu;
     }
 
     /// Runs one frame at `now` on the backend's clock: the system's events,
@@ -1570,13 +1602,13 @@ impl<G: GameData> App<G> {
                 self.focused = false;
                 // A window without focus hears no release: let go now, so
                 // nothing held repeats while the player is elsewhere.
-                let over = self.pause_over;
+                let (over, menu) = (self.pause_over, self.pause_menu);
                 if let Some(game) = self.game_mut() {
                     game.forget_held_input();
                     // Never over the pause menu itself, if a game names it.
                     let top = game.top_screen();
                     if over.is_some() && top == over && top != Some(PauseMenu::NAME) {
-                        game.push(Box::new(PauseMenu::new()));
+                        game.push(Box::new(menu()));
                     }
                 }
             }

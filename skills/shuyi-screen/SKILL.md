@@ -336,9 +336,10 @@ Before writing one, look for it here:
   (`result.and_then(ScreenResult::take::<RunChoice>)`). Their text keys
   go in `files/en.ron`: `pause.title`, `pause.resume`, `pause.quit`,
   `pause.help`, `over.again`, `over.title`, `over.help` (the help lines
-  name the keys as `{confirm}` and `{cancel}`). To open the pause menu
-  when the window loses focus during a run, name the stage:
-  `BasicGame::pause_on_focus_lost("stage")`.
+  name the keys as `{confirm}` and `{cancel}`). Lost focus pauses:
+  `BasicGame::pause_on_focus_lost("stage")`. Own rows:
+  `.with_row(key, open)`, that menu's `fn` to `.pause_menu`.
+  Dimming: `.with_darkening(percent)`.
 - **Levels** (`shuyi::ui::screens::levels`): `LevelSelect::new(count,
   open)` lists every level (`count`, a `fn(&Ctx<G>) -> usize`), those
   past the furthest reached disabled, and opens one with `open` (a

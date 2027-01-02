@@ -49,6 +49,7 @@ use shuyi_ui::input::pad::PadKind;
 use shuyi_ui::input::state::Device;
 use shuyi_ui::log::LogRing;
 use shuyi_ui::perf::{HeapCounts, HeapSnapshot, MemoryScopes, PerfClock, PerfRing};
+use shuyi_ui::screens::run::PauseMenu;
 use shuyi_ui::settings::Background;
 use shuyi_ui::storage::Storage;
 use shuyi_ui::{Ctx, Game, GameData, KeyPrompt, PlatformFacts, RawInputEvent};
@@ -389,6 +390,14 @@ impl<G: GameData> Harness<G> {
     #[must_use]
     pub fn with_pause_on_focus_lost(mut self, screen: &'static str) -> Self {
         self.app.set_pause_on_focus_lost(screen);
+        self
+    }
+
+    /// Makes the pause menu a lost focus opens with `menu`, as
+    /// [`Start::pause_menu`] does on a device.
+    #[must_use]
+    pub fn with_pause_menu(mut self, menu: fn() -> PauseMenu) -> Self {
+        self.app.set_pause_menu(menu);
         self
     }
 

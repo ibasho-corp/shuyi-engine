@@ -5,6 +5,8 @@
 //! records the rows' hit areas for the pointer) and the help line at its
 //! bottom. Everything about the look lives here; nothing here decides what
 //! the screens show. Another look is another `paint` of the same view.
+//! What is below is darkened first, by the view's `darkening`
+//! ([`GlyphBuffer::fade`]), so the box stands out.
 
 use super::view::{PauseMenuView, RunOverView};
 use crate::ctx::{Ctx, GameData};
@@ -39,6 +41,7 @@ pub fn paint_pause<G: GameData>(ctx: &Ctx<G>, view: &PauseMenuView, buf: &mut Gl
         menu: &view.menu,
         help: &view.help,
     };
+    darken(buf, view.darkening);
     paint(ctx, &dialog, buf);
 }
 
@@ -50,7 +53,14 @@ pub fn paint_over<G: GameData>(ctx: &Ctx<G>, view: &RunOverView, buf: &mut Glyph
         menu: &view.menu,
         help: &view.help,
     };
+    darken(buf, view.darkening);
     paint(ctx, &dialog, buf);
+}
+
+/// Darkens all that `buf` holds, the screens below, by `percent`
+/// hundredths: 0 leaves it as it is, 100 and more make it black.
+fn darken(buf: &mut GlyphBuffer, percent: u8) {
+    buf.fade(1.0 - f32::from(percent.min(100)) / 100.0);
 }
 
 /// Cells `cells` takes, as an `i32`.

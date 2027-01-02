@@ -349,7 +349,13 @@ one when the run ends: `RunOver::new(Label::key("over.died")).with_line(score)`,
 
 Each pops with a `RunChoice` (`Resume`, `Again` or `Title`), which the stage reads as
 [asking the screen below](#asking-the-screen-below) does:
-`result.and_then(ScreenResult::take::<RunChoice>)`. Their text keys:
+`result.and_then(ScreenResult::take::<RunChoice>)`.
+
+`.with_row(key, open)` adds your own row to the pause menu, such as Options; give the
+function that builds your menu to `.pause_menu(…)` so a lost focus opens it too. Both
+overlays dim the screen by half; `.with_darkening(percent)` changes it.
+
+Their text keys:
 `pause.title`, `pause.resume`, `pause.quit`, `pause.help`, `over.again`,
 `over.title` and `over.help`, whose help lines name keys as `{confirm}` and `{cancel}`.
 `examples/snake` uses both.

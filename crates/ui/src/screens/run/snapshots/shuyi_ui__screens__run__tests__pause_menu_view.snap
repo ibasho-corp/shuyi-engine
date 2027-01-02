@@ -59,4 +59,5 @@ PauseMenuView {
             },
         ],
     },
+    darkening: 50,
 }
