@@ -460,6 +460,32 @@ mod tests {
         (frames, delays, decoder.repeat(), local)
     }
 
+    /// `encode_gif`'s bytes are `frame-png --gif`'s: a change of how it
+    /// finds colours keeps every one of them (ticket 4016).
+    #[test]
+    fn a_whole_frame_gif_keeps_its_bytes() {
+        let shape = |mut image: Image| {
+            image.width = 20;
+            image.height = 10;
+            image
+        };
+        let digest = |frames: &[Image]| {
+            let refs: Vec<&Image> = frames.iter().collect();
+            crate::sha256::hex(&encode_gif(&refs, 3).unwrap())
+        };
+        // One global palette, then a palette per frame.
+        let global = [shape(colours(0, 200)), shape(colours(56, 200))];
+        let each = [shape(colours(0, 200)), shape(colours(100, 200))];
+        assert_eq!(
+            digest(&global),
+            "4a45d84323aa83b334db6543ad3b2d644d7fd919a2e27192a9b05d920ca10452"
+        );
+        assert_eq!(
+            digest(&each),
+            "3284d16f93ee82e8723652ac504f141a248886a45073a6332ed70ba71dc90091"
+        );
+    }
+
     #[test]
     fn a_gif_decodes_to_its_frames_and_their_delays_looping_forever() {
         let shape = |mut image: Image| {
