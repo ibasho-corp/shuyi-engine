@@ -309,7 +309,6 @@ pub fn make(
         ..VoiceOutput::default()
     };
     let mut samples = BTreeMap::new();
-    let mut limits = Vec::new();
     let mut error = None;
     for job in voices.clips.iter().filter(|job| asked(job)) {
         let sample = root.join(&job.settings.sample);
@@ -339,7 +338,6 @@ pub fn make(
             error = Some((codes::TOOLCHAIN, format!("{}: {e}", job.file)));
             break;
         }
-        limits.extend(unplayable(&job.file, &file));
         made.clips.insert(job.file.clone(), now);
         output.made.push(MadeClip {
             file: job.file.clone(),
@@ -378,6 +376,20 @@ pub fn make(
         }
         Err(e) => error = error.or(Some((codes::FILE, e))),
     }
+    answer(output, error, &folder)
+}
+
+/// `voice`'s answer of `output`, whose clips are in `folder`, with the
+/// `error` that stopped it, if one did.
+fn answer(
+    output: VoiceOutput,
+    error: Option<(codes::Code, String)>,
+    folder: &Path,
+) -> Answer<VoiceOutput> {
+    let made = output.made.iter();
+    let limits = made
+        .filter_map(|clip| unplayable(&clip.file, &folder.join(&clip.file)))
+        .collect();
     match error {
         None => Answer::new(Op::Voice, true, output, limits),
         Some((code, e)) => {
