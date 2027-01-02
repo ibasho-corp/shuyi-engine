@@ -974,8 +974,8 @@ fn tickets_command(root: &Path, args: &[String]) -> ExitCode {
     if command == "ready" || command == "graph" {
         return tickets_ready(root, command, rest).unwrap_or_else(usage);
     }
-    if matches!(command.as_str(), "pr-state" | "pr-wait" | "pr-ready") {
-        return tickets_pr(root, command, rest).unwrap_or_else(usage);
+    if command == "pr-ready" {
+        return tickets_pr_ready(root, rest).unwrap_or_else(usage);
     }
     if command == "docs" {
         return tickets_docs(root, rest).unwrap_or_else(usage);
@@ -1022,40 +1022,21 @@ fn tickets_command(root: &Path, args: &[String]) -> ExitCode {
     }
 }
 
-/// `tickets pr-state|pr-wait|pr-ready <branch>` (ticket 4740): what
-/// Shuyi Crew asks about a branch's pull request. One word on stdout,
-/// `pr-wait` none; why on stderr when `git` or `gh` failed. `None` on
-/// arguments they don't take.
-fn tickets_pr(root: &Path, command: &str, args: &[String]) -> Option<ExitCode> {
+/// `tickets pr-ready <branch>` (ticket 4740): whether the branch's pull
+/// request can be merged now, for Shuyi Crew; why on stderr when `git` or
+/// `gh` failed. `None` on arguments it doesn't take.
+fn tickets_pr_ready(root: &Path, args: &[String]) -> Option<ExitCode> {
+    const NAME: &str = "tickets pr-ready";
     let [branch] = args else { return None };
     if branch.starts_with('-') {
         return None;
     }
-    let runner = &api::System;
-    let (name, answer) = match command {
-        "pr-state" => (
-            "tickets pr-state",
-            tickets::hosted::pr_state(root, branch, runner).map(str::to_owned),
-        ),
-        "pr-ready" => (
-            "tickets pr-ready",
-            tickets::pr_ready::run(root, branch, runner).map(|v| v.text()),
-        ),
-        _ => {
-            tickets::hosted::stay_replaceable();
-            (
-                "tickets pr-wait",
-                tickets::hosted::pr_wait(root, branch, runner).map(|()| String::new()),
-            )
-        }
-    };
-    Some(match answer {
-        Ok(text) if text.is_empty() => ExitCode::SUCCESS,
-        Ok(text) => match writeln!(std::io::stdout().lock(), "{text}") {
+    Some(match tickets::pr_ready::run(root, branch, &api::System) {
+        Ok(verdict) => match writeln!(std::io::stdout().lock(), "{}", verdict.text()) {
             Ok(()) => ExitCode::SUCCESS,
-            Err(e) => report(name, &[format!("stdout: {e}")], &[]),
+            Err(e) => report(NAME, &[format!("stdout: {e}")], &[]),
         },
-        Err(e) => report(name, &[e], &[]),
+        Err(e) => report(NAME, &[e], &[]),
     })
 }
 

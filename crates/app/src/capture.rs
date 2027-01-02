@@ -190,12 +190,16 @@ async fn play<G: GameData>(
 async fn play_frames<G: GameData>(app: &mut App<G>, platform: &mut Capturing, plan: &Plan) -> i32 {
     while plan.presses_actions() && app.game().is_none() {
         platform.frame = PlannedFrame::default();
-        let _ = app.frame_after(platform, FRAME_DT);
+        let outcome = app.frame_after(platform, FRAME_DT);
         for line in app.take_new_log() {
             crate::print_line(&line);
         }
         if let Some(errors) = app.errors() {
             return cannot_run(&format!("the game didn't load: {errors}"));
+        }
+        // A game asked to quit loads no further, so the wait would never end.
+        if outcome == shuyi_platform::FrameOutcome::Quit {
+            return cannot_run("the game quit before it had loaded");
         }
         next_frame().await;
     }
@@ -318,7 +322,7 @@ impl Platform for Capturing {
     }
 
     fn system_events(&mut self, out: &mut Vec<SystemEvent>) {
-        if is_quit_requested() {
+        if crate::backend::quit_asked() {
             out.push(SystemEvent::QuitRequested);
         }
     }

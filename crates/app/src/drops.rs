@@ -22,7 +22,7 @@ use shuyi_platform::{DroppedFile, SystemEvent};
 mod windows;
 
 #[cfg(windows)]
-pub(crate) use windows::{install, miniquad_window};
+pub(crate) use windows::dropped;
 
 /// One file as macroquad gives it: its path (on the web, its name alone)
 /// and its bytes, either missing when the system couldn't say.
