@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-01
 ---
 
 # 4648 — The options skin keeps every value and its arrows inside the panel
@@ -48,12 +48,12 @@ None.
 
 ## Acceptance criteria
 
-- [ ] No value or arrow is painted on or past the panel's right border, at
+- [x] No value or arrow is painted on or past the panel's right border, at
       any value width.
-- [ ] A value that fits paints as before.
-- [ ] Guard (AGENTS.md rule 14): the test over value widths.
-- [ ] The completion notes have a `Behaviour:` line.
-- [ ] `gates --fast` and the touched crate's clippy and tests pass.
+- [x] A value that fits paints as before.
+- [x] Guard (AGENTS.md rule 14): the test over value widths.
+- [x] The completion notes have a `Behaviour:` line.
+- [x] `gates --fast` and the touched crate's clippy and tests pass.
 
 ## Tests required
 
@@ -61,4 +61,25 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+`paint_row` (`crates/ui/src/screens/options/glyph.rs`) cuts a value to the
+cells left of the panel's right border, through `GlyphBuffer::cut_text`, so
+a frame that watches for lost text hears of it. A value the cursor changes
+keeps two cells for its `►` whether or not its row is focused, so it reads
+the same either way: one that fitted only without the arrow's cells is
+now cut too. Tests: values of 1 to 60 cells, narrow and wide, on
+the 100- and 40-column consoles, and a volume on 40 columns. Two snapshots
+on 40 columns changed. No docs page says how a long value is painted.
+
+Deviation: a volume's bar, which is no text value, also ran past the border
+on 40 columns. Where the bar has no room, the row shows its number alone
+(a bar cut with `…` would lose the number).
+
+Labels long enough to push the values' column to the border stay 4109's.
+
+Behaviour: shuyi-ui: on the Options screen a text value too wide for its column is cut with `…`, and on a narrow console (40 columns) a volume shows its number in place of the bar.
+
+Guard: `a_value_of_any_width_stays_inside_the_panel` paints every width from 1 to 60 cells on both consoles.
+
+Follow-ups: none
+
+Coordinated: no peers told (the conductor's instruction)

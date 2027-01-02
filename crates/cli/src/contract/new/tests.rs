@@ -525,7 +525,8 @@ fn every_short_names_game_ships_on_the_desktop_and_the_web_and_fits_them() {
             };
             let answer = crate::contract::check::targets(config, &dir, &input, None);
             assert!(answer.ok, "{short}: {answer:?}");
-            // The one problem: the placeholder id, on each target.
+            // Each target warns of the placeholder id, and that the
+            // font's capitals are under its recommended height.
             for report in &answer.result.as_ref().unwrap().targets {
                 let found: Vec<(&str, &str)> = report
                     .problems
@@ -538,7 +539,9 @@ fn every_short_names_game_ships_on_the_desktop_and_the_web_and_fits_them() {
                     })
                     .collect();
                 let id = format!("\"com.example.{krate}\"");
-                assert_eq!(found, [("app.id", id.as_str())], "{short} {name}");
+                let capitals = format!("targets.\"{}\".capital_px", report.target);
+                let want = [(capitals.as_str(), "capitals"), ("app.id", id.as_str())];
+                assert_eq!(found, want, "{short} {name}");
             }
             // With an icon, `app-info` writes the window's icons where the
             // template says, beside the code and outside `files/`.

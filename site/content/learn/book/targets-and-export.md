@@ -34,7 +34,7 @@ targets, check against them, and export.
 A game lists its targets in its project file, `shuyi.ron`, which is written in RON and read
 by the tools. Each has the size of its frame in pixels, the scale the game promises there
 (`integer`, whole multiples so pixels stay crisp, or `fit`, as big as the window allows) and
-the height of its smallest text:
+the height of its smallest text: `text_px`, its font's cell, and `capital_px`, a capital letter's:
 
 {{ snippet(file="project/shuyi.ron", anchor="targets", language="ron") }}
 
@@ -139,7 +139,8 @@ cargo shuyi check --target all
 checks, for each target the game lists, that:
 
 - its frame at its scale fits the target's display, inside its safe area (the part of a display
-  sure to be visible), and its smallest text is as tall as the target asks;
+  sure to be visible), and its smallest text is as tall as the target asks: its capitals
+  (`capital_px`), or without that its cell, which the answer's `limits` then says;
 - every screen's required actions bind to distinct inputs the target has
   ([chapter 4](@/learn/book/actions.md)). A target with no keyboard (a Steam Deck) plays with the
   buttons of the keymap file's table named after it, `targets: { "steam-deck": { … } }`; when the
@@ -296,7 +297,8 @@ feature on: else take it out of `default` or the dependency's `features`. When C
 can't answer, the export stops with its error rather than guess.
 
 A game split into packages gives a target its own package and features in `targets`, each replacing
-the part's for that target. The Playdate builds the `game` part's package and takes nothing else of
+the part's for that target. A target's `beside` replaces the part's too (a level editor only on
+Windows, say), and an edition's replaces both. The Playdate builds the `game` part's package and takes nothing else of
 the `export` part, so a game whose Playdate library is a package of its own names it there:
 
 ```ron
@@ -422,7 +424,7 @@ lists, and fails naming the scenario, the frame and the target when one is over:
 ```
 
 Write one for each of your game's heaviest moments: its biggest battle, its fullest menu, its longest
-dialogue.
+dialogue. One that is only about some targets names them (`targets: ["desktop"]`).
 
 A leak shows only over hours: a cache that grows with each map, a sound never stopped. A long scenario,
 a file named `<name>.long.ron`, plays its script many times, and `cargo shuyi bench --long` checks that

@@ -281,6 +281,17 @@ next. `frame.show` is one of:
   feature `raster`): compare a backend's pixels with it through
   `raster::compare`, within a `Tolerance`.
 
+`frame.repeats` says a game's frame is equal to the last one presented:
+the same buffer, background and look. A backend may show its last picture
+again, if its own side is the same too (the window, its textures), or
+ignore it. On native `shuyi-app` paints the first repeat into a texture as
+big as the window and shows each further one as that one quad; what it
+draws over the frame (the reload errors) it draws again each time. The
+texture takes 4 bytes a pixel (about 8 MB for a 1080p window, 33 MB at 4K)
+from the first repeat until the window's size changes. A frame stretched to
+a fraction is in a texture already, and takes no other
+([ADR-0326](adr/0326-a-repeated-frame-is-shown-from-a-texture.md)).
+
 `frame.fullscreen` is the player's Fullscreen setting: a windowed backend
 switches when a game frame's changes, and a card's or the errors' frames
 leave the window as it is (they carry `Frame::new`'s windowed); a device

@@ -1247,7 +1247,7 @@ fn web(project: &Project, args: &[String]) -> Outcome {
     };
     // The music and voice an export ships, so a debug page plays the same.
     let export = project.config.export.as_ref();
-    let beside = export.map_or(&[][..], |part| &part.beside);
+    let (beside, _) = export::listed_beside("web", export, None);
     let folders = export::web_folders::Folders::of(&project.root, rules, beside);
     let result = game.and_then(|game| {
         options.folders = folders.map_err(|e| e.message().clone())?;

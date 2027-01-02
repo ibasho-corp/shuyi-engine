@@ -27,10 +27,10 @@
     // ANCHOR: targets
     // `cargo shuyi check --target all`: the targets the game ships on,
     // each with its frame in pixels, its scale (`integer` or `fit`) and
-    // its smallest text's height.
+    // its smallest text's height, its cell's and its capitals'.
     targets: {
-        "desktop": (frame: (384, 384), scale: integer, text_px: 16),
-        "web": (frame: (384, 384), scale: integer, text_px: 16),
+        "desktop": (frame: (384, 384), scale: integer, text_px: 16, capital_px: 10),
+        "web": (frame: (384, 384), scale: integer, text_px: 16, capital_px: 10),
     },
     // ANCHOR_END: targets
 

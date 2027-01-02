@@ -10,7 +10,7 @@ use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::rc::Rc;
 use core::any::Any;
 
-use shuyi_assets::image::{ImageId, ImageInfo, ImageRect};
+use shuyi_assets::image::{ImageId, ImageInfo, ImageRect, Picture};
 use shuyi_assets::lighting::{Light, Lighting};
 use shuyi_assets::tileset::{
     CornerLayer, Layer as TileLayerKind, Look, MIXES, TerrainTiles, TileLayer,
@@ -29,6 +29,7 @@ use crate::grid::glyph::{
 };
 use crate::grid::layout::Grid;
 use crate::grid::picture::MapPicture;
+use crate::grid::pieces::{self, PieceLook, PieceOptions};
 use crate::grid::scene::{CursorStyle, CursorView, MapScene, MapUnit, RangeName};
 use crate::grid::skin::{
     GridSkin, Looks, MapColors, TerrainGlyphs, Terrains, UnitPainter, WalkSpeeds,
@@ -392,6 +393,50 @@ impl UnitPainter<Piece> for Cards {
     }
 }
 
+/// The toy's terrain tiles cut to 16 × 16, the size a [`Tall`] piece is
+/// taller than: each terrain's tile on row 0, in id order.
+pub fn small_tiles(image: ImageId) -> TerrainTiles {
+    let small = |i: u16| ImageRect {
+        w: 16,
+        h: 16,
+        ..tile_at(u32::from(i), 0)
+    };
+    let tiles = (0..4u16).map(|i| (TerrainId(i), small(i))).collect();
+    TerrainTiles::new(image, (16, 16), Look::new(tiles, Vec::new()))
+}
+
+/// The pieces as pictures taller than their tile, by the grid kit's
+/// [`pieces`]: each a 16 × 24 picture outlined in the piece color, its feet
+/// on its tile's foot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Tall {
+    /// The picture: 16 × 24 of [`TILES`].
+    pub picture: Picture,
+}
+
+impl Tall {
+    /// The pieces' picture in `image`, the toy's [`TILES`].
+    pub const fn new(image: ImageId) -> Self {
+        let rect = ImageRect {
+            w: 16,
+            ..tile_at(0, 3)
+        };
+        Self {
+            picture: Picture { image, rect },
+        }
+    }
+}
+
+impl UnitPainter<Piece> for Tall {
+    fn paint(&self, scene: &MapScene<Piece>, grid: &Grid, buf: &mut GlyphBuffer) {
+        let look =
+            |piece: &Piece| PieceLook::new(piece.pos, self.picture).with_outline(Some(PIECE));
+        let looks: Vec<PieceLook> = scene.units.iter().map(look).collect();
+        pieces::paint(grid, &looks, buf, PieceOptions::new());
+    }
+}
+
 /// The field's width and height in tiles.
 pub const FIELD: (u16, u16) = (10, 8);
 
@@ -525,6 +570,21 @@ impl Field {
                 card: id(super::CARD),
             }),
         )
+    }
+
+    /// The field under the sprite skin of 16 × 16 tiles, its pieces
+    /// [`Tall`] and in one column, the foe below yours.
+    ///
+    /// # Panics
+    ///
+    /// If the toy's images lack its tiles.
+    pub fn tall(ctx: &ToyCtx) -> Self {
+        let image = ctx.game.images.id(TILES);
+        let image = image.unwrap_or_else(|| panic!("no {TILES}"));
+        let skin = sprite(Some(small_tiles(image)));
+        let mut field = Self::new(Rc::new(skin), Rc::new(Tall::new(image)));
+        field.pieces[1].pos = Pos::new(2, 4);
+        field
     }
 
     /// Where your piece can stop: within [`MOVES`], off the water and
