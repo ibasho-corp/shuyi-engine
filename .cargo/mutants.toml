@@ -71,6 +71,9 @@ exclude_re = [
     # The default `Audio::voice_playing` is `None`, its only viable mutant
     # of that kind (a device with no voices).
     "replace Audio::voice_playing -> Option<&str> with None",
+    # The default `Audio::take_failed_sounds` is an empty list, which `vec![]` is
+    # too: the mutant is the same code. Its others are caught.
+    'replace Audio::take_failed_sounds -> Vec<String> with vec!\[\]',
     # The Playdate's `Sdk` keeps five calls additive with default bodies,
     # `false`, `None` and nothing; the fake and the device both answer them,
     # so no test runs the defaults.

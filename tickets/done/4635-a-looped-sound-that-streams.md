@@ -144,6 +144,9 @@ Deviations and what to know:
   the check's own list (`audio::TRACK_EXTENSIONS`). The desktop exports
   copy the folder whole, and the Playdate's reads the manifest, so neither
   had it.
+- `every_op_answers_alike_on_the_command_line_and_through_dispatch` failed
+  once on this ticket's CI with nothing of it at fault: its two playtests
+  began in two minutes, and it compared their dates. It leaves dates out now.
 - The mixer's two stream tests read only what the ring holds, so a busy
   machine doesn't run it dry: 300 runs in a row passed.
 

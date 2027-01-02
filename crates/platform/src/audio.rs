@@ -562,5 +562,6 @@ mod tests {
         silent.stop_all();
         assert_eq!(silent.music_playing(Millis(0)), None);
         assert_eq!(silent.voice_playing(Millis(0)), None, "it plays no voices");
+        assert_eq!(silent.take_failed_sounds(), Vec::<String>::new());
     }
 }

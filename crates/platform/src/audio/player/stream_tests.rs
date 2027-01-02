@@ -105,6 +105,40 @@ fn each_start_opens_the_file_and_each_stop_lets_go_of_it() {
 }
 
 #[test]
+fn a_start_plays_at_the_cues_volume_times_its_own_and_its_gain() {
+    let mut rig = Rig::new(true);
+    rig.player
+        .set_gains(&mut rig.backend, levels(100, 40, 100).view());
+    rig.queue.start_sound_at("river", 0.5);
+    let play = "play music/river.ogg 0.10 looped";
+    assert_eq!(rig.frame(0.0), ["load music/river.ogg", play]);
+}
+
+/// The device hands on what its player says of files it can't open, and says
+/// nothing before the game has loaded.
+#[test]
+fn the_device_says_which_sounds_failed() {
+    use crate::{Audio as _, AudioFrame, Millis};
+    let mut rig = Rig::new(false);
+    rig.backend.broken.push(RIVER.to_owned());
+    rig.queue.start_sound("river");
+    let requests = rig.queue.take();
+    let full = levels(100, 100, 100);
+    let frame = AudioFrame {
+        requests: &requests,
+        music: &[],
+        gains: full.view(),
+    };
+    let mut device = PlayerDevice::new(rig.backend);
+    device.play(&frame, Millis(0));
+    assert_eq!(device.take_failed_sounds(), Vec::<String>::new());
+    device.set_player(rig.player);
+    device.play(&frame, Millis(0));
+    assert_eq!(device.take_failed_sounds(), ["river"]);
+    assert_eq!(device.take_failed_sounds(), Vec::<String>::new());
+}
+
+#[test]
 fn a_file_a_second_late_rises_from_silence_over_the_first_fifth_of_a_second() {
     let mut rig = Rig::new(false);
     let id = rig.queue.start_sound("river");

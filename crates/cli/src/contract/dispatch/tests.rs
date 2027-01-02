@@ -83,15 +83,16 @@ fn on_the_command_line(op: Op, args: &[String], at: At<'_>) -> Value {
 }
 
 /// `value` with every number of a field that times how long it took
-/// (`seconds`, `seconds_per_try`, `bake_us`, `…_ms`) made null: two runs never take the
-/// same time.
+/// (`seconds`, `seconds_per_try`, `bake_us`, `…_ms`) made null, and so a report's
+/// `date`, which is to the minute: two runs never take the same time, and the second
+/// may start in the next minute.
 fn untimed(value: &mut Value) {
     match value {
         Value::Object(fields) => {
             for (name, field) in fields.iter_mut() {
                 let timed =
                     name.contains("seconds") || name.ends_with("_us") || name.ends_with("_ms");
-                if timed && field.is_number() {
+                if timed && field.is_number() || name == "date" {
                     *field = Value::Null;
                 } else {
                     untimed(field);
