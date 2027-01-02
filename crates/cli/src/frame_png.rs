@@ -913,23 +913,19 @@ impl Painter {
     pub fn new<B: AsRef<[u8]>>(
         atlas: FontAtlasDef,
         atlas_png: &[u8],
-        images: &ImageTable,
+        table: &ImageTable,
         read: impl Fn(&str) -> Option<B>,
         clear: Rgb,
     ) -> Result<Self, String> {
         let atlas_image = decode_image(atlas_png).map_err(|e| format!("font atlas image: {e}"))?;
         let formats = Formats::standard();
         let decode = |path: &str, bytes: B| decode_with(&formats, path, bytes.as_ref()).ok();
-        let images = images
+        let images = table
             .ids()
             .filter_map(|id| Some((id, decode(id.path(), read(id.path())?)?)))
             .collect();
-        Ok(Self(raster::Painter::new(
-            atlas,
-            atlas_image,
-            images,
-            clear,
-        )))
+        let painter = raster::Painter::new(atlas, atlas_image, images, clear);
+        Ok(Self(painter.with_sizes(table)))
     }
 
     /// Draws `buf` with each console pixel `scale` × `scale` pixels big

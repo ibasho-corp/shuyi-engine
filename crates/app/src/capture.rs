@@ -363,7 +363,7 @@ fn painter(
         .ids()
         .filter_map(|id| Some((id, decode(id.path(), &files(id.path())?).ok()?)))
         .collect();
-    Ok(Painter::new(look.font.clone(), atlas, images, background))
+    Ok(Painter::new(look.font.clone(), atlas, images, background).with_sizes(look.images))
 }
 
 /// The picture file at `path` decoded as the renderer decodes it

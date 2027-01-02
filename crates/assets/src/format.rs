@@ -979,6 +979,7 @@ impl Formats {
         self.register(crate::atlas::SheetRon::new())?;
         self.register(crate::anim::AnimationSetRon)?;
         self.register_import_settings::<bitmap::dither::OneBitSettings>()?;
+        self.register_import_settings::<crate::image::sizes::SizesSettings>()?;
         // Its step runs in tools alone, with `std`.
         #[cfg(feature = "std")]
         self.register_import_settings::<bitmap::convert::ConvertSettings>()?;

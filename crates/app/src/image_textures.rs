@@ -4,7 +4,9 @@
 //! yet (on the web, its folder of the pack may not have arrived) is read
 //! again the next frame that draws it; one whose bytes don't decode is
 //! given up for the run, until a save under `--watch` makes it again.
-//! A recoloured copy of an image is kept beside it, made the first time a
+//! A smaller size of an image (`shuyi_assets::image::sizes`) is a texture
+//! of its own, made the first frame a sprite draws it, from the size a
+//! pack holds or from the image's bytes. A recoloured copy of an image is kept beside it, made the first time a
 //! sprite needs it. The last texture found is remembered, so a run of
 //! sprites of one image looks it up once. Textures are never freed
 //! (ADR-0128 §7). Test builds count the uploads and the lookups.
@@ -13,6 +15,7 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use shuyi_assets::image::ImageId;
+use shuyi_assets::image::sizes::made_path;
 use shuyi_assets::lighting::Light;
 
 /// Reads a game's file by path: its bytes, or `None` if it has none (yet).
@@ -44,15 +47,18 @@ pub(crate) enum Recolour {
 /// The texture found last, and what it is of.
 struct Last<T> {
     id: ImageId,
+    size: Option<u32>,
     recolour: Option<Recolour>,
     texture: T,
 }
 
 impl<T> Last<T> {
-    /// Whether it is `id`'s, recoloured so. A run of sprites has one path
+    /// Whether it is `id`'s, at that size and recoloured so. A run of sprites has one path
     /// at one address, so its letters are compared only when that differs.
-    fn is(&self, id: ImageId, recolour: Option<Recolour>) -> bool {
-        (core::ptr::eq(self.id.path(), id.path()) || self.id == id) && self.recolour == recolour
+    fn is(&self, id: ImageId, size: Option<u32>, recolour: Option<Recolour>) -> bool {
+        (core::ptr::eq(self.id.path(), id.path()) || self.id == id)
+            && self.size == size
+            && self.recolour == recolour
     }
 }
 
@@ -60,7 +66,7 @@ impl<T> Last<T> {
 /// handle cheap to clone, and anything in the tests).
 pub(crate) struct ImageTextures<T> {
     read: Read,
-    textures: HashMap<ImageId, T>,
+    textures: HashMap<(ImageId, Option<u32>), T>,
     /// The file of each texture of [`textures`](Self::textures), for the
     /// recoloured copies.
     sources: HashMap<ImageId, Cow<'static, [u8]>>,
@@ -68,7 +74,7 @@ pub(crate) struct ImageTextures<T> {
     undecodable: HashSet<ImageId>,
     /// The recoloured copies made so far, each from its image's file.
     /// `None` if one couldn't be made.
-    recoloured: HashMap<(ImageId, Recolour), Option<T>>,
+    recoloured: HashMap<(ImageId, Option<u32>, Recolour), Option<T>>,
     /// The texture found last. [`replace`](Self::replace) forgets it, as
     /// whatever drops a texture of the maps must.
     last: Option<Last<T>>,
@@ -97,53 +103,64 @@ impl<T: Clone> ImageTextures<T> {
         }
     }
 
-    /// The texture of `id`, or of its copy recoloured as `recolour`: the
-    /// one made already, or one made now with `make` from the bytes its
-    /// files give, or why it has none.
+    /// The texture of `id` at its smaller size `size` (`None`: its own),
+    /// or of that one's copy recoloured as `recolour`: the one made
+    /// already, or one made now with `make` from the bytes the image's
+    /// file gives and those a pack holds for the size, or why it has none.
     pub(crate) fn texture(
         &mut self,
         id: ImageId,
+        size: Option<u32>,
         recolour: Option<Recolour>,
-        make: impl Fn(&[u8], Option<Recolour>) -> Result<T, String>,
+        make: impl Fn(&[u8], Option<&[u8]>, Option<Recolour>) -> Result<T, String>,
     ) -> Result<&T, Missing> {
         let last = match self.last.take() {
-            Some(last) if last.is(id, recolour) => last,
+            Some(last) if last.is(id, size, recolour) => last,
             _ => Last {
                 id,
+                size,
                 recolour,
                 texture: match recolour {
-                    None => self.own(id, make)?,
-                    Some(recolour) => self.copy(id, recolour, make)?,
+                    None => self.own((id, size), make)?,
+                    Some(recolour) => self.copy((id, size), recolour, make)?,
                 },
             },
         };
         Ok(&self.last.insert(last).texture)
     }
 
-    /// `id`'s own texture, from the map or made now.
+    /// What a pack holds for size `size` of `id`, if anything.
+    fn packed(&self, (id, size): (ImageId, Option<u32>)) -> Option<Cow<'static, [u8]>> {
+        size.and_then(|side| (self.read)(&made_path(id.path(), side)))
+    }
+
+    /// `id`'s own texture at `size`, from the map or made now.
     fn own(
         &mut self,
-        id: ImageId,
-        make: impl Fn(&[u8], Option<Recolour>) -> Result<T, String>,
+        (id, size): (ImageId, Option<u32>),
+        make: impl Fn(&[u8], Option<&[u8]>, Option<Recolour>) -> Result<T, String>,
     ) -> Result<T, Missing> {
         #[cfg(test)]
         {
             self.lookups += 1;
         }
-        if let Some(texture) = self.textures.get(&id) {
+        if let Some(texture) = self.textures.get(&(id, size)) {
             return Ok(texture.clone());
         }
         if self.undecodable.contains(&id) {
             return Err(Missing::Undecodable(None));
         }
-        let source = (self.read)(id.path()).ok_or(Missing::NotRead)?;
+        let source = match self.sources.get(&id) {
+            Some(source) => source.clone(),
+            None => (self.read)(id.path()).ok_or(Missing::NotRead)?,
+        };
         #[cfg(test)]
         {
             self.uploads += 1;
         }
-        match make(&source, None) {
+        match make(&source, self.packed((id, size)).as_deref(), None) {
             Ok(texture) => {
-                self.textures.insert(id, texture.clone());
+                self.textures.insert((id, size), texture.clone());
                 self.sources.insert(id, source);
                 Ok(texture)
             }
@@ -154,25 +171,27 @@ impl<T: Clone> ImageTextures<T> {
         }
     }
 
-    /// `id`'s copy recoloured as `recolour`, from the map or made now, its
-    /// own texture first.
+    /// `id`'s copy at `size` recoloured as `recolour`, from the map or
+    /// made now, its own texture first.
     fn copy(
         &mut self,
-        id: ImageId,
+        (id, size): (ImageId, Option<u32>),
         recolour: Recolour,
-        make: impl Fn(&[u8], Option<Recolour>) -> Result<T, String>,
+        make: impl Fn(&[u8], Option<&[u8]>, Option<Recolour>) -> Result<T, String>,
     ) -> Result<T, Missing> {
         #[cfg(test)]
         {
             self.lookups += 1;
         }
-        let copy = if let Some(copy) = self.recoloured.get(&(id, recolour)) {
+        let copy = if let Some(copy) = self.recoloured.get(&(id, size, recolour)) {
             copy.clone()
         } else {
-            self.own(id, &make)?;
+            self.own((id, size), &make)?;
+            let packed = self.packed((id, size));
             let source = self.sources.get(&id);
-            let copy = source.and_then(|source| make(source, Some(recolour)).ok());
-            self.recoloured.insert((id, recolour), copy.clone());
+            let copy =
+                source.and_then(|source| make(source, packed.as_deref(), Some(recolour)).ok());
+            self.recoloured.insert((id, size, recolour), copy.clone());
             copy
         };
         copy.ok_or(Missing::Undecodable(None))
@@ -181,7 +200,7 @@ impl<T: Clone> ImageTextures<T> {
     /// `id`'s texture, if it has one.
     #[cfg(test)]
     pub(crate) fn get(&self, id: ImageId) -> Option<&T> {
-        self.textures.get(&id)
+        self.textures.get(&(id, None))
     }
 
     /// The file `id`'s texture was made from, if it has one.
@@ -194,10 +213,11 @@ impl<T: Clone> ImageTextures<T> {
     /// under `--watch`): one that didn't decode does now. Its recoloured
     /// copies are made again as sprites next need them.
     pub(crate) fn replace(&mut self, id: ImageId, texture: T, source: Cow<'static, [u8]>) {
-        self.textures.insert(id, texture);
+        self.textures.retain(|(image, _), _| *image != id);
+        self.textures.insert((id, None), texture);
         self.sources.insert(id, source);
         self.undecodable.remove(&id);
-        self.recoloured.retain(|(image, _), _| *image != id);
+        self.recoloured.retain(|(image, ..), _| *image != id);
         self.last = None;
     }
 
@@ -226,12 +246,16 @@ mod tests {
     /// A picture's bytes in the tests, a recoloured copy's with its name
     /// after them: decodes unless it is `b"bad"`, and has no dimmed copy
     /// if it is `b"plain"`.
-    fn make(bytes: &[u8], recolour: Option<Recolour>) -> Result<Vec<u8>, String> {
+    fn make(
+        bytes: &[u8],
+        packed: Option<&[u8]>,
+        recolour: Option<Recolour>,
+    ) -> Result<Vec<u8>, String> {
         if bytes == b"bad" || (bytes == b"plain" && recolour == Some(Recolour::Dimmed)) {
             return Err("not a picture".to_owned());
         }
         let name = recolour.map_or_else(String::new, |recolour| format!(" {recolour:?}"));
-        Ok([bytes, name.as_bytes()].concat())
+        Ok([bytes, packed.unwrap_or_default(), name.as_bytes()].concat())
     }
 
     /// Two images, `a.png` and `b.png`.
@@ -250,7 +274,7 @@ mod tests {
         assert!(textures.get(a).is_none() && textures.get(b).is_none());
         // Frame 2 draws `a`, frames 3 to 5 draw it again.
         for _ in 2..6 {
-            assert_eq!(textures.texture(a, None, make).unwrap(), b"a.png");
+            assert_eq!(textures.texture(a, None, None, make).unwrap(), b"a.png");
         }
         assert_eq!(textures.uploads(), 1);
         assert!(textures.get(a).is_some() && textures.get(b).is_none());
@@ -266,7 +290,7 @@ mod tests {
         let mut textures = ImageTextures::new(read);
         for n in 0..5 {
             frame.set(n);
-            let drawn = textures.texture(a, None, make);
+            let drawn = textures.texture(a, None, None, make);
             if n < 3 {
                 assert_eq!(drawn, Err(Missing::NotRead), "frame {n}");
             } else {
@@ -287,19 +311,19 @@ mod tests {
         });
         let mut textures = ImageTextures::new(read);
         assert_eq!(
-            textures.texture(a, None, make),
+            textures.texture(a, None, None, make),
             Err(Missing::Undecodable(Some("not a picture".to_owned())))
         );
         for _ in 0..3 {
             assert_eq!(
-                textures.texture(a, None, make),
+                textures.texture(a, None, None, make),
                 Err(Missing::Undecodable(None))
             );
         }
         assert_eq!((reads.get(), textures.uploads()), (1, 1));
         // A save that decodes makes it again.
         textures.replace(a, b"fixed".to_vec(), Cow::Borrowed(b"fixed"));
-        assert_eq!(textures.texture(a, None, make).unwrap(), b"fixed");
+        assert_eq!(textures.texture(a, None, None, make).unwrap(), b"fixed");
         assert_eq!(textures.source(a), Some(&b"fixed"[..]));
     }
 
@@ -313,13 +337,13 @@ mod tests {
         let (a, b) = two();
         let mut textures = named();
         for _ in 0..1000 {
-            assert_eq!(textures.texture(a, None, make).unwrap(), b"a.png");
+            assert_eq!(textures.texture(a, None, None, make).unwrap(), b"a.png");
         }
         assert_eq!((textures.lookups(), textures.uploads()), (1, 1));
         // Two in turn: one lookup a sprite.
         for _ in 0..500 {
-            assert_eq!(textures.texture(b, None, make).unwrap(), b"b.png");
-            assert_eq!(textures.texture(a, None, make).unwrap(), b"a.png");
+            assert_eq!(textures.texture(b, None, None, make).unwrap(), b"b.png");
+            assert_eq!(textures.texture(a, None, None, make).unwrap(), b"a.png");
         }
         assert_eq!((textures.lookups(), textures.uploads()), (1001, 2));
         // The same path at another address is the same image.
@@ -327,7 +351,7 @@ mod tests {
         let table = ImageTable::new([(path, ImageInfo::new(1, 1))].into());
         let other = table.id("a.png").unwrap();
         assert!(!core::ptr::eq(other.path(), a.path()));
-        assert_eq!(textures.texture(other, None, make).unwrap(), b"a.png");
+        assert_eq!(textures.texture(other, None, None, make).unwrap(), b"a.png");
         assert_eq!(textures.lookups(), 1001);
     }
 
@@ -337,13 +361,13 @@ mod tests {
         let mut textures = named();
         let dimmed = Some(Recolour::Dimmed);
         for _ in 0..1000 {
-            let copy = textures.texture(a, dimmed, make).unwrap();
+            let copy = textures.texture(a, None, dimmed, make).unwrap();
             assert_eq!(copy, b"a.png Dimmed");
         }
         // The copy, then the image it is made from.
         assert_eq!((textures.lookups(), textures.uploads()), (2, 1));
-        assert_eq!(textures.texture(a, None, make).unwrap(), b"a.png");
-        assert_eq!(textures.texture(a, dimmed, make).unwrap(), b"a.png Dimmed");
+        assert_eq!(textures.texture(a, None, None, make).unwrap(), b"a.png");
+        assert_eq!(textures.texture(a, None, dimmed, make).unwrap(), b"a.png Dimmed");
         assert_eq!((textures.lookups(), textures.uploads()), (4, 1));
     }
 
@@ -352,9 +376,9 @@ mod tests {
         let (a, _) = two();
         let mut textures = ImageTextures::new(Box::new(|_| Some(Cow::Borrowed(b"plain"))));
         for _ in 0..2 {
-            let copy = textures.texture(a, Some(Recolour::Dimmed), make);
+            let copy = textures.texture(a, None, Some(Recolour::Dimmed), make);
             assert_eq!(copy, Err(Missing::Undecodable(None)));
-            assert_eq!(textures.texture(a, None, make).unwrap(), b"plain");
+            assert_eq!(textures.texture(a, None, None, make).unwrap(), b"plain");
         }
         assert_eq!(textures.uploads(), 1);
     }
@@ -382,12 +406,32 @@ mod tests {
                     continue;
                 }
                 let recolour = (action >= 2).then_some(Recolour::Dimmed);
-                let drawn = textures.texture(id, recolour, make).unwrap().clone();
-                assert_eq!(drawn, make(held, recolour).unwrap(), "{sequence}, {step}");
+                let drawn = textures.texture(id, None, recolour, make).unwrap().clone();
+                assert_eq!(drawn, make(held, None, recolour).unwrap(), "{sequence}, {step}");
                 if recolour.is_none() {
                     assert_eq!(textures.get(id), Some(&drawn), "{sequence}, {step}");
                 }
             }
         }
+    }
+
+    #[test]
+    fn each_size_is_a_texture_of_its_own_made_from_what_the_pack_holds() {
+        let (a, _) = two();
+        let mut textures = named();
+        let (small, dimmed) = (Some(16), Some(Recolour::Dimmed));
+        for _ in 0..3 {
+            assert_eq!(textures.texture(a, None, None, make).unwrap(), b"a.png");
+            let drawn = textures.texture(a, small, None, make).unwrap();
+            assert_eq!(drawn, b"a.pnga.png@16");
+            let copy = textures.texture(a, small, dimmed, make).unwrap();
+            assert_eq!(copy, b"a.pnga.png@16 Dimmed");
+        }
+        assert_eq!(textures.uploads(), 2);
+        // A save drops every size of the image.
+        textures.replace(a, b"new".to_vec(), Cow::Borrowed(b"new"));
+        let drawn = textures.texture(a, small, None, make).unwrap();
+        assert_eq!(drawn, b"newa.png@16");
+        assert_eq!(textures.uploads(), 3);
     }
 }

@@ -37,7 +37,8 @@ use alloc::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use shuyi_assets::font::{FALLBACK_GLYPH, FontAtlasDef};
-use shuyi_assets::image::{ImageId, ImageRect};
+use shuyi_assets::image::sizes;
+use shuyi_assets::image::{ImageId, ImageRect, ImageTable};
 
 use crate::prelude::*;
 
@@ -167,6 +168,9 @@ pub struct Painter {
     clear: Rgb,
     /// The images there are; the others draw as `MISSING_COLOR`.
     images: BTreeMap<ImageId, Image>,
+    /// The smaller sizes of the images that list some: their longer sides,
+    /// and the pictures in the same order.
+    sizes: BTreeMap<ImageId, (Vec<u32>, Vec<Image>)>,
 }
 
 impl Painter {
@@ -185,7 +189,29 @@ impl Painter {
             atlas_image,
             clear,
             images,
+            sizes: BTreeMap::new(),
         }
+    }
+
+    /// This painter, with the smaller sizes `table` lists made of its
+    /// images ([`sizes`]): a sprite of a whole picture drawn small is
+    /// drawn from one, as the window draws it ([`Sprite::at_size`]).
+    #[must_use]
+    pub fn with_sizes(mut self, table: &ImageTable) -> Self {
+        for (&id, image) in &self.images {
+            let sides = table.sizes(id);
+            if sides.is_empty() {
+                continue;
+            }
+            let made = sides.iter().map(|&side| {
+                let keep = || Ok::<_, core::convert::Infallible>(image.clone());
+                let Ok(made) = sizes::made(&[], None, side, keep);
+                made
+            });
+            let made: Vec<Image> = made.collect();
+            self.sizes.insert(id, (sides.to_vec(), made));
+        }
+        self
     }
 
     /// Draws `buf` with each console pixel `scale` × `scale` pixels big.
@@ -395,6 +421,15 @@ impl Painter {
         let Some(image) = self.images.get(&sprite.image) else {
             fill(out, dest, MISSING_COLOR);
             return;
+        };
+        let smaller = self.sizes.get(&sprite.image).and_then(|(sides, made)| {
+            let (side, sprite) = sprite.at_size(image.info(), sides)?;
+            let at = sides.iter().position(|&s| s == side)?;
+            Some((made.get(at)?, sprite))
+        });
+        let (image, sprite) = match &smaller {
+            Some((image, sprite)) => (*image, sprite),
+            None => (image, sprite),
         };
         // Darker as the sprite's brightness has it (game ADR-0075).
         let bright = sprite.brightness;

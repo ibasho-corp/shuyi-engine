@@ -17,7 +17,9 @@
 //! a texture of its own, uploaded only in a frame whose revision moved
 //! (`PaintedTextures`, in `painted.rs`), drawn with nearest-pixel sampling.
 //! An image's texture is made the first frame a sprite draws it
-//! (`ImageTextures`, in `image_textures.rs`; ADR-0128 §5). A sprite
+//! (`ImageTextures`, in `image_textures.rs`; ADR-0128 §5). A sprite of a
+//! whole image drawn small is drawn from one of the smaller sizes the
+//! image lists ([`Renderer::set_sizes`]), as `frame-png` draws it. A sprite
 //! atlas's page is a painted picture (`shuyi_ui::frame::atlas`, ADR-0157):
 //! uploaded the first frame a sprite draws it, and again in a frame
 //! whose page changed.
@@ -33,7 +35,9 @@ use std::collections::{HashMap, HashSet};
 use macroquad::prelude::*;
 use shuyi_assets::font::{FALLBACK_GLYPH, FontAtlasDef};
 use shuyi_assets::format::{AssetPath, DecodeCx, Formats};
-use shuyi_assets::image::{self as assets_image, ImageId, ImageRect, PNG_SIGNATURE};
+use shuyi_assets::image::{
+    self as assets_image, ImageId, ImageInfo, ImageRect, ImageTable, PNG_SIGNATURE, sizes,
+};
 use shuyi_ui::frame::Rgb;
 use shuyi_ui::frame::console::{ConsoleSpec, Layout, Placement, ScaleMode, frame_of, place};
 use shuyi_ui::frame::glyph_buffer::{
@@ -118,6 +122,8 @@ pub struct Renderer {
     /// The size of each image made again since the start, for what its
     /// sprites may show ([`src_fits`]).
     remade: HashMap<ImageId, (u16, u16)>,
+    /// The size and the smaller sizes of each image that lists some.
+    sizes: HashMap<ImageId, (ImageInfo, Vec<u32>)>,
     /// The textures of the frame's painted pictures.
     painted: PaintedTextures<Texture2D>,
     /// How the frame fills the window ([`set_scale`](Self::set_scale)).
@@ -174,6 +180,7 @@ impl Renderer {
             images: ImageTextures::new(read),
             warned_images: HashSet::new(),
             remade: HashMap::new(),
+            sizes: HashMap::new(),
             painted: PaintedTextures::new(),
             scale: ScaleMode::Integer,
             stretch: Stretch::default(),
@@ -214,6 +221,31 @@ impl Renderer {
                 }
             }
         }
+    }
+
+    /// Draws a sprite of a whole image of `images` that lists smaller
+    /// sizes from the one its draw rectangle fits ([`Sprite::at_size`]).
+    /// A game's run calls it with its [`Look`](shuyi_platform::Look)'s
+    /// images; without it every sprite draws its image itself.
+    pub fn set_sizes(&mut self, images: &ImageTable) {
+        self.sizes = images
+            .ids()
+            .filter(|&id| !images.sizes(id).is_empty())
+            .filter_map(|id| Some((id, (images.info(id)?, images.sizes(id).to_vec()))))
+            .collect();
+    }
+
+    /// `sprite` as it is drawn: from a smaller size of its image, with the
+    /// size's longer side, or as it is. An image saved at another size
+    /// since the start is picked for by that size.
+    fn sized(&self, sprite: &Sprite) -> (Option<u32>, Sprite) {
+        let smaller = self.sizes.get(&sprite.image).and_then(|(info, made)| {
+            let info = self.remade.get(&sprite.image).map_or(*info, |&(w, h)| {
+                ImageInfo::new(w.into(), h.into())
+            });
+            sprite.at_size(info, made)
+        });
+        smaller.map_or((None, *sprite), |(side, sprite)| (Some(side), sprite))
     }
 
     /// Sets the console background (the palette's `black`), which a
@@ -601,13 +633,19 @@ impl Renderer {
             return;
         }
         let (recolour, tint) = paint_choice(sprite.paint);
+        let (side, sprite) = &self.sized(sprite);
+        let side = *side;
         let path = sprite.image.path();
         let formats = &self.formats;
-        let upload = |bytes: &[u8], recolour| match recolour {
-            None => upload(formats, path, bytes),
-            Some(recolour) => recoloured(formats, path, bytes, recolour),
+        let upload = |bytes: &[u8], packed: Option<&[u8]>, recolour| {
+            picture(formats, path, bytes, (side, packed)).map(|mut image| {
+                if let Some(recolour) = recolour {
+                    recolour_pixels(&mut image, recolour);
+                }
+                texture_of(&image)
+            })
         };
-        let texture = match self.images.texture(sprite.image, recolour, upload) {
+        let texture = match self.images.texture(sprite.image, side, recolour, upload) {
             Ok(texture) => texture,
             Err(missing) => {
                 match missing {
@@ -864,15 +902,36 @@ pub(crate) fn upload(formats: &Formats, path: &str, bytes: &[u8]) -> Result<Text
     decode(formats, path, bytes).map(|image| texture_of(&image))
 }
 
-/// A texture of the picture file at `path` ([`pixels`]) recoloured as
-/// `recolour`, or why it can't be decoded.
-fn recoloured(
+/// The picture file at `path` ([`decode`]), or its smaller size `side`:
+/// `packed`, what a pack holds for it, if made from these bytes, else made
+/// from them now ([`sizes::made`]).
+fn picture(
     formats: &Formats,
     path: &str,
     bytes: &[u8],
-    recolour: Recolour,
-) -> Result<Texture2D, String> {
-    let mut picture = decode(formats, path, bytes)?;
+    (side, packed): (Option<u32>, Option<&[u8]>),
+) -> Result<Image, String> {
+    let Some(side) = side else {
+        return decode(formats, path, bytes);
+    };
+    let made = sizes::made(bytes, packed, side, || {
+        pixels(formats, path, bytes).map(|(width, height, rgba)| assets_image::Image {
+            width: width.into(),
+            height: height.into(),
+            rgba,
+        })
+    })?;
+    // Smaller than its source, whose sides fit `u16`.
+    let side = |px: u32| u16::try_from(px).map_err(|_| format!("{px} pixels is too wide"));
+    Ok(Image {
+        width: side(made.width)?,
+        height: side(made.height)?,
+        bytes: made.rgba,
+    })
+}
+
+/// Recolours every pixel of `picture` as `recolour` says.
+fn recolour_pixels(picture: &mut Image, recolour: Recolour) {
     for pixel in picture.bytes.as_chunks_mut::<4>().0 {
         let own = Rgb::new(pixel[0], pixel[1], pixel[2]);
         let rgb = match recolour {
@@ -882,7 +941,6 @@ fn recoloured(
         };
         pixel[..3].copy_from_slice(&[rgb.r, rgb.g, rgb.b]);
     }
-    Ok(texture_of(&picture))
 }
 
 /// `c` as macroquad's colour.
