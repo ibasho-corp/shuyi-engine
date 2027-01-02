@@ -58,7 +58,9 @@ fn in_lights(rect: PxRect, grid: &Grid, light: impl Fn(i32, i32) -> Paint) -> Ve
     let (left, top) = grid.corner;
     let span = |from: i32, len: i32, start: i32, side: i32| {
         let tile = |px: i32| px.saturating_sub(start).div_euclid(side);
-        tile(from)..=tile(from.saturating_add(len - 1))
+        // Up to the pixel after the last: a tile it alone is on holds none
+        // of the rect, and gives no part below.
+        tile(from)..=tile(from.saturating_add(len))
     };
     let (across, down) = (span(rect.x, rect.w, left, w), span(rect.y, rect.h, top, h));
     let parts: Vec<_> = down

@@ -531,3 +531,29 @@ fn several_tints_are_one() {
     let laid = Laid(vec![Rect::new(0, 0, 16, 16)]);
     assert!(laid.on(Rect::new(15, 15, 16, 16)) && !laid.on(Rect::new(16, 0, 16, 16)));
 }
+
+/// A rect over tiles in different lights is cut at the tiles' own edges,
+/// with the view's corner off the console's and a tile that isn't square;
+/// one that ends on a tile's edge takes nothing of the next tile.
+#[test]
+fn a_rect_is_cut_at_the_edges_of_the_tiles_it_lies_on() {
+    let grid = Grid::top_down(p(0, 0), (4, 6)).with_corner((5, 7));
+    let own = |dx: i32, dy: i32| {
+        let channel = |v: i32| u8::try_from(v).unwrap();
+        Paint::Solid(Rgb::new(channel(dx), channel(dy), 0))
+    };
+    let parts = in_lights(Rect::new(10, 14, 8, 9), &grid, own);
+    assert_eq!(
+        parts,
+        [
+            (Rect::new(10, 14, 3, 5), own(1, 1)),
+            (Rect::new(13, 14, 4, 5), own(2, 1)),
+            (Rect::new(17, 14, 1, 5), own(3, 1)),
+            (Rect::new(10, 19, 3, 4), own(1, 2)),
+            (Rect::new(13, 19, 4, 4), own(2, 2)),
+            (Rect::new(17, 19, 1, 4), own(3, 2)),
+        ]
+    );
+    let whole = Rect::new(9, 13, 4, 6);
+    assert_eq!(in_lights(whole, &grid, own), [(whole, own(1, 1))]);
+}
