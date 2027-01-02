@@ -201,8 +201,7 @@ fn ctx() -> ToyCtx {
 
 fn painted(c: &ToyCtx, grid: &SlotGrid, look: &WidgetLook) -> GlyphBuffer {
     let black = c.palette.engine(EngineColor::Background);
-    let blank = Cell::new(' ', black, black);
-    let mut buf = GlyphBuffer::with_spec(ConsoleSpec::text(20, 8), blank);
+    let mut buf = GlyphBuffer::with_spec(ConsoleSpec::text(20, 8), Cell::new(' ', black, black));
     let view = grid.view(|i| {
         let mut slot = plain(i);
         slot.badge = if i == 4 {

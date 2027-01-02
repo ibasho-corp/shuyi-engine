@@ -1,0 +1,28 @@
+---
+source: crates/ui/src/widgets/slot_grid/tests.rs
+expression: buf.to_snapshot(&c.palette)
+---
+                    
+ ╔═══╗ new ╔═══╗▲   
+ ║   ║     ║   ║    
+ ╚══3╝   4 ╚══5╝    
+                    
+                    
+    6    7    8 ▼   
+                    
+--- colours ---
+aaaaaaaaaaaaaaaaaaaa
+abbbbbcccccdddddeaaa
+abbbbbcccccdfffdfaaa
+abbbbbcccccdddfdfaaa
+afffffeeeeeffffffaaa
+afffffeeeeeffffffaaa
+afffffeeeeefffffeaaa
+aaaaaaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:background bg:background
+b = fg:panel bg:focus
+c = fg:text bg:border
+d = fg:highlight bg:panel
+e = fg:text_dim bg:panel
+f = fg:text bg:panel

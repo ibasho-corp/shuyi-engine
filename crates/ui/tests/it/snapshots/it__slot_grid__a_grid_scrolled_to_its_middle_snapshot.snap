@@ -1,0 +1,62 @@
+---
+source: crates/ui/tests/it/slot_grid.rs
+expression: h.snapshot()
+---
+                                        
+                         ▲              
+                                        
+  1000  1001  1002  1003                
+                                        
+                                        
+  1004  1005  1006  1007                
+                                        
+                                        
+  1008  1009  1010  1011 ▼              
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+--- colours ---
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+abbbbbbaaaaaaaaaaaaaaaaaacaaaaaaaaaaaaaa
+abbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+abbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaacaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:text bg:panel
+b = fg:panel bg:focus
+c = fg:text_dim bg:panel
+--- overlays ---
+under sprite 24,32 16x16  card.png 0,0 16x16
+under sprite 72,32 16x16  card.png 0,0 16x16
+under sprite 120,32 16x16  card.png 0,0 16x16
+under sprite 168,32 16x16  card.png 0,0 16x16
+under sprite 24,80 16x16  card.png 0,0 16x16
+under sprite 72,80 16x16  card.png 0,0 16x16
+under sprite 120,80 16x16  card.png 0,0 16x16
+under sprite 168,80 16x16  card.png 0,0 16x16
+under sprite 24,128 16x16  card.png 0,0 16x16
+under sprite 72,128 16x16  card.png 0,0 16x16
+under sprite 120,128 16x16  card.png 0,0 16x16
+under sprite 168,128 16x16  card.png 0,0 16x16

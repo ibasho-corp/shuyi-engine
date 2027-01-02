@@ -98,7 +98,8 @@ fn screen(h: &Harness<Toy>) -> &Chest {
 /// The focused entry and the rows in view, the focus among them.
 fn focus(h: &Harness<Toy>) -> (usize, core::ops::Range<usize>) {
     let grid = &screen(h).grid;
-    let (focus, shown) = (grid.focus().unwrap(), grid.shown_rows());
+    let shown = grid.shown_rows();
+    let focus = grid.focus().unwrap_or_else(|| panic!("no focus"));
     assert!(shown.contains(&(focus / 4)), "{focus} out of {shown:?}");
     (focus, shown)
 }
