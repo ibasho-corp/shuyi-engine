@@ -38,7 +38,7 @@ const TILE_MS: u64 = 800;
 pub struct Growth {
     /// The tiles a tree stands on; it reaches up over the tile above.
     pub trees: Vec<Pos>,
-    /// Where each leaf is now, in 16ths of a tile from the map's first.
+    /// Where each leaf is now, in sixteenths of a tile from the map's first.
     pub leaves: Vec<(i32, i32)>,
 }
 
