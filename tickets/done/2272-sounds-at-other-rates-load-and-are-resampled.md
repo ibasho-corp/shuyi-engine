@@ -188,10 +188,9 @@ None.
       `from == to` returns the input.
 - [x] One second of samples resampled from 48,000 to 44,100 Hz has exactly
       44,100 frames, and from 22,050 to 44,100 Hz exactly 88,200 frames.
-- [ ] A new game (`shuyi new`) plays a 48 kHz WAV and a 22.05 kHz OGG with
+- [ ] ~~A new game (`shuyi new`) plays a 48 kHz WAV and a 22.05 kHz OGG with
       no re-export, on the desktop and on the web (how it was tried is in
-      the notes). (not done: no window or browser was run and nothing was heard;
-      the in-house backend's test loads and plays both kinds of file)
+      the notes).~~ (not done: moved to 3895)
 - [x] The completion notes say the voice model's rate and where it was
       read. `voice make` with a test program that writes an 11,025 Hz clip
       answers with a limit naming the clip and the rate, and keeps it.
@@ -238,7 +237,7 @@ None.
 - **Not tried (acceptance 4):** no new game was run in a window or a browser,
   and nothing was heard. What stands in: the in-house backend's test, which
   loads and plays a 48 kHz WAV and a 22.05 kHz OGG to their full length; the
-  desktop and web builds both play through that backend.
+  desktop and web builds both play through that backend. The trial is 3895.
 - **The export's list** is in its `warnings`, one a file (`resampled
   <file>: 48000 Hz to 44100 Hz`), which needs no new field. The bake hands it
   over in `resampled.txt` in the folder it bakes into (`bake --audio`'s too),
@@ -253,4 +252,5 @@ None.
   `assets-and-formats.md` is one word under its cap.
 - Behaviour: the manifest check accepts 22.05, 24, 32 and 48 kHz sounds, and
   its message for another rate changes.
+- Follow-ups: 3895
 - Coordinated: no peers told (the conductor's instruction).
