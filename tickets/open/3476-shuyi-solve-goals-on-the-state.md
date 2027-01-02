@@ -99,10 +99,9 @@ None.
   something the key leaves out, so a keyed search with a `goal` that ends
   `exhausted` carries a limit line saying so. Hello, Grid's tools and the
   grid stage's `Tools` wire `turns`.
-- **Either order with 3762:** if 3762 is done, this ticket adds a
-  `BasicTools` builder method for `solve` and the grid stage uses it; if
-  not, the grid stage's own `Tools` wires it, and 3762 adds the method
-  and moves it.
+- **From 3762 (done):** the grid stage's tools are `BasicTools`' builder's,
+  so this ticket adds a `BasicTools` builder method for `solve` and the
+  grid stage uses it.
 - `Op::Solve` everywhere the ops are listed, as 2527 lists them for
   `soak`; schemas and `versions.json`; MCP.
 - **The eval grader** gains a check `Solves(goal: [...], outcome:

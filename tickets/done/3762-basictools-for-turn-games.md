@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: ["2558"]
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 3762 — `BasicTools` for a turn game
@@ -276,42 +276,43 @@ tutorial and reference code 400, docs and the book 200).
 
 ## Acceptance criteria
 
-- [ ] `grep -rn "impl GameTools" templates site/tutorial evals/references`
+- [x] `grep -rn "impl GameTools" templates site/tutorial evals/references`
       finds nothing.
-- [ ] `cargo xtask eval-reference tic-tac-toe` passes.
-- [ ] `cargo shuyi compare` of an edited `palette.ron` on a fresh grid
-      game writes its clip, where today it answers `SH3001`.
-- [ ] A fresh grid game's `cargo shuyi replay` of a record its
+- [x] `cargo xtask eval-reference tic-tac-toe` passes.
+- [ ] ~~`cargo shuyi compare` of an edited `palette.ron` on a fresh grid
+      game writes its clip, where today it answers `SH3001`.~~ (not done:
+      moved to 3824)
+- [x] A fresh grid game's `cargo shuyi replay` of a record its
       `playtest` wrote says the two runs agree at every step, and
       refuses a record whose `made` is another build's (as today).
-- [ ] A fresh grid game's `cargo shuyi check` still fails on a walled-in
+- [x] A fresh grid game's `cargo shuyi check` still fails on a walled-in
       piece (`a_piece_walled_in_alone_can_never_win`) and still warns,
       not fails, on a search that stops at its limit.
-- [ ] `--seed 2` draws a different first stage than the default, through
+- [x] `--seed 2` draws a different first stage than the default, through
       `with_seed`.
-- [ ] `cargo shuyi import files/stage.map` on a fresh grid game reads it
+- [x] `cargo shuyi import files/stage.map` on a fresh grid game reads it
       as a grid map (through 2558's `with_importers`).
-- [ ] `BasicTools` with neither replay gives `SH3001` for `replay`, as
+- [x] `BasicTools` with neither replay gives `SH3001` for `replay`, as
       today; with `with_check` unset, `check` answers as today.
-- [ ] `basic.rs`'s seed error names `with_seed`.
-- [ ] Steps 09 and 10 and a fresh grid game answer `compare`, `run
+- [x] `basic.rs`'s seed error names `with_seed`.
+- [x] Steps 09 and 10 and a fresh grid game answer `compare`, `run
       --session`, `bake` and `check`'s font check, and a level that
       doesn't load gives `scene` an error, not a panic. (Today the book's
       `tools.rs` has no `session_edited`, `session_from`, `font_atlas` or
       `bake`, and its line 159 calls `BasicGame::harness`, which panics,
       `crates/platform/src/basic.rs:564`.)
-- [ ] A test game whose own function counts its calls shows one
+- [x] A test game whose own function counts its calls shows one
       `GameTools::check`, with `with_check` set, calling it once.
-- [ ] `replay` and `replay_text` give equal answers for a good record,
+- [x] `replay` and `replay_text` give equal answers for a good record,
       another build's stamp and a panicking record.
-- [ ] `cargo xtask template-lines --check` passes, and the grid
+- [x] `cargo xtask template-lines --check` passes, and the grid
       template's counted lines are fewer than before.
-- [ ] Steps 09 and 10 pass `cargo test --locked --workspace`, clippy and
+- [x] Steps 09 and 10 pass `cargo test --locked --workspace`, clippy and
       fmt, and `cargo xtask tutorial-steps --check` passes.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -327,4 +328,83 @@ tutorial and reference code 400, docs and the book 200).
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+What was done:
+
+- `BasicTools` (`crates/cli/src/basic.rs`) has three more builder
+  methods, each of `fn` pointers:
+  - `with_turn_replay::<Rec, R>(first, commands, made)`: a turn game's
+    own record read from RON and played with `replay::turns`. Given with
+    `with_replay`, the last one given is the game's;
+  - `with_check(fn(&T) -> Result<Vec<ContentError>, String>)`: run by
+    `check` on the part the one load read, and only when it loaded;
+  - `with_autobalance(fn(&T) -> Result<AutobalancePlan, String>)` (a
+    deviation, below).
+- `contract::replay::replay_text(game, name, text)` runs a record in
+  memory as `replay` runs a file. It and `DEFAULT_TRIES` are in
+  `shuyi_cli::prelude`.
+- The grid template's stage has `tools(game)`, the builder, in place of
+  its `impl GameTools`: 105 code lines in its `tools.rs`, from 225.
+  `compare` works on a grid game, and its sessions keep the game's
+  background policy and system hook. Tic-tac-toe's reference and the
+  book's steps 09 and 10 are on the builder too. Their replay tests
+  write no folder.
+- The book's step 9 and *Tools for agents*, `docs/contract.md`,
+  `docs/templates.md`, the template's `crates/rules/AGENTS.md` and five
+  skills say how a turn game hands its parts over. `tools/imports.ron`
+  no longer lets the grid's tools name the input modules.
+
+Deviations:
+
+- `with_autobalance` wasn't in the Scope. With no `impl GameTools` in the
+  grid stage, the `shuyi-balance-bots` skill's autobalance plan had
+  nowhere to go but a whole `GameTools` of its own.
+  The skill's reference also called `play_tries`, which its example
+  doesn't import: it calls `play_try` now, and runs.
+- A stage module of a template gives `tools(game)` beside the type
+  `Tools`, as `stages::tools()` calls it: a type of the engine's can't
+  have a `new` that adds the stage's part. The type stays the stage's
+  choice.
+- The book's scene keeps its `json!` value, not a struct: a struct needs
+  `schemars` in the book game's `Cargo.toml`, one more dependency to
+  explain.
+- `compare` no longer answers `SH3001` on a grid game, and writes its clip
+  for a field of a struct (`sfx/move.sfx.ron`'s `hz`). A color of
+  `palette.ron` is a map's entry, which `--field` can't name on any game
+  ("no struct at the root"): 3824 gives `compare` an address that can,
+  and has the criterion. A test of the template opens a session of an
+  edited palette.
+- `--seed`'s test reads `with_seed` in the template
+  (`crates/cli/src/help/tests/named.rs`), where it read `"--seed"`.
+- The pull request is past the **Split** point of 1,200 lines (pr-size
+  counts about 1,440): the book's part was finished and tested, and the
+  grep criterion covers all three games.
+
+Breaking: shuyi-cli: a template's stage module: give `tools(game)` beside `Tools`, which `stages::tools()` now calls in place of `Tools::new(game)`
+
+```migration
+since: 0.1.1
+what: A stage module of a template of your own gives a function that makes its tools.
+old: Tools::new(game)
+new: tools(game)
+before: |
+  pub type Tools = shuyi_cli::BasicTools<Action, crate::stages::Own>;
+after: |
+  pub type Tools = shuyi_cli::BasicTools<Action, crate::stages::Own>;
+
+  pub fn tools(game: BasicGame<Action, crate::stages::Own>) -> Tools {
+      Tools::new(game)
+  }
+```
+
+Behaviour: shuyi-cli: `BasicTools`' `Debug` text also lists its check and its autobalance; `harness_seeded`'s error names `BasicTools::with_seed`
+Behaviour: shuyi-cli: a new grid game's `scene` with no stage open says "no run is open", and its `--seed` has the engine's help text
+
+`cargo xtask eval-reference tic-tac-toe` passes 15 of its 16 checks on
+Windows; the other, the Linux package, is built only on Linux (`SH1003`)
+and wasn't run here.
+
+A game with its own `GameTools` changes nothing: `replay::replay` is
+called as before.
+
+Coordinated: no peers told (the conductor's instruction)
+Follow-ups: none new; 3824 takes the palette's criterion

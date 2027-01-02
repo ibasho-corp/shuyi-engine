@@ -63,9 +63,8 @@ session's `frame_png` and `clip` play once already.
 `PainterCache` for all its pictures; if not, it paints each picture as
 `frame` does today (4017 then hands `frames` its cache).
 
-**Either order with 3762:** if 3762 is done, the grid template's tools are
-`BasicTools` and need nothing here; if not, override `frames` in the
-template's `Tools` (3762 removes it with the rest of that `impl`).
+**From 3762 (done):** the grid template's tools are `BasicTools` and need
+nothing here.
 
 **Either order with 4523:** if 4523 is done, Hello, Grid's Harness for
 `frame-png` has idle motion on, so `frames` has too, through the shared
@@ -92,8 +91,8 @@ None.
 - `frame-png --count --target <one-bit>` (`frame_png.rs:603-608`): only
   the toy and Hello, Grid implement `frame_one_bit`, and no preview or skill
   uses it over time.
-- The tutorial's steps 09 and 10 and the tic-tac-toe reference: they keep
-  the default, which works (3762 moves the steps onto `BasicTools`).
+- The tutorial's steps 09 and 10 and the tic-tac-toe reference: they are on
+  `BasicTools` (3762, done).
 - Decoding the pictures once (4017), the encoders (4016), the limit of 64
   frames (3446).
 

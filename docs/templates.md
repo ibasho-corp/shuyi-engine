@@ -410,8 +410,9 @@ gives:
   screen it can show;
 - `crash_record(game)`, its record of play for a crash report, or
   `None` when it isn't open (docs/crash-reports.md);
-- `Tools`, with `Tools::new(game)`: the game's `GameTools`, which add
-  the stage's and call `BasicTools` for the rest.
+- `Tools`, the type of the game's tools, and `tools(game)`, which makes
+  them: most simply `BasicTools`, and its builder handed what the stage
+  has (`with_scene`, `with_turn_replay`, `with_check`, …).
 
 `stages.rs` declares the modules and names these for the base part, in
 the order the answers picked the stages (a part's place is the first
@@ -426,7 +427,7 @@ place, in its question's list, of an answer its `when` names):
   screen the title's Confirm starts: the stage's first, or the flow;
 - `stages::screens`, every stage's;
 - `stages::crash_record`, the first stage's record that has one;
-- `stages::tools`, the first stage's `Tools`: a game has one `GameTools`;
+- `stages::tools`, the first stage's `tools(game)`: a game has one `GameTools`;
 - with two stages or more, `stages::first(ctx, stage)`, a stage's first
   screen by its place, and `stages::door` and `stages::leaves`, the moves
   (below);

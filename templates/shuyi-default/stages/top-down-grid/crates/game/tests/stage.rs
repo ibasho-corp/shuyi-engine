@@ -7,7 +7,7 @@ use std::fs;
 use std::path::Path;
 
 use game::stages::top_down_grid::{
-    AREA, GLYPHS, MAP, Piece, StageRecord, StageScreen, Tools, crash_record, prove_stage,
+    self, AREA, GLYPHS, MAP, Piece, StageRecord, StageScreen, Tools, crash_record, prove_stage,
 };
 use rules::{Command, Feature, Outcome, Stage};
 use shuyi::core::prelude::{Dir, Limits, Pos, Solve, TerrainId, TurnRules, solve};
@@ -18,8 +18,9 @@ use shuyi::prelude::{Cell, GlyphBuffer, Layer, Rgb, Screen};
 use shuyi::ui::frame::GizmoShape;
 use shuyi::ui::frame::color::KEY;
 use shuyi_cli::prelude::{
-    CheckInput, GameTools, ImportInput, PatchInput, PatchOp, PlaytestInput, Project, ReplayInput,
-    RunInput, check, engine_profiles, import, keys, patch, playtest, replay, run, scene, targets,
+    CheckInput, GameTools, ImportInput, PatchInput, PatchOp, PlaytestInput, Project, Record,
+    RunInput, check, engine_profiles, import, keys, patch, playtest, replay_text, run, scene,
+    targets,
 };
 
 /// The game's tools.
@@ -29,7 +30,9 @@ fn tools() -> Tools {
 
 /// The game in the Harness, on its stage seeded `seed`.
 fn on_stage(seed: u64) -> Harness<game::Data> {
-    let mut h = tools().harness(seed).unwrap_or_else(|e| panic!("{e}"));
+    let mut h = tools()
+        .harness_seeded(seed)
+        .unwrap_or_else(|e| panic!("{e}"));
     h.keys("Enter");
     h
 }
@@ -233,7 +236,7 @@ const FAR: [&str; 10] = [
 fn tools_with(rows: &[&str]) -> Tools {
     let files = BTreeMap::from([(MAP.to_owned(), map_source(rows).into_bytes())]);
     let over = Layer::owned("over".to_owned(), files).unwrap_or_else(|e| panic!("{e:?}"));
-    Tools::new(game::game().over(over))
+    top_down_grid::tools(game::game().over(over))
 }
 
 #[test]
@@ -372,12 +375,8 @@ fn the_bots_play_to_an_end_and_their_records_replay() {
     assert_eq!(bot.outcomes.values().sum::<u32>(), 20);
     // A plain bot run: no checks, nothing judged.
     assert_eq!(out.report.checks, Vec::new());
-    let dir = std::env::temp_dir().join(format!("game-replay-{}", std::process::id()));
-    fs::create_dir_all(&dir).unwrap();
     let record = bot.tries[0].record.clone().unwrap();
-    fs::write(dir.join("play.ron"), &record).unwrap();
-    let input = ReplayInput::new("play.ron");
-    let answer = replay(&tools(), &dir, &input);
+    let answer = replay_text(&tools(), "play.ron", &record);
     assert!(answer.ok, "{answer:?}");
     let run = &answer.result.unwrap().runs[0];
     let parsed: StageRecord = ron::from_str(&record).unwrap();
@@ -397,12 +396,11 @@ fn the_bots_play_to_an_end_and_their_records_replay() {
         stage.outcome().map(|o: Outcome| format!("{o:?}"))
     );
     assert_eq!(run.outcome, out.report.entrants[0].tries[0].outcome);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
 fn a_crash_record_holds_the_commands_taken_and_the_pending_one_and_replays() {
-    let title = tools().harness(0).unwrap_or_else(|e| panic!("{e}"));
+    let title = tools().harness().unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(crash_record(title.game()), None, "no stage is open");
     assert!(game::stages::crash_record().is_some());
     let mut h = on_stage(3);
@@ -423,13 +421,17 @@ fn a_crash_record_holds_the_commands_taken_and_the_pending_one_and_replays() {
     assert_eq!(parsed.commands, all);
     assert_eq!(parsed.made, Some(game::made()));
     // The tools' replay reads it.
-    let dir = std::env::temp_dir().join(format!("game-crash-{}", std::process::id()));
-    fs::create_dir_all(&dir).unwrap();
-    fs::write(dir.join("crash.ron"), &text).unwrap();
-    let answer = replay(&tools(), &dir, &ReplayInput::new("crash.ron"));
-    fs::remove_dir_all(&dir).unwrap();
-    assert!(answer.ok, "{answer:?}");
-    assert_eq!(answer.result.unwrap().runs[0].steps.len(), 4);
+    let file = "crash.ron".to_owned();
+    let run = tools().replay(&Record { file, text }).unwrap();
+    assert_eq!(run.steps.len(), 4);
+}
+
+/// What `cargo shuyi compare` plays: the game with one of its files edited.
+#[test]
+fn the_tools_open_a_session_of_an_edited_palette() {
+    let edit = |text: &str| Ok(format!("// Edited.\n{text}"));
+    let session = tools().session_edited(&[], "palette.ron", &edit);
+    assert_eq!(session.unwrap().screens(), ["title"]);
 }
 
 #[test]

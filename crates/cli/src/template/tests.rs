@@ -860,7 +860,7 @@ fn a_stage_joins_the_generated_list_of_stages() {
 ",
         "Some(side_view::crash_record)",
         "pub use shuyi::prelude::UiAction as Action;",
-        "pub fn tools() -> side_view::Tools {",
+        "pub fn tools() -> side_view::Tools {\n    side_view::tools(crate::game())\n}",
     ] {
         assert!(list.contains(line), "{line}: {list}");
     }
@@ -994,7 +994,7 @@ fn two_stages_make_a_flow_with_the_declared_move_and_a_door_back() {
         "matches!(stage, 0).then_some(Action::Travel)",
         "1 => moves::side_view_to_top_down::leaves(screen, ctx),",
         "    if let Some(record) = top_down::crash_record(game) {",
-        "pub fn tools() -> top_down::Tools {",
+        "pub fn tools() -> top_down::Tools {\n    top_down::tools(crate::game())\n}",
     ] {
         assert!(list.contains(line), "{line}: {list}");
     }

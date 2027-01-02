@@ -92,9 +92,8 @@ None.
 - Several numbers at a time, or a search: `autobalance` does it.
 - A verdict "better" or "worse" between two settings: 3481 writes it for
   two reports. Each check's 95% interval is in the answer.
-- The grid template's hand-written `Tools`: 3762 moves them to
-  `BasicTools`, which has `edited`. Before that they answer `SH3001`, as
-  they do for `compare`.
+- The grid template's tools: they are `BasicTools` (3762, done), which has
+  `edited`.
 - Hello, Grid's own `GameTools`, which show the long path. The same.
 - Checks files outside the game's files, as Snake's `playtest.ron` is.
 

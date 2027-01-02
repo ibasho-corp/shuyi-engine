@@ -247,6 +247,9 @@ into a new ticket.
       (`set_value`), sets a list item's field (`/units/1/hp`), a map
       entry (`/legend/#`), and a field that is missing (added), each a
       unit test.
+- [ ] `cargo shuyi compare --file palette.ron --path /text` on a fresh
+      grid game writes its clip: its palette is a map, which `--field`
+      can't name (from 3762).
 - [ ] An input with `field` is refused (`deny_unknown_fields`); `path: ""`
       and `path: "hero"` (no leading `/`) are refused with `SH0001`; a
       value that isn't RON still answers `GAME_ERROR`, as now.

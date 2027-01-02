@@ -65,6 +65,6 @@ pub fn screens(ctx: &mut Ctx<Data>) -> Vec<Box<dyn Screen<Data>>> {
 
 /// The game's tools: the engine's, and its scene, bot and replay on top.
 #[cfg(feature = "tools")]
-pub fn tools() -> crate::tools::Tools {
-    crate::tools::Tools::new(crate::game())
+pub fn tools() -> shuyi_cli::BasicTools<crate::action::Action, Own> {
+    crate::tools::tools(crate::game())
 }

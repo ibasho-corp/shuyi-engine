@@ -18,8 +18,8 @@
 //! ([`GLYPHS`]), and a [`StageView`] of the lines round it. Its look is
 //! here too: the terrains' glyphs and colors, and the pieces' letters. Its
 //! play is a [`StageRecord`], which its tools' `replay` reads and a crash
-//! report holds ([`crash_record`]). Its tools ([`Tools`]) add its scene,
-//! records, its bot run and map to the engine's.
+//! report holds ([`crash_record`]). Its tools (`tools()`) hand its scene,
+//! records, proof, bot run and map to the engine's.
 //!
 //! In a debug build the debug menu's "Debug view" shows the map's grid
 //! layout (the grid kit's `grid` channel, [`Screen::debug_draw`]), and
@@ -46,7 +46,7 @@ use crate::Data;
 use crate::stages::Action;
 
 #[cfg(feature = "tools")]
-pub use tools::{OPTIONS, Tools, playtest_plan, prove_stage, seed_of};
+pub use tools::{Tools, playtest_plan, prove_stage, tools};
 
 /// The stage's map, in the game's files.
 // check-text: not player text, a file name

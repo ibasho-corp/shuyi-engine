@@ -87,9 +87,9 @@ None.
   `site/content/learn/book/testing.md:232-233`.
 - **The `check` row of the template's `crates/rules/AGENTS.md:28`**,
   which says a search stopped at its limit is an error: it is a warning.
-- **Either order with 3762** (turn games on `BasicTools`): if 3762 is
-  done, `prove_stage` is the function given to `with_check` and changes
-  the same way; if not, 3762 moves it with this ticket's lines in it.
+- **From 3762 (done):** `prove_stage` is what the template gives
+  `BasicTools::with_check`, and changes the same way. 3762 also put the
+  `AGENTS.md` row above right.
 
 **Out (do not do):**
 - A faster hash, a flat table, fewer states kept: 2196.

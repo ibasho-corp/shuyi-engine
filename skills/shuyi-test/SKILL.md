@@ -91,7 +91,7 @@ colours or the frame's text.
    Key names in a test are the Harness's test-script names, pressing the
    game's default keys (`files/keymap.ron`): input to a test, not game
    code. A game with stages seeds them: a `grid` game's stage tools give
-   `Tools::harness(seed)`.
+   `harness_seeded(seed)`.
 
    To record a session and play it to any frame, for a bug across screens,
    the music or the saves: `Harness::start_recording(game::game().start())`,

@@ -625,7 +625,7 @@ The short path grows a part at a time, and the game's start stays as it is:
   ([chapter 7](@/learn/book/saves-and-settings.md#color-themes));
 - *text fonts*: files in `fonts/`, read by `ctx.game.fonts()`
   ([chapter 2](@/learn/book/frame-and-skins.md#text-off-the-grid));
-- *tools of its own*: a scene, records and bots, through a `GameTools` of its own
+- *tools of its own*: a scene, records and bots, handed to `BasicTools`
   ([chapter 10](@/learn/book/tools-for-agents.md)).
 
 A game that needs more than `BasicData` has (voices, say) writes its own `GameData`:

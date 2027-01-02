@@ -8,7 +8,7 @@
 //! record keeps. What it shows is a [`StageView`] (plain data) that
 //! [`StageScreen::draw`] paints with glyphs. Its play is a
 //! [`StageRecord`], which its tools' `replay` reads and a crash report
-//! holds ([`crash_record`]). Its tools ([`Tools`]) add its scene, records
+//! holds ([`crash_record`]). Its tools (`tools()`) hand its scene, records
 //! and bot run to the engine's.
 
 #[cfg(feature = "tools")]
@@ -26,7 +26,7 @@ use crate::Data;
 use crate::stages::Action;
 
 #[cfg(feature = "tools")]
-pub use tools::{OPTIONS, Tools, playtest_plan, seed_of};
+pub use tools::{Tools, playtest_plan, tools};
 
 /// A record of a game: its seed and the commands sent to its rules, and
 /// what made it. The game's record format for `replay`; `playtest` keeps

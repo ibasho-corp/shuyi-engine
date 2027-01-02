@@ -35,6 +35,12 @@ pub fn crash_record(_: &Game<Data>) -> Option<String> {
 #[cfg(feature = "tools")]
 pub type Tools = shuyi_cli::BasicTools<Action, crate::stages::Own>;
 
+/// The tools of `game`, the stage adding nothing to them.
+#[cfg(feature = "tools")]
+pub fn tools(game: BasicGame<Action, crate::stages::Own>) -> Tools {
+    Tools::new(game)
+}
+
 /// The stage's one screen.
 #[derive(Debug, Default)]
 pub struct Fixture {

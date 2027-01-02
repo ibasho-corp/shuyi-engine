@@ -367,7 +367,6 @@
             in: [
                 "examples/hello-grid/src",
                 "site/snippets",
-                "templates/shuyi-default/stages/top-down-grid/crates/game/src/stages/top_down_grid/tools.rs",
                 "site/content/learn/book/actions.md",
                 "skills/shuyi-input",
                 "skills/shuyi-screen",

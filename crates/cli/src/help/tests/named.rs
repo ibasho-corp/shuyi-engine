@@ -9,7 +9,7 @@ use super::super::{lists_the_games_options, text};
 use super::{every_command, words};
 use crate::contract::{Op, flags_in};
 
-/// The templates' start options (the grid stage's `tools::OPTIONS`), which
+/// The templates' start options (the grid stage's, of `BasicTools`), which
 /// the commands that take a game's options take in a new game.
 const GAME_OPTIONS: [&str; 1] = ["--seed"];
 
@@ -137,9 +137,11 @@ fn every_command_and_option_a_new_games_texts_name_exists() {
         "templates/shuyi-default/stages/top-down-grid/crates/game/src/stages/top_down_grid/tools.rs",
     );
     let tools = fs::read_to_string(tools).unwrap();
+    // `--seed` is `BasicTools`' (`with_seed`), which the stage asks for.
     for option in GAME_OPTIONS {
+        let builder = option.replace("--", ".with_");
         assert!(
-            tools.contains(&format!("\"{option}\"")),
+            tools.contains(&format!("{builder}(")),
             "the grid stage no longer takes {option}"
         );
     }

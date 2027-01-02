@@ -531,32 +531,56 @@ pub fn replay(game: &dyn GameTools, root: &Path, input: &ReplayInput) -> Answer<
     if input.crash {
         return crash(game, root, input);
     }
+    let records = (|| {
+        let first = read(root, &input.record)?;
+        let other = input.other.as_deref().map(|path| read(root, path));
+        Ok::<_, String>((first, other.transpose()?))
+    })();
+    match records {
+        Ok((first, other)) => compare(game, &first, other.as_ref(), input.any_stamp),
+        Err(e) => Answer::failed(Op::Replay, codes::FILE, e),
+    }
+}
+
+/// [`replay`] of a record in memory, with no file to read: `text`, called
+/// `name` in the answer, run twice by `game`, and refused if stamped by
+/// another build.
+pub fn replay_text(game: &dyn GameTools, name: &str, text: &str) -> Answer<ReplayOutput> {
+    let record = Record {
+        file: name.to_owned(),
+        text: text.to_owned(),
+    };
+    compare(game, &record, None, false)
+}
+
+/// `first` run by `game` beside `other`, or twice without one; a record of
+/// another build is refused unless `any_stamp`.
+fn compare(
+    game: &dyn GameTools,
+    first: &Record,
+    other: Option<&Record>,
+    any_stamp: bool,
+) -> Answer<ReplayOutput> {
     let runs = (|| {
-        let read = |path| read(root, path).map_err(|e| (codes::FILE, e));
-        let first = read(&input.record)?;
-        let second = match &input.other {
-            Some(other) => read(other)?,
-            None => first.clone(),
-        };
         let replay = |record| game.replay(record).map_err(|e| (code_of(&e), e));
-        Ok::<_, (Code, String)>([replay(&first)?, replay(&second)?])
+        Ok::<_, (Code, String)>([replay(first)?, replay(other.unwrap_or(first))?])
     })();
     let runs = match runs {
         Ok(runs) => runs,
         Err((code, e)) => return Answer::failed(Op::Replay, code, e),
     };
     // A record run twice is checked once.
-    let records = if input.other.is_some() {
+    let records = if other.is_some() {
         &runs[..]
     } else {
         &runs[..1]
     };
-    let mut limits = match stamps(game.made().as_ref(), records, input.any_stamp) {
+    let mut limits = match stamps(game.made().as_ref(), records, any_stamp) {
         Ok(limits) => limits,
         Err(e) => return Answer::failed(Op::Replay, codes::OTHER_STAMP, e),
     };
     let difference = first_difference(&runs[0], &runs[1]);
-    if input.other.is_none() {
+    if other.is_none() {
         limits.push(
             "the record ran twice in one process: what differs from one machine or build to \
              another needs a second record made there"

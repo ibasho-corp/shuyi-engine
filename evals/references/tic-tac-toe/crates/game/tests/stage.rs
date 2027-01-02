@@ -2,7 +2,6 @@
 //! tools (the tool contract). Key names here are the Harness's test-script
 //! names, input to a test, not game code.
 
-use std::fs;
 use std::path::Path;
 
 use game::stages::top_down_grid::{StageRecord, StageScreen, Tools, crash_record};
@@ -15,7 +14,7 @@ use shuyi::ui::text::TextRole;
 use shuyi_cli::GameTools;
 use shuyi_cli::contract::check::{CheckInput, check, targets};
 use shuyi_cli::contract::playtest::{PlaytestInput, playtest};
-use shuyi_cli::contract::replay::{ReplayInput, replay};
+use shuyi_cli::contract::replay::{Record, replay_text};
 use shuyi_cli::contract::run::{RunInput, keys, run, scene};
 use shuyi_cli::contract::target::engine_profiles;
 use shuyi_cli::project::Project;
@@ -27,7 +26,9 @@ fn tools() -> Tools {
 
 /// The game in the Harness, on a new game seeded `seed`.
 fn on_stage(seed: u64) -> Harness<game::Data> {
-    let mut h = tools().harness(seed).unwrap_or_else(|e| panic!("{e}"));
+    let mut h = tools()
+        .harness_seeded(seed)
+        .unwrap_or_else(|e| panic!("{e}"));
     h.keys("Enter");
     h
 }
@@ -170,11 +171,8 @@ fn the_bots_play_to_an_end_and_their_records_replay() {
     assert_eq!(bot.outcomes.values().sum::<u32>(), 20);
     // A plain bot run: no checks, nothing judged.
     assert_eq!(out.report.checks, Vec::new());
-    let dir = std::env::temp_dir().join(format!("game-replay-{}", std::process::id()));
-    fs::create_dir_all(&dir).unwrap();
     let record = bot.tries[0].record.clone().unwrap();
-    fs::write(dir.join("play.ron"), &record).unwrap();
-    let answer = replay(&tools(), &dir, &ReplayInput::new("play.ron"));
+    let answer = replay_text(&tools(), "play.ron", &record);
     assert!(answer.ok, "{answer:?}");
     let run = &answer.result.unwrap().runs[0];
     let parsed: StageRecord = ron::from_str(&record).unwrap();
@@ -189,12 +187,11 @@ fn the_bots_play_to_an_end_and_their_records_replay() {
     }
     assert_eq!(run.outcome, board.outcome().map(|o| format!("{o:?}")));
     assert_eq!(run.outcome, out.report.entrants[0].tries[0].outcome);
-    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
 fn a_crash_record_holds_the_commands_taken_and_the_pending_one_and_replays() {
-    let title = tools().harness(0).unwrap_or_else(|e| panic!("{e}"));
+    let title = tools().harness().unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(crash_record(title.game()), None, "no game is open");
     assert!(game::stages::crash_record().is_some());
     let mut h = on_stage(3);
@@ -210,13 +207,9 @@ fn a_crash_record_holds_the_commands_taken_and_the_pending_one_and_replays() {
     all.push(third);
     assert_eq!((parsed.seed, parsed.commands), (3, all));
     // The tools' replay reads it.
-    let dir = std::env::temp_dir().join(format!("game-crash-{}", std::process::id()));
-    fs::create_dir_all(&dir).unwrap();
-    fs::write(dir.join("crash.ron"), &text).unwrap();
-    let answer = replay(&tools(), &dir, &ReplayInput::new("crash.ron"));
-    fs::remove_dir_all(&dir).unwrap();
-    assert!(answer.ok, "{answer:?}");
-    assert_eq!(answer.result.unwrap().runs[0].steps.len(), 4);
+    let file = "crash.ron".to_owned();
+    let run = tools().replay(&Record { file, text }).unwrap();
+    assert_eq!(run.steps.len(), 4);
 }
 
 #[test]
