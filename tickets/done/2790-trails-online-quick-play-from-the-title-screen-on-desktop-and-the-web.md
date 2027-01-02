@@ -275,7 +275,7 @@ rides in a server's room on the desktop and in a page.
 - Tests: `tests/online.rs`, `tests/it/online_screens.rs`, `tests/e2e.rs`,
   and the unit tests of the address, of `server.ron` read from a folder,
   of a malformed `files/online.ron` and of the line of wins.
-- CI's mutation run missed 30 changes on the pull request. Each now has a
+- CI's mutation run missed 28 changes on the pull request. Each now has a
   test that fails on it, or its code is simpler and can't have it, except
   the hand-written `Debug` of `Host` and `Link`, which
   `.cargo/mutants.toml` leaves out with why. A `files/online.ron` with an
