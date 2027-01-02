@@ -51,9 +51,15 @@ A search of `tickets/done` finds no earlier fix of an error that names
 another command's option. The class here is the codec's text: every caller
 of `encode_gif`.
 
-**Either order with 4016:** if 4016 is done, write the clip with its
-changed-rectangle APNG writer; if not, use `encode_apng` as it is (4016
-then moves `clip`'s APNG onto its writer).
+**From 4016 (done):** `clip` and `compare` write their GIF with
+`codec::encode_delta_gif`, and the refusals' texts are in `not_opaque` and
+`too_many`, which it shares with `encode_gif`. Write the clip's APNG with
+the changed-rectangle writer, `codec::encode_delta_apng`, not
+`encode_apng`; `decode_apng` composes its partial frames.
+
+**Either order with 4091:** if 4091 is done, its indexed frames are refused
+past 256 colours as they are painted, and an APNG needs RGBA frames again;
+if not, nothing to do here (4091 does it).
 
 ## Nick input
 
@@ -93,7 +99,7 @@ None.
    `frame_png/tests/capture.rs:351` and the codec's own tests pass
    unchanged. No other command may call it: `clip.rs` calls `gif_of`.
 3. `clip.rs`: rename `write_gif` to `write_clip`. Choose the format from
-   `out`'s extension. For an APNG call `encode_apng` with the stride (at
+   `out`'s extension. For an APNG call `encode_delta_apng` with the stride (at
    most `MAX_STRIDE`, 600, so it fits a `u16`). For a GIF refused for its
    colours, the advice is `give an out that ends in .png`. For no `out`, fall
    back as the scope says and return the limit.

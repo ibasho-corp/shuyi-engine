@@ -329,4 +329,10 @@ exclude_re = [
     # ends, so every test that loads hangs on it and the shard waits out its
     # whole timeout.
     'content_parts\.rs:\d+:\d+: replace < with <= in ContentLoad::finish',
+    # The clip's palette is a table searched from a slot until the colour or an
+    # empty slot. These mutants search without end (a step that stays on one
+    # slot, a full table, an empty slot not seen as one), so every test that
+    # writes a clip hangs on them and the shard waits out its whole timeout.
+    'codec\.rs:\d+:\d+: replace (- with /|== with !=|\+ with \*|& with \^) in Palette::index',
+    'codec\.rs:\d+:\d+: replace (\* with \+|\* with /|!= with ==) in Palette::grow',
 ]
