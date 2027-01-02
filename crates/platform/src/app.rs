@@ -81,7 +81,7 @@ use shuyi_ui::screens::run::PauseMenu;
 use shuyi_ui::settings::{Background, BackgroundAudio, GameSettings};
 use shuyi_ui::storage::Storage;
 use shuyi_ui::system_keyboard::TextAnswer;
-use shuyi_ui::{Ctx, Game, GameData, IdleMotion, KeyPrompt, PlatformFacts, RawInputEvent, Screen};
+use shuyi_ui::{Ctx, Game, GameData, IdleMotion, KeyPrompt, PlatformFacts, RawInputEvent};
 
 use crate::audio::cues::{Cues, DroppedSound};
 use crate::audio::{AudioFrame, SoundRequest};
@@ -543,7 +543,7 @@ impl<G: GameData> Start<G> {
     /// [`PauseMenu`]: shuyi_ui::screens::run::PauseMenu
     /// [`Screen::is_type`]: shuyi_ui::Screen::is_type
     #[must_use]
-    pub fn pause_on_focus_lost<S: Screen<G> + 'static>(mut self) -> Self {
+    pub fn pause_on_focus_lost<S: shuyi_ui::Screen<G> + 'static>(mut self) -> Self {
         self.pause_over.push(TypeId::of::<S>());
         self
     }
@@ -1127,7 +1127,7 @@ impl<G: GameData> App<G> {
     /// Opens the engine's pause menu over a screen of type `S` too when the
     /// window loses focus with it on top
     /// ([`Start::pause_on_focus_lost`]).
-    pub fn set_pause_on_focus_lost<S: Screen<G> + 'static>(&mut self) {
+    pub fn set_pause_on_focus_lost<S: shuyi_ui::Screen<G> + 'static>(&mut self) {
         self.pause_over.push(TypeId::of::<S>());
     }
 

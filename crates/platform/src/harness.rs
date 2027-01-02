@@ -51,7 +51,7 @@ use shuyi_ui::log::LogRing;
 use shuyi_ui::perf::{HeapCounts, HeapSnapshot, MemoryScopes, PerfClock, PerfRing};
 use shuyi_ui::settings::Background;
 use shuyi_ui::storage::Storage;
-use shuyi_ui::{Ctx, Game, GameData, KeyPrompt, PlatformFacts, RawInputEvent, Screen};
+use shuyi_ui::{Ctx, Game, GameData, KeyPrompt, PlatformFacts, RawInputEvent};
 
 use crate::app::{App, Start, SystemHook};
 use crate::audio::cues::DroppedSound;
@@ -387,7 +387,7 @@ impl<G: GameData> Harness<G> {
     /// window loses focus with it on top ([`system`](Self::system)), as
     /// [`Start::pause_on_focus_lost`] does on a device.
     #[must_use]
-    pub fn with_pause_on_focus_lost<S: Screen<G> + 'static>(mut self) -> Self {
+    pub fn with_pause_on_focus_lost<S: shuyi_ui::Screen<G> + 'static>(mut self) -> Self {
         self.app.set_pause_on_focus_lost::<S>();
         self
     }
