@@ -12,7 +12,6 @@ use shuyi::net::room::{Outbox, RoomGame, Seat};
 use shuyi::net::{Channel, MemoryEndpoint, MemoryNetwork, PeerId, Transport};
 use shuyi::prelude::test::Harness;
 use shuyi::prelude::{SystemEvent, UiAction};
-use shuyi::ui::log::LogLevel;
 use shuyi_cli::prelude::{BasicTools, encode_png};
 use trails::online::Host;
 use trails::online::screen::{Arena, Line, RoomView, View, Who};
@@ -141,8 +140,8 @@ fn run(h: &mut Harness<Data>, server: &Rc<RefCell<Server>>, seconds: u32) -> Vec
 }
 
 /// The lines the game logged of how its rooms ended.
-fn ends(h: &Harness<Data>) -> Vec<(LogLevel, &str)> {
-    let lines = h.log().lines().map(|l| (l.level, l.text.as_str()));
+fn ends(h: &Harness<Data>) -> Vec<(&str, &str)> {
+    let lines = h.log().lines().map(|l| (l.level.name(), l.text.as_str()));
     lines
         .filter(|(_, text)| text.starts_with("the room is over"))
         .collect()
@@ -203,7 +202,7 @@ fn from_the_title_into_a_room_until_the_server_stops_and_back() {
     assert_eq!(row("back"), Some(middle + 1), "{shot}");
     // The log says so, once.
     let ended = ends(&h);
-    assert!(matches!(ended[..], [(LogLevel::Warn, _)]), "{ended:?}");
+    assert!(matches!(ended[..], [("warn", _)]), "{ended:?}");
     h.act(UiAction::Confirm);
     assert_eq!(h.screens(), ["title"]);
     // Offline play is still there.
@@ -418,7 +417,7 @@ fn a_server_of_another_build_says_so_and_is_not_asked_again() {
     assert!(!h.snapshot().contains("Reload"));
     // No fault of this game's: the log tells it, and warns of nothing.
     let ended = ends(&h);
-    assert!(matches!(ended[..], [(LogLevel::Info, _)]), "{ended:?}");
+    assert!(matches!(ended[..], [("info", _)]), "{ended:?}");
     // In a page, loading it again brings the new build.
     h.ctx_mut().platform.target = "web".into();
     h.wait(FRAME);
