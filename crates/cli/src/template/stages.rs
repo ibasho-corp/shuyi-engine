@@ -109,8 +109,9 @@ fn own_literal(fields: &[String], indent: &str) -> String {
 /// declares it, if one does). Each stage is a module `stages/<id with
 /// _>.rs` of the game crate that gives its `Own` part of the game's data
 /// and its `own` reader, its `first` screen, its `screens`, its
-/// `crash_record`, its `Tools` and the `tools` that makes them of the game. With two stages or more, the flow's
-/// module `stages/flow.rs` moves between them, which the title starts; each
+/// `crash_record`, its `Tools` and the `tools` that makes them of the game.
+/// With two stages or more, the flow's module `stages/flow.rs` moves
+/// between them, which the title starts; each
 /// declared move is a module `stages/moves/<from>_to_<to>.rs` that gives
 /// `leaves`; a door, the module `stages/door.rs`, which gives the game's
 /// `Action`s with `Travel`. With no stage, the title is the game's one
