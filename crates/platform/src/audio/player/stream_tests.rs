@@ -118,11 +118,11 @@ fn a_start_plays_at_the_cues_volume_times_its_own_and_its_gain() {
 /// nothing before the game has loaded.
 #[test]
 fn the_device_says_which_sounds_failed() {
-    use crate::{Audio as _, AudioFrame, Millis};
+    use crate::{Audio as _, AudioFrame, Millis, SoundRequest};
     let mut rig = Rig::new(false);
     rig.backend.broken.push(RIVER.to_owned());
-    rig.queue.start_sound("river");
-    let requests = rig.queue.take();
+    let id = rig.queue.start_sound("river");
+    let requests = [SoundRequest::start(id, "river", 1.0)];
     let full = levels(100, 100, 100);
     let frame = AudioFrame {
         requests: &requests,
