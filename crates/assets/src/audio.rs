@@ -898,10 +898,10 @@ fn wav_problem(bytes: &[u8]) -> Option<String> {
 /// game can play, if it isn't: it must be mono or stereo, at one of
 /// [`SAMPLE_RATES`].
 fn playable_problem(channels: u16, rate: u32) -> Option<String> {
-    if !(1..=2).contains(&channels) {
-        Some(format!("{channels} channels; must be mono or stereo"))
-    } else {
+    if (1..=2).contains(&channels) {
         rate_problem(rate)
+    } else {
+        Some(format!("{channels} channels; must be mono or stereo"))
     }
 }
 
