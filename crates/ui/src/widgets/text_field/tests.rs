@@ -181,6 +181,13 @@ fn what_the_filter_refuses_changes_nothing_and_sounds_denied() {
     edits(&mut f, &mut c, &[LEFT, LEFT]);
     assert_eq!(f.edit(EditKey::DeleteWordBack, &mut c), Refused);
     assert_eq!(shown(&f), "A b| C");
+    // A key refused is told though the next one is taken.
+    assert_eq!(
+        frame(&mut f, &mut c, "", &[Key::Backspace, Key::Left]),
+        Refused
+    );
+    assert_eq!(shown(&f), "A |b C");
+    f.edit(RIGHT, &mut c);
     // A letter refused is no reason to drop the next.
     assert_eq!(frame(&mut f, &mut c, "!e", &[]), Refused);
     assert_eq!(shown(&f), "A be| C");
