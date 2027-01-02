@@ -611,6 +611,68 @@ fn a_loops_repeat_leaves_out_a_gap_at_a_join() {
     assert_eq!(status(&scenario), "passed", "a boundary leaves it out");
 }
 
+/// A streamed loop's recording: the marker, then `tone.wav` round and round from
+/// `onset` frames after it, risen over 200 ms and stopped at 4,200 ms.
+fn streamed_loop(onset: usize, join: impl Fn(&mut Vec<i16>)) -> Recording {
+    let mut pass = signal("tone.wav");
+    join(&mut pass);
+    let at = |ms: usize| ms * RATE as usize / 1000;
+    let rise = at(200);
+    let mut samples = signal("marker.wav");
+    samples.resize(onset * 2, 0);
+    for (frame, both) in pass.chunks(2).cycle().take(at(4200) - onset).enumerate() {
+        let gain = frame.min(rise);
+        samples.extend(both.iter().map(|s| {
+            let risen = i64::from(*s) * i64::try_from(gain).unwrap_or(0);
+            i16::try_from(risen / i64::try_from(rise).unwrap_or(1)).unwrap_or(0)
+        }));
+    }
+    samples.resize(at(4800) * 2, 0);
+    recording(10, &samples)
+}
+
+/// One frame put in, lost or doubled at each join fails the scenario, whose tones
+/// alone it would pass, wherever the sound began.
+#[test]
+fn a_streamed_loops_scenario_fails_a_join_one_frame_wrong() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let plan: Plan =
+        read_ron(&root.join(TOOL).join("scenarios.ron")).unwrap_or_else(|e| panic!("{e}"));
+    let scenario = plan
+        .scenarios
+        .into_iter()
+        .find(|s| s.name == "streamed_loop_gapless")
+        .unwrap_or_else(|| panic!("no streamed_loop_gapless"));
+    let judge = |recording: &Recording| {
+        let (expect, end) = (&scenario.expect, scenario.end);
+        check(expect, end, recording, &done(), &oracle, &tolerance())
+    };
+    for onset in [24_000, 24_617, 30_001] {
+        let good = streamed_loop(onset, |_| ());
+        assert_eq!(judge(&good), Vec::<String>::new(), "{onset}");
+        let silent = streamed_loop(onset, |pass| pass.extend([0, 0]));
+        let lost = streamed_loop(onset, |pass| pass.truncate(pass.len() - 2));
+        let doubled = streamed_loop(onset, |pass| {
+            let last = [pass[pass.len() - 2], pass[pass.len() - 1]];
+            pass.extend(last);
+        });
+        for (what, broken) in [("silent", silent), ("lost", lost), ("doubled", doubled)] {
+            let found = judge(&broken);
+            assert!(
+                matches!(&found[..], [one] if one.contains("put in")),
+                "{what} at {onset}: {found:?}"
+            );
+        }
+    }
+    let short = [Expect::Periodic {
+        from: 0,
+        to: 10,
+        frames: 2205,
+    }];
+    let found = problems(&recording(10, &signal("fmt_44k_s.wav")), &short);
+    assert_eq!(found, ["0..10 ms holds no 2205 frames twice"]);
+}
+
 /// A CPU measure that reads the injected doubling as less than `MIN_SLOWDOWN` fails
 /// `slowdown:cpu_ms`, and so does one with too few slowed runs or none to weigh.
 #[test]

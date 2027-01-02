@@ -293,7 +293,8 @@ check` reports a number out of range with its line.
 
 A long background loop (rain, a crowd) goes in the music folder with
 `looped: true, streams: true` on its cue: it takes no memory until
-`ctx.audio.start_sound("rain")`, and `stop_sound` lets go of it.
+`ctx.audio.start_sound("rain")`, and `stop_sound` lets go of it. The
+Playdate keeps it in memory from the start, as any sound.
 
 ## When to leave it
 

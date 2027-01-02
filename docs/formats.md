@@ -404,7 +404,7 @@ What each one reads:
   opened at each start and let go at its stop, so a long loop takes no
   memory until it is heard. It needs `looped: true` and one file, an
   `.ogg`, `.flac` or `.mp3` in the music folder itself (no folder below
-  it); the check refuses the rest at the cue's line. No cap below counts
+  it), all three of which a web build ships; the check refuses the rest at the cue's line. No cap below counts
   it, and `measure_sounds` passes it over. In Rust,
   `SoundCue::with_streams(true)`:
 

@@ -30,6 +30,9 @@ streams (`STREAMS`), and a crossfade with a voice over it takes three.
    for it in the same way. The check refuses it at the cue's line unless the
    cue is `looped: true` and has exactly one file, an `.ogg`, `.flac` or
    `.mp3` in the music folder itself: the web build copies no folder below it.
+   Of that folder it ships all three (`audio::TRACK_EXTENSIONS`, one list for the
+   check and the build). It took the `.ogg` files alone, so a FLAC or MP3 track
+   was silent on the web.
 2. **The file is a track's file.** It is in the music folder, beside the game
    and never in the pack, so the bake, the exports, the web build, the
    disclosure check and the budgets see it with no rule of their own. The

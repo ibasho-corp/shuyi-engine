@@ -241,7 +241,7 @@ sounds: [
 ```
 
 A looped sound with `streams: true` plays from a file in the music folder, as music does:
-it takes no memory until heard.
+it takes no memory until heard (on the Playdate, from the start).
 
 A `ducks` list lowers a group while a voice plays: down to a position on the loudness
 curve (80 is 12 dB down) over `attack_ms`, and back over `release_ms` after it. Only

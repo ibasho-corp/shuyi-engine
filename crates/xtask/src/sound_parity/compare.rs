@@ -71,6 +71,14 @@ pub(crate) enum Expect {
         ch: Ch,
         rms: f64,
     },
+    /// Each sample is the one `frames` before it, in both channels: a signal that
+    /// repeats, held sample by sample wherever it began. A frame lost, doubled or
+    /// put in moves all that follows.
+    Periodic {
+        from: u32,
+        to: u32,
+        frames: usize,
+    },
     Silent {
         from: u32,
         to: u32,
@@ -347,6 +355,25 @@ fn check_one(
                 (got <= 0.0 || db(got / want).abs() > tolerance.level_db).then(|| {
                     format!("the level over {from}..{to} ms is {got:.4}, expected {want} ({ch:?})")
                 })
+            })
+        }
+        Expect::Periodic { from, to, frames } => {
+            let (start, end) = range(origin, *from, *to);
+            // Each of the two may be a rounding step off its own.
+            let limit = 2 * tolerance.exact_peak;
+            recording.channels(Ch::Both).iter().find_map(|channel| {
+                let window = &channel[start..end];
+                let apart = |(a, b): (&i16, &i16)| (i32::from(*a) - i32::from(*b)).abs() > limit;
+                let pairs = || window.iter().zip(window.iter().skip(*frames));
+                let Some(at) = pairs().position(apart) else {
+                    return (pairs().len() == 0)
+                        .then(|| format!("{from}..{to} ms holds no {frames} frames twice"));
+                };
+                Some(format!(
+                    "over {from}..{to} ms, frame {} isn't the one {frames} before it: a frame \
+                     lost, doubled or put in",
+                    at + frames
+                ))
             })
         }
         Expect::Silent { from, to } => {

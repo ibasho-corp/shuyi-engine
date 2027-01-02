@@ -144,6 +144,8 @@ fn a_rise_counts_only_what_is_heard() {
     rig.queue.resume_sounds();
     rig.frame(3.0);
     rig.player.suspend(&mut rig.backend);
+    // A backend may go on with its frames while it is held.
+    rig.frame(5.0);
     rig.player.resume(&mut rig.backend);
     rig.backend.calls();
     assert_eq!(rig.frame(9.0), NOTHING);

@@ -102,11 +102,12 @@
             ],
         ),
         (
-            // A looped sound that streams, over three of its joins. Its file holds
-            // whole periods of both tones, so a frame lost or doubled at a join turns
-            // what follows against what came before, and the tone over them all falls.
-            // The file is opened at 500 and comes when the page has it, then rises for
-            // 200 ms, so two runs are alike only from there: the boundaries leave it out.
+            // A looped sound that streams, over its joins, sample by sample. The file is
+            // opened at 500 and comes when the page has it, then rises for 200 ms, so no
+            // join has a known frame, and two runs are alike only from there: the
+            // boundaries leave that out. But both tones come round every 2,205 frames
+            // (22 and 33 periods), and so does the file, so each sample must be the one
+            // 2,205 before it: one frame wrong at a join moves all that follow.
             name: "streamed_loop_gapless",
             backends: Some(["in-house-web"]),
             steps: [
@@ -122,6 +123,7 @@
                 Boundary(at: 900),
                 Tone(from: 1200, to: 4100, ch: Left, hz: 440.0, amp: 0.5),
                 Tone(from: 1200, to: 4100, ch: Right, hz: 660.0, amp: 0.5),
+                Periodic(from: 1200, to: 4100, frames: 2205),
                 Silent(from: 4450, to: 4700),
             ],
         ),

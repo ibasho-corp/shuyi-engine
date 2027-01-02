@@ -1269,7 +1269,7 @@ impl Check<'_> {
         let mut lengths_ms = Vec::with_capacity(files.len());
         for f in files {
             let mut length = None;
-            if !has_extension(f, &TRACK_EXTENSIONS) {
+            if !has_extension(f, TRACK_EXTENSIONS) {
                 let why = "must be .ogg, .flac or .mp3, as it streams";
                 self.err(format!("sound \"{id}\": \"{f}\" {why}"));
             } else if f.contains(['/', '\\']) {
@@ -1296,7 +1296,7 @@ impl Check<'_> {
         let id = m.id;
         self.new_cue(&id);
         let f = &m.file;
-        if !has_extension(f, &TRACK_EXTENSIONS) {
+        if !has_extension(f, TRACK_EXTENSIONS) {
             let why = "must be .ogg, .flac or .mp3";
             self.err(format!("music \"{id}\": \"{f}\" {why}"));
         } else if let Some(read) = self.files.music {
@@ -1356,8 +1356,10 @@ impl Check<'_> {
 /// [`SFX_SUFFIX`].
 const SOUND_EXTENSIONS: [&str; 4] = ["ogg", "wav", "flac", "mp3"];
 
-/// The extensions a music track may have.
-const TRACK_EXTENSIONS: [&str; 3] = ["ogg", "flac", "mp3"];
+/// The extensions a file of the music folder may have: a track's, and that of a
+/// sound that streams ([`SoundCue::streams`]). What ships that folder ships them
+/// all.
+pub const TRACK_EXTENSIONS: &[&str] = &["ogg", "flac", "mp3"];
 
 /// What an OGG track whose length can't be read is told.
 const NO_LENGTH: &str = "its length can't be read (no last Ogg page)";

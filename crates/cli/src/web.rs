@@ -42,6 +42,7 @@ use crate::notices::{self, EngineFile, Section, Work};
 use crate::project::Web;
 use crate::sha256;
 use crate::wasm_opt::{self, Fault, NO_WASM_OPT, RealWasmOpt, WASM_OPT_HELP, WasmOpt};
+use shuyi_assets::audio::TRACK_EXTENSIONS;
 
 /// The shell's files: name and contents. `index.html` has `%TITLE%`,
 /// `%WASM%`, `%WASM_BYTES%`, `%PACK%` and `%BUILD%` in it, for the game's
@@ -565,7 +566,7 @@ fn build_name(wasm: &[u8], pack: &[u8]) -> String {
 /// A folder of `shuyi.ron`'s `web` part whose files the build copies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Part {
-    /// `web.music`: the folder's own `.ogg` files.
+    /// `web.music`: the folder's own `.ogg`, `.flac` and `.mp3` files.
     Music,
     /// `web.voice`: the `.ogg` and `.ron` files under it, folders and all.
     Voice,
@@ -617,9 +618,11 @@ pub(crate) fn folder_files(part: Part, dir: &Path) -> Result<BTreeSet<String>, S
     Ok(files)
 }
 
-/// Whether `path` is a music track the web build ships.
+/// Whether `path` is a file of the music folder the web build ships: any an audio
+/// manifest may name there, as the page's player reads them all.
 fn is_track(path: &Path) -> bool {
-    path.is_file() && path.extension().is_some_and(|ext| ext == "ogg")
+    let track = |ext: &std::ffi::OsStr| TRACK_EXTENSIONS.iter().any(|track| ext == *track);
+    path.is_file() && path.extension().is_some_and(track)
 }
 
 /// Whether `path` is a voice file the web build ships.
@@ -693,7 +696,7 @@ pub(crate) fn package_path(folder: &str) -> String {
     parts.join("/")
 }
 
-/// Makes `dst` a folder holding every `.ogg` file in `src` (none if `src`
+/// Makes `dst` a folder holding every track in `src` ([`is_track`]; none if `src`
 /// is missing), so the web build fetches tracks from it.
 fn copy_music(src: &Path, dst: &Path) -> Result<(), String> {
     fs::create_dir_all(dst).map_err(|e| format!("create {}: {e}", dst.display()))?;
@@ -1453,28 +1456,43 @@ mod tests {
         let root = fixture("package-streams");
         write_wasm(&root, &debug(), b"w");
         fs::create_dir_all(root.join("music")).unwrap();
-        // A second of it, as the sound gate has it.
-        let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/sound-parity/corpus");
-        let tone = fs::read(corpus.join("music_a.ogg")).unwrap();
-        fs::write(root.join("music/river.ogg"), &tone).unwrap();
-        let manifest = r#"(
-            music_fade_ms: 0, music: [], pools: [], credits: [],
-            sounds: [(id: "river", files: ["river.ogg"], volume: 60, credit: Own,
-                      looped: true, streams: true)],
-        )"#;
+        // One file of each extension a manifest may name there.
+        let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let mut sounds = String::new();
+        for ext in TRACK_EXTENSIONS {
+            let file = match *ext {
+                "ogg" => "../tools/sound-parity/corpus/music_a.ogg".to_owned(),
+                ext => format!("assets/tests/fixtures/formats/tone.{ext}"),
+            };
+            fs::copy(
+                crates.join(file),
+                root.join("music").join(format!("river.{ext}")),
+            )
+            .unwrap();
+            sounds += &format!(
+                "(id: \"{ext}\", files: [\"river.{ext}\"], volume: 60, credit: Own,
+                  looped: true, streams: true),"
+            );
+        }
+        let manifest =
+            format!("(music_fade_ms: 0, music: [], pools: [], credits: [], sounds: [{sounds}])");
         // The game's own files have no such sound, and its manifest checks.
         let read = |file: &str| fs::read(root.join("music").join(file)).ok().map(Into::into);
         let shown = |file: &str| file.to_owned();
         let files = Files::new(&|_| None, &shown, &|_| false, "music").with_music(Some(&read));
-        let audio = from_source("audio.ron", manifest, &files).unwrap();
+        let audio = from_source("audio.ron", &manifest, &files).unwrap();
+        assert_eq!(audio.sounds.len(), TRACK_EXTENSIONS.len());
         let opt = FakeWasmOpt(|_: &Path, _: &Path| Ok(false));
         package(&opt, &rules(), &root, &root.join("target"), &debug(), &[]).unwrap();
-        for file in &audio.sounds["river"].files {
-            let shipped = fs::read(root.join("dist/web/music").join(file)).unwrap();
-            assert_eq!(shipped, tone);
-        }
         let game = game_files(&rules(), &root, &Folders::default()).unwrap();
-        assert!(game.contains("music/river.ogg"), "as a track's: {game:?}");
+        for file in audio.sounds.values().flat_map(|cue| &cue.files) {
+            let shipped = fs::read(root.join("dist/web/music").join(file)).unwrap();
+            assert!(
+                shipped == fs::read(root.join("music").join(file)).unwrap(),
+                "{file}"
+            );
+            assert!(game.contains(&format!("music/{file}")), "{file}: {game:?}");
+        }
         fs::remove_dir_all(&root).unwrap();
     }
 

@@ -93,7 +93,7 @@ None.
 
 ## Acceptance criteria
 
-- [x] A streamed cue and the same file as a plain looped cue give the same requests and, in the sound gate, no gap at the seam. *(Held here by the in-house backend's test on the null output; the gate's own scenario is first played in CI.)*
+- [x] A streamed cue and the same file as a plain looped cue give the same requests and, in the sound gate, no gap at the seam. *(The gate's scenario is played in CI's browser.)*
 - [x] Stopping it with a fade frees its stream; starting it again opens it again.
 - [x] With a file that arrives 1 s late, the first 200 ms rise from silence, and a stop at 0.5 s leaves it unheard.
 - [x] `streams: true` on a cue that isn't looped, or with two files, is refused at its line.
@@ -132,19 +132,52 @@ Deviations and what to know:
 - The bake and the disclosure check needed no code: they go by folder. The
   web package has a test of its own; both checks see a streamed cue's file
   as they see any file of the music folder.
-- The seam: the in-house backend's test holds every frame over the joins.
-  The sound gate's `streamed_loop_gapless` was not played on this machine,
-  which has no Playwright: CI's `sound-parity-browser` plays it.
-
+- The seam: the in-house backend's test holds every frame over the joins,
+  and so does the sound gate's `streamed_loop_gapless` on a real browser's
+  sound. Its first check, on the tones alone, passed a join one frame
+  wrong, so `Expect::Periodic` holds each sample to the one a period
+  before it. CI's recordings of 2027-01-02 repeat to 1 step of 32,768; with
+  one silent frame put in, to 15,198.
+- **A bug older than this ticket:** the web build shipped only the `.ogg`
+  files of the music folder, while a manifest may name a `.flac` or `.mp3`
+  there, as a track too: silent on the web. It ships all three now, from
+  the check's own list (`audio::TRACK_EXTENSIONS`). The desktop exports
+  copy the folder whole, and the Playdate's reads the manifest, so neither
+  had it.
 - The mixer's two stream tests read only what the ring holds, so a busy
   machine doesn't run it dry: 300 runs in a row passed.
 
 Breaking: shuyi-assets: pack format `VERSION` 36 (a sound cue's binary form holds `streams`): a game bakes its packs again; a version 35 pack is refused.
+
+```migration
+since: 0.1.1
+what: The pack format is version 36 (a sound cue holds whether it streams), so a pack baked before is refused.
+old: pack format version 35
+new: pack format version 36
+before: |
+  cargo shuyi bake   # a pack of version 35
+after: |
+  cargo shuyi bake   # bake again: a pack of version 36
+```
+
 Breaking: shuyi-assets: golden value `audio manifest: audio-manifest`: a game whose golden table holds a decoded audio manifest blesses it again (`cargo xtask golden --bless`).
-Behaviour: none for a manifest without `streams`.
-Guard: none needed (no bug fixed).
+
+```migration
+since: 0.1.1
+what: An audio manifest's golden value covers whether each sound streams, so a golden table holding one changes.
+old: a golden table's audio manifest value of before
+new: the same manifest's value with `streams`
+before: |
+  cargo xtask golden   # fails: "audio manifest" changed
+after: |
+  cargo xtask golden --bless
+```
+
+Behaviour: shuyi-cli: a web build ships the music folder's `.flac` and `.mp3` files beside its `.ogg` ones; one the game doesn't play now takes room, and an edition's disclosure check asks for it.
+Guard: `a_sound_that_streams_ships_beside_the_page_and_not_among_the_games_files` ships one file of each extension a manifest may name.
+Playdate: updated (`docs/targets/playdate.md`, *Sound*).
 Book: updated (`site/content/learn/book/saves-and-settings.md`).
-Skills: updated (`shuyi-new-game`).
+Skills: updated (`shuyi-new-game`, `shuyi-ship`).
 Game: game#1616
 Coordinated: no peers told (the conductor's instruction)
 Follow-ups: none

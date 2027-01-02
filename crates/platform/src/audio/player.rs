@@ -1365,8 +1365,13 @@ impl<B: Backend> Player<B> {
             let Some(rise) = &mut handled.rise else {
                 continue;
             };
+            if suspended {
+                // The time until the game is given back isn't heard either.
+                rise.at = None;
+                continue;
+            }
             let since = rise.at.replace(now).unwrap_or(now);
-            if suspended || handled.paused || unheard(backend, &handled.playing, &mut rise.reach) {
+            if handled.paused || unheard(backend, &handled.playing, &mut rise.reach) {
                 continue;
             }
             let heard = rise.heard + (now - since).max(0.0);
