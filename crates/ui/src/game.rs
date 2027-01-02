@@ -1292,6 +1292,8 @@ impl<G: GameData> Game<G> {
         };
         let (shakes, flash) = (self.ctx.take_shakes(), self.ctx.take_flash());
         self.effects.play(now_ms, rules, shakes, flash);
+        // The game may have picked another wide set since the last frame.
+        self.ctx.refresh_wide_font();
         let caps = self.ctx.key_caps();
         let widths = self.frame_widths(caps.as_ref());
         if self.buffer.key_caps() != caps.as_ref() {

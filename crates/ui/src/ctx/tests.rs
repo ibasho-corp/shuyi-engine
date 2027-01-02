@@ -1044,6 +1044,7 @@ fn a_game_that_leaves_the_defaults_has_no_debug_language_voices_or_old_keys() {
     assert_eq!(bare.fonts(), &FontTable::new());
     assert!(core::ptr::eq(bare.fonts(), bare.fonts()));
     let mut c = Ctx::new(bare).unwrap();
+    assert_eq!(c.game.wide_font(&c.settings, &c.lang), None, "the pack's");
     assert_eq!(c.voice_lang(), None, "the game's own one folder");
     c.lang = code(DEBUG_LANG);
     c.debug_tools = false;

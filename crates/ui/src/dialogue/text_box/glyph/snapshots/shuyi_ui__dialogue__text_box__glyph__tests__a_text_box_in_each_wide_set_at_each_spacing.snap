@@ -1,0 +1,36 @@
+---
+source: crates/ui/src/dialogue/text_box/glyph/tests.rs
+expression: shots
+---
+round (cell Some(2)), spacing 0
+┌──────────────┐
+│ 静かな広間   │
+│ 静かな広間   │
+│ 静かな広間   │
+│              │
+│              │
+└──────────────┘
+round (cell Some(2)), spacing 1
+┌──────────────┐
+│ 静かな広間   │
+│              │
+│ 静かな広間   │
+│              │
+│ 静かな広間   │
+└──────────────┘
+square (cell Some(4)), spacing 0
+┌──────────────┐
+│ 静かな広間   │
+│ 静かな広間   │
+│ 静かな広間   │
+│              │
+│              │
+└──────────────┘
+square (cell Some(4)), spacing 1
+┌──────────────┐
+│ 静かな広間   │
+│              │
+│ 静かな広間   │
+│              │
+│ 静かな広間   │
+└──────────────┘
