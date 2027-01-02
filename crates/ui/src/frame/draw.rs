@@ -284,6 +284,9 @@ pub enum PanelKind {
     /// A panel of the game's own, opened with a
     /// [`PanelPen`](crate::widgets::PanelPen).
     Game,
+    /// The boxes of the HUD kit: a boss's bar, a slot and a toast
+    /// ([`widgets::hud`](crate::widgets::hud)).
+    Hud,
 }
 
 /// The focused row of one of the engine's boxes, just painted as a bar of

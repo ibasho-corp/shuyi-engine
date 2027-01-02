@@ -22,6 +22,7 @@ mod draw_order;
 mod exported;
 mod growing_types;
 mod held;
+mod hud;
 mod languages;
 mod leaks;
 mod mcp;

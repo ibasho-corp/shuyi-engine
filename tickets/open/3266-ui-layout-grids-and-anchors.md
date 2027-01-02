@@ -13,7 +13,7 @@ completed:
 
 # 3266 — UI layout grids and anchors
 
-> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): 4102 places HUD elements by an anchor (a corner or an edge and an offset). This ticket's anchors are those, grown, so there is one anchor system.
+> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): 4102 places HUD elements by an anchor (a corner or an edge and an offset). This ticket's anchors are those, grown, so there is one anchor system: `shuyi_ui::layout::Anchor` (4102, done), whose offset counts inward from the edges it names.
 
 ## Context
 

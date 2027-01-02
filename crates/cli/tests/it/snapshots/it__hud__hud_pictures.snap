@@ -1,0 +1,6 @@
+---
+source: crates/cli/tests/it/hud.rs
+expression: "png(&ctx, &paint(&ctx))"
+extension: png
+snapshot_kind: binary
+---

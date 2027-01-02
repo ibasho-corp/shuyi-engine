@@ -182,6 +182,21 @@ pub mod prelude {
         };
     }
 
+    /// The HUD kit, by one path: `use shuyi::prelude::hud::*;` in the
+    /// screen that shows the play. Its elements, where they are pinned
+    /// ([`Anchor`](shuyi_ui::layout::Anchor)), and the
+    /// [`Label`](shuyi_ui::text::Label) that says what one reads;
+    /// `hud::paint` paints one.
+    pub mod hud {
+        pub use shuyi_ui::layout::Anchor;
+        pub use shuyi_ui::text::Label;
+        pub use shuyi_ui::widgets::hud::{
+            self, BossBar, BossBarView, Counter, CounterView, HudBar, HudBarView, HudIcon,
+            ObjectiveLine, ObjectiveView, Prompt, PromptView, Slot, SlotStrip, Toast, Toasts,
+            ToastsView,
+        };
+    }
+
     /// Sound, by one path (ADR-0161): `use shuyi::prelude::audio::*;`. The
     /// game's audio manifest and its cues, a screen's requests and the
     /// sound groups, and a voice clip's variant.

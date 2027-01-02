@@ -536,6 +536,7 @@ pub fn marked_rows(buf: &GlyphBuffer) -> Vec<(PanelKind, Rect)> {
         PanelKind::NameEntry,
         PanelKind::Menu,
         PanelKind::Game,
+        PanelKind::Hud,
     ];
     buf.items()
         .iter()
@@ -596,7 +597,7 @@ pub fn card_sprites_over(buf: &GlyphBuffer, cells: Rect) -> Vec<Sprite> {
 }
 
 /// Which tile of [`CARD`] the frame of `kind` is cut from
-/// ([`Toy::card_frame`]): 0 to 8, one a kind. The card is two columns of
+/// ([`Toy::card_frame`]): 0 to 9, one a kind. The card is two columns of
 /// five tiles, each 8 by 4 pixels, tile `t` at `(t % 2 × 8, t / 2 × 4)`.
 pub const fn kind_tile(kind: PanelKind) -> u32 {
     match kind {
@@ -609,6 +610,7 @@ pub const fn kind_tile(kind: PanelKind) -> u32 {
         PanelKind::NameEntry => 6,
         PanelKind::Menu => 7,
         PanelKind::Game => 8,
+        PanelKind::Hud => 9,
     }
 }
 

@@ -1,0 +1,89 @@
+---
+source: crates/cli/tests/it/hud.rs
+expression: "format!(\"{:#}\", scene.data)"
+---
+{
+  "boss": {
+    "bar": {
+      "color": "highlight",
+      "max": 900,
+      "segments": 1,
+      "trail": 562,
+      "value": 520,
+      "width": 30
+    },
+    "name": "The Old Gate"
+  },
+  "health": {
+    "color": "accent",
+    "max": 100,
+    "segments": 1,
+    "trail": 100,
+    "value": 62,
+    "width": 20
+  },
+  "hearts": {
+    "icon": {
+      "glyph": "♥"
+    },
+    "pulse": 234,
+    "text": "2",
+    "value": 2
+  },
+  "objective": {
+    "done": false,
+    "text": "Light the lamps (2 of 3)"
+  },
+  "prompt": {
+    "action": "Confirm",
+    "key": "f",
+    "text": "Open the door"
+  },
+  "slots": {
+    "selected": 0,
+    "slots": [
+      {
+        "cooldown": 0,
+        "cooling": 0,
+        "icon": {
+          "glyph": "†"
+        }
+      },
+      {
+        "cooldown": 60,
+        "cooling": 40,
+        "icon": {
+          "glyph": "†"
+        }
+      },
+      {
+        "cooldown": 0,
+        "cooling": 0,
+        "icon": null
+      }
+    ]
+  },
+  "stamina": {
+    "color": "highlight",
+    "max": 5,
+    "segments": 5,
+    "trail": 3,
+    "value": 3,
+    "width": 20
+  },
+  "toasts": {
+    "toasts": [
+      {
+        "icon": {
+          "glyph": "♥"
+        },
+        "text": "You found a heart"
+      },
+      {
+        "icon": null,
+        "text": "Game saved"
+      }
+    ],
+    "waiting": 1
+  }
+}

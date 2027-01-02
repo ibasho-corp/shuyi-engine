@@ -390,6 +390,8 @@ A context menu is a `PopupMenu`. A right click (`pointer.secondary_clicked`) or 
 
 What happened goes in a `MessageLog`: push a `LogLine` (a text key and its values, so a save reads in any language), and a repeat folds into `×3`. A `LogBox` shows its last lines, and `LogHistory` all of them; both dim what isn't from `set_turn`'s turn. Their words are `log.title`, `log.help`, `log.empty` and `log.repeat` (`×{n}`).
 
+Over the play goes the **HUD** (`shuyi::prelude::hud`): `HudBar`, `BossBar`, `Counter`, `SlotStrip`, `ObjectiveLine`, `Prompt` (the player's key) and `Toasts`, messages that leave by themselves. The stage keeps them, says what changed at which step (`health.set(7, now)`), and pins each view to a corner or an edge: `hud::paint(ctx, buf, Anchor::TopLeft, (1, 1), &health.view(ctx, now))`.
+
 {% newcomer(to="games", topic="a widget") %}
 A **widget** is a part of a screen, as a menu is.
 {% end %}

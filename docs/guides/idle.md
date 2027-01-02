@@ -87,7 +87,6 @@ records a `Hit` for each area the pointer can press:
 | Toggle, slider, choice, scroll panel, tab bar, tooltip | 3234 |
 | A slot grid for a long list | 4131 |
 | A scroll bar | 4135 |
-| Toasts | 4102 |
 | Floating text that rises and fades | 3277 |
 | A statement that a game is played with the pointer alone, for `check --target` | 2432 |
 
