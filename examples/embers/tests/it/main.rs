@@ -9,11 +9,11 @@ use embers::Data;
 use embers::rules::{Command, Hearth, Maker, SECOND};
 use embers::screens::{Fire, Save, Title, every};
 use embers::tools::{ENTRANTS, tools};
-use shuyi::core::prelude::{BigNum, Bot, Sides, TurnRules, WallTime, state_hash};
+use serde::{Deserialize, Serialize};
+use shuyi::core::prelude::{BigNum, Bot, SaveFormat, Sides, TurnRules, WallTime, state_hash};
 use shuyi::prelude::test::{Entrant, Harness, play_try};
 use shuyi::prelude::{Screen, SystemEvent, UiAction};
-use shuyi::ui::profiles::{ProfileId, ProfileStore};
-use shuyi::ui::storage::{FaultyStorage, KeptSave};
+use shuyi::ui::storage::KeptSave;
 use shuyi_cli::frame_png;
 use shuyi_cli::prelude::serde_json::json;
 use shuyi_cli::prelude::{
@@ -168,15 +168,32 @@ fn a_closed_window_saves_the_fire() {
     assert_eq!(save.hearth.bought, [1, 0, 0, 0]);
 }
 
+/// The save of a later version of the game.
+#[derive(Debug, Serialize, Deserialize)]
+struct Later {
+    version: u32,
+}
+
+impl SaveFormat for Later {
+    const NAME: &'static str = Save::NAME;
+    const VERSION: u32 = Save::VERSION + 1;
+}
+
 #[test]
-fn a_save_that_fails_is_said_on_the_screen() {
-    let mut h = opened();
-    let full = FaultyStorage::new().failing_writes();
-    h.ctx_mut().storage = ProfileStore::new(Box::new(full), ProfileId::FIRST);
+fn a_later_versions_save_is_left_alone_and_the_screen_says_so() {
+    let mut h = tools().harness().unwrap_or_else(|e| panic!("{e}"));
+    let version = Later::VERSION;
+    let mut later = KeptSave::<Later>::new("embers");
+    later
+        .write(&mut h.ctx_mut().storage, &Later { version })
+        .unwrap_or_else(|e| panic!("{e}"));
+    h.act(UiAction::Confirm);
     let warning = "Couldn't save";
     assert!(!h.snapshot().contains(warning));
     h.wait(31.0);
     assert!(h.snapshot().contains(warning), "{}", h.snapshot());
+    let kept = later.read(&h.ctx().storage).into_save();
+    assert_eq!(kept.map(|save| save.version), Some(version));
 }
 
 #[test]
