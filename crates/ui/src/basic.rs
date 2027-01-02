@@ -147,6 +147,8 @@ pub struct BasicData<A: ActionSet, T: Debug + 'static = (), P: GameSettings<Them
     controller: bool,
     /// Whether the game takes a pointer.
     pointer: bool,
+    /// Whether the game is played with the pointer alone.
+    pointer_only: bool,
     /// How its frame fills the window until the player picks.
     scale: ScaleMode,
     /// The font atlas.
@@ -458,6 +460,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicData<A,
                 console,
                 controller: true,
                 pointer: true,
+                pointer_only: false,
                 scale: P::DEFAULT_SCALE,
                 font,
                 images,
@@ -488,6 +491,15 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicData<A,
     #[must_use]
     pub fn no_pointer(mut self) -> Self {
         self.pointer = false;
+        self
+    }
+
+    /// The same data, of a game played with the pointer alone
+    /// ([`GameData::is_pointer_only`]): no action in it needs a key.
+    /// `BasicGame::pointer_only` says it for a game on the short path.
+    #[must_use]
+    pub fn pointer_only(mut self) -> Self {
+        self.pointer_only = true;
         self
     }
 
@@ -710,6 +722,12 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> GameData
     /// ([`BasicData::no_pointer`]).
     fn takes_pointer(&self) -> bool {
         self.pointer
+    }
+
+    /// `false`, unless the game said otherwise
+    /// ([`BasicData::pointer_only`]).
+    fn is_pointer_only(&self) -> bool {
+        self.pointer_only
     }
 
     /// Its settings' ([`GameSettings::DEFAULT_SCALE`]), unless the game said

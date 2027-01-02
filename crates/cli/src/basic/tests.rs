@@ -343,6 +343,10 @@ fn the_controls_say_whether_the_game_takes_a_controller() {
     assert_eq!(fit(game, "android"), [FitRule::NoLayout]);
     assert_eq!(fit(game.no_pointer(), "android"), [FitRule::TouchOnly]);
     assert_eq!(fit(game.no_pointer(), "desktop"), []);
+    // And so does one played with the pointer alone.
+    assert_eq!(fit(game.pointer_only(), "android"), []);
+    assert_eq!(fit(game.pointer_only(), "desktop"), []);
+    assert_eq!(fit(game.pointer_only(), "playdate"), [FitRule::NoPointer]);
 }
 
 #[test]

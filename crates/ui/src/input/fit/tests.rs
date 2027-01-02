@@ -660,3 +660,71 @@ fn a_game_that_takes_no_pointer_is_refused_only_a_bare_touch_screen() {
         rules(&with_table.fit(&deck))
     );
 }
+
+/// ADR-0332: a game played with the pointer alone fits a target with a
+/// pointer or a touch screen, whatever its keyboard, its buttons and what
+/// the screens declare, and no other.
+#[test]
+fn a_pointer_only_game_fits_a_target_with_a_pointer_or_a_touch_screen() {
+    // A table that doesn't fit the Playdate: Info is required and unbound.
+    let table = keymap(&[("playdate", layout(&playdate("CrankForward")))]);
+    let keys = GameControls::new(table)
+        .with(ScreenActions::undeclared("title"))
+        .with(battle(&SEVEN));
+    assert!(!keys.is_pointer_only() && !Controls::is_pointer_only(&keys));
+    let clicked = keys.clone().with_pointer_only(true);
+    assert!(clicked.is_pointer_only() && Controls::is_pointer_only(&clicked));
+    for (pointer, touch, keyboard) in [
+        (true, false, true),
+        (true, false, false),
+        (false, true, false),
+        (true, true, true),
+    ] {
+        let mut on = profile("playdate");
+        on.input.pointer = pointer;
+        on.input.touch = touch;
+        on.input.keyboard = keyboard;
+        assert_eq!(clicked.fit(&on), [], "{pointer} {touch} {keyboard}");
+        // It takes no controller either: saying so changes nothing.
+        let said = clicked.clone().with_controller(false);
+        assert_eq!(said.fit(&on), [], "{pointer} {touch} {keyboard}");
+    }
+    assert_eq!(clicked.fit(&profile("android")), []);
+    // A keyboard doesn't play it.
+    for keyboard in [true, false] {
+        let mut off = profile("playdate");
+        off.input.pointer = false;
+        off.input.touch = false;
+        off.input.keyboard = keyboard;
+        let problems = clicked.fit(&off);
+        assert_eq!(rules(&problems), [FitRule::NoPointer]);
+        assert!(problems[0].is_error());
+        assert_eq!(
+            problems[0].message,
+            "the game is played with the pointer alone, and playdate has neither a pointer nor \
+             a touch screen: nothing there plays it"
+        );
+    }
+    // Not saying it puts the other checks back.
+    let again = clicked.with_pointer_only(false);
+    assert_eq!(
+        again.fit(&profile("playdate")),
+        keys.fit(&profile("playdate"))
+    );
+}
+
+/// ADR-0332: a game that says it is played with the pointer alone and that
+/// it takes none is refused every target, naming both statements.
+#[test]
+fn a_pointer_only_game_that_takes_no_pointer_fits_no_target() {
+    let both = GameControls::new(keymap(&[]))
+        .with_pointer(false)
+        .with_pointer_only(true);
+    for target in ["desktop", "android", "playdate"] {
+        let problems = both.fit(&profile(target));
+        assert_eq!(rules(&problems), [FitRule::NoPointer], "{target}");
+        let message = &problems[0].message;
+        assert!(message.contains("GameData::is_pointer_only"), "{message}");
+        assert!(message.contains("GameData::takes_pointer"), "{message}");
+    }
+}

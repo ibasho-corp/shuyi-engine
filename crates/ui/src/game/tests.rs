@@ -1421,6 +1421,18 @@ fn a_docked_crank_gets_a_hint_centred_on_the_last_row() {
     assert_eq!(row_of(&game, bottom).trim(), "", "and gone when it is out");
 }
 
+/// ADR-0332: nothing of a game played with the pointer alone needs the
+/// crank.
+#[test]
+fn a_pointer_only_game_gets_no_crank_hint() {
+    let mut game = on_the_crank();
+    game.ctx_mut().crank_docked = true;
+    game.ctx_mut().game.pointer_only = true;
+    game.redraw();
+    let bottom = i32::from(game.buffer().height()) - 1;
+    assert_eq!(row_of(&game, bottom).trim(), "");
+}
+
 #[test]
 fn no_hint_while_the_required_actions_have_a_button() {
     let mut game = crate::toy::game_on(ctx());

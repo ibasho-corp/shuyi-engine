@@ -77,6 +77,16 @@ fn a_game_takes_a_controller_until_it_says_it_takes_none() {
 }
 
 #[test]
+fn a_game_is_not_pointer_only_until_it_says_so() {
+    let data = Data::load(bundle(GOOD), CONSOLE, NO_OWN).unwrap_or_else(|e| panic!("{e:?}"));
+    assert!(!data.is_pointer_only());
+    let data = data.pointer_only();
+    assert!(data.is_pointer_only());
+    assert!(data.takes_pointer());
+    assert_eq!(data.console(), CONSOLE);
+}
+
+#[test]
 fn a_games_frame_is_at_a_whole_scale_until_it_says_it_fills_the_window() {
     let data = Data::load(bundle(GOOD), CONSOLE, NO_OWN).unwrap_or_else(|e| panic!("{e:?}"));
     assert_eq!(data.default_scale(), ScaleMode::Integer);

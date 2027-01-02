@@ -15,7 +15,8 @@
 //!
 //! A game with no win, loss, restart, levels or key bindings names each
 //! in [`Ship::not_ours`], with why: the part is waived, not checked
-//! (`rebinding` waives only the key bindings half of `settings`).
+//! (`rebinding` waives only the key bindings half of `settings`, and only
+//! in a game played with the pointer alone, `GameData::is_pointer_only`).
 //!
 //! ```ron
 //! ship: (not_ours: { win: "it never ends" }),
@@ -400,8 +401,11 @@ pub fn bar(
             codes::SHIP_PAUSE,
             pause(game, root, ship, &in_play),
         ),
-        ShipVerdict::of("settings", codes::SHIP_SETTINGS, settings(game, ship))
-            .waiving(waived("rebinding")),
+        match rebinding_waived(game, ship) {
+            Ok(()) => ShipVerdict::of("settings", codes::SHIP_SETTINGS, settings(game, ship))
+                .waiving(waived("rebinding")),
+            Err(why) => ShipVerdict::failed("settings", codes::SHIP_NOT_OURS, why),
+        },
         ShipVerdict::of("hud", codes::SHIP_HUD, hud(ship, &in_play)),
         unless_waived("win", codes::SHIP_WIN, &|| {
             ends(&file.win, "win", "won", verdicts)
@@ -622,6 +626,26 @@ fn listed(names: &[String]) -> String {
     }
     let quoted: Vec<String> = names.iter().map(|name| format!("{name:?}")).collect();
     quoted.join(", ")
+}
+
+/// Whether `ship` may waive `rebinding`, if it does: only a game played
+/// with the pointer alone ([`Controls::is_pointer_only`]) has no keys to
+/// rebind. Controls that aren't offered or don't load are [`settings`]'s
+/// to report.
+fn rebinding_waived(game: &dyn GameTools, ship: &Ship) -> Result<(), String> {
+    match game.controls() {
+        Some(Ok(controls))
+            if ship.not_ours.contains_key("rebinding") && !controls.is_pointer_only() =>
+        {
+            Err(
+                "ship.not_ours waives rebinding, but the game doesn't say it is played with the \
+                 pointer alone (BasicGame::pointer_only, GameData::is_pointer_only): say it, or \
+                 give the game its key bindings screen"
+                    .to_owned(),
+            )
+        }
+        _ => Ok(()),
+    }
 }
 
 /// `settings`: a settings screen and one that rebinds the keys.

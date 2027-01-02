@@ -32,6 +32,11 @@
 //! and leaving asks only that every required action has a key. The
 //! controller's saved buttons stay as they were.
 //!
+//! In a game played with the pointer alone
+//! ([`GameData::is_pointer_only`], ADR-0332) no action needs a key: leaving
+//! is never blocked, and [`KeyBindingsScreen::all`] lists every action as
+//! optional. It takes no controller either.
+//!
 //! Capture is the one place that reads raw key presses
 //! ([`FrameInput::pressed_chords`]), the keys let go
 //! ([`FrameInput::released_keys`]) and raw button presses
@@ -81,7 +86,7 @@ use crate::audio::MenuSound;
 use crate::ctx::{CHORD_JOIN_TEXT, Ctx, GameData, Keyboard};
 use crate::frame::glyph_buffer::GlyphBuffer;
 use crate::frame::hit::{Hit, WidgetKey, grid_cell};
-use crate::input::bindings::{LayoutBindings, PadBindings};
+use crate::input::bindings::{LayoutBindings, PadBindings, keys_required};
 use crate::input::fixed::{
     capture_abort_key_name, clear_slot_key_name, is_capture_abort, is_clear_slot,
 };
@@ -245,9 +250,10 @@ pub fn blocked_message<G: GameData>(
 }
 
 /// The rows of [`KeyBindingsScreen::all`]: every action of `A` the player
-/// can rebind that has a [label](ActionSet::label_key), the required ones
-/// first, each group in [`ALL`](ActionSet::ALL)'s order.
-fn all_rows<A: ActionSet>() -> Vec<KeyRow<A>> {
+/// can rebind that has a [label](ActionSet::label_key), those that must
+/// keep a key first ([`keys_required`]: none if the game is `pointer_only`),
+/// each group in [`ALL`](ActionSet::ALL)'s order.
+fn all_rows<A: ActionSet>(pointer_only: bool) -> Vec<KeyRow<A>> {
     let labelled = || {
         A::ALL
             .iter()
@@ -255,10 +261,10 @@ fn all_rows<A: ActionSet>() -> Vec<KeyRow<A>> {
             .filter_map(|&a| Some((a, a.label_key()?)))
     };
     let required = labelled()
-        .filter(|(a, _)| a.is_required())
+        .filter(|&(a, _)| keys_required(a, pointer_only))
         .map(|(a, label)| (a, label, RowGroup::Required));
     let optional = labelled()
-        .filter(|(a, _)| !a.is_required())
+        .filter(|&(a, _)| !keys_required(a, pointer_only))
         .map(|(a, label)| (a, label, RowGroup::Optional));
     required.chain(optional).collect()
 }
@@ -383,12 +389,12 @@ impl<G: GameData> KeyBindingsScreen<G> {
     /// The screen listing every action the player can rebind that has a
     /// [label](ActionSet::label_key): those that must keep a key under
     /// [`RowGroup::Required`], then the others under
-    /// [`RowGroup::Optional`], each in [`ALL`](ActionSet::ALL)'s order. The
-    /// rows are built once, here, and kept in the screen. A set made with
+    /// [`RowGroup::Optional`], each in [`ALL`](ActionSet::ALL)'s order (all
+    /// optional in a game played with the pointer alone). The rows are built once, here, and kept in the screen. A set made with
     /// `shuyi::action_set!` labels every action; one that shares keys
     /// ([`RowGroup::Shared`]) gives its rows to [`new`](Self::new).
     pub fn all(ctx: &Ctx<G>) -> Self {
-        Self::listing(ctx, Cow::Owned(all_rows()))
+        Self::listing(ctx, Cow::Owned(all_rows(ctx.game.is_pointer_only())))
     }
 
     /// The screen listing `rows`, as [`new`](Self::new) says.
@@ -585,12 +591,14 @@ impl<G: GameData> KeyBindingsScreen<G> {
     /// `side`: the first such row of the screen, else the first such
     /// action of the set that has no row (one [`all`](Self::all) leaves
     /// out for its missing label, or a game's table leaves out), so no
-    /// required action is ever saved with nothing.
-    fn first_unmapped(&self, side: Side) -> Option<G::Action> {
-        let unmapped = match side {
+    /// required action is ever saved with nothing. None in a game played
+    /// with the pointer alone ([`keys_required`]).
+    fn first_unmapped(&self, ctx: &Ctx<G>, side: Side) -> Option<G::Action> {
+        let mut unmapped = match side {
             Side::Keyboard => self.bindings.unmapped_required(),
             Side::Controller => self.pad.unmapped_required(),
         };
+        unmapped.retain(|&action| keys_required(action, ctx.game.is_pointer_only()));
         let mut rows = self.rows.iter().map(|&(action, ..)| action);
         rows.find(|action| unmapped.contains(action))
             .or_else(|| unmapped.into_iter().find(|a| a.is_rebindable()))
@@ -984,7 +992,8 @@ impl<G: GameData> KeyBindingsScreen<G> {
 
     /// Cancel: saves and returns `true` if every required action has a key
     /// and a button (only a button, with no keyboard; only a key, in a
-    /// game that takes no controller), on the screen or not; otherwise
+    /// game that takes no controller; neither, in one played with the
+    /// pointer alone), on the screen or not; otherwise
     /// shows the side that lacks one and names the first action that
     /// does, those on the screen first (the shown side first).
     fn leave(&mut self, ctx: &mut Ctx<G>) -> bool {
@@ -1001,7 +1010,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
         };
         let blocked = sides
             .iter()
-            .find_map(|&side| Some((side, self.first_unmapped(side)?)));
+            .find_map(|&side| Some((side, self.first_unmapped(ctx, side)?)));
         if let Some((side, action)) = blocked {
             self.side = side;
             self.message = Some(blocked_message(ctx, &self.rows, side, action));
@@ -1169,7 +1178,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
             slots: slots.collect(),
             focus: focused.then_some(slot),
             unmapped,
-            blocks_leaving: unmapped && action.is_required(),
+            blocks_leaving: unmapped && keys_required(action, ctx.game.is_pointer_only()),
             lost_key: self.moved.is_some_and(|(lost, _)| lost == action),
         }
     }

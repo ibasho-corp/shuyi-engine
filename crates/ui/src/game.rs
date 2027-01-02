@@ -34,6 +34,7 @@ use crate::frame::glyph_buffer::{Backdrop, Cell, GlyphBuffer, Rect};
 use crate::frame::key_cap::KeyCaps;
 use crate::frame::transition::{TransitionLook, compose, progress};
 use crate::frame_cap::{FrameCap, Pacing};
+use crate::input::bindings::keys_required;
 use crate::input::crank::{Crank, Notches, only_on_the_crank};
 use crate::input::frame_seconds;
 use crate::input::pad::{PadId, PadKind, PadState, Pads};
@@ -1512,10 +1513,11 @@ impl<G: GameData> Game<G> {
         if !self.ctx.crank_docked {
             return;
         }
+        let pointer_only = self.ctx.game.is_pointer_only();
         let needs_crank = self.stack.top_actions().is_some_and(|actions| {
             actions
                 .into_iter()
-                .filter(|action| action.is_required())
+                .filter(|&action| keys_required(action, pointer_only))
                 .any(|action| only_on_the_crank(&self.input.keymap().buttons_for(action)))
         });
         if !needs_crank {

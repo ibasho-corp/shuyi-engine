@@ -1,0 +1,35 @@
+// The keymap of a game played with the pointer alone (ADR-0332): no
+// action has a key or a button, the six moves among them.
+(
+    layouts: [
+        (
+            id: "Arrows",
+            name: "layout.arrows",
+            keys: {
+                "Up": [],
+                "Down": [],
+                "Left": [],
+                "Right": [],
+                "Confirm": [],
+                "Cancel": [],
+            },
+        ),
+    ],
+    layout_picker: {
+        "Up": ["Up"],
+        "Down": ["Down"],
+        "Confirm": ["Enter"],
+    },
+    // Every action is listed, with no button.
+    pad: {
+        "Up": [],
+        "Down": [],
+        "Left": [],
+        "Right": [],
+        "Confirm": [],
+        "Cancel": [],
+    },
+    targets: {},
+    repeat: (delay_ms: 300, interval_ms: 70),
+    stick: (press_percent: 50, release_percent: 35),
+)

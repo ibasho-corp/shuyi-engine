@@ -5,7 +5,7 @@ use serde::Deserialize;
 use shuyi_assets::keymap::{ActionSet, KeymapDef, Layout};
 
 use super::{Checks, Verdict, layout};
-use crate::ctx::KEYBINDINGS_KEY;
+use crate::ctx::{GameData, KEYBINDINGS_KEY};
 use crate::input::PlayerKeys;
 use crate::input::bindings::PLAYER_KEYS_VERSION;
 use crate::settings::SETTINGS_KEY;
@@ -45,16 +45,35 @@ struct Version {
 ///         .with(engine_checks(keymap))
 /// }
 /// ```
+///
+/// A game played with the pointer alone uses [`engine_checks_of`].
 pub fn engine_checks<A: ActionSet>(keymap: &KeymapDef<A>) -> Checks {
-    let keymap = keymap.clone();
-    Checks::new().with(move |key: &str, text: &str| check(&keymap, key, text))
+    checks(keymap, false)
 }
 
-/// The verdict of [`engine_checks`] on the entry `key`, holding `text`.
-fn check<A: ActionSet>(keymap: &KeymapDef<A>, key: &str, text: &str) -> Verdict {
+/// As [`engine_checks`], by what `game` says: its keymap, and whether it is
+/// played with the pointer alone ([`GameData::is_pointer_only`]), whose
+/// saved keys read with any action unbound.
+pub fn engine_checks_of<G: GameData>(game: &G) -> Checks {
+    checks(game.keymap_def(), game.is_pointer_only())
+}
+
+/// The checks of a game on `keymap`, `pointer_only` or not.
+fn checks<A: ActionSet>(keymap: &KeymapDef<A>, pointer_only: bool) -> Checks {
+    let keymap = keymap.clone();
+    Checks::new().with(move |key: &str, text: &str| check(&keymap, pointer_only, key, text))
+}
+
+/// The verdict of [`checks`] on the entry `key`, holding `text`.
+fn check<A: ActionSet>(
+    keymap: &KeymapDef<A>,
+    pointer_only: bool,
+    key: &str,
+    text: &str,
+) -> Verdict {
     match key {
         SETTINGS_KEY => settings(text),
-        KEYBINDINGS_KEY => keys(keymap, text),
+        KEYBINDINGS_KEY => keys(keymap, pointer_only, text),
         LAYOUT_KEY => {
             let layout = Layout::from_name(text.trim());
             ready_if(layout.is_some_and(|l| keymap.has_layout(l)))
@@ -98,7 +117,7 @@ fn settings(text: &str) -> Verdict {
 /// The verdict on the key bindings. The engine repairs what it can, so
 /// they don't read only when nothing was left but the defaults, with a
 /// warning.
-fn keys<A: ActionSet>(keymap: &KeymapDef<A>, text: &str) -> Verdict {
+fn keys<A: ActionSet>(keymap: &KeymapDef<A>, pointer_only: bool, text: &str) -> Verdict {
     match version(text) {
         Some(found) if !(1..=PLAYER_KEYS_VERSION).contains(&found) => Verdict::Incompatible {
             found,
@@ -107,7 +126,7 @@ fn keys<A: ActionSet>(keymap: &KeymapDef<A>, text: &str) -> Verdict {
         // A file of key bindings always names its version.
         None => Verdict::Unreadable,
         Some(_) => {
-            let (keys, warnings) = PlayerKeys::<A>::from_ron(text, keymap);
+            let (keys, warnings) = PlayerKeys::<A>::from_ron_of(text, keymap, pointer_only);
             ready_if(warnings.is_empty() || keys != PlayerKeys::default())
         }
     }

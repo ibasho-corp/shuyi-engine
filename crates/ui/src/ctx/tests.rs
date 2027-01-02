@@ -870,6 +870,25 @@ fn set_pad_bindings_applies_in_every_layout_and_before_one_is_chosen() {
     assert_eq!(failing.pad_bindings(), b);
 }
 
+/// ADR-0332: a game played with the pointer alone loads the player's keys
+/// as they were saved, an unbound action and all.
+#[test]
+fn a_pointer_only_game_loads_an_unbound_action_as_saved() {
+    for pointer_only in [true, false] {
+        let mut c = ctx();
+        let mut b = c.layout_bindings(RIGHT_HANDED);
+        b.clear(Action::Confirm, 0);
+        c.set_layout_bindings(RIGHT_HANDED, b.clone()).unwrap();
+        let storage = core::mem::take(&mut c.storage).into_computer();
+        let mut toy = Toy::new();
+        toy.pointer_only = pointer_only;
+        let mut again = Ctx::new(toy).unwrap().with_storage(storage);
+        let kept = again.layout_bindings(RIGHT_HANDED);
+        assert_eq!(kept == b, pointer_only);
+        assert_eq!(again.take_warnings().is_empty(), pointer_only);
+    }
+}
+
 #[test]
 fn repaired_keys_leave_a_warning() {
     let mut storage = MemoryStorage::new();
@@ -1040,6 +1059,7 @@ fn a_game_that_leaves_the_defaults_has_no_debug_language_voices_or_old_keys() {
     // It takes a controller and a pointer: a game says when it doesn't.
     assert!(bare.takes_controller());
     assert!(bare.takes_pointer());
+    assert!(!bare.is_pointer_only());
     // No fonts, and the same empty table every time: nothing is made.
     assert_eq!(bare.fonts(), &FontTable::new());
     assert!(core::ptr::eq(bare.fonts(), bare.fonts()));

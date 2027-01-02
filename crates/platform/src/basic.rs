@@ -154,12 +154,21 @@ pub struct BasicGame<A: ActionSet, T: Debug + 'static = (), P: GameSettings<Them
     /// The screen over which a lost focus opens the pause menu, if it
     /// names one.
     pause_over: Option<&'static str>,
-    /// Whether it takes a controller.
-    controller: bool,
+    /// What it says it is played with.
+    played: Played,
     /// The language it is written in.
     written_in: fn() -> SourceLang,
+}
+
+/// What a game on the short path says it is played with.
+#[derive(Debug, Clone, Copy)]
+struct Played {
+    /// Whether it takes a controller.
+    controller: bool,
     /// Whether it takes a pointer.
     pointer: bool,
+    /// Whether it is played with the pointer alone.
+    pointer_only: bool,
 }
 
 /// What a game on the short path is painted with: its font and pictures.
@@ -219,9 +228,12 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
             scale: None,
             on_system: None,
             pause_over: None,
-            controller: true,
+            played: Played {
+                controller: true,
+                pointer: true,
+                pointer_only: false,
+            },
             written_in: SourceLang::default,
-            pointer: true,
         }
     }
 
@@ -370,7 +382,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
     /// [`GameData::takes_controller`]: shuyi_ui::GameData::takes_controller
     #[must_use]
     pub fn no_controller(mut self) -> Self {
-        self.controller = false;
+        self.played.controller = false;
         self
     }
 
@@ -383,7 +395,22 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
     /// [`GameData::takes_pointer`]: shuyi_ui::GameData::takes_pointer
     #[must_use]
     pub fn no_pointer(mut self) -> Self {
-        self.pointer = false;
+        self.played.pointer = false;
+        self
+    }
+
+    /// The same game, played with the pointer alone: every screen of it is
+    /// played by clicking or tapping ([`GameData::is_pointer_only`], which
+    /// its data then answers `true`). No action needs a key, so its keymap
+    /// file may bind each to `[]`, and it takes no controller. `shuyi check
+    /// --target` refuses it a target with neither a pointer nor a touch
+    /// screen. Said beside [`no_pointer`](Self::no_pointer), its data
+    /// doesn't load: nothing would play it.
+    ///
+    /// [`GameData::is_pointer_only`]: shuyi_ui::GameData::is_pointer_only
+    #[must_use]
+    pub fn pointer_only(mut self) -> Self {
+        self.played.pointer_only = true;
         self
     }
 
@@ -470,6 +497,16 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
         })
     }
 
+    /// Why nothing plays it, if it says so: with the pointer alone, and
+    /// with no pointer.
+    // check-text: not player text, an error for the game's author
+    fn played_by_nothing(&self) -> Option<&'static str> {
+        (self.played.pointer_only && !self.played.pointer).then_some(
+            "the game says BasicGame::pointer_only and BasicGame::no_pointer: nothing would \
+             play it; keep one",
+        )
+    }
+
     /// The console it starts on.
     pub fn console_spec(&self) -> ConsoleSpec {
         self.console
@@ -525,19 +562,27 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
         if let Some(why) = self.scale_said_twice() {
             return Err(vec![ContentError::new(self.files.name, why)]);
         }
+        if let Some(why) = self.played_by_nothing() {
+            return Err(vec![ContentError::new(self.files.name, why)]);
+        }
         let formats = self.format_set()?;
         let source = (self.written_in)();
         let data = BasicData::load_in(self.bundle(), self.console, self.own, formats, source)?;
         let data = data.scale(self.scale_mode());
-        let data = if self.controller {
+        let data = if self.played.controller {
             data
         } else {
             data.no_controller()
         };
-        Ok(if self.pointer {
+        let data = if self.played.pointer {
             data
         } else {
             data.no_pointer()
+        };
+        Ok(if self.played.pointer_only {
+            data.pointer_only()
+        } else {
+            data
         })
     }
 

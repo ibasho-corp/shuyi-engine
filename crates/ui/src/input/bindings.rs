@@ -33,6 +33,14 @@ pub type ButtonSlots = [Option<ButtonChord>; SLOTS];
 /// The saved form of a set of slots: action name → its slots' names.
 type Saved = BTreeMap<String, Vec<Option<String>>>;
 
+/// Whether `action` must keep a key (or a button): it is
+/// [required](ActionSet::is_required), and the game isn't `pointer_only`
+/// ([`GameData::is_pointer_only`](crate::GameData::is_pointer_only)),
+/// where a click does everything and no action needs one (ADR-0332).
+pub(crate) fn keys_required<A: ActionSet>(action: A, pointer_only: bool) -> bool {
+    action.is_required() && !pointer_only
+}
+
 /// Every rebindable action's slots of keys or of buttons, with the rules
 /// both share: a thing is in at most one slot of each group's actions, and binding one that is already in a slot of that group moves
 /// it.
@@ -110,13 +118,13 @@ impl<A: ActionSet, T: Copy + Eq> SlotTable<A, T> {
         self.get(action).iter().all(Option::is_none)
     }
 
-    /// The [required](ActionSet::is_required) actions with every slot empty,
-    /// in [`ActionSet::ALL`] order.
-    fn unmapped_required(&self) -> Vec<A> {
+    /// The actions that must keep one ([`keys_required`]) with every slot
+    /// empty, in [`ActionSet::ALL`] order.
+    fn unmapped_required(&self, pointer_only: bool) -> Vec<A> {
         A::ALL
             .iter()
             .copied()
-            .filter(|&a| a.is_required() && self.is_unmapped(a))
+            .filter(|&a| keys_required(a, pointer_only) && self.is_unmapped(a))
             .collect()
     }
 
@@ -266,9 +274,10 @@ impl<A: ActionSet> LayoutBindings<A> {
 
     /// The [required](ActionSet::is_required) actions with no key, in
     /// [`ActionSet::ALL`] order. The Key bindings screen can't be left while
-    /// this isn't empty.
+    /// this isn't empty, unless the game is played with the pointer alone
+    /// ([`GameData::is_pointer_only`](crate::GameData::is_pointer_only)).
     pub fn unmapped_required(&self) -> Vec<A> {
-        self.table.unmapped_required()
+        self.table.unmapped_required(false)
     }
 
     /// The keymap these bindings give: every slot, the chords of the
@@ -352,9 +361,10 @@ impl<A: ActionSet> PadBindings<A> {
 
     /// The [required](ActionSet::is_required) actions with no button, in
     /// [`ActionSet::ALL`] order. The Key bindings screen can't be left while
-    /// this isn't empty.
+    /// this isn't empty, unless the game is played with the pointer alone
+    /// ([`GameData::is_pointer_only`](crate::GameData::is_pointer_only)).
     pub fn unmapped_required(&self) -> Vec<A> {
-        self.table.unmapped_required()
+        self.table.unmapped_required(false)
     }
 
     /// Every bound button and button chord with its action, for
@@ -516,8 +526,19 @@ impl<A: ActionSet> PlayerKeys<A> {
     /// - a layout left with a required action unmapped goes back to its
     ///   defaults;
     /// - the buttons are repaired by the same rules as one layout's keys.
-    // check-text: not player text (warnings for the log)
     pub fn from_ron(text: &str, def: &KeymapDef<A>) -> (Self, Vec<String>) {
+        Self::from_ron_of(text, def, false)
+    }
+
+    /// As [`from_ron`](Self::from_ron), of a game that is `pointer_only` or
+    /// not: in one that is, a layout (or the buttons) with a required action
+    /// unmapped is kept as saved ([`keys_required`]).
+    // check-text: not player text (warnings for the log)
+    pub(crate) fn from_ron_of(
+        text: &str,
+        def: &KeymapDef<A>,
+        pointer_only: bool,
+    ) -> (Self, Vec<String>) {
         let mut warnings = Vec::new();
         let version = match ron::from_str::<VersionOnly>(text) {
             Ok(v) => v.version,
@@ -548,14 +569,21 @@ impl<A: ActionSet> PlayerKeys<A> {
             let defaults = LayoutBindings::defaults(def, layout);
             let warn = |message: String| warnings.push(format!("{layout}: {message}"));
             let allowed = |chord| defaults.allowed(chord);
-            let table = repair(&defaults.table, actions, "key", Chord::parse, allowed, warn);
+            let table = repair(
+                (&defaults.table, pointer_only),
+                actions,
+                "key",
+                Chord::parse,
+                allowed,
+                warn,
+            );
             keys.set(def, layout, LayoutBindings { table, ..defaults });
         }
         if let Some(actions) = &file.pad {
             let defaults = PadBindings::defaults(def).table;
             let warn = |message: String| warnings.push(format!("{PAD_WARNING}: {message}"));
             let table = repair(
-                &defaults,
+                (&defaults, pointer_only),
                 actions,
                 "button",
                 ButtonChord::parse,
@@ -569,11 +597,12 @@ impl<A: ActionSet> PlayerKeys<A> {
 }
 
 /// The slots saved as `actions` over `defaults` (see
-/// [`PlayerKeys::from_ron`]), calling `warn` for each fix. `what` is what a
+/// [`PlayerKeys::from_ron_of`], whose `pointer_only` comes with them),
+/// calling `warn` for each fix. `what` is what a
 /// slot holds ("key" or "button"), `parse` reads one from its saved name
 /// and `allowed` refuses the ones that may not be in a slot.
 fn repair<A: ActionSet, T: Copy + Ord + fmt::Display>(
-    defaults: &SlotTable<A, T>,
+    (defaults, pointer_only): (&SlotTable<A, T>, bool),
     actions: &Saved,
     what: &str,
     parse: impl Fn(&str) -> Result<T, String>,
@@ -625,7 +654,7 @@ fn repair<A: ActionSet, T: Copy + Ord + fmt::Display>(
             }
         }
     }
-    let unmapped = table.unmapped_required();
+    let unmapped = table.unmapped_required(pointer_only);
     if unmapped.is_empty() {
         table
     } else {
