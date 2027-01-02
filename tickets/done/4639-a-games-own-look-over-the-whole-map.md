@@ -128,10 +128,8 @@ None.
 - **The toy:** `shuyi_ui::toy::grid::grove::Grove`, trees on the ground
   under an open range and leaves drifting over the map, with a snapshot in
   each skin. No snapshot of before changed.
-- **The API gate** finds no break. One call form it doesn't look at does
-  change: `MapPicture::paint` with its type spelled out takes two types
-  now (`paint::<Piece, _>(..)`). Neither this repository nor the game
-  writes it so.
+- **One break:** `MapPicture::paint` with its type spelled out takes two
+  types now. Neither this repository nor the game writes it so.
 - **The searches** behind this and the `Behaviour:` line: the game's code
   for `every_field_is_listed`, `UnitPainter<`, `MapPicture::paint` and
   `paint::<`.
@@ -139,5 +137,6 @@ None.
 
 Follow-ups: none
 Game: game#1287 (small adoptions land in the PR that moves the pin): that PR drops the two workarounds of game#1316 and game#1356
+Breaking: shuyi-ui: `MapPicture::paint` takes two generic types: a call that spells the first out adds the second, `picture.paint::<Piece>(..)` becomes `picture.paint::<Piece, _>(..)`; a call that leaves them out stays as it is
 Behaviour: shuyi-ui: a `MapScene` printed with `{:?}` ends with one more field, `map: ()`; a game's test that lists the scene's fields by name adds it
 Coordinated: no peers told (the conductor's instruction)
