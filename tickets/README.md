@@ -209,8 +209,8 @@ settled: the section is the record of who settled what, and moves to
 
 A ticket that breaks the public API, a file format or a golden value
 (ADR-0038) says so in its `## Completion notes`, and `cargo xtask changelog`
-(ticket 2804) lists it at the top of its release's notes. Two things go
-there, in the PR that breaks:
+lists it at the top of its release's notes. Two things go there, in the PR
+that breaks:
 
 1. A `Breaking:` line, one for each break:
 
@@ -218,8 +218,7 @@ there, in the PR that breaks:
    Breaking: <crate>[, <crate>…]: <item>: <what a game changes>
    ```
 
-   It may wrap: a blank line, a list item, a fence, a heading or the next
-   mark ends it.
+   It may wrap; a blank line, list item, fence, heading or mark ends it.
 
 2. Under it, a fenced block whose info string is `migration`, in YAML. It
    becomes the release's *Migration guide*, and a game's agent reads it.
@@ -244,10 +243,9 @@ there, in the PR that breaks:
    | `what` | One sentence |
    | `old`, `new` | The old and new path or signature |
    | `before`, `after` | A game's code before and after |
-   | `find` | Optional. Literal strings that occur in `before` and not in `after`, so each marks a call site in a game's code |
+   | `find` | Optional. Literal strings that occur in `before` and not in `after`, so each marks a call site |
 
-   A ticket may have several blocks. A block that doesn't parse fails the
-   changelog with its file and line.
+   A ticket may have several. One that doesn't parse fails the changelog.
 
 A change a game sees **without** a break gets a `Behaviour:` line in the
 same place, one for each change ([ADR-0108](../docs/adr/0108-a-behaviour-line-for-a-change-a-game-sees-without-a-break.md)):
