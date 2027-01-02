@@ -18,12 +18,15 @@
 //! the dump and of the RON of an arena after a fixed script of inserts and
 //! removes, so its ids, its order and its saved form are the same on all
 //! three.
+//!
+//! The large numbers' rows (ticket 2798): each operation of `BigNum` where it
+//! cuts, and a count that grows as an idle game's does.
 
 use shuyi_core::fx::int::atan2_turn16;
 use shuyi_core::made::Made;
 use shuyi_core::tick::{self, ActionId, SeatInput, TickInput, TickRecord, TickSim};
 use shuyi_core::toy::{DOWN, Dot, LEFT, RIGHT, UP};
-use shuyi_core::{Angle, Arena, Fixed, Fx, FxVec2, Id, Lerp, state_hash};
+use shuyi_core::{Angle, Arena, BigNum, Fixed, Fx, FxVec2, Id, Lerp, state_hash};
 
 /// The record's stamp, of no real build.
 const STAMP: &str = r#"(engine:"golden",game:"dot",content:"0000000000000000")"#;
@@ -214,4 +217,33 @@ fn arena_rows(golden: &mut shuyi_assets::golden::Golden) {
     );
     golden.check("arena dump hash", hash(&dump));
     golden.check("arena ron hash", hash(&text));
+}
+
+#[test]
+fn large_numbers_cut_to_their_golden_values() {
+    let mut golden = shuyi_assets::golden!("tests/golden/bignum.ron");
+    let n = |digits: i64, power: i32| BigNum::from((digits, power));
+    let (a, b) = (
+        n(987_654_321_987_654_321, 281),
+        n(-123_456_789_012_345_678, 270),
+    );
+    for (name, value) in [
+        ("sum", a + b),
+        ("difference", a - b),
+        ("product", a * b),
+        ("quotient", a / b),
+        ("power", n(115, -2).pow(1_000)),
+        ("largest", a.pow(u32::MAX)),
+    ] {
+        golden.check(name, format_args!("{value} {:?}", value.parts()));
+    }
+    // A thousand steps, each 7% more than the last and a little over.
+    let mut count = BigNum::ONE;
+    for step in 1..=1_000 {
+        count = count * n(107, -2) + BigNum::ONE / BigNum::new(step);
+    }
+    golden.check("grown", format_args!("{:?}", count.parts()));
+    let hash = state_hash(&count).unwrap_or_else(|e| panic!("{e}"));
+    golden.check("grown hash", hash);
+    golden.assert();
 }

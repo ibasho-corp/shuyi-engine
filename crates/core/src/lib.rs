@@ -2,6 +2,7 @@
 //! ([`timer`]), ease curves and tweens drawn from the time alone, in
 //! integers ([`ease`]: [`Ease`], [`Tween`], [`Lerp`]), fixed-point numbers,
 //! vectors and rectangles ([`fx`]), decimals read with no float ([`dec`]: [`Dec`], [`Scaled`]),
+//! numbers past an `i64` ([`bignum`]: [`BigNum`]),
 //! angles in 256 steps a turn
 //! ([`angle`]), the simulation traits (turns, [`turn`]: [`TurnRules`], and fixed
 //! steps in time, [`tick`]: [`TickSim`], its input, its records and their
@@ -89,6 +90,7 @@ extern crate alloc;
 pub mod angle;
 pub mod arena;
 pub mod away;
+pub mod bignum;
 #[cfg(feature = "bots")]
 pub mod bots;
 pub mod character;
@@ -119,6 +121,7 @@ pub mod turn;
 pub use angle::Angle;
 pub use arena::{Arena, Id};
 pub use away::{Away, AwayCause, AwayFor, WallTime};
+pub use bignum::BigNum;
 #[cfg(feature = "bots")]
 pub use bots::{
     BalanceSettings, Balanced, Bot, Determinize, Evaluate, Horizon, Knob, Order, Persona,
@@ -164,7 +167,7 @@ pub use turn::TurnRules;
 /// writes `shuyi::core::prelude`): the RNG, the turn and step traits, the
 /// step's input, record, move and [`tick`] module (for [`tick::replay`]),
 /// the timers, the grid's positions and paths, the arena a tick stage
-/// keeps its things in and its ids ([`arena`]), fixed-point numbers,
+/// keeps its things in and its ids ([`arena`]), large numbers, fixed-point numbers,
 /// vectors, rectangles and angles ([`fx`], [`angle`]), the ease and tween types, a
 /// state's hash and its error, a save's header and its error, the time away, a story's variables, the runner of
 /// its event sequences and its quest log, the bots that
@@ -180,7 +183,7 @@ pub mod prelude {
     pub use crate::save::SaveError;
     pub use crate::tick;
     pub use crate::{
-        ActionId, Angle, Arena, Away, AwayCause, AwayFor, Bag, BoundedHistory, ContentHash,
+        ActionId, Angle, Arena, Away, AwayCause, AwayFor, Bag, BigNum, BoundedHistory, ContentHash,
         Corners, Countdown, Diagonals, Dir, Dir8, Ease, Every, Family, Fx, FxRect, FxVec2, Grid,
         HashError, History, Id, Limits, Liveness, Made, Move, PathOptions, Pos, QuestLog,
         RandomSource, Reach, Reconciled, SaveFormat, SaveHeader, ScriptedRng, SearchKey, SeatInput,

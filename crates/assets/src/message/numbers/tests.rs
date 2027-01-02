@@ -472,3 +472,57 @@ proptest! {
         }
     }
 }
+
+/// `digits` × 10^`power`, as a message is given it.
+fn big(digits: i64, power: i32) -> ArgRef<'static> {
+    ArgRef::Big(BigNum::from((digits, power)))
+}
+
+#[test]
+fn a_large_number_is_written_in_every_style() {
+    use NumberStyle::{CompactShort, Decimals, Integer, Percent, SignAlways};
+    let cases = [
+        (big(15, 302), CompactShort, "1.5e303"),
+        (big(-15, 302), CompactShort, "-1.5e303"),
+        (big(123_999, 1_000_000), CompactShort, "1.23e1000005"),
+        (big(1_234_567, 0), CompactShort, "1.2M"),
+        (big(999_999, 9), CompactShort, "999T"),
+        (big(1, 15), CompactShort, "1e15"),
+        (big(-19, -2), CompactShort, "-0.1"),
+        (big(1, -900_000_000), CompactShort, "0"),
+        (big(12, 8), Integer, "1,200,000,000"),
+        (big(-5, -1), Integer, "0"),
+        (
+            big(1, 35),
+            Integer,
+            "100,000,000,000,000,000,000,000,000,000,000,000",
+        ),
+        (big(1, 36), Integer, "1e36"),
+        (big(12_599, -3), Decimals(2), "12.59"),
+        (big(5, -3), Decimals(3), "0.005"),
+        (big(15, 302), Decimals(2), "1.5e303"),
+        (big(5, -1), SignAlways, "+0.5"),
+        (big(15, 302), SignAlways, "+1.5e303"),
+        (big(-15, 302), SignAlways, "-1.5e303"),
+        (big(625, -1), Percent, "62.5%"),
+        (big(15, 302), Percent, "1.5e303%"),
+    ];
+    for (value, style, want) in cases {
+        assert_eq!(en(value, style), want, "{value:?} {style:?}");
+    }
+    assert_eq!(time(big(39, 2)), "1h 05m");
+    assert_eq!(time(big(42, -1)), "4.2s");
+    assert_eq!(time(big(-864, 302)), "-1e300d");
+}
+
+#[test]
+fn a_large_number_goes_on_to_a_languages_own_last_suffix() {
+    let long = Numbers {
+        suffixes: vec![(3, "K".into()), (252, "Xx".into())].into(),
+        ..ENGLISH.clone()
+    };
+    let write = |value| long.write(value, NumberStyle::CompactShort.into());
+    assert_eq!(write(big(15, 252)), "15Xx");
+    assert_eq!(write(big(15, 300)).len(), "15Xx".len() + 48 + 16);
+    assert_eq!(write(big(1, 501)), "1e501");
+}

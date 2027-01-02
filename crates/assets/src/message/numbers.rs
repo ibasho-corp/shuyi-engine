@@ -23,6 +23,7 @@ use crate::prelude::*;
 use alloc::borrow::Cow;
 
 use serde::{Deserialize, Serialize};
+use shuyi_core::BigNum;
 
 use super::ArgRef;
 
@@ -32,10 +33,16 @@ pub const MAX_DECIMALS: usize = 18;
 /// Where [`Numbers::percent`] has its number.
 const NUMBER: &str = "{n}";
 
+/// The most whole digits a [`BigNum`] is written with, but in the compact
+/// style, which has the language's: more are scientific.
+const MOST_DIGITS: usize = 36;
+
 /// The seconds of a day, an hour and a minute.
 const DAY: u128 = 24 * HOUR;
 const HOUR: u128 = 60 * MINUTE;
 const MINUTE: u128 = 60;
+/// [`DAY`], as a [`BigNum`] is made.
+const DAY_SECONDS: i128 = 86_400;
 
 /// How a number is written: a message's `{n, number, …}`.
 ///
@@ -236,6 +243,7 @@ impl Decimal {
             ArgRef::Scaled { raw, digits } => {
                 Some(Self::new(raw < 0, raw.unsigned_abs().into(), digits))
             }
+            ArgRef::Big(n) => Some(Self::of_big(n)),
             ArgRef::Text(text) => {
                 let digits = text.strip_prefix('-');
                 let magnitude = digits.unwrap_or(text);
@@ -245,6 +253,30 @@ impl Decimal {
                 let n: u128 = magnitude.parse().ok()?;
                 (n > i64::MAX.unsigned_abs().into()).then(|| Self::new(digits.is_some(), n, 0))
             }
+        }
+    }
+
+    /// `n`, whose whole digits are few enough to write: every one of them,
+    /// and its decimals up to [`MAX_DECIMALS`].
+    fn of_big(n: BigNum) -> Self {
+        let (digits, exponent) = n.parts();
+        let mut whole = digits.unsigned_abs().to_string();
+        let places = usize::try_from(exponent.unsigned_abs()).unwrap_or(usize::MAX);
+        let mut fraction = String::new();
+        if exponent >= 0 {
+            whole.extend(core::iter::repeat_n('0', places));
+        } else if let Some(at) = whole.len().checked_sub(places).filter(|&at| at > 0) {
+            fraction = whole.split_off(at);
+        } else {
+            let zeros = (places - whole.len()).min(MAX_DECIMALS);
+            fraction = "0".repeat(zeros) + &whole;
+            whole = "0".to_owned();
+        }
+        fraction.truncate(MAX_DECIMALS);
+        Self {
+            negative: digits < 0,
+            whole,
+            fraction,
         }
     }
 }
@@ -265,10 +297,21 @@ impl Numbers {
     /// written as it is, except the digits of an integer too big for an
     /// `i64`, which are that number.
     ///
+    /// A large number ([`ArgRef::Big`]) of more than 36 whole digits is
+    /// scientific in every style, its sign and its percent kept (`1.5e303%`),
+    /// and a duration of so many seconds is in days (`1.7e298d`). The
+    /// compact style goes on to the language's last suffix, as for any
+    /// number.
+    ///
     /// Without suffixes, the compact style is written as
     /// [`NumberStyle::Integer`], and without units a duration with
     /// English's: a language file that uses either fails its load.
     pub fn write(&self, value: ArgRef<'_>, style: Style) -> String {
+        if let ArgRef::Big(n) = value
+            && usize::try_from(n.power()).is_ok_and(|power| power >= self.most_digits(style))
+        {
+            return self.large(n, style);
+        }
         let Some(number) = Decimal::of(value) else {
             return value.with_str(str::to_owned);
         };
@@ -276,6 +319,35 @@ impl Numbers {
             Style::Number(style) => self.number(&number, style),
             Style::Duration => self.time(&number),
         }
+    }
+
+    /// The most whole digits `style` writes before it is scientific.
+    fn most_digits(&self, style: Style) -> usize {
+        match style {
+            Style::Number(NumberStyle::CompactShort) => self.past_suffixes(),
+            _ => None,
+        }
+        .unwrap_or(MOST_DIGITS)
+    }
+
+    /// `n`, past [`most_digits`](Self::most_digits), in `style`.
+    fn large(&self, n: BigNum, style: Style) -> String {
+        let scientific = |n: BigNum| {
+            let digits = n.parts().0.unsigned_abs().to_string();
+            self.scientific(&digits, n.power())
+        };
+        let shown = scientific(n);
+        let shown = match style {
+            Style::Number(NumberStyle::SignAlways) if n > BigNum::ZERO => format!("+{shown}"),
+            Style::Number(NumberStyle::Percent) => self.percent.replacen(NUMBER, &shown, 1),
+            Style::Number(_) => shown,
+            Style::Duration => {
+                let units = self.duration.as_ref().unwrap_or(&ENGLISH_UNITS);
+                let days = n / BigNum::new(DAY_SECONDS);
+                format!("{}{}", scientific(days), units.day)
+            }
+        };
+        signed(n < BigNum::ZERO, shown)
     }
 
     /// Whether these have what `style` needs: suffixes, units of time.
@@ -340,20 +412,27 @@ impl Numbers {
         out
     }
 
-    /// `number` short: [`NumberStyle::CompactShort`].
-    fn compact(&self, number: &Decimal) -> String {
-        let Some(&(last, _)) = self.suffixes.last() else {
-            return self.with_decimals(number, 0);
-        };
-        let whole = number.whole.as_str();
-        // Scientific past a thousand of the last suffix, or past where the
-        // next would be if they are further apart (Japanese's ten thousand).
+    /// The most whole digits the suffixes write, if there are any:
+    /// scientific past a thousand of the last, or past where the next would
+    /// be if they are further apart (Japanese's ten thousand).
+    fn past_suffixes(&self) -> Option<usize> {
+        let &(last, _) = self.suffixes.last()?;
         let apart = match self.suffixes.iter().rev().nth(1) {
             Some(&(before, _)) => last.saturating_sub(before).max(3),
             None => 3,
         };
-        if whole.len() > usize::from(last) + usize::from(apart) {
-            return signed(number.negative, self.scientific(whole));
+        Some(usize::from(last) + usize::from(apart))
+    }
+
+    /// `number` short: [`NumberStyle::CompactShort`].
+    fn compact(&self, number: &Decimal) -> String {
+        let Some(most) = self.past_suffixes() else {
+            return self.with_decimals(number, 0);
+        };
+        let whole = number.whole.as_str();
+        if whole.len() > most {
+            let power = whole.len() - 1;
+            return signed(number.negative, self.scientific(whole, power));
         }
         let reached = |&&(power, _): &&(u8, Cow<'static, str>)| whole.len() > usize::from(power);
         let (power, suffix) = self
@@ -382,17 +461,17 @@ impl Numbers {
         )
     }
 
-    /// The whole number `whole` as `1.23e45`, zeros at the end of its
-    /// decimals left out.
-    fn scientific(&self, whole: &str) -> String {
-        let (first, rest) = whole.split_at(1);
+    /// The number whose digits are `digits`, its first times 10^`power`, as
+    /// `1.23e45`, zeros at the end of its decimals left out.
+    fn scientific(&self, digits: &str, power: impl core::fmt::Display) -> String {
+        let (first, rest) = digits.split_at(1);
         let decimals = rest.get(..2).unwrap_or(rest).trim_end_matches('0');
         let mark = if decimals.is_empty() {
             ""
         } else {
             &*self.decimal
         };
-        format!("{first}{mark}{decimals}e{}", rest.len())
+        format!("{first}{mark}{decimals}e{power}")
     }
 
     /// `number` seconds in their two largest units, the second of two

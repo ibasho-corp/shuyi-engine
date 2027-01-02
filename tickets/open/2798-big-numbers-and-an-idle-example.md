@@ -6,7 +6,7 @@ milestone: "Engine: examples"
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -85,6 +85,11 @@ None.
   exponent).
 - Property: against a reference; normalisation.
 - Snapshot / integration: the example's replay hash and playtest.
+
+## Progress
+
+- Step 2 done: `BigNum` in `shuyi-core` with its tests and golden table, and as
+  `Arg::Big` / `ArgRef::Big` in `shuyi-assets`. Next: the example `embers`.
 
 ## Completion notes
 
