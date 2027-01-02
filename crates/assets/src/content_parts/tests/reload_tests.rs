@@ -5,6 +5,7 @@ use alloc::borrow::Cow;
 use std::sync::Mutex;
 
 use super::*;
+use crate::hot::Reload;
 
 /// The farm's loader, each function noting its name in `calls`.
 fn counted(calls: &Arc<Mutex<Vec<&'static str>>>) -> ContentLoader {
@@ -48,6 +49,20 @@ fn counted(calls: &Arc<Mutex<Vec<&'static str>>>) -> ContentLoader {
 fn write(bundle: &Bundle, path: &str, text: &str) -> [String; 1] {
     assert!(bundle.replace(path, text.as_bytes().to_vec()));
     [path.to_owned()]
+}
+
+#[test]
+fn a_reload_says_whether_it_changed_something_or_failed() {
+    let bundle = files(&GOOD);
+    let mut loaded = farm().load(&bundle).unwrap();
+    let mut told = |changed: &[String]| Reload::from(&loaded.reload(&bundle, changed));
+
+    assert_eq!(told(&["elsewhere".to_owned()]), Reload::Unchanged);
+    assert_eq!(told(&write(&bundle, "shops", "fig egg")), Reload::Reloaded);
+    let Reload::Failed(errors) = told(&write(&bundle, "shops", "fog")) else {
+        panic!("a shop sells no item of that name");
+    };
+    assert_eq!(messages(&errors), ["files/shops: bad word fog"]);
 }
 
 #[test]

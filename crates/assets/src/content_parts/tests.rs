@@ -264,6 +264,25 @@ fn a_circle_is_refused_naming_its_parts_alone() {
 }
 
 #[test]
+fn a_list_its_loader_and_its_load_print_what_they_hold() {
+    let list = ContentParts::new().part(items).check(all_sold);
+    let printed = format!("{list:?}");
+    assert!(printed.starts_with("ContentParts(["), "{printed}");
+    assert!(printed.contains("Items\", \""), "{printed}");
+    assert!(printed.ends_with("::all_sold\"])"), "{printed}");
+
+    let plan = farm();
+    let printed = format!("{plan:?}");
+    assert!(printed.starts_with("ContentLoader(["), "{printed}");
+    assert!(printed.contains("Festivals\""), "{printed}");
+
+    let bundle = files(&GOOD);
+    let mut load = plan.start(&bundle);
+    load.step();
+    assert_eq!(format!("{load:?}"), "ContentLoad { done: 1, of: 5, .. }");
+}
+
+#[test]
 fn steps_give_what_the_load_gives_a_part_a_step() {
     let (loaded, counts) = stepped(&farm(), &files(&GOOD));
     assert_eq!(loaded.unwrap().get::<Festivals>().0, ["egg", "spring"]);
