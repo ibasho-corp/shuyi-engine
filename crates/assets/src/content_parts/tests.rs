@@ -370,12 +370,12 @@ fn made(values: &Values, at: usize) -> Option<u64> {
 /// `broken`. Its value tells theirs, in order.
 fn node<const I: usize>(reads: Vec<usize>, broken: bool) -> Node {
     let keys = [
-        Key::of::<Made<0>>(),
-        Key::of::<Made<1>>(),
-        Key::of::<Made<2>>(),
-        Key::of::<Made<3>>(),
-        Key::of::<Made<4>>(),
-        Key::of::<Made<5>>(),
+        PartType::of::<Made<0>>(),
+        PartType::of::<Made<1>>(),
+        PartType::of::<Made<2>>(),
+        PartType::of::<Made<3>>(),
+        PartType::of::<Made<4>>(),
+        PartType::of::<Made<5>>(),
     ];
     Node {
         name: keys[I].name,

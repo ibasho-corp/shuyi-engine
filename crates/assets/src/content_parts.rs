@@ -89,12 +89,12 @@ type Value = Arc<dyn Any + Send + Sync>;
 /// A type as the list knows it: what tells parts apart, and its name.
 #[doc(hidden)]
 #[derive(Debug, Clone, Copy)]
-pub struct Key {
+pub struct PartType {
     id: TypeId,
     name: &'static str,
 }
 
-impl Key {
+impl PartType {
     fn of<T: Any>() -> Self {
         Self {
             id: TypeId::of::<T>(),
@@ -146,9 +146,9 @@ struct Node {
     /// The name of its function.
     function: &'static str,
     /// What a part makes; a check makes nothing.
-    makes: Option<Key>,
+    makes: Option<PartType>,
     /// The parts it reads.
-    reads: Vec<Key>,
+    reads: Vec<PartType>,
     begin: Begin,
 }
 
@@ -272,7 +272,7 @@ impl ContentParts {
         mut self,
         begin: impl Fn(&Bundle, &Values) -> Option<Begun> + Send + Sync + 'static,
     ) -> Self {
-        let makes = Key::of::<T>();
+        let makes = PartType::of::<T>();
         self.nodes.push(Node {
             name: makes.name,
             function: type_name::<F>(),
@@ -369,7 +369,7 @@ fn circle(
     makers: &BTreeMap<TypeId, &Node>,
     made: &BTreeSet<TypeId>,
 ) -> Vec<&'static str> {
-    let mut path: Vec<Key> = Vec::new();
+    let mut path: Vec<PartType> = Vec::new();
     let mut node = from;
     // What can't run reads a part that can't either, so the walk goes on
     // until it meets a part again.

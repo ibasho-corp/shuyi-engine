@@ -3,7 +3,7 @@
 
 use core::any::Any;
 
-use super::{Key, Values};
+use super::{PartType, Values};
 use crate::bundle::Bundle;
 use crate::error::ContentError;
 use crate::prelude::*;
@@ -18,7 +18,7 @@ pub trait PartFn<M>: Send + Sync + 'static {
 
     /// The parts it reads.
     #[doc(hidden)]
-    fn reads() -> Vec<Key>;
+    fn reads() -> Vec<PartType>;
 
     /// What it gives, or `None` when a part it reads has no value.
     #[doc(hidden)]
@@ -32,7 +32,7 @@ pub trait PartFn<M>: Send + Sync + 'static {
 pub trait CheckFn<M>: Send + Sync + 'static {
     /// The parts it reads.
     #[doc(hidden)]
-    fn reads() -> Vec<Key>;
+    fn reads() -> Vec<PartType>;
 
     /// What it finds, or `None` when a part it reads has no value.
     #[doc(hidden)]
@@ -45,7 +45,7 @@ where
 {
     type Out = Out;
 
-    fn reads() -> Vec<Key> {
+    fn reads() -> Vec<PartType> {
         Vec::new()
     }
 
@@ -64,8 +64,8 @@ macro_rules! functions_of {
         {
             type Out = Out;
 
-            fn reads() -> Vec<Key> {
-                vec![$(Key::of::<$part>()),+]
+            fn reads() -> Vec<PartType> {
+                vec![$(PartType::of::<$part>()),+]
             }
 
             fn call(&self, bundle: &Bundle, values: &Values) -> Option<Out> {
@@ -78,8 +78,8 @@ macro_rules! functions_of {
             F: Fn($(&$part),+) -> Vec<ContentError> + Send + Sync + 'static,
             $($part: Any,)+
         {
-            fn reads() -> Vec<Key> {
-                vec![$(Key::of::<$part>()),+]
+            fn reads() -> Vec<PartType> {
+                vec![$(PartType::of::<$part>()),+]
             }
 
             fn call(&self, values: &Values) -> Option<Vec<ContentError>> {

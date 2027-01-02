@@ -2,7 +2,7 @@
 
 use core::any::{Any, TypeId};
 
-use super::{ContentLoad, Key, LoadProblems, Loaded, Ran};
+use super::{ContentLoad, LoadProblems, Loaded, PartType, Ran};
 use crate::bundle::Bundle;
 use crate::hot::Reload;
 use crate::prelude::*;
@@ -11,7 +11,7 @@ use crate::prelude::*;
 /// those it can.
 #[derive(Debug, Clone, Default)]
 #[non_exhaustive]
-pub struct NewValues(Vec<Key>);
+pub struct NewValues(Vec<PartType>);
 
 impl NewValues {
     /// Whether nothing was read again.
