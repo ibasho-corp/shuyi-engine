@@ -42,7 +42,7 @@ pub(in crate::widgets) fn paint_on(
     let mut x = rect.x;
     // The character the cells left over stand for: the first that doesn't
     // fit, or past the end.
-    let mut rest = view.text.chars().count();
+    let mut stand_in = view.text.chars().count();
     for (at, c) in chars.enumerate().skip(view.first) {
         let mut one = [0; 4];
         let shown: &str = match c {
@@ -52,7 +52,7 @@ pub(in crate::widgets) fn paint_on(
         };
         let w = buf.text_cells(shown);
         if x + w > rect.x + rect.w {
-            rest = at;
+            stand_in = at;
             break;
         }
         let (fg, under) = if c.is_some() && lit.contains(&at) {
@@ -70,6 +70,6 @@ pub(in crate::widgets) fn paint_on(
     }
     let left = Rect::new(x, rect.y, rect.x + rect.w - x, 1);
     if left.w > 0 {
-        buf.hit_cells(left, view.widget, grid_item(view.first, rest));
+        buf.hit_cells(left, view.widget, grid_item(view.first, stand_in));
     }
 }
