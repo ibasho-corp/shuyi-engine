@@ -126,10 +126,39 @@ fn engine_stops() -> Vec<(&'static str, Stop<Toy>)> {
                 push(h, |ctx| KeyBindingsScreen::new(ctx, &toy::KEY_ROWS));
             }),
         ),
+        // Its last rows, what a slot's key asks, and the controller's side.
+        (
+            "KeyBindingsScreen",
+            Stop::new("key_bindings", |h| {
+                push(h, |ctx| KeyBindingsScreen::new(ctx, &toy::KEY_ROWS));
+                h.keys("Up Up");
+            }),
+        ),
+        (
+            "KeyBindingsScreen",
+            Stop::new("key_bindings", |h| {
+                push(h, |ctx| KeyBindingsScreen::new(ctx, &toy::KEY_ROWS));
+                h.keys("f");
+            }),
+        ),
+        (
+            "KeyBindingsScreen",
+            Stop::new("key_bindings", |h| {
+                push(h, |ctx| KeyBindingsScreen::new(ctx, &toy::KEY_ROWS));
+                h.keys("Up Right");
+            }),
+        ),
         (
             "LayoutPickerScreen",
             Stop::new("layout_picker", |h| {
                 push(h, |ctx| LayoutPickerScreen::change(ctx, &toy::LEGEND));
+            }),
+        ),
+        (
+            "LayoutPickerScreen",
+            Stop::new("layout_picker", |h| {
+                push(h, |ctx| LayoutPickerScreen::change(ctx, &toy::LEGEND));
+                h.keys("Down");
             }),
         ),
         (
@@ -243,4 +272,44 @@ fn every_engine_screen_has_a_stop() {
     assert!(screens.len() > 10, "{screens:?}");
     let looked_at = engine_stops().into_iter().map(|(name, _)| name.to_owned());
     assert_eq!(looked_at.collect::<BTreeSet<_>>(), screens);
+}
+
+/// A painter cuts a text through its buffer, which notes it: the check
+/// can't see one cut by hand.
+#[test]
+fn no_painter_cuts_a_text_by_hand() {
+    let mut folders = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
+    let mut by_hand = Vec::new();
+    while let Some(folder) = folders.pop() {
+        let files = std::fs::read_dir(&folder).unwrap_or_else(|e| panic!("{folder:?}: {e}"));
+        for file in files {
+            let path = file.unwrap_or_else(|e| panic!("{folder:?}: {e}")).path();
+            if path.is_dir() {
+                folders.push(path);
+                continue;
+            }
+            if path.extension().is_none_or(|e| e != "rs") {
+                continue;
+            }
+            let name = path.to_string_lossy().replace('\\', "/");
+            // Where the cut itself is, and the buffer's own.
+            let home = [
+                "/frame/draw.rs",
+                "/frame/glyph_buffer/lost.rs",
+                "/src/text.rs",
+            ];
+            if name.ends_with("tests.rs") || home.iter().any(|h| name.ends_with(h)) {
+                continue;
+            }
+            let source = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path:?}: {e}"));
+            let uses = |line: &&str| {
+                let code = line.split("//").next().unwrap_or("");
+                !code.starts_with("pub use") && code.contains("draw::cut")
+                    || code.contains("screens::cut")
+                    || { code.contains(".cut(") && code.contains("widths") }
+            };
+            by_hand.extend(source.lines().filter(uses).map(|l| format!("{name}: {l}")));
+        }
+    }
+    assert!(by_hand.is_empty(), "{}", by_hand.join("\n"));
 }

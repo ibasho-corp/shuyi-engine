@@ -30,6 +30,58 @@ fn a_text_wider_than_the_buffer_starts_at_column_0_cut_with_an_ellipsis() {
     assert_eq!(row, "abcdefghi…");
 }
 
+/// The helpers that cut a text say so to a buffer that watches.
+#[test]
+fn a_helper_that_cuts_a_text_notes_it() {
+    use crate::frame::Rgb;
+    use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
+    use crate::text::StyledText;
+    let (fg, bg) = (Rgb::new(200, 200, 200), Rgb::new(0, 0, 0));
+    let colors = |_| (fg, Some(bg));
+    let long = StyledText::from("abcdef".to_owned());
+    let room = Rect::new(0, 2, 5, 1);
+    let mut buf = GlyphBuffer::new(5, 4, Cell::new(' ', fg, bg));
+    buf.watch_lost_text(true);
+    super::print_centered(&mut buf, 0, "abcde", fg, bg);
+    super::print_in(&mut buf, room, "abcde", fg, bg);
+    assert_eq!(buf.lost_text(), []);
+    super::print_centered(&mut buf, 0, "abcdef", fg, bg);
+    super::print_centered_styled(&mut buf, 1, &long, colors);
+    super::print_in(&mut buf, room, "abcdef", fg, bg);
+    super::print_in_styled(&mut buf, Rect::new(0, 3, 5, 1), &long, colors);
+    let lost = buf.lost_text().iter();
+    let lost: alloc::vec::Vec<_> = lost.map(|l| (l.text.as_str(), l.y)).collect();
+    assert_eq!(
+        lost,
+        [("abcdef", 0), ("abcdef", 1), ("abcdef", 2), ("abcdef", 3)]
+    );
+}
+
+/// A help line keeps its row while it fits, and breaks between its hints.
+#[test]
+fn a_help_line_breaks_between_its_hints() {
+    use crate::text::StyledText;
+    use shuyi_assets::font::CellWidths;
+    let mut help = StyledText::new();
+    help.push_key("f")
+        .push_plain(" choose · ")
+        .push_key("d")
+        .push_plain(" back");
+    let rows = |width| {
+        let rows = super::help_rows(&help, width, &CellWidths::NARROW);
+        rows.iter()
+            .map(StyledText::plain)
+            .collect::<alloc::vec::Vec<_>>()
+    };
+    assert_eq!(rows(17), ["f choose · d back"]);
+    assert_eq!(rows(16), ["f choose", "d back"]);
+    assert_eq!(rows(3), ["f choose", "d back"], "a hint is never broken");
+    let back = &super::help_rows(&help, 16, &CellWidths::NARROW)[1];
+    let mut expected = StyledText::new();
+    expected.push_key("d").push_plain(" back");
+    assert_eq!(*back, expected, "a key keeps its colour");
+}
+
 #[test]
 fn cut_keeps_a_text_that_fits_and_ends_a_longer_one_with_an_ellipsis() {
     assert_eq!(

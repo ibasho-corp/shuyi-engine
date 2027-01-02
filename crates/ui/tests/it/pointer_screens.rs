@@ -63,16 +63,29 @@ fn option(h: &Harness<Toy>, key: &str, part: usize) -> u32 {
     grid_item(row_of(h, key), part)
 }
 
+/// The pixel a player aims at on `part` of the options row `key`: an
+/// arrow's centre, and for the row itself its label. On the toy's small
+/// console the focused value's `◄` is over the row's centre.
+fn option_at(h: &Harness<Toy>, key: &str, part: usize) -> (i32, i32) {
+    let buffer = h.game().buffer();
+    let item = option(h, key, part);
+    let (x, y) = centre_of(h, WidgetKey::default(), item);
+    let rows = buffer.hits().iter().filter(|hit| hit.item == item);
+    let left = rows.map(|hit| hit.rect.x).max().unwrap_or(x);
+    let label = left + 3 * i32::from(buffer.spec().cell_w);
+    (if part == 0 { label } else { x }, y)
+}
+
 /// Clicks `part` of the options row `key`.
 fn click_option(h: &mut Harness<Toy>, key: &str, part: usize) {
-    let item = option(h, key, part);
-    click(h, WidgetKey::default(), item);
+    let (x, y) = option_at(h, key, part);
+    h.click(x, y);
 }
 
 /// Moves the pointer over `part` of the options row `key`.
 fn point_option(h: &mut Harness<Toy>, key: &str, part: usize) {
-    let item = option(h, key, part);
-    point(h, WidgetKey::default(), item);
+    let (x, y) = option_at(h, key, part);
+    h.point(x, y);
 }
 
 /// The lobby's Options row clicked: the options screen.
@@ -105,11 +118,10 @@ fn a_click_on_the_colors_row_changes_it_as_enter_does() {
     let mut keys = options_by_keys_on(THEME);
     keys.clear_audio().keys("f");
     let mut clicked = options_clicked();
-    let item = option(&clicked, THEME, 0);
-    point(&mut clicked, WidgetKey::default(), item);
+    point_option(&mut clicked, THEME, 0);
     assert_eq!(options(&clicked).focus(clicked.ctx()), THEME, "hover");
     clicked.clear_audio();
-    click(&mut clicked, WidgetKey::default(), item);
+    click_option(&mut clicked, THEME, 0);
     assert_eq!(clicked.ctx().settings(), keys.ctx().settings());
     assert_ne!(
         clicked.ctx().settings().theme,
@@ -118,10 +130,8 @@ fn a_click_on_the_colors_row_changes_it_as_enter_does() {
     assert_eq!(clicked.sounds(), keys.sounds());
 }
 
-/// On the toy's small console the volume's `►` is past the frame's right
-/// edge (the options look is laid out for 48 cells and more): its `◄`,
-/// and a choice's `►`, show. The options screen's own tests click the
-/// volume's `►` on a larger console.
+/// A volume's `◄` and a choice's `►`. The options screen's own tests click
+/// the volume's `►`.
 #[test]
 fn the_arrows_round_a_focused_value_step_it_as_left_and_right_do() {
     use shuyi_ui::audio::groups::MUSIC as GROUP;
@@ -182,6 +192,14 @@ fn the_layout_row_then_the_second_panel_picks_the_second_layout() {
     let mut h = options_clicked();
     click_option(&mut h, LAYOUT, 0);
     assert_eq!(h.screens(), ["lobby", "options", "layout_picker"]);
+    // One panel fits the toy's small console: the focused layout's.
+    assert!(
+        h.game()
+            .buffer()
+            .hit_center(WidgetKey::default(), 1)
+            .is_none()
+    );
+    h.keys("Down");
     click(&mut h, WidgetKey::default(), 1);
     assert_eq!(h.screens(), ["lobby", "options"]);
     assert_eq!(h.ctx().layout(), Some(LEFT_HANDED));

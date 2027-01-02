@@ -20,7 +20,7 @@ const NOT_SCRIPTS: [(&str, &str); 6] = [
 ];
 
 /// The modules of `harness.rs` with no script of their own.
-const OTHER_MODULES: [&str; 3] = ["kept", "readers", "scripts"];
+const OTHER_MODULES: [&str; 4] = ["kept", "readers", "scripts", "text_sizes"];
 
 /// The names of the `pub fn`s of `source` that return `&mut Self`.
 fn chaining(source: &str) -> Vec<&str> {

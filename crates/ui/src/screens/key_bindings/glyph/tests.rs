@@ -116,7 +116,7 @@ fn painted_on(c: &Ctx, view: &KeyBindingsView, spec: ConsoleSpec) -> GlyphBuffer
 
 /// The console row of `action` in `view`.
 fn y_of(view: &KeyBindingsView, action: Action) -> i32 {
-    let placed = place(view);
+    let placed = place(view, 1);
     let at = view.rows().position(|r| r.action == action).unwrap();
     placed.actions[at]
 }
@@ -144,7 +144,7 @@ fn the_title_switch_columns_and_groups_have_their_rows() {
     assert!(buf.row_text(4).contains("Must have a key"));
     // Seven required actions, then a blank row and the optional ones, then
     // the dialogue log's group.
-    let placed = place(&v);
+    let placed = place(&v, 1);
     assert_eq!(placed.headings, [4, 13, 25]);
     assert_eq!(placed.actions[0], 5);
     assert_eq!(placed.actions[6], 11);
@@ -348,7 +348,7 @@ fn the_controller_side_headings_and_buttons_are_painted_as_given() {
 fn the_restore_row_is_a_bar_when_focused() {
     let c = ctx();
     let mut v = view(Side::Keyboard);
-    let y = place(&v).restore;
+    let y = place(&v, 1).restore;
     let buf = painted(&c, &v);
     let bar = c.palette.engine(EngineColor::Focus);
     assert_eq!(buf.get(LABEL_X, y).unwrap().glyph, 'R');
@@ -519,6 +519,8 @@ fn on_the_pc_console_nothing_moves() {
         slots_x: 29,
         pitch: SLOT_PITCH,
         name_w: SLOT_W,
+        row_h: 1,
+        down: 0,
     };
     assert_eq!(at, expected);
     assert_eq!(at.message_row(), 30);
@@ -737,7 +739,7 @@ const LAST_ROW: i32 = PANEL.y + PANEL.h - 2;
 fn a_list_that_fits_doesnt_scroll() {
     let c = ctx();
     let v = view(Side::Keyboard);
-    let placed = place(&v);
+    let placed = place(&v, 1);
     assert!(placed.restore <= LAST_ROW);
     assert_eq!(window(&v, &placed, LAST_ROW), 0..lines(&placed));
     let buf = painted(&c, &v);
@@ -753,7 +755,7 @@ fn a_list_that_fits_doesnt_scroll() {
 fn a_list_longer_than_the_panel_scrolls_to_the_focus() {
     let c = ctx();
     let mut v = long_view();
-    let placed = place(&v);
+    let placed = place(&v, 1);
     assert!(placed.restore > LAST_ROW);
     let buf = painted(&c, &v);
     assert!(buf.row_text(4).contains("Must have a key"));
@@ -789,7 +791,7 @@ fn a_focused_action_below_the_panel_is_scrolled_into_view() {
     let mut v = long_view();
     let last_group = v.groups.len() - 1;
     v.groups[last_group].rows[0].focus = Some(0);
-    let placed = place(&v);
+    let placed = place(&v, 1);
     let natural = placed.actions[v.rows().position(RowView::focused).unwrap()];
     assert!(natural > LAST_ROW);
     let scrolled = window(&v, &placed, LAST_ROW);
@@ -908,4 +910,50 @@ fn the_hit_areas_end_at_the_borders() {
         Some((CHOICES_WIDGET, None)),
         "the right border"
     );
+}
+
+/// A 40-cell console: too narrow for the slots beside the labels.
+const LARGE_TEXT: ConsoleSpec = ConsoleSpec::text(40, 20);
+
+/// On 40 columns each action's slots are under its label, every one clicked
+/// where it shows, and a text cut is noted.
+#[test]
+fn on_forty_columns_the_slots_go_under_the_labels() {
+    let c = ctx();
+    let mut v = small_view();
+    let at = Layout::new(&v, 40, 20, &CellWidths::NARROW);
+    assert_eq!((at.row_h, at.slots_x), (2, at.label_x - 1));
+    assert!(at.slot_x(SLOTS) <= at.right());
+    let mut buf = GlyphBuffer::with_spec(LARGE_TEXT, *painted_on(&c, &v, SMALL).get(0, 0).unwrap());
+    buf.watch_lost_text(true);
+    paint(&c, &v, &mut buf);
+    let lost: Vec<_> = buf.lost_text().iter().map(|l| l.text.as_str()).collect();
+    assert_eq!(lost, ["Ctrl+Backspace"]);
+    // Confirm is the fifth row, its slots one under its label.
+    let label = (0..20)
+        .find(|&y| buf.row_text(y).contains("Confirm"))
+        .unwrap();
+    let item = grid_item(4, 0);
+    let (x, y) = buf.hit_center(WidgetKey::default(), item).unwrap();
+    assert_eq!(y / i32::from(LARGE_TEXT.cell_h), label + 1);
+    assert!((at.slots_x..at.slot_x(1)).contains(&(x / i32::from(LARGE_TEXT.cell_w))));
+    // Waiting for a key, in the last slot: the prompt is whole, and alone.
+    let mut waiting = v.clone();
+    let confirm = row_mut(&mut waiting, Action::Confirm);
+    confirm.focus = Some(2);
+    confirm.slots[2] = SlotView::Capturing("Press a key…".to_owned());
+    let row = painted_on(&c, &waiting, LARGE_TEXT).row_text(label + 1);
+    assert!(
+        row.contains(" Press a key… ") && !row.contains(EMPTY_SLOT),
+        "{row}"
+    );
+    // With the cursor on the last action, both its rows show.
+    row_mut(&mut v, Action::Confirm).focus = None;
+    row_mut(&mut v, Action::EndTurn).focus = Some(0);
+    let buf = painted_on(&c, &v, LARGE_TEXT);
+    let end = (0..20)
+        .find(|&y| buf.row_text(y).contains("End turn"))
+        .unwrap();
+    let focus = c.palette.engine(EngineColor::Focus);
+    assert_eq!(buf.get(at.slots_x, end + 1).unwrap().bg, focus);
 }

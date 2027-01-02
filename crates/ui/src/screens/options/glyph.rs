@@ -646,7 +646,8 @@ mod tests {
         }
     }
 
-    /// A volume with no room for its bar shows its number.
+    /// A volume with no room for its bar shows its number; on a narrow
+    /// panel the values start as near the labels as they can first.
     #[test]
     fn a_volume_too_wide_for_its_column_is_its_number_alone() {
         let c = ctx();
@@ -655,8 +656,8 @@ mod tests {
             level: 100,
             max: 100,
         };
-        let v = view(vec![row("Music", volume, true)]);
-        let line = |cols| -> String {
+        let line = |label: &str, cols| -> String {
+            let v = view(vec![row(label, volume.clone(), true)]);
             let spec = ConsoleSpec::text(cols, 24);
             let mut buf = GlyphBuffer::with_spec(spec, Cell::new(' ', black, black));
             paint(&c, &v, &mut buf);
@@ -664,10 +665,22 @@ mod tests {
                 .map(|x| buf.get(x, PANEL.y + 2).map_or(' ', |cell| cell.glyph))
                 .collect()
         };
-        assert!(line(40).ends_with("◄ 100 ►    │"), "{}", line(40));
-        // The bar stays where it just fits, and goes a column under that.
-        assert!(line(47).ends_with("◄ ██████████ 100 ►│"), "{}", line(47));
-        assert!(line(46).ends_with("◄ 100 ►          │"), "{}", line(46));
+        let bar = "◄ ██████████ 100 ►";
+        for cols in [40, 46, 47] {
+            let line = line("Music", cols);
+            assert!(line.contains(bar), "{line}");
+        }
+        assert!(line("Music", 47).ends_with("►│"), "{}", line("Music", 47));
+        // The longest label that leaves the bar its room at 40 columns,
+        // and one a letter longer.
+        let (fits, longer) = ("Music in each one", "Music in each hall");
+        assert!(
+            line(fits, 40).ends_with(&format!("{fits}{bar}│")),
+            "{}",
+            line(fits, 40)
+        );
+        let cut = line(longer, 40);
+        assert!(cut.contains(&format!("{longer}◄ 100 ►")), "{cut}");
     }
 
     #[test]

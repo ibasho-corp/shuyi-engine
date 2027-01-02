@@ -232,3 +232,24 @@ fn closed_with_no_strip_paints_nothing() {
         buffer(&ctx, 6, 2).to_snapshot(&ctx.palette)
     );
 }
+
+/// Each text the skin cuts is noted.
+#[test]
+fn a_cut_text_is_noted() {
+    let ctx = toy::ctx();
+    let mut v = view(Tab::Scenes);
+    v.playing = Some(PlayingView::new(
+        "a/long/name/gate.dlg".into(),
+        "gate".into(),
+    ));
+    let mut buf = buffer(&ctx, 8, 6);
+    buf.watch_lost_text(true);
+    paint(&ctx, &v, &mut buf);
+    let lost: Vec<_> = buf
+        .lost_text()
+        .iter()
+        .map(|l| (l.text.as_str(), l.y))
+        .collect();
+    assert!(lost.contains(&("keys here", 5)), "{lost:?}");
+    assert!(lost.iter().any(|l| l.0.contains("gate.dlg")), "{lost:?}");
+}

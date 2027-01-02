@@ -194,6 +194,30 @@ mod tests {
     }
 
     #[test]
+    fn a_panels_title_and_a_centred_text_are_noted_when_cut() {
+        use crate::frame::glyph_buffer::Rect;
+        use crate::frame::{BoxStyle, draw::PanelLook};
+        let look = PanelLook::new(BoxStyle::Single, INK, PAPER);
+        let mut buf = watched(20, 6);
+        buf.panel(Rect::new(0, 0, 13, 3), &look, Some("Options"));
+        buf.print_centered(Rect::new(1, 3, 7, 1), "Options", INK);
+        buf.print_cut(1, 4, 7, "Options", INK);
+        assert_eq!(noted(&buf), []);
+        buf.panel(Rect::new(0, 0, 9, 3), &look, Some("Options"));
+        // Too narrow for a letter of it.
+        buf.panel(Rect::new(0, 0, 3, 3), &look, Some("Title"));
+        buf.print_centered(Rect::new(1, 3, 6, 1), "Options", INK);
+        buf.print_centered(Rect::new(1, 5, 0, 1), "nowhere", INK);
+        buf.print_cut(1, 4, 6, "Options", INK);
+        let texts: Vec<_> = noted(&buf).iter().map(|n| n.0).collect();
+        assert_eq!(texts, ["Options", "Title", "Options", "nowhere", "Options"]);
+        assert_eq!(
+            noted(&buf)[2..],
+            [("Options", 1, 3), ("nowhere", 1, 5), ("Options", 1, 4)]
+        );
+    }
+
+    #[test]
     fn a_buffer_notes_nothing_unless_watched_and_is_equal_whatever_it_noted() {
         let mut buf = watched(2, 1);
         let mut plain = buf.clone();

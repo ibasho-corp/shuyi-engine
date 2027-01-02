@@ -4,20 +4,20 @@ expression: h.snapshot()
 ---
 ┌─ Options ────────────────────────────┐
 │ ◄ Back                               │
-│   Speed                     Calm     ▲
-│   Fullscreen                Off      │
-│   Frame rate                60 FPS   │
-│   Show frame rate           Off      │
-│   Colors                    Day      │
-│   Music volume              97       │
-│   Sound volume              97       │
-│   Motion                    Full     │
-│   Screen shake              100      │
-│   Flashing                  On       │
+│   Speed             Calm             ▲
+│   Fullscreen        Off              │
+│   Frame rate        60 FPS           │
+│   Show frame rate   Off              │
+│   Colors            Day              │
+│   Music volume      █████████▒  97   │
+│   Sound volume      █████████▒  97   │
+│   Motion            Full             │
+│   Screen shake      ██████████ 100   │
+│   Flashing          On               │
 │                                      │
-│   Layout                    Right-ha…│
+│   Layout            Right-handed     │
 │   Key bindings                       │
-│   Language                ◄ Debug … ►▼
+│   Language        ◄ Debug (machine… ►▼
 └──────────────────────────────────────┘
                                         
                                         
@@ -38,7 +38,7 @@ acccccccccccccccccccccccccccccccccccccca
 acccccccccccccccccccccccccccccccccccccca
 acccccccccccccccccccccccccccccccccccccca
 acccccccccccccccccccccccccccccccccccccca
-accddddddddddcccccccccccccccecbbbbbbbcea
+accddddddddddcccccccecbbbbbbbbbbbbbbbcea
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ffffffffffffffffffffffffffffffffffffffff
 ffffffffffffffffffffffffffffffffffffffff

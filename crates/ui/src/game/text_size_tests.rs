@@ -6,10 +6,12 @@ use super::*;
 use crate::frame::Rgb;
 use crate::frame::console::TextSize;
 use crate::platform_facts::StoragePlace;
+use crate::screens::key_bindings::KeyBindingsScreen;
+use crate::screens::layout_picker::LayoutPickerScreen;
 use crate::screens::levels::LevelSelect;
 use crate::screens::options::{OptionsScreen, TEXT_SIZE_ROW};
 use crate::screens::profiles::ProfilesScreen;
-use crate::toy::{Action, Toy, ToyCtx, ctx, game_on, option_rows};
+use crate::toy::{Action, KEY_ROWS, LEGEND, Toy, ToyCtx, ctx, game_on, option_rows};
 
 /// The toy's context offering two sizes, the player's pick saved as
 /// `picked`.
@@ -208,4 +210,27 @@ fn the_profiles_and_the_levels_at_the_large_size() {
     game.push(Box::new(levels.with_options(option_rows)));
     let levels = game.buffer().to_snapshot(&game.ctx().palette);
     insta::assert_snapshot!("levels_large", levels);
+}
+
+/// The two screens with a look of their own for a narrow console.
+#[test]
+fn the_key_bindings_and_the_layout_picker_at_the_large_size() {
+    let mut game = game_on(two_sizes(1));
+    let keys = KeyBindingsScreen::new(game.ctx(), &KEY_ROWS);
+    game.push(Box::new(keys));
+    let keys = game.buffer().to_snapshot(&game.ctx().palette);
+    insta::assert_snapshot!("key_bindings_large", keys);
+    let picker = LayoutPickerScreen::change(game.ctx(), &LEGEND);
+    game.push(Box::new(picker));
+    let picker = game.buffer().to_snapshot(&game.ctx().palette);
+    insta::assert_snapshot!("layout_picker_large", picker);
+}
+
+#[test]
+fn a_game_watches_its_frame_for_lost_text_while_told_to() {
+    let mut game = game_on(two_sizes(0));
+    game.watch_lost_text(true);
+    assert!(game.buffer().watches_lost_text());
+    game.watch_lost_text(false);
+    assert!(!game.buffer().watches_lost_text());
 }

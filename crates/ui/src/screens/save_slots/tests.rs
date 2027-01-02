@@ -568,3 +568,21 @@ fn a_labels_key_value_is_shown_as_its_text() {
     let label = LogLine::new("run.label").with_key("place", "run.place");
     assert_eq!(label_text(&c, &label), "At the mill");
 }
+
+/// A name too long for its row is cut, and the cut noted.
+#[test]
+fn a_name_with_no_room_is_noted() {
+    let mut c = one_saved();
+    let mut s = Slots::load(2);
+    let _ = press(&mut s, &mut c, &[]);
+    let black = Rgb::new(0, 0, 0);
+    let mut buf = GlyphBuffer::with_spec(ConsoleSpec::text(12, 16), Cell::new(' ', black, black));
+    buf.watch_lost_text(true);
+    s.draw(&c, &mut buf);
+    let lost = buf.lost_text().iter();
+    assert!(
+        lost.clone().any(|l| l.text.contains("Slot 1")),
+        "{:?}",
+        lost.collect::<Vec<_>>()
+    );
+}

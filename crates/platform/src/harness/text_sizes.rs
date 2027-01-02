@@ -309,7 +309,12 @@ mod tests {
 
     #[test]
     fn the_key_is_the_one_whose_text_it_is() {
-        let texts = [("a", "Options"), ("b", "Back"), ("c", "Leave"), ("d", "Leave")];
+        let texts = [
+            ("a", "Options"),
+            ("b", "Back"),
+            ("c", "Leave"),
+            ("d", "Leave"),
+        ];
         assert_eq!(key(&texts, "Options").as_deref(), Some("a"));
         // As a bar prints it.
         assert_eq!(key(&texts, " Back ").as_deref(), Some("b"));

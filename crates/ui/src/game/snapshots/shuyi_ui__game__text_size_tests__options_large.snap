@@ -4,20 +4,20 @@ expression: frame
 ---
 ┌─ Options ────────────────────────────┐
 │ ◄ Back                               │
-│   Text speed                Normal   │
-│   Speed                     Calm     │
-│   Fullscreen                Off      │
-│   Frame rate                60 FPS   │
-│   Show frame rate           Off      │
-│   Text size               ◄ Large ►  │
-│   Colors                    Day      │
-│   Music volume              97       │
-│   Sound volume              97       │
-│   Motion                    Full     │
-│   Screen shake              100      │
-│   Flashing                  On       │
+│   Text speed        Normal           │
+│   Speed             Calm             │
+│   Fullscreen        Off              │
+│   Frame rate        60 FPS           │
+│   Show frame rate   Off              │
+│   Text size       ◄ Large ►          │
+│   Colors            Day              │
+│   Music volume      █████████▒  97   │
+│   Sound volume      █████████▒  97   │
+│   Motion            Full             │
+│   Screen shake      ██████████ 100   │
+│   Flashing          On               │
 │                                      │
-│   Layout                    Right-ha…▼
+│   Layout            Right-handed     ▼
 └──────────────────────────────────────┘
                                         
                                         
@@ -30,7 +30,7 @@ acccccccccccccccccccccccccccccccccccccca
 acccccccccccccccccccccccccccccccccccccca
 acccccccccccccccccccccccccccccccccccccca
 acccccccccccccccccccccccccccccccccccccca
-accdddddddddddccccccccccccccecbbbbbcecca
+accdddddddddddccccccecbbbbbcecccccccccca
 acccccccccccccccccccccccccccccccccccccca
 acccccccccccccccccccccccccccccccccccccca
 acccccccccccccccccccccccccccccccccccccca

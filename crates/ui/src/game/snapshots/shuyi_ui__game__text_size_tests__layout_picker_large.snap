@@ -1,0 +1,54 @@
+---
+source: crates/ui/src/game/text_size_tests.rs
+expression: picker
+---
+ ◄ Back                                 
+            Pick your layout            
+                                        
+╔═ ► Right-handed ═════════════════════╗
+║                                      ║
+║  arrows      move                    ║
+║  f           select                  ║
+║  d/Escape    back                    ║
+║  a           prev unit               ║
+║  s           next unit               ║
+║  e           unit info               ║
+║  w           danger zone             ║
+║  Space       end turn                ║
+║  Shift+Space auto-end                ║
+║  r           rewind                  ║
+║                                      ▼
+╚══════════════════════════════════════╝
+                                        
+                                        
+    Up Down choose · f pick · d back    
+--- colours ---
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaabbbbbbbbbbbbbbbbaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+ccddddddddddddddddcccccccccccccccccccccc
+ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+ceeffffffeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+ceedeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+ceeddddddddeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+ceedeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+ceedeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+ceedeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+ceedeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+ceedddddeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+ceedddddddddddeeeeeeeeeeeeeeeeeeeeeeeeec
+ceedeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeg
+cccccccccccccccccccccccccccccccccccccccc
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhaaaa
+--- legend ---
+a = fg:text bg:background
+b = fg:highlight bg:background
+c = fg:focus bg:panel
+d = fg:highlight bg:panel
+e = fg:text bg:panel
+f = fg:accent bg:panel
+g = fg:border bg:background
+h = fg:text_dim bg:background
