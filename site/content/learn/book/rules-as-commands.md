@@ -213,7 +213,8 @@ change with the frame rate.
 In an idle game, time moves by itself: the screen keeps a `TimedTurns`
 (`shuyi::ui::timed_turns`), whose `update` sends one advance command a frame, between
 the player's. `owe(steps)` spends hours in slices over several frames. Numbers past an
-`i64` are `BigNum`s: 18 digits and a power of ten, with no float.
+`i64` are `BigNum`s: 18 digits and a power of ten, with no float. `shuyi new my-game
+--kind idle` writes such a game.
 
 ## Rules in fixed steps
 

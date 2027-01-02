@@ -20,7 +20,7 @@
         (words: "gravity", expect: "docs/guides/side-view.md", seen: "audit-2026-12-21"),
         (words: "inventory", expect: "docs/guides/party-rpg.md", seen: "audit-2026-12-21"),
         (words: "shader", expect: "site/content/learn/book/frame-and-skins.md#light-and-masks", seen: "audit-2026-12-21"),
-        (words: "tooltip", expect: "docs/guides/idle.md#until-then", seen: "audit-2026-12-21"),
+        (words: "tooltip", expect: "docs/guides/idle.md#what-it-uses", seen: "audit-2026-12-21"),
         (words: "isometric", expect: "docs/guides/isometric.md", seen: "audit-2026-12-21"),
         (words: "ecs", expect: "docs/modules.ron#shuyi-ecs", seen: "audit-2026-12-21"),
         (words: "modding", expect: "site/content/learn/book/assets-and-formats.md#layers", seen: "audit-2026-12-21"),

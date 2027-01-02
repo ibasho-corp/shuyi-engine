@@ -14,6 +14,7 @@ fn catalog(dir: &Path) -> Catalog {
         by: "shuyi-gamma".into(),
         status: Status::Parked,
         tickets: tickets.iter().map(|t| (*t).to_owned()).collect(),
+        no_perspective: false,
     };
     Catalog {
         root: dir.to_path_buf(),

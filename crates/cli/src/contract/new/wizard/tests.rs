@@ -294,6 +294,24 @@ fn the_answers_given_so_far_are_the_defaults() {
 }
 
 #[test]
+fn a_kind_that_needs_no_perspective_has_none_unless_one_is_given() {
+    let perspective = |given: &str| {
+        let questions = questions_of_the_engine(given);
+        question(&questions, "perspective").default.clone()
+    };
+    assert_eq!(perspective(r#"{ "kind": ["idle"] }"#), Vec::<String>::new());
+    // Tactics is played on a stage, beside panels too.
+    for given in [
+        "{}",
+        r#"{ "kind": [] }"#,
+        r#"{ "kind": ["tactics", "idle"] }"#,
+        r#"{ "kind": ["idle"], "perspective": ["top-down-grid"] }"#,
+    ] {
+        assert_eq!(perspective(given), ["top-down-grid"], "{given}");
+    }
+}
+
+#[test]
 fn the_questions_read_for_people() {
     let listed = Questions {
         template: "shuyi-default".into(),

@@ -1,0 +1,13 @@
+// The playtest's checks (`cargo shuyi playtest`): the seconds the bot of
+// `src/stages/idle_panels/tools.rs` takes to each milestone of honey made. No luck
+// is drawn, so each holds to the second until a price moves.
+[
+    // The first thousand within three minutes, or a new player leaves; a
+    // million within the half hour.
+    Rate(
+        entrant: "keeper",
+        success: [(measure: "1e3 at", max: Some(180)), (measure: "1e6 at", max: Some(1800))],
+        band: (min: 100, max: 100),
+        floor: Some(100),
+    ),
+]

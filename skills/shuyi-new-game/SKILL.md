@@ -108,10 +108,11 @@ game one part at a time.
    start that one from `blank`, and read the `shuyi-stage-field` skill
    and the engine's Snake example. A guide marked planned says what not to use
    meanwhile. A game with no stage, all menus, panels and numbers (an
-   idle or management game), reads the guide *Idle or management,
-   played on panels* (`idle.md`; example: `examples/embers`): it starts from `blank` and adds a
-   rules crate of its own. Then pick a template by its short name. `blank` is one
-   screen, the title. `grid` adds a turn-based grid stage, with its
+   idle or management game), is `--kind idle` and no `--template`: a small
+   idle game to change, with a rules crate (file by file in the guide *Idle
+   or management, played on panels*, `idle.md`; a bigger example:
+   `examples/embers`). Else pick a template by its short name. `blank` is
+   one screen, the title. `grid` adds a turn-based grid stage, with its
    rules in a crate of their own, a bot and records. `--engine-rev
    <commit>` pins the engine to a commit:
 

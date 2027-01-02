@@ -141,9 +141,10 @@ None.
     code `SH3027`). A pointer-only game must not be refused for the
     keyboard it doesn't need: `FitRule::NoPointer` takes that rule's
     place there.
-- **Either order with 3614:** if 3614 is done, its guide
-  (`docs/guides/idle.md`) says how a game states `POINTER_ONLY`; if not,
-  nothing to do (3614 writes that line when it lands).
+- **From 3614 (done):** `docs/guides/idle.md` is the full guide, and its
+  table of what is to come has a row for this ticket: replace the row with
+  how a game states `POINTER_ONLY`. The game `shuyi new --kind idle`
+  writes plays by keys too, so it states nothing.
 - **Either order with 4051:** if 4051 is done, add a provided
   `Controls::pointer_only()` (`crates/ui/src/input/fit.rs`, answered by
   `GameControls`, read by `verify` through `GameTools::controls`), and

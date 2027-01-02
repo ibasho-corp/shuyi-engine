@@ -83,6 +83,7 @@ and `cargo xtask check-context --write` writes this table.
 | wasm | wasm | full | code.md |
 | templates (grid) | templates | full | templates.md |
 | templates (blank) | templates | full | templates.md |
+| templates (idle) | templates | full | templates.md |
 | compile-times (crates) | compile-times | full | compile-times.md |
 | compile-messages | checks | full | compile-messages.md |
 | skill examples | skills | full | skills.md |

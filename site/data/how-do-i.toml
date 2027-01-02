@@ -284,7 +284,7 @@ go = "learn/book/box-pusher/08-polish.md#a-moves-counter"
 
 [[row]]
 ask = ["tooltip", "slider", "scroll bar"]
-go = "guide/idle.md#until-then"
+go = "guide/idle.md#what-it-uses"
 note = "The engine has no such widget yet: paint it as a view of your own."
 
 [[row]]

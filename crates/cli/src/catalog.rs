@@ -132,6 +132,10 @@ pub struct Choice {
     pub status: Status,
     /// The tickets that build it.
     pub tickets: Vec<String>,
+    /// A game that picks it needs no perspective (`idle`, played on
+    /// panels): one that gives none has none, not the first ready one.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    pub no_perspective: bool,
 }
 
 /// Whether an answer or a module is built.

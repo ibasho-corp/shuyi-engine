@@ -1,0 +1,10 @@
+# The idle game's part of the workspace: `shuyi new` merges it into the
+# base's Cargo.toml.
+[workspace.dependencies]
+# The rules crate depends on `shuyi-core` alone, which keeps it pure.
+shuyi-core = "{{engine.core}}"
+# The save, and the rules' commands in a crash report's record.
+serde = { version = "1", features = ["derive"] }
+ron = "0.12"
+# The shape of the scene's data, for the game's tools (`scene --shape`).
+schemars = { version = "1", default-features = false, features = ["derive"] }

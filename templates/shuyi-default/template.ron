@@ -58,13 +58,38 @@ Template(
             flow: Some("flow"),
             door: Some("door"),
         ),
+        // The fence of a rules crate (`crates/rules`), for each part below
+        // that writes its rules there: Clippy's bans, the layers test and
+        // the notes for agents, which that part's own follow. `shuyi add
+        // rules` writes the same files.
+        Part(
+            id: "rules",
+            when: Any([
+                Picked("perspective", "top-down-grid"),
+                Picked("kind", "idle"),
+            ]),
+            files: "rules",
+            requires: ["base"],
+        ),
         // A top-down grid stage, with a rules crate over `TurnRules`.
         Part(
             id: "stage-top-down-grid",
             when: Picked("perspective", "top-down-grid"),
             files: "stages/top-down-grid",
             stage: Some("top-down-grid"),
-            requires: ["base"],
+            requires: ["base", "rules"],
+        ),
+        // An idle game played on panels, with a rules crate over
+        // `TurnRules`: no perspective, so what the title starts is its
+        // panels. Its rules are `crates/rules/src/lib.rs`, as the grid
+        // stage's are, so a game has one of the two.
+        Part(
+            id: "idle",
+            when: Picked("kind", "idle"),
+            files: "idle",
+            stage: Some("idle-panels"),
+            requires: ["base", "rules"],
+            conflicts: ["stage-top-down-grid"],
         ),
         // The game's private files (ADR-0111): `shuyi.ron`'s
         // `private_assets`, `/private/` ignored, the CI step that checks

@@ -664,6 +664,23 @@ pub const GATES: &[Gate] = &[
             "target/gates/demo-blank: CARGO_TARGET_DIR={root}/target/gates/games CARGO_INCREMENTAL=0 cargo shuyi skills --check",
             "target/gates/demo-blank: CARGO_TARGET_DIR={root}/target/gates/games CARGO_INCREMENTAL=0 cargo shuyi lint",
         ]),
+    gate("templates (idle)", "templates", CODE)
+        .reference("templates.md")
+        .local(BUILDS_A_GAME)
+        .fresh(&["target/gates/demo-idle"])
+        .steps(&[
+            "cargo run -q -p shuyi-cli --locked -- new target/gates/demo-idle --no-input --kind idle --engine-path {root} --no-examples",
+            "target/gates/demo-idle: cargo generate-lockfile",
+            "target/gates/demo-idle: cargo fmt --all --check",
+            "target/gates/demo-idle: CARGO_TARGET_DIR={root}/target/gates/games CARGO_INCREMENTAL=0 cargo clippy --workspace --all-targets --locked -- -D warnings",
+            "target/gates/demo-idle: CARGO_TARGET_DIR={root}/target/gates/games CARGO_INCREMENTAL=0 cargo test --workspace --locked",
+            "target/gates/demo-idle: CARGO_TARGET_DIR={root}/target/gates/games CARGO_INCREMENTAL=0 cargo shuyi check",
+            "target/gates/demo-idle: CARGO_TARGET_DIR={root}/target/gates/games CARGO_INCREMENTAL=0 cargo shuyi check --target all",
+            "target/gates/demo-idle: CARGO_TARGET_DIR={root}/target/gates/games CARGO_INCREMENTAL=0 cargo shuyi check-keys",
+            "target/gates/demo-idle: CARGO_TARGET_DIR={root}/target/gates/games CARGO_INCREMENTAL=0 cargo shuyi check-skills .claude/skills",
+            "target/gates/demo-idle: CARGO_TARGET_DIR={root}/target/gates/games CARGO_INCREMENTAL=0 cargo shuyi skills --check",
+            "target/gates/demo-idle: CARGO_TARGET_DIR={root}/target/gates/games CARGO_INCREMENTAL=0 cargo shuyi lint",
+        ]),
     // CI's job times the builds too; their budget is a runner's, so a
     // local run holds the crates' count alone.
     gate("compile-times (crates)", "compile-times", CODE)

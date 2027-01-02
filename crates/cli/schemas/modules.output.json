@@ -102,6 +102,10 @@
           "description": "How the catalog says it (`rigid-body physics`).",
           "type": "string"
         },
+        "no_perspective": {
+          "description": "A game that picks it needs no perspective (`idle`, played on\npanels): one that gives none has none, not the first ready one.",
+          "type": "boolean"
+        },
         "status": {
           "description": "Whether it is built.",
           "$ref": "#/$defs/Status"

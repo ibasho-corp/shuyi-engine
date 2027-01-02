@@ -1158,7 +1158,7 @@ jobs:
   # `runner.temp` contexts are the host's paths, so the steps use the
   # `$GITHUB_WORKSPACE` and `$RUNNER_TEMP` variables.
   templates:
-    name: templates (${{ matrix.template }})
+    name: templates (${{ matrix.game || matrix.template }})
     needs: changes
     if: needs.changes.outputs.code == 'true'
     strategy:
@@ -1181,6 +1181,13 @@ jobs:
             private: ""
             answers: ""
             scenarios: 1
+          # The idle game (ticket 3614): no short name, its kind alone, over
+          # the blank one's answers.
+          - template: blank
+            game: idle
+            private: --no-examples
+            answers: --no-input --kind idle
+            scenarios: 3
     runs-on: ubuntu-latest
     container: ubuntu:24.04
     defaults:
@@ -1202,7 +1209,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
-          key: template-${{ matrix.template }}
+          key: template-${{ matrix.game || matrix.template }}
       - name: The engine's doctor passes
         run: cargo run -q -p shuyi-cli --locked -- doctor
       # `shuyi lint finds what breaks the game's code` and the release's plan
@@ -1469,7 +1476,7 @@ jobs:
       # Ticket 3547: a game's call of the mutants workflow names inputs and
       # secrets it declares.
       - name: A caller of the mutants workflow passes actionlint
-        if: matrix.template == 'blank'
+        if: matrix.template == 'blank' && !matrix.game
         run: |
           mkdir -p "$RUNNER_TEMP/caller/.github/workflows"
           cp .github/workflows/mutants.yml "$RUNNER_TEMP/caller/.github/workflows/"

@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: ["3616", "2798", "4132", "4130"]
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 3614 — `shuyi new --kind idle` writes a game played on panels
@@ -45,7 +45,7 @@ None.
 ## Open questions
 
 - Q1 [technical] What does the part write beyond `base`? | default: a rules crate on the turn path, a `PageHost` shell, two pages, a playtest | settled by agent: Scope, *Settled when written*
-- Q2 [look] How do the two pages look in the glyph skin? | default: the side menu left, the header with the number on top, cards in a row | open
+- Q2 [look] How do the two pages look in the glyph skin? | default: the side menu left, the header with the number on top, cards in a row | settled by agent: the side menu left, the number in big digits on top, the cards one under the other (three side by side leave no room for a price)
 
 ## Scope
 
@@ -109,15 +109,15 @@ Harness test stay here.
 
 ## Acceptance criteria
 
-- [ ] `cargo shuyi new ../g --no-input --kind idle --name "G"` writes a game whose fmt, clippy, tests and `cargo shuyi check` pass.
-- [ ] In it, a Harness click on the generator's button buys it, and the number grows each step after.
-- [ ] A save loaded after a time away adds the time's gains once.
-- [ ] `cargo shuyi modules` lists `kind/idle` as ready; `docs/guides/idle.md` is the full guide.
-- [ ] A game made without `--kind idle` is written exactly as before (the template's existing tests pass unchanged).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] `cargo shuyi new ../g --no-input --kind idle --name "G"` writes a game whose fmt, clippy, tests and `cargo shuyi check` pass.
+- [x] In it, a Harness click on the generator's button buys it, and the number grows each step after.
+- [x] A save loaded after a time away adds the time's gains once.
+- [x] `cargo shuyi modules` lists `kind/idle` as ready; `docs/guides/idle.md` is the full guide.
+- [x] A game made without `--kind idle` is written exactly as before (the template's existing tests pass unchanged).
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -127,6 +127,40 @@ Harness test stay here.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+`shuyi new my-game --no-input --kind idle` writes a small idle game: honey
+in big digits over a side menu of two pages, three sources to buy and an
+improvement for each, its save with the gains of the time away, a playtest
+with its checks and three scenarios of `play.ron`. Its rules crate counts in
+`BigNum`, and `TimedTurns` and `PageHost` play it.
+
+- **The fence has one copy.** The rules crate's `clippy.toml`, `CLAUDE.md`,
+  layers test and the head of its `AGENTS.md` moved from the grid part to a
+  part `rules`, which the grid and the idle parts both require, and
+  `shuyi add rules` writes the same files.
+- **Deviation: it does take a stage's place.** The ticket said no stage. The
+  template's only way for a title to start a screen is a stage's module, so
+  the part has one, `idle-panels`, with no perspective. It can't be picked
+  with the grid stage: both write `crates/rules/src/lib.rs`.
+- **Deviation: two existing tests changed.** The files of a game made without
+  `--kind idle` are the same to the byte (`plans.golden`), but a grid game's
+  list of parts now names `rules`, which two asserts read.
+- **No perspective by default.** An answer of the catalog may say
+  `no_perspective` (`docs/modules.ron`), so `--kind idle` alone doesn't get
+  the grid as its first ready perspective.
+- **Tools by a function.** A stage module that has `pub fn tools(` makes the
+  game's tools with it. #1316 does the same for every stage, and then the
+  check for the function can go.
+- **`check-keys` took the `Button` widget for a controller's button.** The
+  widget's makers (`new`, `text_key`, `labelled`) now pass.
+- **Looked at** in the web build, by clicks: buying, gathering, both pages, a
+  reload's time away, and a count of 9.87e17. The title of every new game
+  starts by key only, which is 4083's.
+- **Later:** 4131 lists the second page's improvements in a `SlotGrid`, and
+  2432 adds the guide's line on a game played with the pointer alone.
+
+Size: 2,090 counted lines, past the split point: the second page is a second list of rows for the first page's code, and the playtest was finished and tested with the rules it times; about 1,500 of the lines are the written game
+Behaviour: shuyi-cli: `shuyi new --kind idle` writes an idle game on panels with no perspective, where it was refused as planned; `new`'s `parts` names `rules` for a grid game; `modules` gives `no_perspective` on an answer that needs none; `check-keys` passes the `Button` widget's makers
+Book: one sentence in *A turn game driven by time* (`rules-as-commands.md`) names the command
+Skills: `shuyi-new-game` picks `--kind idle` for an idle or management game
+Coordinated: no peers told (the conductor's instruction)
+Follow-ups: none

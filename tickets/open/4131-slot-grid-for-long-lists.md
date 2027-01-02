@@ -65,9 +65,11 @@ None.
 - New public types follow ADR-0039.
 - **From 2354 (done):** `SlotGrid` moves its focus with `GridCursor`
   (`crates/ui/src/widgets/grid_cursor.rs`).
-- **Either order with 3614:** if 3614 is done, its idle part's second
-  page lists its upgrades in a `SlotGrid`; if not, nothing to do (3614
-  uses the grid when it lands).
+- **From 3614 (done):** the idle part's second page (`IMPROVE_PAGE`,
+  `templates/shuyi-default/idle/crates/game/src/stages/idle_panels/page.rs`)
+  lists its upgrades as the same cards as the first: list them in a
+  `SlotGrid`, and take this ticket's row out of `docs/guides/idle.md`'s
+  table.
 - **Either order with 4135:** if 4135 is done, `SlotGrid` gains
   `with_bar()`, which draws 4135's `ScrollBar` in its right column; if
   not, nothing to do (4135 adds `with_bar()` when it lands).

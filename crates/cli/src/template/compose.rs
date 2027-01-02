@@ -29,7 +29,8 @@ use super::stages::{
     stages_rs,
 };
 use super::{Answers, Move, Part, TARGETS, Template, asked, folder_of, ron_merge};
-use crate::catalog::{self, Catalog, Concerns};
+use crate::catalog::{self, Catalog, Concern, Concerns};
+use crate::contract::new::wizard::PERSPECTIVE;
 use crate::project::CreatedEngine;
 
 /// The flow's list of stages, which `shuyi new` writes from the parts'
@@ -695,9 +696,17 @@ fn stages(
             });
         }
     }
+    let mut list = stages_rs(&stages, &moves);
+    // A first stage whose module has a `tools(game)` makes its tools itself.
+    if let Some(module) = stages.first().map(|stage| module_of(stage))
+        && has_tools(written, &module)
+    {
+        let tools = |make: &str| format!("    {module}::{make}(crate::game())\n");
+        list = list.replace(&tools("Tools::new"), &tools("tools"));
+    }
     written.insert(
         GENERATED_STAGES.to_owned(),
-        vec![(COMPOSER.to_owned(), stages_rs(&stages, &moves).into_bytes())],
+        vec![(COMPOSER.to_owned(), list.into_bytes())],
     );
     if !moves.is_empty() {
         written.insert(
@@ -710,6 +719,16 @@ fn stages(
         ));
     }
     Ok((stages, moves))
+}
+
+/// Whether the stage's `module` gives a function `tools`, which makes the
+/// game's tools.
+fn has_tools(written: &Written, module: &str) -> bool {
+    let file = format!("crates/game/src/stages/{module}.rs");
+    written.get(&file).into_iter().flatten().any(|(_, bytes)| {
+        let text = String::from_utf8_lossy(bytes);
+        text.lines().any(|line| line.starts_with("pub fn tools("))
+    })
 }
 
 /// Whether `part` is among the writers of `file`: a part's module must be
@@ -1085,17 +1104,41 @@ pub fn created_with(template: &Template, answers: &Answers, with: &Fill) -> Stri
 }
 
 /// `answers` with each concern `shuyi new` asks that they leave out at its
-/// default ([`catalog::Concern::default_answer`]), if it has one.
+/// default ([`default_picks`]), if it has one.
 pub fn with_concern_defaults(answers: &Answers, concerns: &Concerns) -> Answers {
     let mut all = answers.clone();
     for concern in concerns.concerns.iter().filter(|c| c.pick.is_some()) {
-        if let Some(default) = concern.default_answer() {
+        if concern.default_answer().is_some() {
             all.0
                 .entry(concern.id.clone())
-                .or_insert_with(|| vec![default.id.clone()]);
+                .or_insert_with(|| default_picks(concerns, concern, answers));
         }
     }
     all
+}
+
+/// What a game that answers `given` picks of `concern` when it doesn't say:
+/// its default answer ([`catalog::Concern::default_answer`]). Of the
+/// perspectives it picks none when each answer it gives of some other
+/// concern needs none ([`catalog::Choice::no_perspective`]: an idle game).
+pub(crate) fn default_picks(
+    concerns: &Concerns,
+    concern: &Concern,
+    given: &Answers,
+) -> Vec<String> {
+    let needs_none = |(id, picked): (&String, &Vec<String>)| {
+        let needs_none = |pick: &String| {
+            concerns
+                .choice(id, pick)
+                .is_some_and(|answer| answer.no_perspective)
+        };
+        !picked.is_empty() && picked.iter().all(needs_none)
+    };
+    if concern.id == PERSPECTIVE && given.0.iter().any(needs_none) {
+        return Vec::new();
+    }
+    let default = concern.default_answer();
+    default.map(|a| a.id.clone()).into_iter().collect()
 }
 
 /// The modules the concerns' answers picked in `answers` name, each with

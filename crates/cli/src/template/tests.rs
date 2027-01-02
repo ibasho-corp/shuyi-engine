@@ -1481,14 +1481,18 @@ fn fnv(bytes: &[u8]) -> u64 {
 
 /// The engine's own template's plan for its short name `name`, a game
 /// called Moon Garden on the engine's `main`; `name` followed by `+private`
-/// adds the private files (ADR-0111), in a repository of its own.
+/// adds the private files (ADR-0111), in a repository of its own. `idle` is
+/// `--kind idle` and no more.
 fn built_in_plan(name: &str) -> Plan {
     let template = built_in().unwrap_or_else(|e| panic!("{e}"));
     let (short, private) = match name.strip_suffix("+private") {
         Some(short) => (short, true),
         None => (name, false),
     };
-    let mut answers = template.short_name(short).unwrap().clone();
+    let mut answers = match short {
+        "idle" => Answers::parse("set", "{ \"kind\": [\"idle\"] }").unwrap(),
+        short => template.short_name(short).unwrap().clone(),
+    };
     let mut fill = crate::contract::new::fill_for(
         "Moon Garden",
         "moon-garden",
@@ -1514,7 +1518,7 @@ fn the_engine_templates_plans_are_golden() {
          # --lib template`, after a change to templates/shuyi-default. The skill pack's\n\
          # files in .claude/skills/ are left out: a test checks they are the pack's.\n",
     );
-    for name in ["blank", "grid", "blank+private"] {
+    for name in ["blank", "grid", "blank+private", "idle"] {
         let plan = built_in_plan(name);
         assert_eq!(plan, built_in_plan(name), "{name} twice");
         // Writing to a `String` can't fail.
@@ -1541,6 +1545,52 @@ fn the_engine_templates_plans_are_golden() {
 }
 
 #[test]
+fn an_idle_game_is_its_panels_with_a_fenced_rules_crate_and_no_perspective() {
+    let idle = built_in_plan("idle");
+    assert_eq!(idle.parts, ["base", "rules", "idle"]);
+    assert_eq!(idle.stages, ["idle-panels"]);
+    assert_eq!(idle.answers.0["perspective"], Vec::<String>::new());
+    assert!(idle.limits.is_empty(), "{:?}", idle.limits);
+    let text = |plan: &Plan, path: &str| {
+        let bytes = (plan.files.get(Path::new(path))).unwrap_or_else(|| panic!("no {path}"));
+        String::from_utf8(bytes.clone()).unwrap()
+    };
+    // Its module makes its tools, as the grid stage's `Tools` makes its own.
+    let grid = built_in_plan("grid");
+    let list = "crates/game/src/stages.rs";
+    assert!(text(&idle, list).contains("    idle_panels::tools(crate::game())\n"));
+    assert!(text(&grid, list).contains("    top_down_grid::Tools::new(crate::game())\n"));
+    // One fence: the same files in both, and the same head of their notes.
+    for path in ["clippy.toml", "tests/layers.rs", "CLAUDE.md"] {
+        let path = format!("crates/rules/{path}");
+        assert_eq!(text(&idle, &path), text(&grid, &path), "{path}");
+    }
+    let fence = built_in_file("rules/crates/rules/AGENTS.md").unwrap();
+    let fence = std::str::from_utf8(fence).unwrap();
+    for plan in [&idle, &grid] {
+        assert!(text(plan, "crates/rules/AGENTS.md").starts_with(fence));
+    }
+}
+
+#[test]
+fn an_idle_game_on_a_grid_is_refused_by_name() {
+    let template = built_in().unwrap();
+    let answers = r#"{ "kind": ["idle"], "perspective": ["top-down-grid"] }"#;
+    let answers = Answers::parse("set", answers).unwrap();
+    let error = compose(
+        &template,
+        &answers,
+        &Catalog::embedded().unwrap(),
+        &Fill::default(),
+    )
+    .unwrap_err()
+    .to_string();
+    for named in ["`idle`", "`stage-top-down-grid`", "can't be in one game"] {
+        assert!(error.contains(named), "{named}: {error}");
+    }
+}
+
+#[test]
 fn the_engine_template_has_blank_and_grid_and_a_stage_for_grid() {
     let template = built_in().unwrap();
     assert_eq!(template.id, "shuyi-default");
@@ -1550,7 +1600,7 @@ fn the_engine_template_has_blank_and_grid_and_a_stage_for_grid() {
     assert_eq!(blank.parts, ["base"]);
     assert!(blank.stages.is_empty() && blank.limits.is_empty());
     let grid = built_in_plan("grid");
-    assert_eq!(grid.parts, ["base", "stage-top-down-grid"]);
+    assert_eq!(grid.parts, ["base", "rules", "stage-top-down-grid"]);
     assert_eq!(grid.stages, ["top-down-grid"]);
     assert_eq!(grid.targets, ["desktop", "web"]);
     for path in [

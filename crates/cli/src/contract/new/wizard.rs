@@ -21,7 +21,7 @@ use super::{Engine, NewInput, PRIVATE_FILES, answers_of, default_id, engine_root
 use crate::catalog::{Catalog, Concern, Concerns, Status};
 use crate::contract::codes::{self, Code};
 use crate::contract::{Answer, Op};
-use crate::template::{self, Answers, EXAMPLES, Pick, TARGETS, Template};
+use crate::template::{self, Answers, EXAMPLES, Pick, TARGETS, Template, default_picks};
 
 /// A target an engine profile adds, as `--targets` takes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -312,20 +312,17 @@ fn skipped(concern: &Concern, picked: &[String]) -> Option<String> {
     }
 }
 
-/// The question of catalog concern `concern`, asked by `asker`.
+/// The question of `concern`, one of the catalog's `concerns`, asked by
+/// `asker`.
 fn concern_question(
+    concerns: &Concerns,
     concern: &Concern,
     asker: Asker,
     given: &Answers,
     skipped: Option<String>,
 ) -> Question {
-    let default = given.0.get(&concern.id).cloned().unwrap_or_else(|| {
-        concern
-            .default_answer()
-            .map(|a| a.id.clone())
-            .into_iter()
-            .collect()
-    });
+    let default = (given.0.get(&concern.id).cloned())
+        .unwrap_or_else(|| default_picks(concerns, concern, given));
     Question {
         id: concern.id.clone(),
         asker,
@@ -405,7 +402,7 @@ pub fn questions(
     let asked = |id: &str| concerns.iter().find(|c| c.id == id && c.pick.is_some());
     let mut picked = Vec::new();
     if let Some(perspective) = asked(PERSPECTIVE) {
-        let question = concern_question(perspective, Asker::Engine, given, None);
+        let question = concern_question(&catalog.concerns, perspective, Asker::Engine, given, None);
         picked.clone_from(&question.default);
         out.push(question);
     }
@@ -414,7 +411,13 @@ pub fn questions(
         .filter(|c| c.pick.is_some() && c.id != PERSPECTIVE)
     {
         let why = skipped(concern, &picked);
-        out.push(concern_question(concern, Asker::Catalog, given, why));
+        out.push(concern_question(
+            &catalog.concerns,
+            concern,
+            Asker::Catalog,
+            given,
+            why,
+        ));
     }
     for question in &template.questions {
         let skipped = ANSWERED_ELSEWHERE

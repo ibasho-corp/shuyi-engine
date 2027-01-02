@@ -31,6 +31,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::catalog::{Concern, Concerns, Status};
 
+pub(crate) use compose::default_picks;
 pub use compose::{
     Applied, ComposeError, EXAMPLES, Fill, GENERATED_STAGES, Plan, apply, compose, fill,
 };
