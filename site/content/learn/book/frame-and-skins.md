@@ -287,6 +287,13 @@ skin stands it on its tile, a taller one reaching up. The rules never see it, an
 glyph skin draws none. `grid_map::check_looks` reports an unknown light or prop name at
 its place in the map's header.
 
+A map's `light` shades the sprite skin's whole ground. One tile may be in a light of its
+own, such as a cave's tiles out of sight: `scene.light_tile(pos, "dark")` names a light of
+your lights' file, and both skins shade that tile by it. Your rules say which tiles are
+dark. What only your game draws on a tile (footprints, eyes in the dark) is a mark:
+`scene.mark(tiles, RangeName("eyes"))`. No skin paints it, and your `UnitPainter` reads it
+from `scene.marks`.
+
 A person's faces in a talk, or a card's front and back, are a **picture set**: a file for
 each id that names its pictures, `( id: "ana", pictures: { "happy": "ana/smile.png" } )`,
 read with `PictureSetRon`. The game gives the format the names every set must have and the

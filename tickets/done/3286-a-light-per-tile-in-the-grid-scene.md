@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 3286 — A light per tile in the grid scene, and tile marks the kit's skins leave to the game
@@ -157,20 +157,20 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A tile with a light is shaded by it in the sprite skin (its
+- [x] A tile with a light is shaded by it in the sprite skin (its
       pictures' paint) and the glyph skin (its cells' colours), and a
       tile without one is drawn as today (the snapshots don't change).
-- [ ] A picture crossing a lit and an unlit tile is drawn in each
+- [x] A picture crossing a lit and an unlit tile is drawn in each
       tile's light, clipped, and with every tile the map's light the
       frame's sprites are the same as today's (their count and their
       clips, a corner picture's parts included).
-- [ ] A scene's marks are kept and filtered to the view, and no kit
+- [x] A scene's marks are kept and filtered to the view, and no kit
       skin paints them (a test paints a scene with marks and without:
       the same frame).
-- [ ] The book is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/shuyi-stage-grid`) is updated, or the completion notes have a `Skills:` line saying why not.
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/shuyi-stage-grid`) is updated, or the completion notes have a `Skills:` line saying why not.
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -183,10 +183,31 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+`TileView::light`, `MapScene::light_tile`, `MapScene::marks` and
+`MapScene::mark`. Additions only. With none of them used, every frame and
+every scene text is as before: no snapshot changed.
+
+- The sprite skin cuts a picture over tiles in two lights at the tiles'
+  edges, a part per tile. It compares what the lights do, not their names,
+  so two names of one light, or an unknown name beside the map's, cut
+  nothing.
+- The tints of the sprite skin (ranges, flashes) are not shaded by a tile's
+  light, as they aren't by the map's. On the glyph skin they are, as the
+  ticket asks: a range blends into the cells it shades. The lines round a
+  range and an inverted flash are rectangles over the cells, and stay
+  unshaded there.
+- The glyph skin shades a tile shown as what it would become too, and no
+  tile off the map: there is no ground there.
+- `to_text` writes a tile's light after its ranges (`grass+m@dark`), and a
+  line for each layer of marks under the rows (`mark eyes (3,4)`).
+- Marks are `RangeLayer`s, as the ticket offers: no second type for the
+  same data.
+- No guide changed: this adds no direction, module or move.
+- 4639 changes the same scene and skins on its own branch, and isn't
+  merged. Whichever lands second carries `marks` in its
+  `MapScene::with_map`, and decides the light of what a painter lays on the
+  ground over a tile with a light of its own: there it takes the map's.
+
+Follow-ups: 4639
+Game: game#1458
+Coordinated: no peers told (the conductor's instruction)
