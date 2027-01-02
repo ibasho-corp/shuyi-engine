@@ -85,10 +85,10 @@ fn panel(rows: usize, buf: &GlyphBuffer) -> Rect {
 /// A box `w` wide (no wider than `buf`) and `h` tall in the middle of
 /// `buf`, its top no higher than the buffer's, and lower where the plate
 /// behind its title in `look` would be cut ([`clear_of_plate`]), as long
-/// as the box stays whole on the screen.
-fn middle(buf: &GlyphBuffer, w: i32, h: i32, look: &PanelLook) -> Rect {
+/// as the box stays over row `help_y`, the help line's.
+fn middle(buf: &GlyphBuffer, (w, h): (i32, i32), look: &PanelLook, help_y: i32) -> Rect {
     let rect = Rect::centered_in(buf.bounds(), w.min(i32::from(buf.width())), h);
-    let (plate, lowest) = (look.plate.as_ref(), i32::from(buf.height()) - h);
+    let (plate, lowest) = (look.plate.as_ref(), help_y - h);
     let y = clear_of_plate(rect.y.max(0), plate, buf.spec(), lowest);
     Rect::new(rect.x, y, rect.w, rect.h)
 }
@@ -159,15 +159,20 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &ProfilesView, buf: &mut GlyphBuff
         print_centered(buf, y, message, c(EngineColor::Highlight), black);
     }
     if let Some(actions) = &view.actions {
-        paint_actions(ctx, buf, actions);
+        paint_actions(ctx, buf, actions, help_y);
     }
     if let Some(grid) = &view.grid {
-        let rect = middle(buf, NAME_BOX_W, grid_height(grid), &name_look(ctx));
+        let rect = middle(
+            buf,
+            (NAME_BOX_W, grid_height(grid)),
+            &name_look(ctx),
+            help_y,
+        );
         hit_box(buf, rect, NAME_WIDGET);
         paint_grid_in(ctx, buf, rect, grid);
     }
     if let Some(typing) = &view.typing {
-        let rect = middle(buf, NAME_BOX_W, TYPING_HEIGHT, &name_look(ctx));
+        let rect = middle(buf, (NAME_BOX_W, TYPING_HEIGHT), &name_look(ctx), help_y);
         hit_box(buf, rect, NAME_WIDGET);
         paint_typing_in(ctx, buf, rect, typing);
     }
@@ -230,7 +235,12 @@ fn paint_row<G: GameData>(
 /// the middle with the profile's name in its top border and the items
 /// under each other in the player's language, the focused one as a
 /// highlight bar.
-fn paint_actions<G: GameData>(ctx: &Ctx<G>, buf: &mut GlyphBuffer, actions: &ActionsView) {
+fn paint_actions<G: GameData>(
+    ctx: &Ctx<G>,
+    buf: &mut GlyphBuffer,
+    actions: &ActionsView,
+    help_y: i32,
+) {
     let c = |e| ctx.palette.engine(e);
     let text = c(EngineColor::Text);
     let items = &actions.menu.items;
@@ -240,7 +250,7 @@ fn paint_actions<G: GameData>(ctx: &Ctx<G>, buf: &mut GlyphBuffer, actions: &Act
     let h = i32::try_from(items.len()).unwrap_or(0) + 4;
     let look = look(ctx, BoxStyle::Double, EngineColor::Focus);
     let look = ctx.panel_look(PanelKind::Profiles, look);
-    let rect = middle(buf, w, h, &look);
+    let rect = middle(buf, (w, h), &look, help_y);
     buf.panel(rect, &look, Some(&actions.title));
     // What the box shows prints on the background the game gave it.
     let bg = look.bg;

@@ -181,7 +181,7 @@ Deviations:
   (`MenuFrame::with_title`), and `PanelPen` titles a game's panel; the
   guard holds both at `rows_above`, and the untitled menu draws no plate.
 - The profiles screen places the name boxes itself, so they moved into
-  the rule too.
+  the rule too. A box moved down stops over the help line.
 - A box moved down by a plate may cover the title of the panel under it
   (the guard's 14-row case); the plate is drawn whole.
 - 4108, 4109 and 4111 were open: their clauses on this ticket now say what

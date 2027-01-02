@@ -57,6 +57,33 @@ fn plated<const ROWS: u16>(toy: &Toy, kind: PanelKind, look: PanelLook) -> Panel
     framed.with_plate(Some(plate(toy, ROWS)))
 }
 
+/// The engine's lines kept, so a box's border can be read, the title on a
+/// plate reaching `ROWS` rows.
+fn lined<const ROWS: u16>(toy: &Toy, _: PanelKind, look: PanelLook) -> PanelLook {
+    look.with_plate(Some(plate(toy, ROWS)))
+}
+
+/// The toy's context with [`lined`] hook `hook`.
+fn lined_context(hook: toy::PanelLookHook) -> ToyCtx {
+    let mut c = toy::ctx();
+    let game = core::mem::take(&mut c.game);
+    c.game = game.with_panel_look(hook);
+    c
+}
+
+/// The first row of `buf` that has `part`.
+#[track_caller]
+fn row_of(buf: &GlyphBuffer, part: &str) -> i32 {
+    (0..i32::from(buf.height()))
+        .find(|&y| buf.row_text(y).contains(part))
+        .unwrap_or_else(|| panic!("no {part:?}:\n{}", rows_text(buf)))
+}
+
+fn rows_text(buf: &GlyphBuffer) -> String {
+    let rows = (0..i32::from(buf.height())).map(|y| buf.row_text(y));
+    rows.collect::<Vec<_>>().join("\n")
+}
+
 /// The toy's context with [`plated`] for `rows` of [`REACHES`].
 fn context(rows: u16) -> ToyCtx {
     let mut c = toy::ctx();
@@ -378,4 +405,96 @@ fn no_engine_box_has_its_title_plate_cut_by_the_screen() {
         }
         kind = after(k);
     }
+}
+
+/// Where the parts of Key bindings stand under a tall plate, on a console
+/// so narrow that the switch takes two rows and an action two: the panel
+/// comes down, its bottom staying put, no further than leaves the switch,
+/// the columns' headings and one action on it.
+#[test]
+fn key_bindings_under_a_tall_plate_places_its_parts_lower() {
+    let narrow = ConsoleSpec::text(40, 20);
+    // The title's row, and what is under it there: 4 rows down (a reach of
+    // 5), and as far as it goes (a reach of 31).
+    let cases: [(toy::PanelLookHook, i32); 2] = [(lined::<5>, 5), (lined::<31>, 10)];
+    for (hook, top) in cases {
+        let c = lined_context(hook);
+        let view = KeyBindingsScreen::new(&c, &toy::KEY_ROWS).view(&c);
+        let switch = view.switch.as_ref().unwrap();
+        let black = c.palette.engine(EngineColor::Background);
+        let mut buf = GlyphBuffer::with_spec(narrow, Cell::new(' ', black, black));
+        key_bindings::glyph::paint(&c, &view, &mut buf);
+        let first = view.rows().next().unwrap();
+        assert_eq!(row_of(&buf, &view.title), top, "{}", rows_text(&buf));
+        assert_eq!(row_of(&buf, &switch.keyboard), top + 1);
+        assert_eq!(row_of(&buf, &switch.controller), top + 2);
+        assert_eq!(
+            row_of(&buf, &view.columns[0]),
+            top + 3,
+            "{}",
+            rows_text(&buf)
+        );
+        // The panel's bottom border, and no row of it lower.
+        assert_eq!(row_of(&buf, "└"), 16, "{}", rows_text(&buf));
+        let label = row_of(&buf, &first.label);
+        assert!(
+            label > top + 3 && label < 15,
+            "{label}\n{}",
+            rows_text(&buf)
+        );
+        if top == 10 {
+            // One action is all there is room for.
+            assert_eq!(label, top + 4, "{}", rows_text(&buf));
+        }
+    }
+}
+
+/// Where the parts of Profiles stand under a plate taller than the console
+/// has room for: the panel stops over the message's rows, and the place
+/// line's, and a box in the middle stops over the help line.
+#[test]
+fn profiles_under_a_tall_plate_stops_over_the_rows_below_it() {
+    let c = lined_context(lined::<31>);
+    let mut view = ProfilesScreen::new(&c).view(&c);
+    let add = view.rows.pop().unwrap();
+    view.rows = (0..MAX_PROFILES)
+        .map(|i| profiles::RowView {
+            kind: RowKind::Profile(ProfileId::FIRST),
+            label: format!("Player {i}"),
+            current: false,
+            focused: i == 0,
+            enabled: true,
+        })
+        .chain([add])
+        .collect();
+    view.message = Some("Too many.".to_owned());
+    // The panel is 14 rows, the help line row 31.
+    let paint = |view: &profiles::ProfilesView| {
+        let mut buf = blank(&c);
+        profiles::glyph::paint(&c, view, &mut buf);
+        buf
+    };
+    let buf = paint(&view);
+    assert_eq!(row_of(&buf, &view.title), 15, "{}", rows_text(&buf));
+    assert_eq!(row_of(&buf, "└"), 28);
+    assert_eq!(row_of(&buf, "Too many."), 30);
+
+    view.place = Some(profiles::PlaceView {
+        label: "Saves".to_owned(),
+        path: "C:/x".to_owned(),
+    });
+    let buf = paint(&view);
+    assert_eq!(row_of(&buf, &view.title), 13, "{}", rows_text(&buf));
+    assert_eq!(row_of(&buf, "Too many."), 28);
+    assert_eq!(row_of(&buf, "Saves C:/x"), 29);
+
+    view.actions = Some(ActionsView {
+        title: "Mei".to_owned(),
+        menu: Menu::new(vec![MenuItem::keyed("profile.action.rename")]).view(),
+    });
+    let buf = paint(&view);
+    // A box of 5 rows, its last over the help line.
+    assert_eq!(row_of(&buf, " Mei "), 26, "{}", rows_text(&buf));
+    assert_eq!(row_of(&buf, "╚"), 30);
+    assert_eq!(row_of(&buf, "choose"), 31);
 }
