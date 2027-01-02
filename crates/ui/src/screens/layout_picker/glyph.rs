@@ -9,7 +9,10 @@
 //! legend under its keyboard, or with no keyboard where it has no room for
 //! both. Panels that don't fit one under the other scroll with the focus,
 //! and a `▲` or a `▼` on their right border says more are hidden above or
-//! below.
+//! below. Under a title plate that reaches past the first panel's top row,
+//! the panels start lower
+//! ([`TitlePlate::rows_above`](crate::frame::draw::TitlePlate::rows_above)),
+//! unless the first would not fit.
 //!
 //! It records each layout's panel shown as a hit area under the default widget
 //! key, the key of the screen's menu, its item the layout's place in
@@ -26,7 +29,9 @@ use crate::frame::draw::{FocusRow, PanelKind, PanelLook};
 use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
 use crate::frame::hit::WidgetKey;
 use crate::prelude::*;
-use crate::screens::{paint_back_mark, paint_scroll_marks, print_centered, print_centered_styled};
+use crate::screens::{
+    clear_of_plate, paint_back_mark, paint_scroll_marks, print_centered, print_centered_styled,
+};
 use crate::widgets::list::{Scroll, window_for};
 use core::ops::Range;
 
@@ -119,8 +124,9 @@ struct Places {
 
 impl Places {
     /// Where `view`'s parts go on `buf`: every panel as tall as the one
-    /// with the longest legend, between the title and the help line.
-    fn new(view: &LayoutPickerView, buf: &GlyphBuffer) -> Self {
+    /// with the longest legend, between the title and the help line, the
+    /// first no higher than row `top`, where its title's plate is whole.
+    fn new(view: &LayoutPickerView, buf: &GlyphBuffer, top: i32) -> Self {
         let w = PANEL_W.min(i32::from(buf.width()));
         // The blank row under the title, and the help line, stay free.
         let room = (i32::from(buf.height()) - 1 - FIRST_PANEL_ROW).max(0);
@@ -136,13 +142,15 @@ impl Places {
         };
         // One panel shows at the least, cut short where it must be.
         let h = h.min(room);
+        let first = FIRST_PANEL_ROW.max(top.min(i32::from(buf.height()) - 1 - h));
+        let room = (i32::from(buf.height()) - 1 - first).max(0);
         let step = usize::try_from(h + PANEL_GAP).unwrap_or(1);
         let focus = view.layouts.iter().position(|l| l.focused);
         let heights = vec![step; view.layouts.len()];
         let rows = usize::try_from(room + PANEL_GAP).unwrap_or(0);
         let shown = window_for(&heights, focus.unwrap_or(0), rows, Scroll::KeepInView, 0);
         let x = (i32::from(buf.width()) - w) / 2;
-        let y = |i: i32| FIRST_PANEL_ROW + i * (h + PANEL_GAP);
+        let y = |i: i32| first + i * (h + PANEL_GAP);
         let panels = (0..).zip(shown.clone());
         let panels = panels.map(|(i, _)| Rect::new(x, y(i), w, h)).collect();
         Self {
@@ -175,16 +183,21 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &LayoutPickerView, buf: &mut Glyph
         c(EngineColor::Highlight),
         black,
     );
-    let places = Places::new(view, buf);
+    // The first panel shown may be the focused one or not.
+    let above = [true, false].map(|focused| {
+        let look = panel_look(ctx, focused);
+        clear_of_plate(FIRST_PANEL_ROW, look.plate.as_ref(), buf.spec(), i32::MAX)
+    });
+    let places = Places::new(view, buf, above[0].max(above[1]));
     let layouts = view.layouts.iter().enumerate().skip(places.shown.start);
     for (&rect, (i, layout)) in places.panels.iter().zip(layouts) {
         paint_panel(ctx, buf, layout, rect, &places);
         let item = u32::try_from(i).unwrap_or(u32::MAX);
         buf.hit_cells(rect, WidgetKey::default(), item);
     }
-    if let Some(last) = places.panels.last() {
+    if let Some((first, last)) = places.panels.first().zip(places.panels.last()) {
         // On the panels' right border, inside the first and the last.
-        let rows = (FIRST_PANEL_ROW + 1, last.y + last.h - 2);
+        let rows = (first.y + 1, last.y + last.h - 2);
         let colors = (c(EngineColor::Border), black);
         let (x, len) = (last.x + last.w - 1, view.layouts.len());
         paint_scroll_marks(buf, x, rows, &places.shown, len, colors);
@@ -198,6 +211,21 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &LayoutPickerView, buf: &mut Glyph
     print_centered_styled(buf, bottom, &view.help, colors);
 }
 
+/// The look of a layout's panel, the `focused` one's or another's, as the
+/// game gives it back.
+fn panel_look<G: GameData>(ctx: &Ctx<G>, focused: bool) -> PanelLook {
+    let c = |e| ctx.palette.engine(e);
+    let (style, border, title) = if focused {
+        (BoxStyle::Double, EngineColor::Focus, EngineColor::Highlight)
+    } else {
+        (BoxStyle::Single, EngineColor::Border, EngineColor::Text)
+    };
+    let look = PanelLook::new(style, c(EngineColor::Text), c(EngineColor::Panel))
+        .with_border(c(border))
+        .with_title(c(title));
+    ctx.panel_look(PanelKind::LayoutPicker, look)
+}
+
 /// Paints `layout`'s panel on `rect`, its parts where `places` says: a
 /// double border and an arrow for the focused one.
 fn paint_panel<G: GameData>(
@@ -208,28 +236,14 @@ fn paint_panel<G: GameData>(
     places: &Places,
 ) {
     let c = |e| ctx.palette.engine(e);
-    let bg = c(EngineColor::Panel);
-    let (style, border, title, title_fg) = if layout.focused {
-        (
-            BoxStyle::Double,
-            c(EngineColor::Focus),
-            // check-text: not a data name (the view's own)
-            format!("► {}", layout.name),
-            c(EngineColor::Highlight),
-        )
+    let title = if layout.focused {
+        // check-text: not a data name (the view's own)
+        format!("► {}", layout.name)
     } else {
-        (
-            BoxStyle::Single,
-            c(EngineColor::Border),
-            // check-text: not a data name (the view's own)
-            layout.name.clone(),
-            c(EngineColor::Text),
-        )
+        // check-text: not a data name (the view's own)
+        layout.name.clone()
     };
-    let look = PanelLook::new(style, c(EngineColor::Text), bg)
-        .with_border(border)
-        .with_title(title_fg);
-    let look = ctx.panel_look(PanelKind::LayoutPicker, look);
+    let look = panel_look(ctx, layout.focused);
     buf.panel(rect, &look, Some(&title));
     // What the box shows prints on the background the game gave it.
     let bg = look.bg;
@@ -504,7 +518,7 @@ mod tests {
         buf.watch_lost_text(true);
         paint(&c, v, &mut buf);
         assert_eq!(buf.lost_text(), [], "{cols} x {rows}");
-        (Places::new(v, &buf), buf)
+        (Places::new(v, &buf, FIRST_PANEL_ROW), buf)
     }
 
     /// The toy's picker, its ten legend lines on each panel: on a smaller

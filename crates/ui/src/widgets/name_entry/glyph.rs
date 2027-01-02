@@ -82,13 +82,18 @@ fn paint_box(buf: &mut GlyphBuffer, rect: Rect, title: &str, look: &PanelLook) {
 /// The typing box at `rect` ([`TYPING_HEIGHT`] tall): the name so far
 /// with a cursor, and the hint to type, in [`look`]. The cursor's cell is
 /// the buffer's text caret ([`GlyphBuffer::set_text_caret`]). The engine's
-/// screens paint with [`paint_typing_in`], which asks the game.
+/// screens paint with [`paint_typing_in`], which asks the game. The box is
+/// drawn at `rect`, as [`paint_typing_in`] says.
 pub fn paint_typing(palette: &Palette, buf: &mut GlyphBuffer, rect: Rect, typing: &TypingView) {
     paint_typing_looking(palette, buf, (rect, &look(palette)), typing);
 }
 
 /// [`paint_typing`] in the look the game gives a [`PanelKind::NameEntry`]
-/// from [`look`] ([`Ctx::panel_look`]).
+/// from [`look`] ([`Ctx::panel_look`]). The box is drawn at `rect`: where
+/// the look puts a [`TitlePlate`](crate::frame::draw::TitlePlate) behind
+/// the title, keep `rect.y` at
+/// [`rows_above`](crate::frame::draw::TitlePlate::rows_above) or lower, or
+/// the screen's top cuts the plate.
 pub fn paint_typing_in<G: GameData>(
     ctx: &Ctx<G>,
     buf: &mut GlyphBuffer,
@@ -129,13 +134,18 @@ pub fn grid_height(grid: &GridView) -> i32 {
 /// as [`grid_height`]: the name so far with a cursor, then the grid, the
 /// focused cell as a lit bar. Records its hit areas (the module's docs
 /// say which). Its box is in [`look`]: the engine's screens paint with
-/// [`paint_grid_in`], which asks the game.
+/// [`paint_grid_in`], which asks the game. The box is drawn at `rect`, as
+/// [`paint_grid_in`] says.
 pub fn paint_grid(palette: &Palette, buf: &mut GlyphBuffer, rect: Rect, grid: &GridView) {
     paint_grid_looking(palette, buf, (rect, &look(palette)), grid);
 }
 
 /// [`paint_grid`] in the look the game gives a [`PanelKind::NameEntry`]
-/// from [`look`] ([`Ctx::panel_look`]).
+/// from [`look`] ([`Ctx::panel_look`]). The box is drawn from `rect`'s top:
+/// where the look puts a [`TitlePlate`](crate::frame::draw::TitlePlate)
+/// behind the title, keep `rect.y` at
+/// [`rows_above`](crate::frame::draw::TitlePlate::rows_above) or lower, or
+/// the screen's top cuts the plate.
 pub fn paint_grid_in<G: GameData>(
     ctx: &Ctx<G>,
     buf: &mut GlyphBuffer,

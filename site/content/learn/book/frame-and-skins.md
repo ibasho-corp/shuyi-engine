@@ -93,8 +93,11 @@ name on a plate. To follow a setting, keep it in `apply_settings`. By default ea
 is framed in a picture the game names: `GameData::nine_slice(name)` answers `"panel"`
 for single-lined boxes and `"focus"` for double-lined ones (a question, the name boxes),
 which wear `"panel"` when there is no `"focus"`; a game that names none keeps the lines.
-A plate on the options' title stays on the screen: the panel, rising as its rows grow,
-stops while the plate's top is still inside the buffer, and its rows scroll. For a frame
+A title plate stays on the screen. The engine's screens move their panels and boxes down
+as far as the plate needs (the options panel, rising as its rows grow, stops there and
+its rows scroll; on a console too short for both, the text wins and the plate is cut). A
+box you place yourself, a text box, a name entry or a titled menu or panel, is drawn where
+you say: keep its top row at `plate.rows_above(spec)` or lower. For a frame
 drawn at one and a half times its picture, use `NineSlice::with_half_step(true)`: each
 picture pixel is a whole number of screen pixels at every window scale (3 at scale 2,
 4 at scale 3), and the frame still meets its panel's edge.

@@ -521,6 +521,7 @@ fn on_the_pc_console_nothing_moves() {
         name_w: SLOT_W,
         row_h: 1,
         down: 0,
+        lower: 0,
     };
     assert_eq!(at, expected);
     assert_eq!(at.message_row(), 30);

@@ -101,6 +101,12 @@ pub fn box_rect(place: BoxPlace, text: &TextView) -> (Rect, i32) {
 /// Paints `text` in a box at `place`, with `speaker`'s name on its border
 /// (none for narration). The replies' labels are in the player's language
 /// ([`Ctx::label`]).
+///
+/// The box is drawn where `place` says. Where the game's look puts a
+/// [`TitlePlate`](crate::frame::draw::TitlePlate) behind the speaker's
+/// name, keep the box's top row, grown by its replies ([`box_rect`]), at
+/// [`rows_above`](crate::frame::draw::TitlePlate::rows_above) or lower, or
+/// the screen's top cuts the plate.
 pub fn paint<G: GameData>(
     ctx: &Ctx<G>,
     buf: &mut GlyphBuffer,

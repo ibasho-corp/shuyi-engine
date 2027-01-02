@@ -19,6 +19,7 @@ use shuyi_assets::font::CellWidths;
 use shuyi_assets::lang::text_width;
 
 use crate::frame::color::Rgb;
+use crate::frame::console::ConsoleSpec;
 use crate::frame::glyph_buffer::{
     BoxStyle, Cell, GlyphBuffer, Layer, Rect, Sprite, cells_to_px, subtract,
 };
@@ -170,6 +171,37 @@ impl TitlePlate {
     #[must_use]
     pub const fn with_text_top(self, text_top: u16) -> Self {
         Self { text_top, ..self }
+    }
+
+    /// The rows of a console of `spec` this plate reaches above its
+    /// title's row: [`text_top`](Self::text_top) picture pixels at the
+    /// slice's zoom, rounded up to whole rows. A box with a title goes no
+    /// higher than this row, or the screen's top cuts its plate: a plate
+    /// is never pulled down, as its rim would cross the title. The
+    /// engine's screens place their titled boxes by it; a game that places
+    /// one itself (a text box, a name entry) does the same.
+    ///
+    /// ```
+    /// use shuyi_assets::image::{ImageInfo, ImageRect, ImageTable, Picture};
+    /// use shuyi_ui::frame::console::ConsoleSpec;
+    /// use shuyi_ui::frame::draw::TitlePlate;
+    /// use shuyi_ui::frame::slice::{Borders, NineSlice};
+    /// let table = ImageTable::new([("plate.png", ImageInfo::new(16, 8))].into());
+    /// let rect = ImageRect { x: 0, y: 0, w: 16, h: 8 };
+    /// let picture = Picture { image: table.id("plate.png").unwrap(), rect };
+    /// // 3 picture pixels over the title's row, drawn at twice their size.
+    /// let slice = NineSlice::new(picture, Borders::uniform(3)).with_zoom(2);
+    /// let plate = TitlePlate::new(slice).with_text_top(3);
+    /// // 6 console pixels: one row of 16, two of 4.
+    /// assert_eq!(plate.rows_above(ConsoleSpec::text(100, 32)), 1);
+    /// let small = ConsoleSpec { cols: 40, rows: 20, cell_w: 4, cell_h: 4 };
+    /// assert_eq!(plate.rows_above(small), 2);
+    /// ```
+    #[must_use]
+    pub fn rows_above(&self, spec: ConsoleSpec) -> u16 {
+        let reach = u64::from(self.text_top) * u64::from(self.slice.scale());
+        let rows = reach.div_ceil(u64::from(spec.cell_h).max(1));
+        u16::try_from(rows).unwrap_or(u16::MAX)
     }
 }
 

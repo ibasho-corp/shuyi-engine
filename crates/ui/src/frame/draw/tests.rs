@@ -429,3 +429,36 @@ fn a_framed_border_keeps_a_sprite_already_over_the_inside() {
     assert_eq!(lines.sprites(), [inside]);
     assert_eq!(lines.get(2, 3).map(|c| c.glyph), Some('┌'));
 }
+
+/// A plate's reach in rows: its `text_top` picture pixels at the slice's
+/// zoom, rounded up, on a console of 16-pixel rows.
+#[test]
+fn a_plates_reach_is_rounded_up_to_rows() {
+    use shuyi_assets::image::{ImageInfo, ImageRect, ImageTable, Picture};
+    use shuyi_assets::nine_slice::Borders;
+    let table = ImageTable::new([("plate.png", ImageInfo::new(8, 4))].into());
+    let picture = Picture {
+        image: table.id("plate.png").unwrap(),
+        rect: ImageRect {
+            x: 0,
+            y: 0,
+            w: 8,
+            h: 4,
+        },
+    };
+    let pc = ConsoleSpec::text(100, 32);
+    let rows = |text_top, zoom| {
+        let slice = NineSlice::new(picture, Borders::uniform(1)).with_zoom(zoom);
+        TitlePlate::new(slice)
+            .with_text_top(text_top)
+            .rows_above(pc)
+    };
+    // Console pixels of reach: 0, 1, 16, 17 and 56 at zoom 1; 0, 8, 16,
+    // 24 and 56 at zoom 8.
+    for (text_top, above) in [(0, 0), (1, 1), (16, 1), (17, 2), (56, 4)] {
+        assert_eq!(rows(text_top, 1), above, "{text_top} at zoom 1");
+    }
+    for (text_top, above) in [(0, 0), (1, 1), (2, 1), (3, 2), (7, 4)] {
+        assert_eq!(rows(text_top, 8), above, "{text_top} at zoom 8");
+    }
+}
