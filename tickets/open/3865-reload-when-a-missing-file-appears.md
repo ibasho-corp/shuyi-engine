@@ -49,6 +49,14 @@ Three gaps leave that set short:
    `DecodeCx::files_under`, tell nobody. A game whose own part loads
    every file of `levels/` doesn't hear of a new one before a restart.
 
+**From 3894 (done):** gaps 2 and 3 are closed for `Hot` and for the parts
+of `ContentParts` (ADR-0333). `bundle::Reads` (private to `shuyi-assets`)
+notes the folders listed and every path `has` was asked about, and has
+`touched_by` and `extend`; `Hot` keeps one. What is left is `BasicData`:
+`Asked` and `asking` can be `Reads` and `reads_of` made public. There, any
+change inside a listed folder reloads, and so does one to a file `has` was
+asked about; this ticket's narrower rules would change that for `Hot` too.
+
 Reach: only with `run --watch`, and only when the new file is saved more
 than one poll (1 s) after what names it. A first load that fails never
 starts the game. 2220 and 2269 (done) built the two paths; neither tested

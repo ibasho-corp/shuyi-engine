@@ -48,9 +48,9 @@ impl Loaded {
     /// Runs again the parts that read a file among `changed` (paths in the
     /// bundle, as [`Bundle::bytes`] takes them), and every part and check
     /// that reads one of those, from `bundle`; and says which values are
-    /// new. A part's files are those it asked `bundle` for, found or not, so
-    /// one that appears is a change. A file new in a folder a part listed
-    /// isn't, nor one a part only asked [`Bundle::has`] about.
+    /// new. A part's files are those it asked `bundle` for, or asked
+    /// [`Bundle::has`] about, found or not, and every file in a folder it
+    /// listed: so one that appears is a change.
     ///
     /// A module's `reloaded` hook calls it, in a debug build.
     ///
@@ -99,7 +99,7 @@ impl Loaded {
         let mut todo = Vec::new();
         for &at in &self.plan.order {
             let node = &self.plan.nodes[at];
-            let touched = !ran[at].reads.is_disjoint(&self.missed);
+            let touched = ran[at].reads.touched_by(&self.missed);
             // The values of what runs again are gone from `values` already.
             if touched || node.reads.iter().any(|key| !values.0.contains_key(&key.id)) {
                 if let Some(key) = node.makes {

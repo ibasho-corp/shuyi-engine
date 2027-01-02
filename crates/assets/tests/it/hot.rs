@@ -259,3 +259,56 @@ fn an_old_read_stays_valid_after_a_replace() {
     // A bundle cloned before it reads the same layer.
     assert_eq!(bundle.clone().file("a.txt").as_deref(), Some("new"));
 }
+
+/// The files in the folder a toy format's file names, and whether
+/// `shelf.lock` is there.
+#[derive(Debug, PartialEq, Eq)]
+struct Shelf(Vec<&'static str>, bool);
+
+impl AssetKind for Shelf {
+    const NAME: &'static str = "shelf";
+}
+
+struct ShelfFormat;
+
+impl Format for ShelfFormat {
+    type Asset = Shelf;
+
+    fn id(&self) -> &'static str {
+        "shelf"
+    }
+
+    fn extensions(&self) -> &'static [&'static str] {
+        &["shelf"]
+    }
+
+    fn decode(
+        &self,
+        file: &AssetPath,
+        bytes: &[u8],
+        cx: &DecodeCx<'_>,
+    ) -> Result<Shelf, Vec<ContentError>> {
+        let folder = text(file, bytes)?;
+        Ok(Shelf(cx.files_under(folder.trim()), cx.has("shelf.lock")))
+    }
+}
+
+#[test]
+fn a_file_new_in_a_folder_it_listed_or_asked_about_reloads_it() {
+    let mut formats = Formats::standard();
+    assert_eq!(formats.register(ShelfFormat), Ok(()));
+    let bundle = Bundle::new(vec![disk(&[("a.shelf", "books"), ("books/a", "a")])]);
+    let mut shelf = Hot::<Shelf>::load(&Arc::new(formats), &bundle, "a.shelf").unwrap();
+    assert_eq!(*shelf, Shelf(vec!["books/a"], false));
+
+    assert!(bundle.replace("bookshop/b", b"b".to_vec()));
+    assert_eq!(shelf.refresh(&changed(&["bookshop/b"])), Reload::Unchanged);
+    assert!(bundle.replace("books/new/b", b"b".to_vec()));
+    assert_eq!(shelf.refresh(&changed(&["books/new/b"])), Reload::Reloaded);
+    assert_eq!(*shelf, Shelf(vec!["books/a", "books/new/b"], false));
+    assert!(bundle.replace("shelf.lock", Vec::new()));
+    assert_eq!(shelf.refresh(&changed(&["shelf.lock"])), Reload::Reloaded);
+    assert!(shelf.1);
+    // Its list of files read holds neither.
+    assert_eq!(shelf.reads().collect::<Vec<_>>(), ["a.shelf"]);
+}

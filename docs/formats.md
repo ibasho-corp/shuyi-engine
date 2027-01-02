@@ -1815,9 +1815,10 @@ format.
 - `Hot::load(&formats, &bundle, id)` decodes the asset as `Formats::load` does,
   and keeps the paths the decode asked the bundle for through `Bundle::bytes`:
   its file, what its format read through `DecodeCx`, and its import settings,
-  found or not, so a `.meta` file that appears reloads it.
-- `hot.refresh(&changed)` decodes again if one of those paths is among
-  `changed`, and answers `Reload::Unchanged`, `Reloaded` or `Failed(errors)`. A
+  found or not, so a `.meta` file that appears reloads it. It also keeps the
+  paths it asked `Bundle::has` about and the folders it listed (ADR-0333).
+- `hot.refresh(&changed)` decodes again if one of those paths, or a file in
+  one of those folders, is among `changed`, and answers `Reload::Unchanged`, `Reloaded` or `Failed(errors)`. A
   failure keeps the old value. A `Hot<T>` derefs to its `T`.
 - Only a layer handed in at run time changes (`Layer::owned`,
   `shuyi_app::read_folder`), with `Bundle::replace` or `Layer::replace`. An

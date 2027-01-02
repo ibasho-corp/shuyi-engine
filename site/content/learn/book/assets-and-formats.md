@@ -173,8 +173,8 @@ part a step, for a [loading card](@/learn/book/targets-and-export.md#size-and-sp
 
 `loaded.get::<Prices>()` hands out a value. Keep `loaded` too, and a module's `reloaded`
 hook can call `loaded.reload(bundle, changed)`, which reads again only what a changed
-file touches, and keeps every old value if anything is wrong. For a file
-alone, [`Hot<T>`](#reloading-while-the-game-runs) is enough.
+file touches (a file new in a folder a part listed too), and keeps every old value if
+anything is wrong. For a file alone, [`Hot<T>`](#reloading-while-the-game-runs) is enough.
 
 ## Decimal numbers
 
@@ -496,7 +496,7 @@ needs a restart.
 
 A value of a game's own data you want to follow it is a `Hot<T>`: any kind, read through
 the registry, which remembers every file its decode asked for (its picture, its settings)
-and reads like the value. A small module of the game's keeps it, and refreshes it when
+and every folder it listed, and reads like the value. A small module of the game's keeps it, and refreshes it when
 files change:
 
 {{ snippet(file="src/assets.rs", anchor="hot") }}
