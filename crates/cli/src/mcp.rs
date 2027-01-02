@@ -1184,7 +1184,7 @@ const CHANGES: &str = "What changed in the engine since the game's pin (the engi
      to the newest (or `to`), from the change feed on the engine's site (or `feed`, a file or URL). \
      Each entry past the pin, oldest first: its API lines, Breaking and Behaviour lines, and \
      migrations, each with every call site of its `find` strings in the game's files (file, line, \
-     column); quiet entries are counted. Call it before moving the pin: its answer is the plan. \
+     column); quiet entries are counted. Call it before moving the game's engine pin: its answer is the plan. \
      Ok when nothing is new. Needs no game.";
 
 /// What `replay`'s tool does.
