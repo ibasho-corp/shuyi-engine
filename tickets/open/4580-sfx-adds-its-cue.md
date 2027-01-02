@@ -15,6 +15,20 @@ touches: ["crates/cli/src/contract/sfx.rs", "crates/cli/src/contract/dispatch.rs
 
 # 4580 — shuyi sfx --cue puts a sound into the game in one call
 
+## For 0.3.0: what changes here (2027-01-01)
+
+Nick, 2027-01-01 (`docs/decisions.md`, D-2027-01-01.2). Times in brackets are the video's of [`docs/research/first-hour.md`](../../docs/research/first-hour.md). **Where this section and the text below differ, this section holds.**
+
+Answers [8:43] (a noise for everything he touches) and [22:00], [58:38] (the sound blasts him, twice).
+
+- Strike `cue`, `variants` and "Volume 80". `SfxInput` gains `cues: Vec<String>`, each `preset:id` or `preset:id:variants`: `cargo shuyi sfx coin:eat hit:bump:3 explosion:burst`.
+- All or nothing: make every text, check the new `audio.ron`, then write every file or none.
+- **One loudness:** each cue's `volume` is set so its loudest 50 ms, times the volume, is a level of 8,000 of 32,767. Past 100, write 100 and say so.
+- The answer gives each cue's line of code.
+- `skills/shuyi-new-game/SKILL.md`, *Sounds*: this one call in place of the two commands.
+
+**Done when**, besides the criteria below: eight sounds take 1 call, not about 24. **Guard:** a test that runs that line on a new game and then `check`.
+
 ## Context
 
 Found twice by the audit of 2026-12-22, by reading the contract and the

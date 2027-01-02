@@ -7,12 +7,25 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
-blocked_by: ["2299"]
+blocked_by: ["2299", "4103"]
 nick_input: sign-off
 completed:
 ---
 
 # 2300 — Placeholder art a jam game can ship
+
+## For 0.3.0: what changes here (2027-01-01)
+
+Nick, 2027-01-01 (`docs/decisions.md`, D-2027-01-01.2). Times in brackets are the video's of [`docs/research/first-hour.md`](../../docs/research/first-hour.md). **Where this section and the text below differ, this section holds.**
+
+Answers [12:42] and [49:01]: a new grid game is drawn, not typed.
+
+- The presets use the bright look's palette (4103), one file for both.
+- The template takes nine: hero, slime, wall, floor, grass, flag, tree, crate and coin. Draw them first and show Nick that sheet, before the other eleven.
+- Strike the one-bit check of each preset and its criterion, and put both in a later ticket.
+- `stages/top-down-grid`: paint with `SpriteSkin` at 32-pixel tiles in place of `Letters`, and make `files/stage.map` 20 by 11, with grass, trees and crates as scenery.
+
+**Done when**, besides the criteria below: in a new grid game's first stage picture, the largest colour covers at most 40 %, at least 12 colours cover 0.1 % each, and no piece is a letter. **Guard:** 4103's picture test with these limits.
 
 ## Context
 

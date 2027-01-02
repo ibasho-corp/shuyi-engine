@@ -1151,7 +1151,6 @@ is done.
 | 3422 (done) | The eval's tic-tac-toe reference, graded in CI |
 | 2525 (done) | Scheduled agent runs of the eval, within a budget Nick sets |
 | 2527 | `shuyi soak`: random legal commands, save and reload at every step, and a failure shrunk to a short record |
-| 2528 | `shuyi web --serve`: served on localhost or the LAN, rebuilt and reloaded on change |
 
 **The platform, and shipping:**
 
@@ -1273,7 +1272,6 @@ Of these, the release waits for 4247 to 4250, split out of 2005, and
 
 | Ticket | What |
 | ------ | ---- |
-| 4155 | A small screen shake really moves the picture, a flash never shows the scene behind a fade, and a new stage waits until the player can see it and play |
 | 2435 | Going full screen no longer also chooses a menu row, a controller player sees no mouse arrow, and the quote, slash and backquote keys work in a browser |
 | 4156 | A correct Dutch, Czech or Swedish translation loads, a player's own language wins over a close one, and a French apostrophe that hides a value is named |
 | 4157 | A maker puts a PNG in the game's files and draws it with one import and one call, as a short tested book section shows |
@@ -1332,7 +1330,6 @@ Of these, the release waits for 4247 to 4250, split out of 2005, and
 | 3747 (done) | A new agent's first hour has none of the small failures the first smoke test hit |
 | 2897 | A visitor sees a game first, a shared link has a picture, no card claims a feature that isn't built, and the search finds half-typed words |
 | 2898 | A newcomer who types the book's box pusher from its pages gets a game that compiles at every step, and every hint in it works |
-| 2899 | A maker who asks for a small moving game gets one built from what already ships, by a worked example in the stage-field skill that CI runs |
 | 4255 | The pages a maker reads before picking the engine give today's rebuild times, linker and Macs, and a check tells when they go stale |
 | 3615 | The first example people see has sprites, animation, music, sounds and a screen effect, made only with engine calls |
 | 4257 | A game an agent made gets a score for how it looks, from one picture of all its screens, by a judge that doesn't know who made it |
@@ -1373,7 +1370,6 @@ already. In each table the tickets the audit valued most come first.
 | 4512 | MCP `start` keeps the running game until the new one answers, so a compile error or a wrong argument loses no session |
 | 4513 | Research: can a prebuilt program play a folder of Rhai rules and data files, so a script game needs no Rust and no first build |
 | 4514 (done) | `shuyi changes` works for a game on a released engine: the change feed learns a release's tag after the fact, and refuses a build older than its newest entry |
-| 4515 | A game's new worktree starts from the main checkout's build: the template's post-checkout hook seeds it |
 | 4516 | A grid game's `check` fails a walled-off goal at once, and its level proof searches on a key without the map |
 | 4517 | `shuyi solve --dead-ends` finds a level's soft lock, and `verify --complete` fails a level the solver proves can't be won |
 | 4518 | The balance skill's example bots draw their own luck and keep a record of each try, and its autobalance code compiles |
@@ -1438,7 +1434,6 @@ already. In each table the tickets the audit valued most come first.
 | 4577 | frame-png --gallery draws a game's named states in one run and answers one picture of only those that changed |
 | 4578 | An agent that reads a chapter through `docs` or as an MCP resource sees the edit the page asks for |
 | 4579 | Measure what the debug heap counter costs a parallel playtest, and leave the pool's threads uncounted if it is over a tenth |
-| 4580 | shuyi sfx --cue puts a sound into the game in one call: the file written, its cue added to audio.ron, and the line that plays it answered |
 | 4581 | A new worktree of a game takes its private files from the main checkout instead of downloading them again |
 | 4582 | Cancelling a playtest in a worktree stops that call, not the worktree's MCP server with its running game |
 | 4583 | shuyi help <command> prints that command's usage for every command, and the help branches nothing reaches are gone |
@@ -1463,7 +1458,6 @@ already. In each table the tickets the audit valued most come first.
 | 4263 | Property tests draw the same cases on every pull request, and a weekly job searches new ones |
 | 4264 | A push that only merges `main` into a pull request, with no conflict, reuses its last green CI run instead of starting every job again |
 | 4265 | A game's tool program leaves out 28 crates it rarely uses: the wizard's prompts, the TTF outlines and the web bridge are shuyi-cli features a new game turns off |
-| 4266 | A new game's tools and tests build without the window backend, so a headless Linux machine needs no sound or udev packages |
 | 4267 | A pull request's mutation shards hold about 10 mutants each and build the dependencies once: about 10 minutes, not 18 |
 | 4268 | `cargo xtask ci-jobs --yield` says what each CI job caught that no other did, and CodeQL's Rust analysis is judged by it first |
 | 4269 | The flaky ledger sees a job that hung and a test that fails alone on `main`, and no longer counts `reuse` as a flake |
@@ -2305,7 +2299,6 @@ what its tools and short path promise.
 | 2237 | Problem codes on `.dlg` and cinematic errors, and a line on a cinematic's time and shot errors |
 | 2773 | Every error of a stage's files names the file with its folder and its code in check: the grid template, Snake and Trails |
 | 2383 | A ready-made talk screen: a `.dlg` scene over the screen below, in the engine's text box, with replies |
-| 2384 | Music on the short path: `audio.ron`'s music cues played, checked and shipped, the music clock running, and a stage's own part checked against them (after 2225) |
 
 ### The docs audit of 2026-11-25
 
@@ -2483,7 +2476,54 @@ an outside review found, at the back. Their rows moved out of the tables
 above. The order between the two releases and the Playdate is the session's
 reading: the Playdate comes after both.
 
-**0.3.0, in order.** First the new renderer:
+**0.3.0, in order.** First the first hour (Nick, 2027-01-01, D-2027-01-01.2;
+what a one-prompt game shows is in
+[`research/first-hour.md`](research/first-hour.md)). None of these needs the
+new renderer. That they come before it is the session's proposal:
+
+| Ticket | What |
+| ------ | ---- |
+| 2899 | An agent is no longer told that a moving game can't be built |
+| 2528 | `shuyi web --serve`: the page shows each change by itself |
+| 4906 | A new game's first picture is its web page, after one compile, not three |
+| 2384 | Music plays, a `.wav` too, and a missing track fails the build |
+| 4907 | A new game starts light, and `shuyi add ship` brings the strict checks (Nick answers first) |
+| 3439 | `docs` answers with a type's signature |
+| 3745 | A new game's agent searches the docs, and reads no source |
+| 4658 | A painter for glows, soft discs and turned shapes |
+| 4155 | A small shake moves the frame |
+| 4104 | One call for a hit: sound, shake, flash and a short stop |
+| 3628 | `shuyi new --template arena`: a start that is already a moving game |
+| 4908 | A picture of any moment: a bot plays until it happens |
+| 4752 | CI times the edits agents make |
+
+Then what makes the second hour look and sound better, and lets others in:
+
+| Ticket | What |
+| ------ | ---- |
+| 4580 | Every sound in one call, at one loudness |
+| 4103 | A bright look, a title font and a wide frame (Nick answers first) |
+| 2299 | Sprites from a few lines of text, with stages and colours |
+| 2300 | Twenty starter pictures, nine of them in a new grid game |
+| 4102 | A counter, a bar, a key prompt and a feed |
+| 3802 | Tunes from text |
+| 4347 | A playtest names dull and unfair stretches |
+| 4909 | An open page says a new version is out |
+| 4910 | A link for a friend, while the game runs (Nick answers first) |
+| 3357 | `shuyi publish`: one link that stays, and a way back (Nick answers first) |
+| 3491 | Two agents' additions to one file both survive |
+| 3492 | Several agents on one game: one file a feature |
+| 4515 | A new worktree starts with its build |
+| 4266 | The tools build without the window (after 4906 and 4752) |
+| 4911 | The page on the local network, and the exporter's run step |
+
+The proof comes as soon as the first table is done:
+
+| Ticket | What |
+| ------ | ---- |
+| 2935 | The proof: three runs with Shuyi and three with three.js, six requests each, faults counted (Nick answers first) |
+
+The renderer, in order:
 
 | Ticket | What |
 | ------ | ---- |
@@ -2571,8 +2611,6 @@ Last, what an outside review found in the tools (3763, 4071, 4072, 4413 and
 
 | Ticket | What |
 | ------ | ---- |
-| 2935 | One blind round: nine agents make a game with Shuyi, with Bevy and with no engine named |
-| 3745 | A new game's agent asks the docs before it reads the engine's source |
 | 3383 | A new game compiles the engine once, not twice |
 | 3384 | What a game's dev build should optimize, measured on two cores too |
 | 3789 | The MCP tool list's budgets count what a model reads |

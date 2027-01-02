@@ -7,12 +7,29 @@ tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
-blocked_by: []
+blocked_by: ["3491"]
 nick_input: none
 completed:
 ---
 
 # 3492 — Several agents on one game
+
+## For 0.3.0: what changes here (2027-01-01)
+
+Nick, 2027-01-01 (`docs/decisions.md`, D-2027-01-01.2). Times in brackets are the video's of [`docs/research/first-hour.md`](../../docs/research/first-hour.md). **Where this section and the text below differ, this section holds.**
+
+Answers [19:40], [26:43], [35:28], [40:40] and [50:07–56:13]. About 50 minutes in, his board still said one agent was working. The many came later, on work in separate files: five agents, two cars each.
+
+Struck from the text below: the territory file, its command and its hook, the merge order, the reviewer, steps 1 and 2, the first two criteria and both tests. In 3488, its "Either order with 3492" bullet.
+
+Steps, in their place:
+
+1. `skills/shuyi-team/SKILL.md`, at most 120 lines: *Don't split yet* (one agent until the game plays and `verify` passes); *Make the seam* (`crates/game/src/parts.rs` and one file a feature); *Give each agent one feature*; *Land it yourself* (`git merge main`, `cargo check`, `verify`, then `git -C <main checkout> merge --ff-only <branch>`, a removal first and alone); *What the person sees* (for each thing asked: being made, or in the game); *Going back*.
+2. `skills/shuyi-team/example/parts.rs`: four lists, one line a feature in each, four or more lines of comment between two lists, since git's union merge glues closer ones without a word. Beside it two features.
+3. `skills/shuyi-team/example.ron`: lays the example over a grid game, makes two branches, lands both and runs `verify`.
+4. `crates/cli/tests/it/ten_features.rs`: ten branches merged one after another with 3491's driver.
+
+**Done when:** ten features, ten branches, 0 conflicts (today 8 of 9 merges), and no feature changes more than one shared Rust file. **Guard:** step 4's test, under 30 s with no compile.
 
 ## Context
 

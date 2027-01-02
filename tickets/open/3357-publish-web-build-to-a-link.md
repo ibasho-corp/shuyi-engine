@@ -8,11 +8,30 @@ model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: []
-nick_input: none
+nick_input: decision
 completed:
 ---
 
 # 3357 — A web build at a link
+
+## For 0.3.0: what changes here (2027-01-01)
+
+Nick, 2027-01-01 (`docs/decisions.md`, D-2027-01-01.2). Times in brackets are the video's of [`docs/research/first-hour.md`](../../docs/research/first-hour.md). **Where this section and the text below differ, this section holds.**
+
+Answers [21:43] and [37:46]: one link, a new version on it about every ten minutes, and a way back.
+
+**Nick input, decision:** which home comes first? Recommended: Cloudflare's static hosting (free, and no bill by traffic for static files), with itch.io beside it. The developer makes the account and signs in; we never read a key.
+
+- "runs `check` and `check --target web` first, and refuses … on any error" becomes "runs both and prints what they find as warnings; only a failed build stops a publish".
+- Strike `--to pages` and the template's `pages.yml`, for a later ticket.
+
+Steps to add:
+
+a. `--to cloudflare --name <name>`: a release build, then the developer's own `wrangler deploy` on `web.dist`. A missing `wasm-opt` is a warning here.
+b. The answer is `{place, url, version, previous, bytes, warnings}`. `--back <version>` puts an older one back.
+c. Nothing uploads until `shuyi.ron` names the place, and the MCP tool is marked open-world, so a client asks the person.
+
+**Done when**, besides the criteria below: two publishes of a changed game give the same `url` (test with a fake `wrangler`), and one real run is timed in the notes. Aim: from edit to live in 60 s. **Guard:** the same-`url` test, and one that a warning never blocks.
 
 ## Context
 

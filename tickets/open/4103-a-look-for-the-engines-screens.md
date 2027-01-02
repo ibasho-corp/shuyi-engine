@@ -7,12 +7,32 @@ tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
-blocked_by: ["2338", "2339"]
-nick_input: none
+blocked_by: []
+nick_input: decision
 completed:
 ---
 
 # 4103 — A look for the engine's screens
+
+## For 0.3.0: what changes here (2027-01-01)
+
+Nick, 2027-01-01 (`docs/decisions.md`, D-2027-01-01.2). Times in brackets are the video's of [`docs/research/first-hour.md`](../../docs/research/first-hour.md). **Where this section and the text below differ, this section holds.**
+
+Answers [12:42] and [35:05]. In the new game's title today, 99 % of the picture is one colour; in the video's first play it is 24 %.
+
+**Nick input, decision:** is "bright" the look every new game starts in, in place of the dark terminal? Recommended: yes. Two small files change it.
+
+- "Three built-in looks: clean, retro and dark sci-fi" becomes "Three built-in looks: **bright** (the template's), clean and retro."
+- A look also names a display font for titles and big numbers, drawn with an outline and a shadow.
+- The template's console becomes 80 by 22 cells, 640 by 352 pixels, which fills a wide screen at a whole scale.
+
+Steps to add:
+
+a. Bake one display font from an OFL-1.1 file (Jersey 25, `cargo shuyi text-font … --px 25`) into `templates/shuyi-default/base/crates/game/files/fonts/`, with its line in `THIRD_PARTY_ASSETS.md`. The TTF isn't shipped.
+b. `crates/ui/src/look.rs`: `paint_title` draws the backdrop, the name and the play line. A name with a letter the font lacks falls back to cells.
+c. The template: `files/game.look.ron`, a backdrop of diagonal bands in four colours, a new `files/palette.ron`, and the wide frame in `shuyi.ron`. The grid stage's `AREA`, its tests and the book's cell counts follow.
+
+**Done when**, besides the criteria below: in a new game's first `frame-png`, the largest colour covers at most 60 %, at least 8 colours cover 0.1 % each, and mean brightness is at least 35 %. These limits are first guesses: run them over the examples' pictures once. **Guard:** that picture test, in CI's `templates` job.
 
 ## Context
 

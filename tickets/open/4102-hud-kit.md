@@ -7,12 +7,24 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2338"]
+blocked_by: ["2338", "4103"]
 nick_input: none
 completed:
 ---
 
 # 4102 — A HUD kit
+
+## For 0.3.0: what changes here (2027-01-01)
+
+Nick, 2027-01-01 (`docs/decisions.md`, D-2027-01-01.2). Times in brackets are the video's of [`docs/research/first-hour.md`](../../docs/research/first-hour.md). **Where this section and the text below differ, this section holds.**
+
+Answers [12:42], [23:45] and [43:45]: one huge number, a key on a cap, a list of who ate whom.
+
+- In: `HudBar`, `Counter`, `Prompt`, `Toast` and the anchors. `BossBar`, the slot strip, the objective line and `EdgeMarker` go to a new, later ticket, written when this one starts.
+- `Counter` draws its number in the look's display font and grows for 150 ms on a change.
+- The grid start's "Turn n" line becomes a `Counter`, and its help line a `Prompt` that takes its key from the keymap.
+
+**Done when**, besides the criteria below for the four: a counter costs one line of game code. **Guard:** rebinding a key changes the cap, and one golden of all four in each skin.
 
 ## Context
 

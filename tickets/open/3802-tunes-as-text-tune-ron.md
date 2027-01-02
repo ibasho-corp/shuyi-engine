@@ -7,12 +7,25 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: []
+blocked_by: ["2384", "4580"]
 nick_input: none
 completed:
 ---
 
 # 3802 — Tunes from text
+
+## For 0.3.0: what changes here (2027-01-01)
+
+Nick, 2027-01-01 (`docs/decisions.md`, D-2027-01-01.2). Times in brackets are the video's of [`docs/research/first-hour.md`](../../docs/research/first-hour.md). **Where this section and the text below differ, this section holds.**
+
+Answers [8:20], [10:28] and [41:24]: he asked for three songs in the first prompt. We make tunes from text, not songs with voices.
+
+- Up to 6 channels, in the title and the scope. `Instrument` gains `to_percent`: the pitch slides there over the note, which makes a kick drum.
+- **No new command and no new MCP tool.** Strike the `cargo shuyi tune` bullet and step 6. `import x.tune.ron` answers length, peak and each channel's range, and `cargo shuyi sfx level:theme` writes a preset tune and its cue, through 4580's code.
+- Two presets, `title` and `level`, move here from 3827, which strikes them.
+- The mix's loudest 50 ms is a level of 6,000, under 4580's effects.
+
+**Done when**, besides the criteria below: a looping 60-second tune is in a new game in 1 call, with no click at its seam. **Guard:** the golden row.
 
 ## Context
 

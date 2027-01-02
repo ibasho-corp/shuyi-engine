@@ -14,6 +14,18 @@ completed:
 
 # 3491 — A structural three-way merge for git
 
+## For 0.3.0: what changes here (2027-01-01)
+
+Nick, 2027-01-01 (`docs/decisions.md`, D-2027-01-01.2). Times in brackets are the video's of [`docs/research/first-hour.md`](../../docs/research/first-hour.md). **Where this section and the text below differ, this section holds.**
+
+Answers [21:02] and [35:28]. In a test with real `git`, ten small features merged into the grid start one after another: 8 of 9 merges conflicted, in 81 places.
+
+- "Lists merge by index when the lengths agree …" becomes: "A list whose entries all have an `id`, or all a `name`, each used once in all three texts, merges by that key, as a map does; entries only `theirs` added go after `ours`' last. Any other list is one value: a side that changed it wins, and both changing it is a conflict."
+- The driver becomes `if command -v shuyi >/dev/null; then shuyi merge-file %O %A %B %P; else git merge-file -L ours -L base -L theirs %A %O %B; fi`. It compiles no game in the middle of a merge.
+- `.gitattributes` in the template gains `crates/game/src/parts.rs merge=union`.
+
+**Done when**, besides the criteria below: ten branches that each add an entry to `en.ron`, `audio.ron` and `play.ron` merge with 0 conflicts and 10 new entries in each. **Guard:** that test, `crates/cli/tests/it/merge_file.rs`, with real `git` and no compile.
+
 ## Context
 
 **Context Engine** (`docs/research/2924-agentic-engines.md` (Part 3, the field) §3) merges its project files structurally, three

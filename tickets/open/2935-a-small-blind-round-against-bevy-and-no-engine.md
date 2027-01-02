@@ -7,14 +7,34 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2005"]
-nick_input: none
+blocked_by: ["2005", "4906", "4907", "3745", "3628", "4908", "2384"]
+nick_input: decision
 completed:
 ---
 
 # 2935 — One small blind round against Bevy and no engine
 
 > **For 0.3.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.4): at the back of the release, from an outside review Nick asked for. The round runs after the release's engine work, not right after 0.1.0 as D-2026-12-21.5 had it, so that it measures the engine with free movement. It is still the one round.
+
+## For 0.3.0: what changes here (2027-01-01)
+
+Nick, 2027-01-01 (`docs/decisions.md`, D-2027-01-01.2). Times in brackets are the video's of [`docs/research/first-hour.md`](../../docs/research/first-hour.md). **Where this section and the text below differ, this section holds.**
+
+Answers [12:42], [12:50–20:46], [35:00], [50:07] and [56:13]. This is 0.3.0's proof. Our own trial is a first number, by agents that know both: three.js was playable in about 2⅓ minutes, Shuyi in 17 and in the browser in 26 on a busy PC.
+
+**Nick input, decision:** the yes of D-2026-12-21.5 covered nine one-hour runs of a turn-based game against Bevy and no engine. May it be this instead: six runs of 90 minutes, the same nine hours, on a moving game, three with Shuyi and three with three.js, and is the result published even if three.js wins? Recommended: yes to both.
+
+What replaces the brief, the arms and the runs below:
+
+- **The brief:** "a game seen from above where you drive a little monster car around an arena, eat blobs and smaller cars to grow, and bigger is slower; 30 computer cars, a dash, bombs that burst big cars, a list of the largest, sounds and music". The title and all else of the method stay, the clean start above all.
+- **Two arms,** `with Shuyi Engine - <link>` and `with three.js`, three runs each, in a shuffled order.
+- **Six requests after the first version**, one at a time and word for word: "The big car is too slow, and the dash should be stronger." "Make the map three times bigger and everything twice as fast." "A car should look different as it grows, in steps." "A dash into another car should steal some of its size." "It's too hard at the start: a computer car should live about a minute. Prove it." "Take the bombs out." "Follow-up prompts" is struck from *Out*.
+- **Per run, also:** minutes to the first picture, to playable, and for each request until the run has seen its result; tool calls before the first edit; the share of lines that are the game.
+- **Faults nobody mentioned**, the same five checks for each run by the marking agent, after its marks are written and with the source for this part only: a burst car is still smaller one second later; play again leaves nothing of the death screen; a thief survives its bite; a frame draws within 16.7 ms after the map grows; the bombs are really gone. In the three.js trial the first three were wrong when first built, and the fourth after the map grew.
+
+Step to add: `crates/xtask/src/eval/agent.rs` and `run.rs` record `first_edit_seconds`, `first_picture_seconds` and `tool_calls_before_edit`, null when unknown, so each release's smoke run is held against the last one's.
+
+**Done when**, besides the criteria below (six rows in place of nine): the bar is written down before the first run and read after the last. **The bar:** the median Shuyi run is playable in a browser within 15 minutes, and after the sixth request has fewer faults than the median three.js run. If it misses, the release's text doesn't claim it.
 
 ## Context
 

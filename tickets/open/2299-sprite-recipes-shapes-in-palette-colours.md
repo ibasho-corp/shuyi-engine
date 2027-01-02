@@ -14,6 +14,21 @@ completed:
 
 # 2299 — Sprites from a recipe
 
+## For 0.3.0: what changes here (2027-01-01)
+
+Nick, 2027-01-01 (`docs/decisions.md`, D-2027-01-01.2). Times in brackets are the video's of [`docs/research/first-hour.md`](../../docs/research/first-hour.md). **Where this section and the text below differ, this section holds.**
+
+Answers [8:50], [10:28] and [38:07–39:18]: a toothed mouth, then ten cars, ten colours each, and fifteen steps of growth. No artist drew them.
+
+- **No new command and no new MCP tool.** `cargo shuyi import x.sprite.ron` answers the picture, as an image over MCP. Strike the `cargo shuyi sprite` bullet, steps 5 and 6 and their criteria.
+- `Layer.from_stage: u8` (0 unless given): a layer is drawn from that stage on; `stages: u8`, 1 to 16.
+- `schemes`, at most 16: each swaps palette names. The picture is then a sheet, a column a stage and a row a scheme. `stages` and `frames` can't both be given.
+- One more effect, `Shadow(colour)`: a flat oval under the lowest row.
+
+**Before building it**, draw ten sprites in this format and ten in canvas code with the same model, and keep both sheets in the completion notes. If the format's are clearly worse, stop and say so.
+
+**Done when**, besides the criteria below: one file gives a car with 15 stages in 10 colours, in two calls (write, look) and no compile. **Guard:** the golden row.
+
 ## Context
 
 An agent can't draw pixel art, but it can write a dozen shapes. Competitors:

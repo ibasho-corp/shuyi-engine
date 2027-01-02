@@ -7,12 +7,28 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
 status: todo
-blocked_by: []
+blocked_by: ["3439"]
 nick_input: none
 completed:
 ---
 
 # 3745 — A new game's agent asks the docs before the engine's source
+
+## For 0.3.0: what changes here (2027-01-01)
+
+Nick, 2027-01-01 (`docs/decisions.md`, D-2027-01-01.2). Times in brackets are the video's of [`docs/research/first-hour.md`](../../docs/research/first-hour.md). **Where this section and the text below differ, this section holds.**
+
+Answers [12:39] and [2:34]: in the last smoke run the agent read 311 KB before its first line, 141 KB of it source and the grid template, and called `docs` never.
+
+- The "parked" wording is 2899's, and the order of `AGENTS.md` after the first section is 4907's. This ticket keeps *Before you write code* and the move of the new-game steps.
+- **3439 first**, no longer in either order: `docs` must answer a signature before the file sends an agent there.
+
+Steps to add:
+
+a. `templates/shuyi-default/base/AGENTS.md`, *Which skill for what*: "Before a task, read its skill's `SKILL.md`" becomes "`cargo shuyi docs <what you want>` finds the part that answers. Open a whole `SKILL.md` only when that isn't enough."
+b. `evals/discovery.ron`: "move freely", "camera follows" and "car that drifts" each find 2899's *Free movement today*.
+
+**Done when**, besides the criteria below: the smoke run reads at most 80 KB before its first edit (it was 311 KB) and the engine's source 0 times (it was 17). A miss is written down, not hidden.
 
 ## Context
 

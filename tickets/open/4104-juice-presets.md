@@ -14,6 +14,27 @@ completed:
 
 # 4104 — Juice presets
 
+## For 0.3.0: what changes here (2027-01-01)
+
+Nick, 2027-01-01 (`docs/decisions.md`, D-2027-01-01.2). Times in brackets are the video's of [`docs/research/first-hour.md`](../../docs/research/first-hour.md). **Where this section and the text below differ, this section holds.**
+
+Answers [8:35–9:31] (a bump, a noise for every contact), [27:25] and [50:40]. He asked for them in the first prompt and laughed at them later.
+
+- **Particles don't hold this up:** 2103 stays either order.
+- **The short stop on a hit comes here from 2123**, whose *Split* allows it: `Freeze` in `crates/core/src/tick.rs`, as 2123's Scope writes it. 2123 strikes it. Its length is a rule, so it stands in the game's tuning file and not in the juice file.
+- An impact also has `pop`: a sprite's scale in thousandths and its steps.
+
+Steps, in place of those below:
+
+1. `Freeze`. Check: a replay with a stop gives equal hashes.
+2. The asset kind `juice` (`.juice.ron`) in `crates/assets`: sound, shake, flash, `pop` and, once 2103 is done, an emitter, each optional. Golden row, random-bytes test, fuzz entry.
+3. `crates/ui/src/game/effects.rs`: `ctx.impact("eat", at)` plays all of it. An unknown name logs one error, and `shuyi check` finds it first.
+4. Five impacts in the template, on the engine's own sound presets: `pickup`, `hit`, `eat`, `power_up`, `lose`.
+5. `top_down_grid.rs`: `power_up` on a win, `lose` on a loss, each once, and a quiet sound on a step. A floating label over the goal on a win.
+6. `skills/shuyi-animate/SKILL.md`: one example of six lines. `shuyi-stage-grid`: "every event the player causes gets one impact".
+
+**Done when**, besides the criteria below: an event needs one line of game code, and in the template's test a win, a loss and a step each give a sound. **Guard:** that test.
+
 ## Context
 
 Part of the sprint of 2026-12-15 (`docs/ROADMAP.md`, *The sprint of 2026-12-15*; [decision of 2026-12-14](../../docs/decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished)).
