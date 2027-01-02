@@ -22,10 +22,12 @@ Answers [12:42] and [49:01]: a new grid game is drawn, not typed.
 
 - The presets use the bright look's palette (4103), one file for both.
 - The template takes nine: hero, slime, wall, floor, grass, flag, tree, crate and coin. Draw them first and show Nick that sheet, before the other eleven.
+- The other eleven hold at least five bodies (four-legged, crab, bird, humanoid, golem), each in three `schemes`, and plain item shapes in four: his island game got 157 creatures from 17 bodies. Check: 6 files give 18 creatures a test can tell apart.
+- Two kinds of ground that differ in colour (grass and path), not floor and wall alone.
 - Strike the one-bit check of each preset and its criterion, and put both in a later ticket.
 - `stages/top-down-grid`: paint with `SpriteSkin` at 32-pixel tiles in place of `Letters`, and make `files/stage.map` 20 by 11, with grass, trees and crates as scenery.
 
-**Done when**, besides the criteria below: in a new grid game's first stage picture, the largest colour covers at most 40 %, at least 12 colours cover 0.1 % each, and no piece is a letter. **Guard:** 4103's picture test with these limits.
+**Done when**, besides the criteria below: in a new grid game's first stage picture, the largest colour covers at most 40 %, at least 12 colours cover 0.1 % each, at least 20 % of the pixels are colourful, in 3 families of colour of 1 % each, and no piece is a letter. **Guard:** 4103's picture test with these limits.
 
 ## Context
 

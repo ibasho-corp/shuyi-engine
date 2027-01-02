@@ -21,8 +21,9 @@ Nick, 2027-01-01 (`docs/decisions.md`, D-2027-01-01.2). Times in brackets are th
 Answers [8:20], [10:28] and [41:24]: he asked for three songs in the first prompt. We make tunes from text, not songs with voices.
 
 - Up to 6 channels, in the title and the scope. `Instrument` gains `to_percent`: the pitch slides there over the note, which makes a kick drum.
-- **No new command and no new MCP tool.** Strike the `cargo shuyi tune` bullet and step 6. `import x.tune.ron` answers length, peak and each channel's range, and `cargo shuyi sfx level:theme` writes a preset tune and its cue, through 4580's code.
+- **No new command and no new MCP tool.** Strike the `cargo shuyi tune` bullet and step 6. `import x.tune.ron` answers length, peak and each channel's range, level and first row, with two warnings: a channel 20 dB under the mix, and two channels on the same notes for over half their rows. Then and `cargo shuyi sfx level:theme` writes a preset tune and its cue, through 4580's code.
 - Two presets, `title` and `level`, move here from 3827, which strikes them.
+- The skill says what this is: a placeholder until there is a recorded or generated song. Write three short tunes and let the person choose; choosing among five took him minutes, and mending one took 29 and failed.
 - The mix's loudest 50 ms is a level of 6,000, under 4580's effects.
 
 **Done when**, besides the criteria below: a looping 60-second tune is in a new game in 1 call, with no click at its seam. **Guard:** the golden row.

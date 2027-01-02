@@ -25,7 +25,7 @@ Steps to add:
 a. `crates/assets/src/audio.rs`: `wav` joins `TRACK_EXTENSIONS` and its message. `verify --complete` warns of a `.wav` track over 1 MB.
 b. `crates/app/src/lib.rs`, `basic_config`: `Files::music` reads `music/<file>` from the installed bundle, and both `load_music` of `audio/in_house.rs` take the bundle's bytes first.
 c. `crates/cli/src/web.rs`, `package`: when `audio.ron` names a track that is neither embedded nor in the built page, fail, naming the cue and both paths.
-d. The Sounds section of `skills/shuyi-new-game/SKILL.md`: three lines on music. No `web.music` line is needed in a new game.
+d. The Sounds section of `skills/shuyi-new-game/SKILL.md`: three lines on music, and one that a generated or recorded file beats a preset, with the cue line to write. No `web.music` line is needed in a new game.
 
 **Done when**, besides the criteria below: in a new blank game, one file and one line of `audio.ron` play on the desktop and on the web, with no request answered 404. **Guard:** CI's export job checks that the built page holds the track.
 

@@ -26,7 +26,8 @@ a. `docs/modules.ron`: `top-down`, `side-view` and `movers` go from `parked` to 
 b. `crates/xtask/src/modules.rs`: `check-modules` fails for an answer that is `parked` when none of its tickets' titles starts with `Parked:`. Set every other answer it names to `planned`. Test: one stale answer fails.
 c. `skills/shuyi-stage-field/SKILL.md`: strike the paragraph that begins "**Parked:** free movement off the grid", the line "say what is parked, and keep its world ready for it", and the section *What is parked*. The description says "or moves freely off the grid" in place of "(parked)". In their place: "Free movement works today, by hand: see *Free movement today*. Build the game; don't stop to ask."
 d. The same file: *Keep a record* and the separate rules crate move under a heading *Before you ship or go online*. Add: "A `TickInput` holds eight seats. More rivals than that are things in your rules, stepped by the same function as the player."
-e. The example's mover gets a dash on a 10-second cooldown, counted in steps [20:03].
+e. The same file, one line each: "Snake-like, trails or taking land: start from `examples/trails`", and "settle what the player does, its speeds and how often things come, before the looks".
+f. The example's mover gets a dash on a 10-second cooldown, counted in steps [20:03].
 
 **Done when**, besides the criteria below: the skill, its new section included, is no longer than today's 1,416 words. **Guard:** step b's check.
 
