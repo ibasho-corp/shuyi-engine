@@ -217,10 +217,10 @@ None.
   - `stepped`, the cells' reference (line 151), becomes the same
     interpolation written again in `f64`, sharing no code with the mixer,
     as the module's rule says (line 1).
-- **Either order with 2272:** if 2272 is done, nothing to do: its
-  `shuyi_sound::resample` is shared with the mixer and uses the mixer's
-  `between`, so there is no second copy to change (its expected values
-  follow a changed interpolation); if not, nothing to do.
+- **From 2272 (done):** nothing to do: its `shuyi_sound::resample` is shared
+  with the mixer and uses the mixer's `between`, so there is no second copy to
+  change (its expected values follow a changed interpolation, the golden hash
+  included).
 - **Either order with 3238:** if 3238 is done, put the limiter on the
   master bus after the buses add into it and before the clamp, and count
   clipped frames on that final sum; if not, put it after the single sum
