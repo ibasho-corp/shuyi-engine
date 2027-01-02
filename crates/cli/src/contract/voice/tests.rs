@@ -161,8 +161,23 @@ fn fake_voice_program() {
         std::process::exit(0);
     }
     let said = format!("{words} | {}", request["direction"]);
-    fs::write(request["out"].as_str().unwrap(), said).unwrap();
+    let bytes = if words.contains("ELEVEN") {
+        ogg_at(11_025)
+    } else {
+        said.into_bytes()
+    };
+    fs::write(request["out"].as_str().unwrap(), bytes).unwrap();
     std::process::exit(0);
+}
+
+/// The header of a mono OGG Vorbis file at `rate`, which is all the check reads.
+fn ogg_at(rate: u32) -> Vec<u8> {
+    let mut page = b"OggS".to_vec();
+    page.extend_from_slice(&[0; 22]);
+    page.extend_from_slice(&[1, 30]);
+    page.extend_from_slice(b"\x01vorbis\0\0\0\0\x01");
+    page.extend_from_slice(&rate.to_le_bytes());
+    page
 }
 
 /// How many times the fake ran in `root`.
@@ -667,4 +682,21 @@ fn the_text_says_what_was_made_and_written() {
         "made voice/en/a/x.ogg (new)\nremoved voice/en/a/y.ogg\n1 made, 2 up to date, 1 \
          removed, with m@1\nwrote voice/en/made.ron\n"
     );
+}
+
+#[test]
+fn a_clip_the_engine_cannot_play_is_a_limit_naming_it_and_is_kept() {
+    let root = game_root("rate");
+    let voices = voices("@scene a\n@left guide neutral\nguide: ELEVEN\n@end\n");
+    let answer = run(&voices, &root, None);
+    assert!(answer.ok, "{:?}", answer.error);
+    let file = &voices.clips[0].file;
+    assert_eq!(
+        answer.limits,
+        [format!(
+            "{file}: 11025 Hz; must be 22050, 24000, 32000, 44100 or 48000 Hz"
+        )]
+    );
+    assert!(root.join("voice/en").join(file).is_file());
+    let _ = fs::remove_dir_all(&root);
 }

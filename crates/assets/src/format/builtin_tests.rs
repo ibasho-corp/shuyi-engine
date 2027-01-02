@@ -687,6 +687,7 @@ fn wav_and_ogg_read_a_sounds_header_as_the_manifest_check_does() {
         ("a.ogg", ogg(2, rate)),
         ("a.ogg", ogg(0, rate)),
         ("a.ogg", ogg(1, 48_000)),
+        ("a.ogg", ogg(1, 96_000)),
         ("a.ogg", b"OggS".to_vec()),
     ];
     for (name, bytes) in cases {
@@ -711,8 +712,8 @@ fn wav_and_ogg_read_a_sounds_header_as_the_manifest_check_does() {
         ["sfx/a.wav: not a PCM WAV file"]
     );
     assert_eq!(
-        shown(alone(&OggVorbis, "a.ogg", &ogg(1, 48_000))),
-        ["a.ogg: 48000 Hz; must be 44100 Hz"]
+        shown(alone(&OggVorbis, "a.ogg", &ogg(1, 96_000))),
+        ["a.ogg: 96000 Hz; must be 22050, 24000, 32000, 44100 or 48000 Hz"]
     );
     // Through the registry, which keeps each format to its limit.
     let standard = Formats::standard();

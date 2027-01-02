@@ -1,7 +1,7 @@
 //! The Playdate's sounds and music, baked for `pdc`: every sound file of the
 //! audio the game ships there, and each of its music tracks, decoded (OGG
-//! Vorbis or WAV), mixed down to mono and written as an IMA ADPCM WAV at its
-//! own 44.1 kHz, under [`BAKED_SOUND_DIR`] and [`BAKED_MUSIC_DIR`], where
+//! Vorbis or WAV), made 44.1 kHz if it is at another rate, mixed down to mono
+//! and written as an IMA ADPCM WAV, under [`BAKED_SOUND_DIR`] and [`BAKED_MUSIC_DIR`], where
 //! `shuyi-playdate` opens them. `pdc` turns each into a `.pda`.
 //!
 //! Decoding music takes seconds, so each file made is kept in the build's
@@ -12,16 +12,22 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use shuyi_assets::audio::{BAKED_MUSIC_DIR, BAKED_SOUND_DIR, SAMPLE_RATE, without_extension};
+use shuyi_assets::audio::{
+    BAKED_MUSIC_DIR, BAKED_SOUND_DIR, SAMPLE_RATE, rate_problem, without_extension,
+};
 use shuyi_sound::vorbis::VorbisSource;
 use shuyi_sound::wav::WavSource;
-use shuyi_sound::{Limits, Pcm, Source, read_all};
+use shuyi_sound::{Limits, Pcm, Source, read_all, resample};
 
 use crate::game::GameAudio;
 
 /// The conversion's version: the cache folder is named after it, so a change
 /// to what is written must change it.
-pub const FORMAT: u32 = 2;
+pub const FORMAT: u32 = 3;
+
+/// The file [`bake`] leaves beside what it baked, if it resampled any: a line
+/// for each, its name and both rates. It is no sound of the game.
+pub(super) const RESAMPLED: &str = "resampled.txt";
 
 /// Bytes in one ADPCM block: what both tools the SDK's docs name (ffmpeg's
 /// `adpcm_ima_wav` and Audacity) write for mono at 44.1 kHz, so it is what
@@ -104,12 +110,18 @@ pub fn jobs(audio: &GameAudio, root: &Path) -> Result<Vec<Job>, String> {
 /// The mono samples of the audio file `bytes` named `name` (`.wav`; a
 /// `.flac` or `.mp3`, through the WAV `audio::decode_to_wav` makes of it;
 /// a `.sfx.ron` sound effect, rendered from its numbers the
-/// same way; or else OGG Vorbis), at [`SAMPLE_RATE`]: a stereo
-/// file's channels are averaged.
+/// same way; or else OGG Vorbis), at [`SAMPLE_RATE`]: a file at another of
+/// [`SAMPLE_RATES`](shuyi_assets::audio::SAMPLE_RATES) is resampled
+/// ([`shuyi_sound::resample`]), then a stereo file's channels are averaged.
 ///
 /// It reads with `shuyi-sound`'s adapters, as the desktop plays, under
 /// [`Limits::DEFAULT`].
 pub fn decode(name: &str, bytes: &[u8]) -> Result<Vec<i16>, String> {
+    decode_rated(name, bytes).map(|(samples, _)| samples)
+}
+
+/// [`decode`]'s samples, and the rate the file is at.
+fn decode_rated(name: &str, bytes: &[u8]) -> Result<(Vec<i16>, u32), String> {
     let extension = Path::new(name).extension().and_then(|ext| ext.to_str());
     // A `.flac`, `.mp3` or `.sfx.ron` file `decode_to_wav` leaves is a WAV
     // already (a game's hook decoded or rendered it).
@@ -123,13 +135,11 @@ pub fn decode(name: &str, bytes: &[u8]) -> Result<Vec<i16>, String> {
     }
     .map_err(|e| format!("{name}: {e}"))?;
     let format = pcm.format();
-    if format.rate != SAMPLE_RATE {
-        return Err(format!(
-            "{name}: {} Hz; must be {SAMPLE_RATE} Hz",
-            format.rate
-        ));
+    if let Some(why) = rate_problem(format.rate) {
+        return Err(format!("{name}: {why}"));
     }
-    Ok(mono(pcm.samples(), format.channels.count()))
+    let samples = resample(pcm.samples(), format.channels, format.rate, SAMPLE_RATE);
+    Ok((mono(&samples, format.channels.count()), format.rate))
 }
 
 /// Everything the `source` opened yields, or why it couldn't be.
@@ -281,17 +291,25 @@ pub fn cache_dir(build: &Path) -> PathBuf {
 }
 
 /// Bakes `jobs` into `into`, through the cache in `cache`, which holds each
-/// result under its source's checksum and length.
+/// result under its source's checksum and length. The files resampled are
+/// listed in `into`'s `resampled.txt`, cached or not.
 pub fn bake(jobs: &[Job], cache: &Path, into: &Path) -> Result<(), String> {
+    let mut resampled = String::new();
     for job in jobs {
-        let key = format!(
-            "{:08x}-{}.wav",
-            crc32fast::hash(&job.bytes),
-            job.bytes.len()
-        );
-        let cached = cache.join(key);
+        let key = format!("{:08x}-{}", crc32fast::hash(&job.bytes), job.bytes.len());
+        let cached = cache.join(format!("{key}.wav"));
+        // The source's rate, kept if it isn't the Playdate's. It is written
+        // first, so a cached sound always has it.
+        let rate = cache.join(format!("{key}.rate"));
         if !cached.is_file() {
-            write(&cached, &adpcm_wav(&decode(&job.name, &job.bytes)?))?;
+            let (samples, from) = decode_rated(&job.name, &job.bytes)?;
+            if from != SAMPLE_RATE {
+                write(&rate, from.to_string().as_bytes())?;
+            }
+            write(&cached, &adpcm_wav(&samples))?;
+        }
+        if let Ok(from) = fs::read_to_string(&rate) {
+            resampled += &format!("{}: {from} Hz to {SAMPLE_RATE} Hz\n", job.name);
         }
         let to = into.join(&job.out);
         if let Some(dir) = to.parent() {
@@ -300,7 +318,11 @@ pub fn bake(jobs: &[Job], cache: &Path, into: &Path) -> Result<(), String> {
         fs::copy(&cached, &to)
             .map_err(|e| format!("copy {} to {}: {e}", cached.display(), to.display()))?;
     }
-    Ok(())
+    if resampled.is_empty() {
+        Ok(())
+    } else {
+        write(&into.join(RESAMPLED), resampled.as_bytes())
+    }
 }
 
 /// Writes `bytes` to `path`, making its folder.

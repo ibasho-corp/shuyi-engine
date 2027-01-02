@@ -23,6 +23,7 @@ use std::process::{Command, Stdio};
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use shuyi_assets::audio::format_problem;
 use shuyi_assets::voice::plan::VoicePlan;
 use shuyi_assets::voice::{Cast, ClipVariant};
 
@@ -308,6 +309,7 @@ pub fn make(
         ..VoiceOutput::default()
     };
     let mut samples = BTreeMap::new();
+    let mut limits = Vec::new();
     let mut error = None;
     for job in voices.clips.iter().filter(|job| asked(job)) {
         let sample = root.join(&job.settings.sample);
@@ -336,6 +338,14 @@ pub fn make(
         if let Err(e) = speak(program, job, &sample, &file) {
             error = Some((codes::TOOLCHAIN, format!("{}: {e}", job.file)));
             break;
+        }
+        // Kept whatever it is, as desktop play takes any rate: said, so a
+        // model that writes another is noticed.
+        let problem = fs::read(&file)
+            .ok()
+            .and_then(|bytes| format_problem(&job.file, &bytes));
+        if let Some(why) = problem {
+            limits.push(format!("{}: {why}", job.file));
         }
         made.clips.insert(job.file.clone(), now);
         output.made.push(MadeClip {
@@ -376,9 +386,9 @@ pub fn make(
         Err(e) => error = error.or(Some((codes::FILE, e))),
     }
     match error {
-        None => Answer::new(Op::Voice, true, output, Vec::new()),
+        None => Answer::new(Op::Voice, true, output, limits),
         Some((code, e)) => {
-            let mut answer = Answer::new(Op::Voice, false, output, Vec::new()).with_code(code);
+            let mut answer = Answer::new(Op::Voice, false, output, limits).with_code(code);
             answer.error = Some(e);
             answer
         }

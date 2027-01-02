@@ -227,7 +227,7 @@ fn a_sound_effect_is_baked_from_its_render() {
 fn a_file_it_cannot_play_is_an_error_naming_it() {
     let spec = hound::WavSpec {
         channels: 1,
-        sample_rate: 22_050,
+        sample_rate: 96_000,
         bits_per_sample: 16,
         sample_format: hound::SampleFormat::Int,
     };
@@ -238,7 +238,7 @@ fn a_file_it_cannot_play_is_an_error_naming_it() {
         .unwrap();
     assert_eq!(
         decode("slow.wav", &bytes.into_inner()),
-        Err("slow.wav: 22050 Hz; must be 44100 Hz".to_owned())
+        Err("slow.wav: 96000 Hz; must be 22050, 24000, 32000, 44100 or 48000 Hz".to_owned())
     );
     let eight = hound::WavSpec {
         bits_per_sample: 8,
@@ -394,12 +394,12 @@ fn ogg_crc(page: &[u8]) -> u32 {
     })
 }
 
-/// [`ONE_PAGE`] (22,050 frames, all on one page) saying it is at 44.1 kHz.
-fn one_page_at_44k() -> Vec<u8> {
+/// [`ONE_PAGE`] (22,050 frames, all on one page) saying it is at `rate`.
+fn one_page_at(rate: u32) -> Vec<u8> {
     let mut bytes = ONE_PAGE.to_vec();
     // The identification header's rate, in the first page, which is its
     // 27-byte header, one segment length and the 30-byte packet.
-    bytes[40..44].copy_from_slice(&SAMPLE_RATE.to_le_bytes());
+    bytes[40..44].copy_from_slice(&rate.to_le_bytes());
     let page = 28 + usize::from(bytes[27]);
     bytes[22..26].fill(0);
     let crc = ogg_crc(&bytes[..page]);
@@ -416,7 +416,7 @@ fn played(mut source: impl Source) -> Vec<i16> {
 
 #[test]
 fn an_ogg_file_of_one_page_of_sound_bakes_to_where_it_ends() {
-    let bytes = one_page_at_44k();
+    let bytes = one_page_at(SAMPLE_RATE);
     let samples = decode("one.ogg", &bytes).unwrap();
     assert_eq!(samples.len(), 22_050);
     assert_eq!(u32_at(&adpcm_wav(&samples), 48), 22_050);
@@ -485,7 +485,7 @@ fn every_wav_and_ogg_bakes_to_what_the_desktop_plays() {
         })
         .map(|path| (path.display().to_string(), fs::read(&path).unwrap()))
         .collect();
-    files.push(("one.ogg".to_owned(), one_page_at_44k()));
+    files.push(("one.ogg".to_owned(), one_page_at(SAMPLE_RATE)));
     for (name, bytes) in files {
         let want = if Path::new(&name).extension().is_some_and(|ext| ext == "wav") {
             let source = WavSource::new(&bytes[..], &Limits::DEFAULT).unwrap();
@@ -536,4 +536,59 @@ fn a_damaged_ogg_file_is_an_error_never_a_panic() {
         // An error or samples; a panic fails the test.
         let _ = decode("flipped.ogg", &bytes);
     }
+}
+
+/// A 16-bit WAV of `samples` at `rate`.
+fn wav_at(rate: u32, channels: u16, samples: &[i16]) -> Vec<u8> {
+    let mut bytes = pcm_wav(samples, channels);
+    let second = rate * 2 * u32::from(channels);
+    bytes[24..28].copy_from_slice(&rate.to_le_bytes());
+    bytes[28..32].copy_from_slice(&second.to_le_bytes());
+    bytes
+}
+
+#[test]
+fn a_file_at_another_accepted_rate_is_resampled_then_mixed_to_mono() {
+    // A tenth of a second at 22.05, 24 (mono) and 48 kHz.
+    for (rate, channels) in [(22_050, 2), (24_000, 1), (48_000, 2)] {
+        let frames = rate / 10;
+        let samples: Vec<i16> = (0..frames * u32::from(channels))
+            .map(|i| i16::try_from(i % 3_000).unwrap())
+            .collect();
+        let baked = decode("a.wav", &wav_at(rate, channels, &samples)).unwrap();
+        let of = shuyi_sound::Channels::from_count(channels.into()).unwrap();
+        let want = resample(&samples, of, rate, SAMPLE_RATE);
+        assert_eq!(baked, mono(&want, channels), "{rate}");
+        assert_eq!(baked.len(), 4_410, "{rate}");
+    }
+}
+
+#[test]
+fn a_48_khz_ogg_bakes_at_44_1_khz_and_is_listed_cached_or_not() {
+    let dir = std::env::temp_dir().join(format!("shuyi-bake-rates-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let job = Job {
+        name: "audio/fast.ogg".to_owned(),
+        bytes: one_page_at(48_000),
+        out: "audio/fast.wav".to_owned(),
+    };
+    for into in [dir.join("first"), dir.join("second")] {
+        bake(std::slice::from_ref(&job), &dir.join("cache"), &into).unwrap();
+        let wav = fs::read(into.join("audio/fast.wav")).unwrap();
+        assert_eq!(u32_at(&wav, 24), 44_100);
+        assert_eq!(u32_at(&wav, 48), 22_050 * 44_100 / 48_000);
+        assert_eq!(
+            fs::read_to_string(into.join(RESAMPLED)).unwrap(),
+            "audio/fast.ogg: 48000 Hz to 44100 Hz\n"
+        );
+    }
+    // Nothing resampled, nothing listed.
+    let job = Job {
+        name: "audio/slow.wav".to_owned(),
+        bytes: pcm_wav(&[1, 2], 1),
+        ..job
+    };
+    bake(&[job], &dir.join("cache"), &dir.join("third")).unwrap();
+    assert!(!dir.join("third").join(RESAMPLED).exists());
+    let _ = fs::remove_dir_all(&dir);
 }

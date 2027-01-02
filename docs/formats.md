@@ -384,7 +384,8 @@ What each one reads:
   `convert` import settings when they name a style, else by its `onebit`
   ones (both below). Either way it is the same file on every platform.
 - **WAV and OGG Vorbis** read the header: one or two channels at
-  44.1 kHz. A music track must be a whole file, whose last Ogg page gives
+  22.05, 24, 32, 44.1 or 48 kHz (`audio::SAMPLE_RATES`), which the player
+  converts to its output's rate. A music track must be a whole file, whose last Ogg page gives
   its length. `audio::format_problem`, which the manifest check uses,
   still requires a sound's content to match its extension: WAV for
   `.wav`, OGG Vorbis for `.ogg`, FLAC for `.flac`, MP3 for `.mp3` and a
@@ -1087,7 +1088,7 @@ What each one reads:
     table of contents with `jxl-oxide`'s own parsers before decoding
     (ticket 2285).
 - **A sound** reads only its header, as WAV and OGG do: one or two
-  channels at 44.1 kHz.
+  channels, at one of the same rates.
   - **FLAC**: its `STREAMINFO`; a track's length is its sample count, so
     a file that doesn't say it (a count of 0) is a sound but no track.
   - **MP3**: its first frame's header, past an ID3 tag; a track's

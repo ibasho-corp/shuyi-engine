@@ -38,6 +38,7 @@ use alloc::rc::Rc as Shared;
 use alloc::sync::Arc as Shared;
 
 use self::queue::{Command, Inbox, Remote};
+pub use self::resample::resample;
 use self::stream::Slot;
 use self::voice::{Origin, Sources, Voice};
 

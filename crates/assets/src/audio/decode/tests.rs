@@ -182,8 +182,8 @@ fn a_flac_or_mp3_sound_is_checked_by_its_format() {
     // Bytes a game's hook decoded are checked as a WAV.
     assert_eq!(coded_problem("a.flac", &wav(2, 44_100, 1)), None);
     assert_eq!(
-        coded_problem("a.mp3", &wav(2, 48_000, 1)).as_deref(),
-        Some("48000 Hz; must be 44100 Hz")
+        coded_problem("a.mp3", &wav(2, 96_000, 1)).as_deref(),
+        Some("96000 Hz; must be 22050, 24000, 32000, 44100 or 48000 Hz")
     );
     assert_eq!(
         coded_problem("a.flac", b"junk").as_deref(),

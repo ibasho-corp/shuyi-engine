@@ -196,8 +196,9 @@ file cost only during the load.
 
 
 Sounds and music play as they do on the PC, through the same player. The
-export bakes each file the game's `GameTools::audio` names, OGG Vorbis or WAV at
-44,100 Hz, to mono IMA ADPCM, about 22 KB a second. It reads each file as the
+export bakes each file the game's `GameTools::audio` names, OGG Vorbis or WAV, to
+mono IMA ADPCM at 44,100 Hz, about 22 KB a second. A file at another rate the
+manifest takes is resampled, and the export's warnings name it. It reads each file as the
 desktop does (`shuyi-sound`), so the WAVs are those the desktop plays: mono or
 stereo, integer samples of 8, 16, 24 or 32 bits, or float samples of 32.
 
