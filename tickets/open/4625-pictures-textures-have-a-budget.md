@@ -74,7 +74,7 @@ None.
 **Out (do not do):**
 - Recoloured copies (3228 caps them, by count, and draws a light with none).
   A dropped picture's copies stay.
-- Painted pictures: `PaintedTextures` drops a picture not drawn already.
+- Painted pictures: `PaintedTextures` drops one not drawn for 60 frames.
 - The packs' bytes, and desktop reading its pack file by file (ADR-0128 §7's
   other row).
 - Loading a picture before it is drawn, or decoding off the frame.

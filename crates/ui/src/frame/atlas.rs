@@ -2,12 +2,12 @@
 //! the frame's [`PaintedTable`] (ADR-0078), each named by its page's
 //! [`name`](Page::name), and a sprite of it is a [`PaintedSprite`] of its
 //! page and rectangle. So `shuyi-app` uploads a page the first frame a
-//! sprite draws it and again in a frame whose page changed, and the raster
+//! sprite draws it, then only what is added to it, and the raster
 //! paints it as the window does: `frame-png` shows what players see.
 //!
 //! The game keeps its [`Atlas`] (packed at load, or baked), puts its pages
 //! in the frame once with [`show`], and adds a sprite while it runs with
-//! [`insert`], which writes only the page that changed:
+//! [`insert`], which writes only its rectangle of its page:
 //!
 //! ```
 //! use shuyi_assets::atlas::AtlasBuilder;
@@ -58,9 +58,10 @@ pub fn show(atlas: &Atlas, pictures: &mut PaintedTable) {
 }
 
 /// Adds sprite `name` to `atlas` while the game runs ([`Atlas::insert`]),
-/// and writes it on its page's picture in `pictures` (the page whole, if
-/// the picture isn't there: a new page), moving only that picture's
-/// revision, so the page is uploaded again before the next frame.
+/// and writes it on its page's picture in `pictures`
+/// ([`Painted::write_rect`]; the page whole, if the picture isn't there: a
+/// new page), moving only that picture's revision, so the sprite's pixels,
+/// not the page's, are uploaded before the next frame.
 pub fn insert(
     atlas: &mut Atlas,
     pictures: &mut PaintedTable,
@@ -70,21 +71,16 @@ pub fn insert(
     let placed = atlas.insert(name, image)?;
     let page = &atlas.pages()[placed.page];
     let id = page_id(page);
-    let Some(picture) = pictures.get_mut(id) else {
+    let side = |v: u32| i32::try_from(v).unwrap_or(i32::MAX);
+    let r = placed.rect;
+    let rect = PxRect::new(side(r.x), side(r.y), side(r.w), side(r.h));
+    // The atlas takes an image with more bytes than its pixels.
+    let sprite = &image.rgba[..r.w as usize * r.h as usize * 4];
+    let written = pictures
+        .get_mut(id)
+        .is_some_and(|picture| picture.write_rect(rect, sprite));
+    if !written {
         pictures.insert(id, picture_of(page));
-        return Ok(placed);
-    };
-    let stride = page.image().width as usize * 4;
-    let row = placed.rect.w as usize * 4;
-    let pixels = picture.pixels_mut();
-    for y in placed.rect.y..placed.rect.y + placed.rect.h {
-        let at = y as usize * stride + placed.rect.x as usize * 4;
-        if let (Some(to), Some(from)) = (
-            pixels.get_mut(at..at + row),
-            page.image().rgba.get(at..at + row),
-        ) {
-            to.copy_from_slice(from);
-        }
     }
     Ok(placed)
 }

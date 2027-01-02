@@ -29,7 +29,8 @@
 //! with [`Painted::palette_mut`]), which moves the picture's
 //! [revision](Painted::revision): `shuyi-app` uploads a picture again only
 //! in a frame whose revision moved. Borrow them only in a frame that
-//! changes them.
+//! changes them. To change a part of an RGBA picture, write it with
+//! [`Painted::write_rect`]: then only that part is uploaded.
 //!
 //! A picture that is costly to make carries a **tag** (ADR-0247): a few
 //! bytes its maker sets, saying what it was made from, kept beside the
@@ -137,10 +138,8 @@ impl PaintedKind {
 ///
 /// Two pictures are equal when their revisions, looks and
 /// [tags](Self::tag) are.
-#[derive(PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Painted {
-    /// First, so comparing two pictures stops at it when it differs.
     revision: u32,
     width: u16,
     height: u16,
@@ -152,11 +151,26 @@ pub struct Painted {
     mask: Option<Vec<u8>>,
     /// What its maker says it was made from (ADR-0247); empty for none.
     tag: Vec<u8>,
+    /// Which parts its last writes wrote. No part of its equality, its
+    /// fingerprint or its `Debug` text.
+    written: Written,
 }
 
+/// Without what was written since when. The revision first, so comparing two
+/// pictures stops at it when it differs.
+impl PartialEq for Painted {
+    fn eq(&self, other: &Self) -> bool {
+        self.revision == other.revision && self.same_look(other) && self.tag == other.tag
+    }
+}
+
+impl Eq for Painted {}
+
 impl Clone for Painted {
+    /// What was written since an older revision isn't copied: the copy may
+    /// stand in another table, whose old revisions named other pixels.
     fn clone(&self) -> Self {
-        Self {
+        let mut copy = Self {
             revision: self.revision,
             width: self.width,
             height: self.height,
@@ -165,7 +179,10 @@ impl Clone for Painted {
             palette: self.palette.clone(),
             mask: self.mask.clone(),
             tag: self.tag.clone(),
-        }
+            written: Written::default(),
+        };
+        copy.set_revision(self.revision);
+        copy
     }
 
     /// Copies the bytes into its own lists, which keep their memory when
@@ -173,7 +190,7 @@ impl Clone for Painted {
     /// table counts its own, so an equal revision in two tables doesn't
     /// mean equal pixels.
     fn clone_from(&mut self, source: &Self) {
-        self.revision = source.revision;
+        self.set_revision(source.revision);
         self.width = source.width;
         self.height = source.height;
         self.kind = source.kind;
@@ -196,6 +213,7 @@ impl Painted {
             palette: Vec::new(),
             mask: None,
             tag: Vec::new(),
+            written: Written::default(),
         }
     }
 
@@ -288,10 +306,65 @@ impl Painted {
         &self.pixels
     }
 
-    /// Its bytes to write; moves the revision.
+    /// Its bytes to write; moves the revision. All of them count as
+    /// written: to change a part of an RGBA picture,
+    /// [`write_rect`](Self::write_rect) costs a painter less.
     pub fn pixels_mut(&mut self) -> &mut [u8] {
         self.touch();
         &mut self.pixels
+    }
+
+    /// Writes `rgba` (four bytes a pixel, row after row, `rect.w` × `rect.h`
+    /// of them) over the pixels in `rect`, and moves the revision: a painter
+    /// that has the picture from before uploads only what was written since
+    /// ([`written_since`](Self::written_since)).
+    ///
+    /// Answers whether it did. It writes nothing, and moves nothing, in a
+    /// picture that isn't [`Rgba`](PaintedKind::Rgba), for an empty `rect`
+    /// or one not wholly in the picture, or if `rgba` has another length.
+    ///
+    /// ```
+    /// use shuyi_ui::frame::PxRect;
+    /// use shuyi_ui::frame::painted::Painted;
+    /// let mut canvas = Painted::rgba(64, 48);
+    /// let red = [255, 0, 0, 255].repeat(4);
+    /// assert!(canvas.write_rect(PxRect::new(10, 20, 2, 2), &red));
+    /// assert_eq!(canvas.rgba_at(11, 21), [255, 0, 0, 255]);
+    /// assert_eq!(canvas.written_since(0), Some(PxRect::new(10, 20, 2, 2)));
+    /// assert!(!canvas.write_rect(PxRect::new(63, 20, 2, 2), &red));
+    /// ```
+    pub fn write_rect(&mut self, rect: PxRect, rgba: &[u8]) -> bool {
+        let whole = PxRect::new(0, 0, self.width.into(), self.height.into());
+        if self.kind != PaintedKind::Rgba || rect.intersect(&whole) != Some(rect) {
+            return false;
+        }
+        // In the picture, so none is negative.
+        let px = |v: i32| usize::try_from(v).unwrap_or(0);
+        let (left, row) = (px(rect.x) * 4, px(rect.w) * 4);
+        if rgba.len() != row * px(rect.h) {
+            return false;
+        }
+        let stride = self.stride();
+        let rows = self.pixels.chunks_exact_mut(stride).skip(px(rect.y));
+        for (to, from) in rows.zip(rgba.chunks_exact(row)) {
+            to[left..left + row].copy_from_slice(from);
+        }
+        self.revision = self.revision.wrapping_add(1);
+        self.written.add(rect, self.revision);
+        true
+    }
+
+    /// The smallest rectangle around every pixel that may differ from what
+    /// this picture was at `revision`, an empty one if none does; `None` if
+    /// it can't say, and the whole picture must be taken to differ. What a
+    /// painter that has the picture as of `revision` uploads.
+    ///
+    /// It knows the revisions since the picture was last written other than
+    /// with [`write_rect`](Self::write_rect), put in a table or cloned.
+    /// After more writes than it tells apart the answer may be larger than
+    /// it need be, never smaller.
+    pub fn written_since(&self, revision: u32) -> Option<PxRect> {
+        self.written.after(revision, self.revision)
     }
 
     /// An indexed picture's [`PALETTE_LEN`] colours; none for another.
@@ -327,9 +400,16 @@ impl Painted {
         }
     }
 
-    /// Moves the revision.
+    /// Moves the revision: all of it may have changed.
     fn touch(&mut self) {
-        self.revision = self.revision.wrapping_add(1);
+        self.set_revision(self.revision.wrapping_add(1));
+    }
+
+    /// Sets the revision, which none before it leads to: every change of it
+    /// but [`write_rect`](Self::write_rect)'s comes here.
+    fn set_revision(&mut self, revision: u32) {
+        self.revision = revision;
+        self.written.whole(revision);
     }
 
     /// Pixel `(x, y)`, which must lie in the picture, as RGBA8: an indexed
@@ -363,18 +443,67 @@ impl Painted {
 
     /// Writes the whole picture as RGBA8, row after row, into `out` (its
     /// old bytes gone): each pixel as [`rgba_at`](Self::rgba_at) has it.
-    /// What a painter that draws RGBA uploads.
+    /// What a painter that draws RGBA uploads; one that only reads them
+    /// asks [`rgba_bytes`](Self::rgba_bytes), which copies no RGBA picture.
     pub fn rgba_into(&self, out: &mut Vec<u8>) {
-        out.clear();
         if self.kind == PaintedKind::Rgba {
-            out.extend_from_slice(&self.pixels);
+            out.clone_from(&self.pixels);
             return;
         }
-        for y in 0..self.height {
-            for x in 0..self.width {
-                out.extend_from_slice(&self.rgba_at(x, y));
+        // Every byte is written below: the old ones needn't be cleared.
+        out.resize(
+            PaintedKind::Rgba.stride(self.width) * usize::from(self.height),
+            0,
+        );
+        if self.kind == PaintedKind::Indexed {
+            self.indexed_into(out);
+        } else {
+            self.one_bit_into(out);
+        }
+    }
+
+    /// An indexed picture's pixels through its palette, over all of `out`.
+    fn indexed_into(&self, out: &mut [u8]) {
+        let mut colours = [[0, 0, 0, u8::MAX]; PALETTE_LEN];
+        for (to, c) in colours.iter_mut().zip(&self.palette) {
+            *to = [c.r, c.g, c.b, u8::MAX];
+        }
+        for (to, &index) in out.as_chunks_mut().0.iter_mut().zip(&self.pixels) {
+            *to = colours[usize::from(index)];
+        }
+    }
+
+    /// A one-bit picture's pixels, a byte of them at a time, over all of
+    /// `out`.
+    fn one_bit_into(&self, out: &mut [u8]) {
+        let (stride, row) = (self.stride(), PaintedKind::Rgba.stride(self.width));
+        if row == 0 {
+            return;
+        }
+        let level = |byte: u8, bit: usize| if byte << bit & 0x80 == 0 { 0 } else { u8::MAX };
+        for (y, to) in out.chunks_exact_mut(row).enumerate() {
+            let bytes = y * stride..(y + 1) * stride;
+            let drawn = self.mask.as_deref().map(|mask| &mask[bytes.clone()]);
+            // The last eight are fewer where the width isn't whole bytes.
+            for (at, (to, &white)) in to.chunks_mut(32).zip(&self.pixels[bytes]).enumerate() {
+                let drawn = drawn.map_or(u8::MAX, |drawn| drawn[at]);
+                for (bit, pixel) in to.as_chunks_mut().0.iter_mut().enumerate() {
+                    let white = level(white, bit);
+                    *pixel = [white, white, white, level(drawn, bit)];
+                }
             }
         }
+    }
+
+    /// The whole picture as RGBA8, as [`rgba_into`](Self::rgba_into) writes
+    /// it: its own [pixels](Self::pixels) if it is RGBA, which copies
+    /// nothing; else `scratch`, written over.
+    pub fn rgba_bytes<'a>(&'a self, scratch: &'a mut Vec<u8>) -> &'a [u8] {
+        if self.kind == PaintedKind::Rgba {
+            return &self.pixels;
+        }
+        self.rgba_into(scratch);
+        scratch
     }
 
     /// The FNV hash (`shuyi_assets::fnv`) of its size, kind, pixels,
@@ -719,7 +848,7 @@ impl PaintedTable {
                 } else {
                     let revision = old.revision.wrapping_add(1);
                     old.clone_from(picture);
-                    old.revision = revision;
+                    old.set_revision(revision);
                 }
             }
             slot @ Entry::Vacant(_) => {
@@ -735,19 +864,21 @@ impl PaintedTable {
 fn put(slot: Entry<'_, PaintedId, Painted>, mut picture: Painted, floor: u32) -> &mut Painted {
     match slot {
         Entry::Occupied(mut slot) => {
-            picture.revision = slot.get().revision.wrapping_add(1);
+            picture.set_revision(slot.get().revision.wrapping_add(1));
             slot.insert(picture);
             slot.into_mut()
         }
         Entry::Vacant(slot) => {
-            picture.revision = picture.revision.max(floor);
+            picture.set_revision(picture.revision.max(floor));
             slot.insert(picture)
         }
     }
 }
 
 mod held;
+mod written;
 pub(crate) use held::HeldPictures;
+use written::Written;
 
 #[cfg(test)]
 mod tests;

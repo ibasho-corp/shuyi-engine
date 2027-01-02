@@ -230,7 +230,8 @@ fn draw(&self, _: &Ctx<Data>, buf: &mut GlyphBuffer) {
 A big picture changed in place writes through `pixels_mut` (or
 `palette_mut`) only in a frame that changes it: every borrow moves the
 picture's revision, and the window uploads it again only when the
-revision moved. A one-bit target dithers an RGBA or indexed picture as
+revision moved. `write_rect` changes a part of an RGBA one, and only that
+part is uploaded. A one-bit target dithers an RGBA or indexed picture as
 it draws it; a one-bit picture shows as it is. Tests read the view; the
 snapshot lists the picture as one line with its revision and a hash of
 its pixels, so a test sees that it changed without reading it.

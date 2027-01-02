@@ -14,7 +14,9 @@
 //! Each of them is then drawn again three times (ticket 4629), which on
 //! native shows it from a texture: the whole window is the same to the
 //! pixel (`card-again`, and so on), for a veiled and shaken card too
-//! (`card-veiled-again`). `card-late` is a card whose pictures' files come
+//! (`card-veiled-again`). `card-part` is a card a rectangle of whose painted
+//! picture was written after it was drawn, so only that is uploaded
+//! (ticket 4620). `card-late` is a card whose pictures' files come
 //! only after its first frames.
 //!
 //! ```text
@@ -134,6 +136,8 @@ async fn draw_and_capture(
     }
     let veiled = veiled(card);
     capture_whole(("card-veiled", &veiled), card, renderer, &mut report).await?;
+    let part = part_written(card, renderer).await?;
+    capture_whole(("card-part", &part), card, renderer, &mut report).await?;
     capture_late(card, &atlas_png, &mut report).await?;
     capture_fraction(card, renderer, &mut report).await?;
     log::info!(target: "platform", "{}render card: {}", capture::PREFIX, report.summary());
@@ -350,6 +354,23 @@ fn veiled(card: &RenderCard) -> shuyi_ui::frame::GlyphBuffer {
     buffer.set_veil(Some(Veil::new(Rgb::new(200, 40, 90), 90)));
     buffer.set_shake(-3, 2);
     buffer
+}
+
+/// The card, drawn, then a rectangle of its painted picture written: the next
+/// frame that draws it uploads the rectangle alone.
+async fn part_written(card: &RenderCard, renderer: &mut Renderer) -> Result<GlyphBuffer, String> {
+    let mut buffer = card.buffer.clone();
+    renderer.draw(&buffer);
+    next_frame().await;
+    // Every pixel another colour, in a rectangle off the picture's middle.
+    let rgba: Vec<u8> = (0..3 * 4_u8)
+        .flat_map(|n| [20 * n, 250 - 20 * n, 90, 255])
+        .collect();
+    let picture = buffer.pictures_mut().get_mut(card::PAINTED_RGBA);
+    let written = picture.is_some_and(|p| p.write_rect(Rect::new(4, 1, 3, 4), &rgba));
+    written
+        .then_some(buffer)
+        .ok_or_else(|| "the card's painted picture has no such rectangle".to_owned())
 }
 
 /// Draws `buffer` for a few frames, compares the last with the raster's

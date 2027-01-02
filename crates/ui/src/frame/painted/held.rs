@@ -43,10 +43,10 @@ impl HeldPictures {
         };
         let picture = self.old.remove(&id).unwrap_or_else(|| {
             let mut picture = old.clone();
-            picture.revision = match &own {
+            picture.set_revision(match &own {
                 Some(own) => own.revision.wrapping_add(1),
                 None => picture.revision.max(pictures.floor),
-            };
+            });
             picture
         });
         let shown = picture.revision;
@@ -67,7 +67,7 @@ impl HeldPictures {
             return;
         };
         if let Some(old) = self.old.remove(&id) {
-            picture.revision = old.revision;
+            picture.set_revision(old.revision);
         }
         let shown = picture.revision;
         self.own.insert(
