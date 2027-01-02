@@ -17,7 +17,7 @@
 //! stages hand each other (a party, an inventory, the place a battle is
 //! at), and build each stage from it.
 
-use std::any::Any;
+use std::any::{Any, TypeId};
 
 use shuyi::core::prelude::StateHash;
 use shuyi::prelude::*;
@@ -174,6 +174,12 @@ impl Screen<Data> for Flow {
         self.stage.state_hash()
     }
 
+    /// The flow's own type, and the stage's: the game names a stage by its
+    /// type, as in `BasicGame::pause_on_focus_lost`.
+    fn is_type(&self, screen: TypeId) -> bool {
+        screen == TypeId::of::<Self>() || self.stage.is_type(screen)
+    }
+
     /// The stage's top screen, so the tools and the tests find it as if
     /// it were on the stack.
     fn as_any(&self) -> Option<&dyn Any> {
@@ -202,6 +208,8 @@ impl Screen<Data> for Flow {
 mod tests {
     use std::cell::Cell;
     use std::rc::Rc;
+
+    use shuyi::platform::SystemEvent;
 
     use super::*;
 
@@ -234,5 +242,20 @@ mod tests {
         };
         flow.stopping(&mut crate::game().ctx().unwrap());
         assert_eq!(saves.get(), 1);
+    }
+
+    #[test]
+    fn a_lost_focus_over_a_stage_the_flow_holds_pauses_it() {
+        let flow = Flow {
+            at: StageId(0),
+            carry: None,
+            stage: Box::new(Keeper(Rc::default())),
+        };
+        let game = crate::game().pause_on_focus_lost::<Keeper>();
+        let mut playing = game.game(game.ctx().unwrap()).unwrap();
+        playing.push(Box::new(flow));
+        let mut h = game.harness_on(playing);
+        h.system(SystemEvent::FocusLost);
+        assert_eq!(h.screens(), ["title", "keeper", "pause"]);
     }
 }

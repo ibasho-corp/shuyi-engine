@@ -133,8 +133,7 @@ pub fn game() -> BasicGame<UiAction, Own, Prefs> {
     .screens(screens::every)
     .modules(|_| shuyi::enabled_modules())
     .background(Background::KEEP_RUNNING.paused())
-    // check-text: not player text, the screen's id
-    .pause_on_focus_lost("stage")
+    .pause_on_focus_lost::<screens::Stage>()
 }
 
 /// What made this build, for its records: the game's id and version and

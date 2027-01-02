@@ -51,7 +51,7 @@ use shuyi_ui::log::LogRing;
 use shuyi_ui::perf::{HeapCounts, HeapSnapshot, MemoryScopes, PerfClock, PerfRing};
 use shuyi_ui::settings::Background;
 use shuyi_ui::storage::Storage;
-use shuyi_ui::{Ctx, Game, GameData, KeyPrompt, PlatformFacts, RawInputEvent};
+use shuyi_ui::{Ctx, Game, GameData, KeyPrompt, PlatformFacts, RawInputEvent, Screen};
 
 use crate::app::{App, Start, SystemHook};
 use crate::audio::cues::DroppedSound;
@@ -383,13 +383,19 @@ impl<G: GameData> Harness<G> {
         self
     }
 
-    /// Opens the engine's pause menu over the screen named `screen` when
-    /// the window loses focus with it on top ([`system`](Self::system)),
-    /// as [`Start::pause_on_focus_lost`] does on a device.
+    /// Opens the engine's pause menu over a screen of type `S` too when the
+    /// window loses focus with it on top ([`system`](Self::system)), as
+    /// [`Start::pause_on_focus_lost`] does on a device.
     #[must_use]
-    pub fn with_pause_on_focus_lost(mut self, screen: &'static str) -> Self {
-        self.app.set_pause_on_focus_lost(screen);
+    pub fn with_pause_on_focus_lost<S: Screen<G> + 'static>(mut self) -> Self {
+        self.app.set_pause_on_focus_lost::<S>();
         self
+    }
+
+    /// Names the screens of the types `screens` too, for a game on the
+    /// short path, which keeps their ids.
+    pub(crate) fn pause_over(&mut self, screens: &[core::any::TypeId]) {
+        self.app.pause_over(screens);
     }
 
     /// Makes `policy` what the game does without focus, in place of its

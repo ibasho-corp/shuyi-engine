@@ -57,6 +57,7 @@
 
 use crate::alloc_prelude::*;
 use alloc::format;
+use core::any::TypeId;
 use core::time::Duration;
 
 use serde::Serialize;
@@ -80,7 +81,7 @@ use shuyi_ui::screens::run::PauseMenu;
 use shuyi_ui::settings::{Background, BackgroundAudio, GameSettings};
 use shuyi_ui::storage::Storage;
 use shuyi_ui::system_keyboard::TextAnswer;
-use shuyi_ui::{Ctx, Game, GameData, IdleMotion, KeyPrompt, PlatformFacts, RawInputEvent};
+use shuyi_ui::{Ctx, Game, GameData, IdleMotion, KeyPrompt, PlatformFacts, RawInputEvent, Screen};
 
 use crate::audio::cues::{Cues, DroppedSound};
 use crate::audio::{AudioFrame, SoundRequest};
@@ -387,7 +388,8 @@ pub type LookOf<G> = fn(&G) -> Look<'_>;
 /// screen holds; on [`FocusLost`](SystemEvent::FocusLost), whose held input
 /// `App` has let go of and whose [`GameSettings::BACKGROUND`] it applies,
 /// it may do more (open a pause menu: the engine's opens before the hook
-/// runs over a screen the start names, [`Start::pause_on_focus_lost`]).
+/// runs over a screen of a type the start names,
+/// [`Start::pause_on_focus_lost`]).
 pub type SystemHook<G> = fn(&mut Game<G>, SystemEvent);
 
 /// The game's own state hash, for the frame's hash ([`Start::state_hash`]).
@@ -423,9 +425,9 @@ pub struct Start<G: GameData> {
     /// How the card fills the window, in place of the settings'
     /// [`GameSettings::DEFAULT_SCALE`], if the game says.
     pub scale: Option<ScaleMode>,
-    /// The screen over which a lost focus opens the engine's pause menu,
-    /// if the game names one ([`Start::pause_on_focus_lost`]).
-    pub pause_over: Option<&'static str>,
+    /// The types of the screens over which a lost focus opens the engine's
+    /// pause menu, as the game names them ([`Start::pause_on_focus_lost`]).
+    pub pause_over: Vec<TypeId>,
 }
 
 impl<G: GameData> Start<G> {
@@ -469,7 +471,7 @@ impl<G: GameData> Start<G> {
             crash_record: None,
             background: None,
             scale: None,
-            pause_over: None,
+            pause_over: Vec::new(),
         }
     }
 
@@ -501,15 +503,48 @@ impl<G: GameData> Start<G> {
     }
 
     /// The same start where the window losing focus
-    /// ([`SystemEvent::FocusLost`]) while the screen named `screen` is on
-    /// top (a game's stage) opens the engine's pause menu over it
-    /// ([`PauseMenu`]), before the game's hook hears the event. Over any
-    /// other screen, the pause menu itself included, nothing opens.
+    /// ([`SystemEvent::FocusLost`]) while a screen of type `S` is on top (a
+    /// game's stage) opens the engine's pause menu over it ([`PauseMenu`]),
+    /// before the game's hook hears the event. Each call names one more
+    /// type. A screen that holds another answers for both
+    /// ([`Screen::is_type`]). Over any other screen, the pause menu itself
+    /// included, nothing opens.
+    ///
+    /// ```
+    /// # use shuyi_platform::Start;
+    /// # use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
+    /// # use shuyi_ui::{Ctx, FrameInput, GameData, Screen, Transition};
+    /// struct Stage;
+    /// # impl<G: GameData> Screen<G> for Stage {
+    /// #     fn name(&self) -> &'static str { "stage" }
+    /// #     fn update(&mut self, _: &mut Ctx<G>, _: &FrameInput<G::Action>) -> Transition<G> {
+    /// #         Transition::None
+    /// #     }
+    /// #     fn draw(&self, _: &Ctx<G>, _: &mut GlyphBuffer) {}
+    /// # }
+    ///
+    /// fn pausing<G: GameData>(start: Start<G>) -> Start<G> {
+    ///     start.pause_on_focus_lost::<Stage>()
+    /// }
+    /// ```
+    ///
+    /// A type that is no screen of the game doesn't compile:
+    ///
+    /// ```compile_fail,E0277
+    /// # use shuyi_platform::Start;
+    /// # use shuyi_ui::GameData;
+    /// struct Stage;
+    ///
+    /// fn pausing<G: GameData>(start: Start<G>) -> Start<G> {
+    ///     start.pause_on_focus_lost::<Stage>()
+    /// }
+    /// ```
     ///
     /// [`PauseMenu`]: shuyi_ui::screens::run::PauseMenu
+    /// [`Screen::is_type`]: shuyi_ui::Screen::is_type
     #[must_use]
-    pub fn pause_on_focus_lost(mut self, screen: &'static str) -> Self {
-        self.pause_over = Some(screen);
+    pub fn pause_on_focus_lost<S: Screen<G> + 'static>(mut self) -> Self {
+        self.pause_over.push(TypeId::of::<S>());
         self
     }
 
@@ -903,9 +938,9 @@ pub struct App<G: GameData> {
     phase: Phase<G>,
     look: Option<LookOf<G>>,
     on_system: Option<SystemHook<G>>,
-    /// The screen over which a lost focus opens the pause menu
+    /// The screens over which a lost focus opens the pause menu
     /// ([`Start::pause_on_focus_lost`]).
-    pause_over: Option<&'static str>,
+    pause_over: Vec<TypeId>,
     clock: Clock,
     /// The time the game missed and hasn't been told.
     missed: Missed,
@@ -1031,7 +1066,7 @@ impl<G: GameData> App<G> {
             phase,
             look,
             on_system,
-            pause_over: None,
+            pause_over: Vec::new(),
             clock: Clock::default(),
             missed: Missed::default(),
             wall: Wall::default(),
@@ -1089,11 +1124,18 @@ impl<G: GameData> App<G> {
         self.on_system = Some(hook);
     }
 
-    /// Opens the engine's pause menu over the screen named `screen` when
-    /// the window loses focus with it on top
+    /// Opens the engine's pause menu over a screen of type `S` too when the
+    /// window loses focus with it on top
     /// ([`Start::pause_on_focus_lost`]).
-    pub fn set_pause_on_focus_lost(&mut self, screen: &'static str) {
-        self.pause_over = Some(screen);
+    pub fn set_pause_on_focus_lost<S: Screen<G> + 'static>(&mut self) {
+        self.pause_over.push(TypeId::of::<S>());
+    }
+
+    /// [`set_pause_on_focus_lost`](Self::set_pause_on_focus_lost), by the
+    /// types' ids.
+    #[cfg(any(test, feature = "harness"))]
+    pub(crate) fn pause_over(&mut self, screens: &[TypeId]) {
+        self.pause_over.extend_from_slice(screens);
     }
 
     /// Runs one frame at `now` on the backend's clock: the system's events,
@@ -1570,12 +1612,12 @@ impl<G: GameData> App<G> {
                 self.focused = false;
                 // A window without focus hears no release: let go now, so
                 // nothing held repeats while the player is elsewhere.
-                let over = self.pause_over;
+                let over = self.pause_over.clone();
                 if let Some(game) = self.game_mut() {
                     game.forget_held_input();
                     // Never over the pause menu itself, if a game names it.
                     let top = game.top_screen();
-                    if over.is_some() && top == over && top != Some(PauseMenu::NAME) {
+                    if over.iter().any(|&s| game.top_is(s)) && top != Some(PauseMenu::NAME) {
                         game.push(Box::new(PauseMenu::new()));
                     }
                 }

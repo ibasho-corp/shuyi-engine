@@ -11,6 +11,7 @@
 
 use crate::alloc_prelude::*;
 use alloc::{format, vec};
+use core::any::TypeId;
 use core::fmt::{self, Debug};
 
 use shuyi_assets::ContentError;
@@ -151,9 +152,9 @@ pub struct BasicGame<A: ActionSet, T: Debug + 'static = (), P: GameSettings<Them
     scale: Option<ScaleMode>,
     /// Its hook for the system's events, if it has one.
     on_system: Option<SystemHook<BasicData<A, T, P>>>,
-    /// The screen over which a lost focus opens the pause menu, if it
-    /// names one.
-    pause_over: Option<&'static str>,
+    /// The types of the screens over which a lost focus opens the pause
+    /// menu, as it names them.
+    pause_over: Vec<TypeId>,
     /// Whether it takes a controller.
     controller: bool,
     /// The language it is written in.
@@ -218,7 +219,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
             background: None,
             scale: None,
             on_system: None,
-            pause_over: None,
+            pause_over: Vec::new(),
             controller: true,
             written_in: SourceLang::default,
             pointer: true,
@@ -347,15 +348,16 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
         self
     }
 
-    /// The same game, where the window losing focus while the screen named
-    /// `screen` is on top (its stage) opens the engine's pause menu over it
-    /// ([`Start::pause_on_focus_lost`]; nothing until said). The screen
-    /// reads the menu's [`RunChoice`] as it is uncovered.
+    /// The same game, where the window losing focus while a screen of type
+    /// `S` is on top (its stage) opens the engine's pause menu over it
+    /// ([`Start::pause_on_focus_lost`]; nothing until said). Each call names
+    /// one more type. The screen reads the menu's [`RunChoice`] as it is
+    /// uncovered.
     ///
     /// [`RunChoice`]: shuyi_ui::screens::run::RunChoice
     #[must_use]
-    pub fn pause_on_focus_lost(mut self, screen: &'static str) -> Self {
-        self.pause_over = Some(screen);
+    pub fn pause_on_focus_lost<S: Screen<BasicData<A, T, P>> + 'static>(mut self) -> Self {
+        self.pause_over.push(TypeId::of::<S>());
         self
     }
 
@@ -640,7 +642,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
     /// screens ([`Screen::state_hash`]). A crash report carries its
     /// [`crash_record`](Self::crash_record), if it has one; the start, its
     /// [`background`](Self::background) policy, its [`scale`](Self::scale),
-    /// its [`on_system`](Self::on_system) hook and the screen it
+    /// its [`on_system`](Self::on_system) hook and the screens it
     /// [pauses over](Self::pause_on_focus_lost), if it says them.
     pub fn start(self) -> Start<BasicData<A, T, P>> {
         let made = self.made();
@@ -649,7 +651,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
             self.background,
             self.scale,
             self.on_system,
-            self.pause_over,
+            self.pause_over.clone(),
         );
         let card = Card::text(self.app.name);
         let mut start = Start::in_steps(card, look::<A, T, P>, move |setup| {
@@ -769,7 +771,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
 
     /// `game`, one of its [`game`](Self::game)s, in the test Harness, with
     /// its [`background`](Self::background) policy, its
-    /// [`on_system`](Self::on_system) hook and the screen it
+    /// [`on_system`](Self::on_system) hook and the screens it
     /// [pauses over](Self::pause_on_focus_lost) as [`start`](Self::start)
     /// gives them a device.
     #[cfg(any(test, feature = "harness"))]
@@ -784,9 +786,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
         if let Some(hook) = self.on_system {
             harness = harness.with_system_hook(hook);
         }
-        if let Some(screen) = self.pause_over {
-            harness = harness.with_pause_on_focus_lost(screen);
-        }
+        harness.pause_over(&self.pause_over);
         harness
     }
 }

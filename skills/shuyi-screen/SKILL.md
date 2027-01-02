@@ -337,8 +337,9 @@ Before writing one, look for it here:
   go in `files/en.ron`: `pause.title`, `pause.resume`, `pause.quit`,
   `pause.help`, `over.again`, `over.title`, `over.help` (the help lines
   name the keys as `{confirm}` and `{cancel}`). To open the pause menu
-  when the window loses focus during a run, name the stage:
-  `BasicGame::pause_on_focus_lost("stage")`.
+  when the window loses focus during a run, name the stage's type:
+  `BasicGame::pause_on_focus_lost::<Stage>()`, once for each such type (a
+  screen holding the stage forwards `Screen::is_type`).
 - **Levels** (`shuyi::ui::screens::levels`): `LevelSelect::new(count,
   open)` lists every level (`count`, a `fn(&Ctx<G>) -> usize`), those
   past the furthest reached disabled, and opens one with `open` (a

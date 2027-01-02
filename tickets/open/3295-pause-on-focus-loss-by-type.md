@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -180,6 +180,10 @@ None.
   over each named type and not over others or over `PauseMenu`.
 - Doc test: `compile_fail` for a type that isn't a screen of the game.
 - Integration: snake's and trails' focus tests on the typed form.
+
+## Progress
+
+- Steps 1 to 4 written (`Screen::is_type`, the typed methods, callers, the template's `Flow`, docs). Next: gates.
 
 ## Completion notes
 

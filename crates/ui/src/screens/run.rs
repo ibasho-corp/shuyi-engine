@@ -33,8 +33,9 @@
 //! in the middle of the console, cleared, over whatever is below.
 //!
 //! A game opens the pause menu itself (on Cancel during a run, say), and
-//! the platform opens it when the window loses focus over the screen a
-//! game names (`Start::pause_on_focus_lost` in `shuyi-platform`).
+//! the platform opens it when the window loses focus over a screen of a
+//! type the game names (`Start::pause_on_focus_lost::<Stage>()` in
+//! `shuyi-platform`).
 
 pub mod glyph;
 pub mod view;

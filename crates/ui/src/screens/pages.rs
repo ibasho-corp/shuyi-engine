@@ -52,7 +52,7 @@
 //! ```
 
 use alloc::collections::VecDeque;
-use core::any::Any;
+use core::any::{Any, TypeId};
 use core::cell::RefCell;
 
 use shuyi_assets::image::Picture;
@@ -624,6 +624,11 @@ impl<G: GameData> Screen<G> for PageHost<G> {
 
     fn state_hash(&self) -> Option<StateHash> {
         self.page().state_hash()
+    }
+
+    /// The host's own type, and the page shown's.
+    fn is_type(&self, screen: TypeId) -> bool {
+        screen == TypeId::of::<Self>() || self.page().is_type(screen)
     }
 
     /// The page shown, so the tools and the tests find it as if it were on

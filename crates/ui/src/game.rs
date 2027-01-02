@@ -1632,6 +1632,12 @@ impl<G: GameData> Game<G> {
         self.stack.top_name()
     }
 
+    /// Whether the top screen is of the type `screen` is the id of
+    /// ([`Screen::is_type`]).
+    pub fn top_is(&self, screen: core::any::TypeId) -> bool {
+        self.stack.top_is(screen)
+    }
+
     /// Names of the open screens, bottom first.
     pub fn screens(&self) -> Vec<&'static str> {
         self.stack.names()
