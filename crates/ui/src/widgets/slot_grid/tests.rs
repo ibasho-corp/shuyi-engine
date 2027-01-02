@@ -9,11 +9,12 @@ use shuyi_assets::keymap::sample::Action;
 
 use super::*;
 use crate::audio::MenuSound;
+use crate::frame::color::Rgb;
 use crate::frame::console::ConsoleSpec;
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
 use crate::frame::hit::{Hit, grid_item};
 use crate::toy::{self, Toy, ToyCtx};
-use crate::widgets::{Handled, Widget, WidgetEvent, WidgetInput, WidgetLook};
+use crate::widgets::{Handled, PaintCtx, Widget, WidgetEvent, WidgetInput, WidgetLook};
 
 const KEY: WidgetKey = WidgetKey(4);
 /// Slots of 5 x 3 cells.
@@ -272,4 +273,203 @@ fn the_contract_tells_the_choice_and_plays_the_menus_sounds() {
         played.iter().map(|r| r.cue()).collect::<Vec<_>>(),
         sounds.map(|s| Some(config.cue(s)))
     );
+}
+
+/// What a click on each cell of the painted grid chooses, row by row.
+fn clicked(c: &ToyCtx, grid: impl Fn() -> SlotGrid) -> Vec<Vec<Option<usize>>> {
+    let buf = painted(c, &grid(), &WidgetLook::GLYPH);
+    let (cw, ch) = buf.spec().cell_px();
+    (1..=ROOM.h)
+        .map(|y| {
+            (1..=ROOM.w)
+                .map(|x| {
+                    let mut pointer = PointerInput::at(x * cw, y * ch);
+                    pointer.over = buf.hit_at(x * cw, y * ch);
+                    pointer.clicked = pointer.over;
+                    grid().point(Some(&pointer), plain).map(|p| p.value)
+                })
+                .collect()
+        })
+        .collect()
+}
+
+#[test]
+fn a_click_on_any_cell_chooses_the_slot_painted_there() {
+    // The last two rows of 14 entries: 9, 10, 11, then 12 and 13.
+    let last_rows = |with_bar: bool| {
+        move || {
+            let mut grid = grid(14);
+            if with_bar {
+                grid = grid.with_bar();
+            }
+            grid.point(Some(&wheel(-9)), plain);
+            grid
+        }
+    };
+    let expected: Vec<Vec<Option<usize>>> = (0..6)
+        .map(|y| {
+            (0..16)
+                .map(|x| Some(9 + y / 3 * 3 + x / 5).filter(|&i| x < 15 && i < 14))
+                .collect()
+        })
+        .collect();
+    let c = ctx();
+    for with_bar in [false, true] {
+        assert_eq!(clicked(&c, last_rows(with_bar)), expected, "{with_bar}");
+    }
+}
+
+#[test]
+fn a_hit_left_from_a_longer_list_chooses_only_what_is_still_there() {
+    let chosen = [(0, 0), (0, 2), (1, 0), (1, 1), (1, 2)].map(|(row, col)| {
+        let mut click = on(grid_item(row, col));
+        click.clicked = click.over;
+        grid(4).point(Some(&click), plain).map(|p| p.value)
+    });
+    assert_eq!(chosen, [Some(0), Some(2), Some(3), None, None]);
+}
+
+#[test]
+fn the_wheel_over_another_widget_scrolls_nothing() {
+    let mut grid = grid(30);
+    let mut pointer = wheel(-2);
+    pointer.over = Some(Hit::new(Rect::new(0, 0, 8, 8), WidgetKey(9), 0));
+    grid.point(Some(&pointer), plain);
+    assert_eq!(grid.shown_rows(), 0..2);
+}
+
+#[test]
+fn the_bars_arrow_scrolls_back_from_the_end() {
+    // A key with its top bit set: the bar's is the same key without it.
+    let mut grid = grid(30).keyed(WidgetKey(0x8004)).with_bar();
+    grid.point(
+        Some(&{
+            let mut pointer = wheel(-99);
+            pointer.over = Some(Hit::new(
+                Rect::new(0, 0, 8, 8),
+                WidgetKey(0x8004),
+                Hit::AREA,
+            ));
+            pointer
+        }),
+        plain,
+    );
+    assert_eq!(grid.shown_rows(), 8..10);
+    let c = ctx();
+    let buf = painted(&c, &grid, &c.widget_look());
+    let up = buf.hits().iter().find(|h| h.widget == KEY).copied();
+    let mut pointer = PointerInput::at(0, 0);
+    pointer.over = up;
+    pointer.pressed = true;
+    grid.point(Some(&pointer), plain);
+    assert_eq!(grid.shown_rows(), 7..9);
+}
+
+#[test]
+fn the_contract_takes_the_pointer_and_says_what_it_used() {
+    let mut c = ctx();
+    let mut widget = grid(6).with_slots(slot_of);
+    let over = on(Hit::AREA);
+    let mut between = on(Hit::AREA);
+    between.clicked = between.over;
+    let mut elsewhere = wheel(-1);
+    elsewhere.over = Some(Hit::new(Rect::new(0, 0, 8, 8), WidgetKey(9), 0));
+    let mut click = on(grid_item(0, 2));
+    click.clicked = click.over;
+    let at_the_top = wheel(1);
+    let inputs = [
+        (None, &over, Handled::Unused),
+        (None, &elsewhere, Handled::Unused),
+        (None, &at_the_top, Handled::Used),
+        (None, &between, Handled::Used),
+        (
+            Some(Action::Info),
+            &click,
+            Handled::Event(WidgetEvent::Chosen(2)),
+        ),
+    ];
+    for (i, (action, pointer, handled)) in inputs.into_iter().enumerate() {
+        let input = WidgetInput::new(action, Some(pointer));
+        assert_eq!(widget.handle(&mut c, &input), handled, "input {i}");
+    }
+}
+
+#[test]
+fn the_contract_paints_the_glyph_look() {
+    let c = ctx();
+    let blank = || {
+        GlyphBuffer::with_spec(
+            ConsoleSpec::text(20, 8),
+            Cell::new(' ', Rgb::new(0, 0, 0), Rgb::new(0, 0, 0)),
+        )
+    };
+    let widget = grid(6).with_slots(slot_of);
+    let rect = Rect::new(1, 1, ROOM.w, ROOM.h);
+    let (mut painted, mut expected) = (blank(), blank());
+    widget.paint(&PaintCtx::new(&c, rect), &mut painted);
+    let view = widget.grid.view(|i| slot_of(&c, i));
+    glyph::paint(&c, &view, &mut expected, rect);
+    assert_eq!(painted, expected);
+    assert_ne!(painted, blank());
+}
+
+/// The rows of a grid of one selected slot of `w` x `h` cells with `count`.
+fn one_slot(w: i32, h: i32, count: &str) -> Vec<String> {
+    let c = ctx();
+    let room = Size { w: w + 1, h };
+    let mut grid: SlotGrid = SlotGrid::new(Size { w, h }, room);
+    grid.arrange(1, |i| i, |_| true, |i| i);
+    let view = grid.view(|_| {
+        let mut slot = SlotView::new();
+        slot.count = count.to_owned();
+        slot.selected = true;
+        slot
+    });
+    let black = c.palette.engine(EngineColor::Background);
+    let mut buf = GlyphBuffer::with_spec(ConsoleSpec::text(8, 4), Cell::new(' ', black, black));
+    glyph::paint(&c, &view, &mut buf, Rect::new(0, 0, room.w, room.h));
+    (0..h)
+        .map(|y| buf.row_text(y).trim_end().to_owned())
+        .collect()
+}
+
+#[test]
+fn a_thin_slot_has_no_border_and_a_long_count_is_cut_inside_one() {
+    assert_eq!(one_slot(1, 3, ""), ["", "", ""]);
+    assert_eq!(one_slot(3, 1, ""), [""]);
+    assert_eq!(one_slot(2, 1, "12"), ["12"]);
+    let cut = one_slot(5, 3, "123456");
+    assert_eq!(
+        cut[2].chars().skip(1).take(3).collect::<String>(),
+        "12\u{2026}"
+    );
+}
+
+/// The entries of the slots painted into `w` x `h` cells of a grid made
+/// for [`ROOM`].
+fn painted_into(w: i32, h: i32) -> Vec<u32> {
+    let c = ctx();
+    let black = c.palette.engine(EngineColor::Background);
+    let mut buf = GlyphBuffer::with_spec(ConsoleSpec::text(20, 8), Cell::new(' ', black, black));
+    let view = grid(6).view(plain);
+    glyph::paint(&c, &view, &mut buf, Rect::new(1, 1, w, h));
+    buf.hits()
+        .iter()
+        .filter(|hit| hit.item != Hit::AREA)
+        .map(|hit| hit.item)
+        .collect()
+}
+
+#[test]
+fn a_slot_that_does_not_fit_the_rect_is_not_painted() {
+    let items = |slots: &[(usize, usize)]| -> Vec<u32> {
+        slots.iter().map(|&(r, c)| grid_item(r, c)).collect()
+    };
+    let all = [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2)];
+    assert_eq!(painted_into(16, 6), items(&all));
+    assert_eq!(
+        painted_into(15, 6),
+        items(&[(0, 0), (0, 1), (1, 0), (1, 1)])
+    );
+    assert_eq!(painted_into(16, 5), items(&all[..3]));
 }

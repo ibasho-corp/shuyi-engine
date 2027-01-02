@@ -338,10 +338,8 @@ impl<K: Clone + Eq> SlotGrid<K> {
     ) -> Option<Press<usize>> {
         let moved = self.bar.as_mut().and_then(|bar| bar.point(pointer));
         if let Some(first) = moved {
-            let by = i64::try_from(first).unwrap_or(i64::MAX)
-                - i64::try_from(self.shown_rows().start).unwrap_or(i64::MAX);
-            let by = i32::try_from(by).unwrap_or(if by > 0 { i32::MAX } else { i32::MIN });
-            self.scroll(by);
+            let row = |n: usize| i32::try_from(n).unwrap_or(i32::MAX);
+            self.scroll(row(first) - row(self.shown_rows().start));
         }
         let pointer = pointer?;
         if let Some((row, col)) = self.cell(pointer.clicked) {
