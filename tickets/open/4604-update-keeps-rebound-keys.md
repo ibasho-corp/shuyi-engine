@@ -56,9 +56,11 @@ No earlier ticket fixed this. 4344 says these repairs stay as they are,
 and keeps a copy only of a record refused whole. 4107 is about reads that
 fail.
 
-- **Either order with 2432:** if 2432 is done, an action needs a key only
-  where its `keys_required` says so, and the repair below asks that; if
-  not, it asks `is_required`, and 2432 replaces it.
+- **From 2432 (done):** an action needs a key only where
+  `keys_required(action, pointer_only)` says so
+  (`crates/ui/src/input/bindings.rs`), and the repair below asks that:
+  `PlayerKeys::from_ron_of` already hands `repair` the game's
+  `pointer_only`.
 
 ## Nick input
 

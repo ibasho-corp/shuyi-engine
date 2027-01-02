@@ -1911,15 +1911,21 @@ impl ActionSet for Mixed {
 #[test]
 fn all_lists_the_labelled_rebindable_actions_the_required_first() {
     assert_eq!(
-        all_rows::<Mixed>(),
+        all_rows::<Mixed>(false),
         [
             (Mixed::Jump, "jump", RowGroup::Required),
             (Mixed::Map, "map", RowGroup::Optional),
             (Mixed::Pause, "pause", RowGroup::Optional),
         ]
     );
+    // Played with the pointer alone, none must keep a key.
+    let groups: Vec<_> = all_rows::<Mixed>(true).iter().map(|r| (r.0, r.2)).collect();
+    assert_eq!(
+        groups,
+        [Mixed::Map, Mixed::Jump, Mixed::Pause].map(|a| (a, RowGroup::Optional))
+    );
     // A set written by hand labels nothing, so `all` lists none of it.
-    assert_eq!(all_rows::<Action>(), []);
+    assert_eq!(all_rows::<Action>(false), []);
     let c = ctx();
     assert_eq!(KeyBindingsScreen::all(&c).view(&c).groups, []);
 }

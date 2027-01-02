@@ -194,7 +194,7 @@ colours or the frame's text.
    game, never the bar: lower it (a `min`, a screen's name) only when the
    game truly differs. A game with no win, loss, restart, levels or key
    bindings says so, with why, and isn't checked for it:
-   `ship.not_ours: { win: "it never ends" }` (`rebinding` for key bindings).
+   `ship.not_ours: { win: "it never ends" }` (`rebinding` if `pointer_only`).
 
 6. **A look as text.** `h.snapshot()` is the frame as text. Compare it
    with a file kept in the repository, written only when asked (an

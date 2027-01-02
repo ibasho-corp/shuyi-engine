@@ -89,10 +89,13 @@ records a `Hit` for each area the pointer can press:
 | A scroll bar | 4135 |
 | Toasts | 4102 |
 | Floating text that rises and fades | 3277 |
-| A statement that a game is played with the pointer alone, for `check --target` | 2432 |
 
 A game that paints one of these now keeps it behind a view of its own,
 so the engine's widget replaces the painter and not the screen.
+
+A game played with the pointer alone says so where it is built,
+`.pointer_only()` on its `BasicGame`: no action then needs a key, and
+`check --target` asks the target for a pointer or a touch screen.
 
 Every press is still an action (the `shuyi-input` skill): the screen
 turns a click on a hit into the action a key would give, so the rules

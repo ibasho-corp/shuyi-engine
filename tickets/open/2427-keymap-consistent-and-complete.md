@@ -45,7 +45,7 @@ The second check belongs in `fit`, not in the loader.
 the target or what the game says of itself, and its own message tells an
 author to list an action "with [] to leave it unbound". A game made only
 for targets with no keyboard, or one played with the pointer alone
-(2432), leaves them so on purpose. The loader can't warn either: any
+(`BasicGame::pointer_only`, ADR-0332), leaves them so on purpose. The loader can't warn either: any
 entry in its errors fails the load.
 
 Today the fixed-keys half hits no shipped game: the engine's sets and
@@ -84,9 +84,10 @@ None.
   `fit.rs`'s are corrected. A game that never runs `check --target` isn't
   told; the templates' CI runs it for every target.
 - `KeymapDef::from_source` accepts what it accepts today.
-- **Either order with 2432:** if 2432 is done, `fit` skips `NoKey` for a
-  game that says it is played with the pointer alone; if not, nothing to
-  do (2432 skips it).
+- **From 2432 (done):** `GameControls::fit` returns early for a game that
+  says it is played with the pointer alone (`is_pointer_only`), before any
+  keymap rule: `NoKey` goes after that return, with a test that such a
+  game gets none.
 - **Either order with 3862:** if 3862 is done, nothing to change here:
   this ticket adds no problem to the keymap validators (its two rules are
   `fit`'s), so none needs a line from `Spans` or a content code; if not,

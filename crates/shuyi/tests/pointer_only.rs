@@ -1,14 +1,22 @@
 //! A game played with the pointer alone (ADR-0332), on the short path: its
-//! action set is the engine's own, its keymap file binds the six moves to
+//! keymap file binds the six moves, which its action set requires, to
 //! nothing, and it says `BasicGame::pointer_only`. Its player leaves the Key
 //! bindings screen with a click, and their keys are kept as saved; the same
 //! game without the statement is held there for its first unbound action.
 
-use shuyi::prelude::{AppInfo, BasicData, BasicGame, GameData, Layer, UiAction};
+use shuyi::prelude::{AppInfo, BasicData, BasicGame, GameData, Layer};
 use shuyi::ui::screens::BACK_WIDGET;
 use shuyi::ui::screens::key_bindings::KeyBindingsScreen;
 
-type Data = BasicData<UiAction>;
+shuyi::action_set! {
+    /// The six, and the box pusher's undo.
+    pub enum Action: UiAction + {
+        /// Take back the last move.
+        Undo: optional repeat,
+    }
+}
+
+type Data = BasicData<Action>;
 
 /// The box pusher's files (`site/tutorial/10-ship`), with a keymap that
 /// binds nothing.
@@ -33,7 +41,7 @@ static FILES: &[(&str, &[u8])] = &[
 ];
 
 /// The game, opening on its Key bindings screen: popping it quits.
-fn game() -> BasicGame<UiAction> {
+fn game() -> BasicGame<Action> {
     let app = AppInfo::new("Clicks Only", "dev.shuyi.clicks-only", "0.1.0");
     BasicGame::new(app, Layer::table("files", FILES), |ctx| {
         Box::new(KeyBindingsScreen::all(ctx))
@@ -62,7 +70,7 @@ fn its_player_leaves_the_key_bindings_screen_with_nothing_bound() {
     let headings: Vec<&str> = view.groups.iter().map(|g| g.heading.as_str()).collect();
     assert_eq!(headings, ["Optional"]);
     let rows = &view.groups[0].rows;
-    assert_eq!(rows.len(), 6);
+    assert_eq!(rows.len(), 7);
     assert!(rows.iter().all(|r| r.unmapped && !r.blocks_leaving));
     h.click_hit(BACK_WIDGET, 0);
     assert!(h.quit_requested(), "{}", h.snapshot());

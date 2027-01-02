@@ -750,7 +750,7 @@ pub static TABLE: &[Entry] = &[
         "SH2214",
         "play.ron waives a part of the ship bar that it can't",
         "in ship.not_ours, name only win, lose, restart, levels or rebinding, each with a reason; \
-         waiving rebinding, leave ship.rebinding out"
+         waiving rebinding, leave ship.rebinding out, and say the game is pointer_only"
     ),
     row!(
         NOT_OFFERED,

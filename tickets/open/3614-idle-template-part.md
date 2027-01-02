@@ -69,9 +69,10 @@ None.
 - **Either order with 4131:** if 4131 is done, the second page lists
   its upgrades in a `SlotGrid`; if not, nothing to do (4131 adds the
   grid to the part when it lands).
-- **Either order with 2432:** if 2432 is done, the part asks nothing
-  new, and the guide says how a game states `POINTER_ONLY`; if not,
-  nothing to do (2432 adds the guide's line when it lands).
+- **From 2432 (done):** the part asks nothing new. A game played with the
+  pointer alone says `BasicGame::pointer_only()`
+  ([ADR-0332](../../docs/adr/0332-a-game-may-be-played-with-the-pointer-alone.md)),
+  and the guide has that line: keep it.
 
 - **Settled when written:**
   - The part writes its own rules crate, as the grid part does

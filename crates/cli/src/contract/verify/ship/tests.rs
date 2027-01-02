@@ -23,6 +23,10 @@ use crate::game::{GameArg, GameBake, GameLang, GameOption};
 
 /// What a fixture game has and does.
 #[derive(Debug, Clone)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is its own fact of a made-up game, which a test flips alone"
+)]
 struct Shape {
     /// Whether Cancel in play opens the pause menu (else it goes back to
     /// the title, as the grid template's stage does).
@@ -91,6 +95,7 @@ const NEW_GAME: Shape = Shape {
     levels: 1,
     table: "{}",
     manifest: "audio.ron",
+    pointer_only: false,
 };
 
 /// The fixture game: a title whose Confirm opens the stage; in the stage,
@@ -750,7 +755,7 @@ fn a_game_with_keys_cant_waive_rebinding() {
     let output = complete("keyswaived", SHIPPED, &play, &Ok(()));
     assert_eq!(failed(&output), [("settings", "SH2214")]);
     let settings = verdict(&output, "settings");
-    assert!(settings.waived.is_empty());
+    assert_eq!(settings.waived, []);
     let why = settings.why.as_deref().unwrap();
     assert!(
         why.starts_with("ship.not_ours waives rebinding, but the game doesn't say"),

@@ -288,7 +288,7 @@ packs the keys the game picks, `plan_import` gives each entry a
 `apply` writes the `Ready` and `Migratable` ones the player takes, all or
 nothing. Show
 the plan's verdicts, `replaces` and `mismatch` before applying it, and
-call `bundle::recover` at start. `bundle::engine_checks(keymap)` checks
+call `bundle::recover` at start. `bundle::engine_checks_of(&ctx.game)` checks
 the engine's own keys (settings, key bindings, layout, tips seen); chain
 it after the game's own check with `Checks::new().with(...)`.
 

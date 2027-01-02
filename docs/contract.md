@@ -301,7 +301,9 @@ both give the frame the same scale on every size of a display of fixed
 sizes; that each screen's required actions fit the target's inputs
 (ADR-0025; for a game that takes no controller, only that the target has
 a keyboard,
-[ADR-0246](adr/0246-a-game-may-take-no-controller.md)), and on a one-bit target that every palette role has patterns
+[ADR-0246](adr/0246-a-game-may-take-no-controller.md); for one played with
+the pointer alone, only that it has a pointer or a touch screen,
+[ADR-0332](adr/0332-a-game-may-be-played-with-the-pointer-alone.md)), and on a one-bit target that every palette role has patterns
 and the roles of a `distinct` group stay apart (ADR-0026, each problem
 with its `roles`). On every target, who the game is, `shuyi.ron`'s `app`
 (ADR-0059): its name, id, version, build and storage's name by their
@@ -742,7 +744,9 @@ release build with `web_release`, which needs `wasm-opt`).
 `levels` or `rebinding`, as bare names, each with a reason. A waived part
 isn't checked: it has `passed: true` and `waived: [{part, reason}]`.
 `rebinding` waives only that screen of `settings`, which still needs
-`ship.settings`. `verify --guide` prints them.
+`ship.settings`, and only in a game played with the pointer alone
+(`GameData::is_pointer_only`): in any other `settings` fails with `SH2214`.
+`verify --guide` prints them.
 
 Ok only when every scenario passed and every part held. A part that plays
 the game fails for a refused file too, as a scenario does. A failed part is

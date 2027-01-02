@@ -263,6 +263,10 @@ impl shuyi_core::TurnRules for Brittle {
 }
 
 /// A game whose tools answer what the test sets.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is its own fact of a made-up game, which a test flips alone"
+)]
 pub struct Fake {
     /// `check`'s answer.
     pub check: Result<Vec<ContentError>, String>,

@@ -441,7 +441,7 @@ impl Screen<BasicData<UiAction, (), Filled>> for Blank {
 /// pointer, so its data doesn't load, whichever it said first.
 #[test]
 fn a_game_says_pointer_only_or_no_pointer_never_both() {
-    let game: BasicGame<UiAction> =
+    let game: BasicGame<UiAction, (), Filled> =
         BasicGame::new(DEMO, Layer::table("files", GOOD), |_| Box::new(Blank));
     let data = game
         .pointer_only()
