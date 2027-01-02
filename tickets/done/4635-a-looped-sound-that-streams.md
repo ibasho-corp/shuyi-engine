@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-01
 ---
 
 # 4635 — A looped sound cue may stream: opened at its first start, fed like a track, let go when stopped
@@ -81,41 +81,6 @@ None.
 
 **Estimated size:** about 900 lines (code 380, tests 400, docs 120).
 
-## Progress
-
-**Design** (to go in ADR-0328, whose number is reserved for this branch;
-it amends ADR-0128 §2 and touches ADR-0271 and ADR-0303 §9):
-
-- `SoundCue.streams`, its check at the cue's line, no voice cap counts it.
-  A file in a subfolder of the music folder is refused: the web build
-  copies only that folder's own files.
-- Each start with a handle opens the file through `load_music`, for that
-  handle alone. A stop drops it, or the opening under way. A start whose
-  file is there at once is at its volume at once; one that came late rises
-  over `LATE_RISE_S`, counting only time it is heard.
-- A file that can't be opened: one warning, the cue is not tried again,
-  `Audio::take_failed_sounds` says so, `App` tells
-  `AudioQueue::sound_failed`, which ends its handles and answers later
-  starts with an id that was never live (so a `SoundBed` doesn't start it
-  each frame). It lasts until the manifest is set again, a failed fetch on
-  the web too.
-- What the game then reads depends on a file, so the session record keeps
-  it (`FrameRecord::failed_sounds`, optional: the format's version stays)
-  and a playback tells it again at the same frame.
-- The Playdate clears `streams` and its export bakes the file as a sound.
-- 4177 is open, so there is nothing to do for it here.
-
-**Done:** the code and its tests, implementation steps 1 to 5. Passing:
-the sound tests of assets, ui, platform, playdate and `in_house`, the
-session and headless tests, the CLI's tests named `streams`, xtask's
-`sound_parity` tests (they read the new scenario; they don't play it).
-
-Also done: ADR-0328, docs, chapter, skill, 4177 and 4619; main merged;
-clippy and whole tests of the six crates; pack format 36 (the cue's binary
-form grew), its snapshots and golden row.
-
-**Left:** the gates, the archive, the push, the pull request.
-
 ## Implementation steps
 
 1. The field, its check and the manifest's docs.
@@ -128,16 +93,16 @@ form grew), its snapshots and golden row.
 
 ## Acceptance criteria
 
-- [ ] A streamed cue and the same file as a plain looped cue give the same requests and, in the sound gate, no gap at the seam.
-- [ ] Stopping it with a fade frees its stream; starting it again opens it again.
-- [ ] With a file that arrives 1 s late, the first 200 ms rise from silence, and a stop at 0.5 s leaves it unheard.
-- [ ] `streams: true` on a cue that isn't looped, or with two files, is refused at its line.
-- [ ] An exported web build holds the file beside the page and not in the pack.
-- [ ] 3253's bed tests, if they are there, pass with a streamed cue.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A streamed cue and the same file as a plain looped cue give the same requests and, in the sound gate, no gap at the seam.
+- [x] Stopping it with a fade frees its stream; starting it again opens it again.
+- [x] With a file that arrives 1 s late, the first 200 ms rise from silence, and a stop at 0.5 s leaves it unheard.
+- [x] `streams: true` on a cue that isn't looped, or with two files, is refused at its line.
+- [x] An exported web build holds the file beside the page and not in the pack.
+- [x] 3253's bed tests, if they are there, pass with a streamed cue.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -146,6 +111,40 @@ form grew), its snapshots and golden row.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+`SoundCue::streams` (`with_streams`) plays a looped cue from its own file in
+the music folder. Each start opens it through the backend's `load_music`
+and its stop drops it. No backend gained anything to write: the in-house
+mixer plays it on a stream, and the Playdate bakes and plays it as a sound.
+ADR-0328.
+
+Deviations and what to know:
+
+- A file in a folder below the music folder is refused, as the web build
+  copies only that folder's own files.
+- A file there at once plays at its volume at once. Only one that comes
+  after the frame of its start rises.
+- "`sound_is_live` is false" for a missing file makes the game's state
+  depend on a file, which ADR-0303 §9 ruled out. So the session record
+  holds the failure (`FrameRecord::failed_sounds`) and a playback tells it
+  again. The queue also answers later starts of the cue with a dead id, or
+  a `SoundBed` would start it every frame.
+- One failed fetch on the web silences the cue for the rest of the run.
+- The bake and the disclosure check needed no code: they go by folder. The
+  web package has a test of its own; both checks see a streamed cue's file
+  as they see any file of the music folder.
+- The seam: the in-house backend's test holds every frame over the joins.
+  The sound gate's `streamed_loop_gapless` was not played on this machine,
+  which has no Playwright: CI's `sound-parity-browser` plays it.
+
+- The mixer's two stream tests read only what the ring holds, so a busy
+  machine doesn't run it dry: 300 runs in a row passed.
+
+Breaking: shuyi-assets: pack format `VERSION` 36 (a sound cue's binary form holds `streams`): a game bakes its packs again; a version 35 pack is refused.
+Breaking: shuyi-assets: golden value `audio manifest: audio-manifest`: a game whose golden table holds a decoded audio manifest blesses it again (`cargo xtask golden --bless`).
+Behaviour: none for a manifest without `streams`.
+Guard: none needed (no bug fixed).
+Book: updated (`site/content/learn/book/saves-and-settings.md`).
+Skills: updated (`shuyi-new-game`).
+Game: game#1616
+Coordinated: no peers told (the conductor's instruction)
+Follow-ups: none

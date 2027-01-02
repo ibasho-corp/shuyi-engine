@@ -223,12 +223,11 @@ The player's settings are the engine's (text speed, full screen, the color theme
 volume for each sound group, whether voices play, the frame cap, the layout of keys, the
 language) and the game's own. The sound groups are `master` over everything, `music`, `sfx` and
 `voice` under it, and `ui`, the menus' sounds, under `sfx`; each volume goes from 0 to
-100 on a loudness curve. `ctx.volume(MUSIC)` reads one. With `volume_curve: Linear` in the audio manifest, the number is a share of
-full volume instead.
+100 on a loudness curve. `ctx.volume(MUSIC)` reads one. With `volume_curve: Linear` in the audio manifest, it is a share of full volume.
 
 A game adds groups of its own in its audio manifest (`audio.ron`), each under a parent
-(`master` if it names none) and with the volume a new player starts at; an entry may set
-a built-in group's starting volume too. A cue plays in the group its `group` names:
+(`master` if it names none) and with a new player's volume; an entry may set
+a built-in group's too. A cue plays in the group its `group` names:
 
 ```ron
 groups: [
@@ -236,24 +235,17 @@ groups: [
     (id: "music", volume: 90),
 ],
 sounds: [
-    (id: "rain", files: ["sfx/rain.ogg"], volume: 60, credit: Own, group: "ambience"),
+    (id: "rain", files: ["rain.ogg"], volume: 60, credit: Own, group: "ambience",
+     looped: true, streams: true),
 ],
 ```
 
-A long background loop, such as rain or a crowd, can play from its file as music does,
-so that it takes no memory until it is heard. Put the file in the music folder and add
-`streams: true` to its looped sound. `ctx.audio.start_sound` and `stop_sound` play it as
-they do any loop:
-
-```ron
-(id: "rain", files: ["rain.ogg"], volume: 60, credit: Own, group: "ambience",
- looped: true, streams: true),
-```
+A looped sound with `streams: true` plays from a file in the music folder, as music does:
+a long loop takes no memory until it is heard.
 
 A `ducks` list lowers a group while a voice plays: down to a position on the loudness
-curve (80 is 12 dB down, on either volume curve) over `attack_ms`, and back over
-`release_ms` once the voice has ended. Only `voice` can lower another group
-for now, and a voice the player turned down to 0 lowers nothing:
+curve (80 is 12 dB down) over `attack_ms`, and back over `release_ms` after it. Only
+`voice` can lower another group for now, and one turned down to 0 lowers nothing:
 
 ```ron
 ducks: [
@@ -265,7 +257,7 @@ A sound of several files plays one of them each time. Its entry can say how: `pi
 `Random` (the default), `NoRepeat` (never the last one again), `Shuffle` (each once, in a
 new order each round) or `InOrder`; each play picks a volume from `volume_min`
 up to `volume`; and `min_gap_ms` drops a play that comes sooner after the last
-one, so a cursor that crosses several cells in a frame ticks once. A test sees the drops
+one, so a cursor crossing several cells ticks once. A test sees the drops
 with `h.dropped_sounds()`:
 
 ```ron
@@ -280,8 +272,7 @@ gives way, by `when_full` and `priority`.
 
 The game's options screen shows the group's volume with a row of its own, named by its
 id: `ctx.volume("ambience")` reads it, and `ctx.preview_volume("ambience", v)` sets it.
-`ctx.settings()` reads them, and `ctx.change_settings` changes them and saves them in
-the profile:
+`ctx.settings()` reads them, and `ctx.change_settings` changes and saves them:
 
 {{ snippet(file="src/saves.rs", anchor="settings") }}
 
