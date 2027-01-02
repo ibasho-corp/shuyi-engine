@@ -12,7 +12,7 @@ use shuyi_assets::audio::{AudioManifest, Bytes as AudioBytes, CreditRef, Files, 
 use shuyi_assets::bundle::{Bundle, Layer};
 use shuyi_assets::font::FontAtlasDef;
 use shuyi_assets::format::Formats;
-use shuyi_assets::lang::Lang;
+use shuyi_assets::lang::{Lang, LangPackRon, from_bundle};
 use shuyi_assets::names::Names;
 use shuyi_assets::pack::Bake;
 use shuyi_assets::palette::PaletteDef;
@@ -291,6 +291,9 @@ pub struct Fake {
     /// The files `bake` bakes (its names table and palette are baked), or
     /// none if it doesn't offer `bake`.
     pub sources: Option<&'static [(&'static str, &'static [u8])]>,
+    /// The folder of `sources` its language packs are in, if its bake names
+    /// one (`bake --lang`).
+    pub languages: Option<&'static str>,
     /// Whether it offers its controls (a keymap with no table of a
     /// target's, and a title screen that declares nothing), or why they
     /// don't load; `None`: it doesn't offer them.
@@ -324,6 +327,40 @@ pub static SOURCES: &[(&str, &[u8])] = &[
     ("images/a.png", b"not really a picture"),
 ];
 
+/// The sources of a game in five languages: [`SOURCES`], its English, and
+/// packs `fr`, `ja` (with its own picture), `pt` and `pt-BR`.
+pub static SPOKEN: &[(&str, &[u8])] = &[
+    ("data/names.ron", br#"{"hero": "Ana"}"#),
+    ("data/palette.ron", br##"{"black": "#000000"}"##),
+    ("en.ron", br#"{"title": "Moon"}"#),
+    ("images/a.png", b"not really a picture"),
+    ("lang/fr/lang.ron", br#"(name: "Francais", made_by: Machine)"#),
+    ("lang/fr/ui.ron", b"[]"),
+    ("lang/ja/files/images/a.png", b"its picture"),
+    ("lang/ja/lang.ron", br#"(name: "Nihongo", made_by: Machine)"#),
+    ("lang/ja/ui.ron", b"[]"),
+    ("lang/pt-BR/lang.ron", br#"(name: "Portugues do Brasil", made_by: Machine)"#),
+    ("lang/pt-BR/ui.ron", b"[]"),
+    ("lang/pt/lang.ron", br#"(name: "Portugues", made_by: Machine)"#),
+    ("lang/pt/ui.ron", b"[]"),
+];
+
+impl Fake {
+    /// A game whose sources are `sources`, with its languages in `lang/`
+    /// read from them and named to its bake.
+    pub fn spoken(sources: &'static [(&'static str, &'static [u8])]) -> Self {
+        let bundle = Bundle::new(vec![Layer::table("base", sources)]);
+        let packs = LangPackRon::unlimited().source_file("en.ron");
+        let lang = from_bundle(&Formats::standard(), &bundle, "lang", packs, |_| Ok(()));
+        Self {
+            sources: Some(sources),
+            languages: Some("lang"),
+            lang: lang.map_err(|errors| format!("{errors:?}")),
+            ..Self::default()
+        }
+    }
+}
+
 impl Default for Fake {
     fn default() -> Self {
         Self {
@@ -339,6 +376,7 @@ impl Default for Fake {
             balanced: Mutex::new(Vec::new()),
             wrote: Arc::new(Mutex::new(Vec::new())),
             sources: Some(SOURCES),
+            languages: None,
             controls: None,
             scale: None,
             no_controller: false,
@@ -731,13 +769,17 @@ impl GameTools for Fake {
 
     fn bake(&self, target: Option<&str>) -> Result<GameBake, String> {
         let sources = self.sources.ok_or("no bake")?;
-        Ok(GameBake {
-            bake: Bake::new(format!("fake for {}", target.unwrap_or("all")))
+        let game = GameBake::new(
+            Bake::new(format!("fake for {}", target.unwrap_or("all")))
                 .asset::<Names>("data/names")
                 .asset::<PaletteDef>("data/palette")
                 .first("images/"),
-            bundle: Bundle::new(vec![Layer::table("base", sources)]),
-            formats: Formats::standard(),
+            Bundle::new(vec![Layer::table("base", sources)]),
+            Formats::standard(),
+        );
+        Ok(match self.languages {
+            Some(dir) => game.with_languages(dir),
+            None => game,
         })
     }
 }

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use super::*;
 use crate::contract::check::{CheckInput, check};
 use crate::contract::cli::{self, At};
-use crate::contract::fake::{Fake, SOURCES};
+use crate::contract::fake::{Fake, SOURCES, SPOKEN};
 use crate::project::{Config, GameProgram};
 
 /// The project of no game file at `root`, which has the engine's target
@@ -38,6 +38,7 @@ fn bake_writes_the_pack_and_says_what_went_in_and_how_long_it_took() {
         content: None,
         audio: None,
         check: false,
+        lang: None,
     };
     let answer = bake(&Fake::default(), &project(&dir), &input);
     assert!(answer.ok, "{answer:?}");
@@ -88,6 +89,7 @@ fn bake_writes_the_pack_and_says_what_went_in_and_how_long_it_took() {
         content: None,
         audio: None,
         check: false,
+        lang: None,
     };
     assert!(bake(&Fake::default(), &project(&dir), &input).ok);
     assert!(dir.join("out/p.shuyipak").is_file());
@@ -141,6 +143,7 @@ fn bake_refuses_a_target_with_no_profile() {
         content: None,
         audio: None,
         check: false,
+        lang: None,
     };
     let answer = bake(&Fake::default(), &project(&dir), &input);
     let error = answer.error.unwrap_or_default();
@@ -231,6 +234,7 @@ fn bakes_arguments_are_a_target_and_a_file() {
             content: None,
             audio: None,
             check: false,
+            lang: None,
         })
     );
     assert_eq!(
@@ -261,7 +265,14 @@ fn bakes_arguments_are_a_target_and_a_file() {
     assert_eq!(
         usage("shuyi"),
         "usage: shuyi bake [--target <id>] [--out <file>] [--sheet <file>] [--content <folder>] \
-         [--audio <folder>] [--check] [--json]"
+         [--audio <folder>] [--check] [--lang <tag>] [--json]"
+    );
+    assert_eq!(
+        parse_args(&args(&["--lang", "pt_br"])),
+        Ok(BakeInput {
+            lang: Some("pt_br".to_owned()),
+            ..BakeInput::default()
+        })
     );
     assert_eq!(bytes(1_234_567), "1,234,567");
     assert_eq!(bytes(123_456), "123,456");
@@ -439,6 +450,15 @@ fn a_content_root_is_baked_by_the_tool_program_built_with_it() {
     assert_eq!(
         content_args(&check, "g.pack"),
         ["--out", "g.pack", "--check", "--json"]
+    );
+    // A content folder is baked for the language too.
+    let japanese = BakeInput {
+        lang: Some("ja".to_owned()),
+        ..BakeInput::default()
+    };
+    assert_eq!(
+        content_args(&japanese, "g.pack"),
+        ["--out", "g.pack", "--lang", "ja", "--json"]
     );
 }
 
@@ -751,5 +771,138 @@ fn a_second_bake_empties_the_folder_the_first_made() {
     let said = on_the_command_line(&first, &dir, &inside);
     assert_eq!(said["ok"], true, "{said}");
     assert!(dir.join("out/audio/game.pack").is_file());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The input of a bake in the language `tag`.
+fn in_lang(tag: &str) -> BakeInput {
+    BakeInput {
+        lang: Some(tag.to_owned()),
+        ..BakeInput::default()
+    }
+}
+
+#[test]
+fn a_bake_in_one_language_carries_its_chain_and_says_what_it_left_out() {
+    let dir = folder("one-language");
+    let game = Fake::spoken(SPOKEN);
+    let answer = bake(&game, &project(&dir), &in_lang("ja"));
+    assert!(answer.ok, "{answer:?}");
+    let output = answer.result.unwrap();
+    let pack = output.pack.as_ref().unwrap();
+    assert_eq!(pack.file, "target/shuyi/game-ja.shuyipak");
+    assert_eq!(pack.lang.as_deref(), Some("ja"));
+    assert_eq!(pack.without, ["lang/fr", "lang/pt", "lang/pt-BR"]);
+    let shown = text(&output);
+    assert!(
+        shown.starts_with("bake: target/shuyi/game-ja.shuyipak in ja: 7 files, 2 baked"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("\n  left out: lang/fr, lang/pt, lang/pt-BR\n"),
+        "{shown}"
+    );
+    let bytes = fs::read(dir.join(&pack.file)).unwrap();
+    let opened = Pack::open(&bytes, "fake for all").unwrap();
+    assert_eq!(opened.info().lang.as_deref(), Some("ja"));
+    let paths: Vec<&str> = opened.files().iter().map(|f| f.path.as_str()).collect();
+    assert_eq!(
+        paths,
+        [
+            "data/names.ron",
+            "data/palette.ron",
+            "en.ron",
+            "images/a.png",
+            "lang/ja/files/images/a.png",
+            "lang/ja/lang.ron",
+            "lang/ja/ui.ron",
+        ]
+    );
+    // Its content is what it carries, whatever the files left out hold.
+    let whole = Bundle::new(vec![Layer::table("base", SPOKEN)]);
+    let reduced = whole.clone().without(pack.without.clone());
+    assert_eq!(opened.info().content, reduced.fingerprint());
+    assert_ne!(opened.info().content, whole.fingerprint());
+    let mut changed = SPOKEN.to_vec();
+    for file in &mut changed {
+        if file.0 == "lang/fr/ui.ron" {
+            file.1 = b"[ ]";
+        }
+    }
+    let changed = Fake::spoken(changed.leak());
+    assert!(bake(&changed, &project(&dir), &in_lang("ja")).ok);
+    assert_eq!(fs::read(dir.join(&pack.file)).unwrap(), bytes);
+    // The tag is read in any case.
+    let upper = bake(&game, &project(&dir), &in_lang("JA"));
+    assert_eq!(upper.result.unwrap().pack.unwrap().file, pack.file);
+    assert_eq!(fs::read(dir.join(&pack.file)).unwrap(), bytes);
+    // A tag with parents carries their packs.
+    let brazil = bake(&game, &project(&dir), &in_lang("pt_br"));
+    let brazil = brazil.result.unwrap().pack.unwrap();
+    assert_eq!(brazil.file, "target/shuyi/game-pt-BR.shuyipak");
+    assert_eq!(brazil.without, ["lang/fr", "lang/ja"]);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_bake_refuses_a_language_it_cant_make_a_build_in() {
+    let dir = folder("no-language");
+    let game = Fake::spoken(SPOKEN);
+    let answer = on_the_command_line(&game, &dir, &["--lang", "7"]);
+    assert_eq!(answer["code"], codes::WRONG_ARGUMENTS.0, "{answer}");
+    assert!(
+        answer["error"].as_str().unwrap().starts_with("--lang `7`: "),
+        "{answer}"
+    );
+    let answer = bake(&game, &project(&dir), &in_lang("de"));
+    assert_eq!(answer.code.as_deref(), Some(codes::LANGUAGE.0), "{answer:?}");
+    assert_eq!(
+        answer.error.as_deref(),
+        Some("no pack for de or its parents; the game's languages are en, fr, ja, pt, pt-BR")
+    );
+    // The source needs no pack.
+    assert!(bake(&game, &project(&dir), &in_lang("en")).ok);
+    let unnamed = Fake {
+        languages: None,
+        ..Fake::spoken(SPOKEN)
+    };
+    let answer = bake(&unnamed, &project(&dir), &in_lang("ja"));
+    assert_eq!(
+        answer.code.as_deref(),
+        Some(codes::NOT_OFFERED.0),
+        "{answer:?}"
+    );
+    assert!(answer.error.unwrap().contains("GameBake::with_languages"));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_check_in_one_language_proves_its_pack_and_refuses_anothers() {
+    let dir = folder("check-language");
+    let game = Fake::spoken(SPOKEN);
+    let input = |tag: Option<&str>, check| BakeInput {
+        out: Some("g.pack".to_owned()),
+        lang: tag.map(str::to_owned),
+        check,
+        ..BakeInput::default()
+    };
+    assert!(bake(&game, &project(&dir), &input(Some("ja"), false)).ok);
+    let answer = bake(&game, &project(&dir), &input(Some("ja"), true));
+    assert!(answer.ok, "{answer:?}");
+    let refused = |tag: Option<&str>| {
+        let answer = bake(&game, &project(&dir), &input(tag, true));
+        assert_eq!(answer.code.as_deref(), Some(codes::LANGUAGE.0), "{answer:?}");
+        answer.error.unwrap()
+    };
+    let said = refused(Some("fr"));
+    assert!(said.starts_with("g.pack was baked for `ja`, not `fr`"), "{said}");
+    let said = refused(None);
+    assert!(
+        said.starts_with("g.pack was baked for `ja`, not every language"),
+        "{said}"
+    );
+    assert!(bake(&game, &project(&dir), &input(Some("fr"), false)).ok);
+    let said = refused(Some("ja"));
+    assert!(said.starts_with("g.pack was baked for `fr`, not `ja`"), "{said}");
     fs::remove_dir_all(&dir).unwrap();
 }

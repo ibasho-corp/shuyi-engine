@@ -257,6 +257,10 @@ pub struct GameBake {
     /// The formats its loaders read the sources with (the pack's own are
     /// added to them).
     pub formats: Formats,
+    /// The folder of the bundle its language packs are in (`lang`), if
+    /// the game says: what `bake --lang` leaves languages out of
+    /// ([`with_languages`](Self::with_languages)).
+    pub languages: Option<String>,
 }
 
 impl GameBake {
@@ -266,7 +270,18 @@ impl GameBake {
             bake,
             bundle,
             formats,
+            languages: None,
         }
+    }
+
+    /// The same bake, of a game whose language packs are in the folder
+    /// `dir` of its bundle (`lang`, each pack in `lang/<tag>/`), so
+    /// `bake --lang` can make a build in one language. A game that doesn't
+    /// say can't be baked for one.
+    #[must_use]
+    pub fn with_languages(mut self, dir: impl Into<String>) -> Self {
+        self.languages = Some(dir.into());
+        self
     }
 }
 
@@ -1129,8 +1144,10 @@ mod tests {
             bake: Bake::new("v1"),
             bundle: Bundle::new(Vec::new()),
             formats: Formats::new(),
+            languages: None,
         };
         assert_eq!(format!("{made:?}"), format!("{literal:?}"));
+        assert_eq!(made.with_languages("lang").languages.as_deref(), Some("lang"));
     }
 
     #[test]

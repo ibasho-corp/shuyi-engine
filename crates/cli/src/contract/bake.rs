@@ -1,4 +1,4 @@
-//! `bake [--target <id>] [--out <file>] [--sheet <file>]`: the game's
+//! `bake [--target <id>] [--out <file>] [--sheet <file>] [--lang <tag>]`: the game's
 //! sources baked into one pack (`.shuyipak`, ADR-0023), with what went
 //! in, the sizes, and how long baking and loading took. A source with
 //! errors is refused, with every error. `check --baked` uses the same
@@ -12,6 +12,14 @@
 //! (`Bundle::for_target`) where it has one: the answer names the pictures
 //! dithered, for an artist to check, and those its layer replaced, and
 //! `--sheet` draws each dithered one beside its source ([`sheet`]).
+//!
+//! `--lang <tag>` bakes a build in one language: the bundle without the
+//! folders of the packs off the tag's chain ([`folders_off_chain`]), in the
+//! folder the game's [`GameBake::languages`] names, and the tag in the
+//! pack's info, which its game starts in
+//! ([`PackInfo::lang`](shuyi_assets::pack::PackInfo::lang)). An edition's
+//! content folder is baked for it too, and `--check` proves such a pack
+//! against the same reduced bundle.
 //!
 //! `--content <folder>` bakes a folder of the project in place of the files
 //! the game's tools embed, as an edition's export does (ADR-0100, ADR-0101):
@@ -43,6 +51,7 @@ use shuyi_assets::bitmap::OneBitPicture;
 use shuyi_assets::bundle::{Bundle, Layer};
 use shuyi_assets::format::{AssetKind, Formats};
 use shuyi_assets::image::PNG_SIGNATURE;
+use shuyi_assets::lang::{LangCode, folders_off_chain};
 use shuyi_assets::pack::{Bake, Baked, Index, Pack};
 
 use super::paths::{Unfit, emptiable, inside, readied};
@@ -78,7 +87,8 @@ pub struct BakeInput {
     #[serde(default)]
     pub target: Option<String>,
     /// The pack's file, from the project's root; `target/shuyi/game.shuyipak`
-    /// (or `<target>.shuyipak`) if none.
+    /// (or `<target>.shuyipak`, with `-<tag>` before the extension for a
+    /// language) if none.
     #[serde(default)]
     pub out: Option<String>,
     /// A contact sheet to write, from the project's root: a PNG of every
@@ -105,6 +115,11 @@ pub struct BakeInput {
     /// made. With `content`, the sources are that folder's.
     #[serde(default)]
     pub check: bool,
+    /// The one language to bake a build in, by its tag (`ja`, `pt-BR`; any
+    /// case, `_` for `-`): the packs off its chain are left out, and the
+    /// game starts in it. None bakes every language.
+    #[serde(default)]
+    pub lang: Option<String>,
 }
 
 /// What `bake` made.
@@ -170,6 +185,13 @@ pub struct PackMade {
     /// (ADR-0128 §3). None when the game names none.
     #[serde(default)]
     pub spans: Vec<PackSpan>,
+    /// The one language the pack was baked for (`--lang`), by its
+    /// canonical tag.
+    #[serde(default)]
+    pub lang: Option<String>,
+    /// The folders of the languages it leaves out for that.
+    #[serde(default)]
+    pub without: Vec<String>,
 }
 
 /// A folder a pack lays first (`Bake::first`), and where its files' bytes
@@ -286,6 +308,49 @@ fn opened(bytes: &[u8], stamp: &str) -> Result<Bundle, String> {
     Ok(Bundle::new(vec![pack.into_owned().into_layer("pack")]))
 }
 
+/// The language `input` asks for, if any; or why its tag isn't one.
+fn lang_of(input: &BakeInput) -> Result<Option<LangCode>, String> {
+    input
+        .lang
+        .as_deref()
+        .map(|tag| LangCode::parse(tag).map_err(|e| format!("--lang `{tag}`: {e}")))
+        .transpose()
+}
+
+/// The bundle a build in `code` bakes, of the game's `bundle` whose
+/// language packs are in the folder `languages`: without the folders off
+/// the code's chain, which it names too.
+fn for_language(
+    game: &dyn GameTools,
+    languages: Option<&str>,
+    bundle: Bundle,
+    code: &LangCode,
+) -> Result<(Bundle, Vec<String>), (codes::Code, String)> {
+    let Some(dir) = languages else {
+        return Err((
+            codes::NOT_OFFERED,
+            "the game's bake names no folder of languages, so no one language can be baked: \
+             name it in GameTools::bake with GameBake::with_languages"
+                .to_owned(),
+        ));
+    };
+    let lang = game.lang().map_err(|e| (code_of(&e), e))?.lang;
+    let source = &lang.source_lang().code;
+    if code != source && lang.chain(code).len() == 1 {
+        let mut known = vec![source.to_string()];
+        known.extend(lang.codes().filter(|tag| *tag != source).map(ToString::to_string));
+        return Err((
+            codes::LANGUAGE,
+            format!(
+                "no pack for {code} or its parents; the game's languages are {}",
+                known.join(", ")
+            ),
+        ));
+    }
+    let without = folders_off_chain(dir, &lang, code);
+    Ok((bundle.without(without.clone()), without))
+}
+
 /// How long reading every asset `bake` names from `bundle` takes, the
 /// pack opened first if `pack` holds one.
 fn load_time(bake: &Bake, formats: &Formats, bundle: &Bundle, pack: Option<&[u8]>) -> u64 {
@@ -305,7 +370,11 @@ fn load_time(bake: &Bake, formats: &Formats, bundle: &Bundle, pack: Option<&[u8]
 fn out_file(input: &BakeInput) -> String {
     input.out.clone().unwrap_or_else(|| {
         let name = input.target.as_deref().unwrap_or("game");
-        format!("{OUT_DIR}/{name}.{}", shuyi_assets::pack::EXTENSION)
+        let lang = input.lang.as_deref().map_or_default(|tag| {
+            let tag = LangCode::parse(tag).map_or_else(|_| tag.to_owned(), |code| code.to_string());
+            format!("-{tag}")
+        });
+        format!("{OUT_DIR}/{name}{lang}.{}", shuyi_assets::pack::EXTENSION)
     })
 }
 
@@ -351,6 +420,9 @@ fn content_args(input: &BakeInput, out: &str) -> Vec<String> {
     }
     if input.check {
         args.push("--check".to_owned());
+    }
+    if let Some(lang) = &input.lang {
+        args.extend(["--lang".to_owned(), lang.clone()]);
     }
     args.push("--json".to_owned());
     args
@@ -529,6 +601,10 @@ fn check_audio(project: &Project, input: &BakeInput) -> Result<(), (codes::Code,
 /// sounds and music if `input` asks; with a content root, those of the game's
 /// tool program built with it.
 pub fn bake(game: &dyn GameTools, project: &Project, input: &BakeInput) -> Answer<BakeOutput> {
+    let lang = match lang_of(input) {
+        Ok(lang) => lang,
+        Err(why) => return Answer::failed(Op::Bake, codes::WRONG_ARGUMENTS, why),
+    };
     if let Some(content) = &input.content {
         // The program built with the folder takes `--audio`, and checks it.
         return bake_content(project, content, input);
@@ -543,7 +619,7 @@ pub fn bake(game: &dyn GameTools, project: &Project, input: &BakeInput) -> Answe
         return Answer::failed(Op::Bake, code, why);
     }
     if input.check {
-        return check_file(game, project, input);
+        return check_file(game, project, input, lang.as_ref());
     }
     // The stages a task's status counts (`crate::progress`).
     let stage = |at, words: &str| progress::stage(at, 5, &format!("bake: {words}"));
@@ -552,13 +628,25 @@ pub fn bake(game: &dyn GameTools, project: &Project, input: &BakeInput) -> Answe
         bake,
         bundle,
         formats,
+        languages,
     } = match prepared(game, target) {
         Ok(prepared) => prepared,
         Err(e) => return Answer::failed(Op::Bake, code_of(&e), e),
     };
+    let (bundle, without) = match &lang {
+        Some(code) => match for_language(game, languages.as_deref(), bundle, code) {
+            Ok(reduced) => reduced,
+            Err((code, why)) => return Answer::failed(Op::Bake, code, why),
+        },
+        None => (bundle, Vec::new()),
+    };
     stage(2, "baking the pack");
     let start = Instant::now();
-    let baked = match bake.bake(&formats, &bundle, target) {
+    let made = match &lang {
+        Some(code) => bake.bake_for_language(&formats, &bundle, target, code),
+        None => bake.bake(&formats, &bundle, target),
+    };
+    let baked = match made {
         Ok(baked) => baked,
         Err(errors) => {
             let errors = errors.iter().map(Problem::from).collect();
@@ -617,6 +705,8 @@ pub fn bake(game: &dyn GameTools, project: &Project, input: &BakeInput) -> Answe
         sheet: input.sheet.clone(),
         audio_files,
         spans: spans_of(&baked, bake.stamp()),
+        lang: lang.as_ref().map(ToString::to_string),
+        without,
     };
     let output = BakeOutput {
         errors: Vec::new(),
@@ -630,14 +720,27 @@ pub fn bake(game: &dyn GameTools, project: &Project, input: &BakeInput) -> Answe
 /// `bake --check`: the pack at `input`'s file, read and proven equal to the
 /// sources `game` bakes for `input`'s target ([`Bake::check`]). Every
 /// difference is an error of the answer, which makes no pack.
-fn check_file(game: &dyn GameTools, project: &Project, input: &BakeInput) -> Answer<BakeOutput> {
+fn check_file(
+    game: &dyn GameTools,
+    project: &Project,
+    input: &BakeInput,
+    lang: Option<&LangCode>,
+) -> Answer<BakeOutput> {
     let GameBake {
         bake,
         bundle,
         formats,
+        languages,
     } = match prepared(game, input.target.as_deref()) {
         Ok(prepared) => prepared,
         Err(e) => return Answer::failed(Op::Bake, code_of(&e), e),
+    };
+    let bundle = match lang {
+        Some(code) => match for_language(game, languages.as_deref(), bundle, code) {
+            Ok((bundle, _)) => bundle,
+            Err((code, why)) => return Answer::failed(Op::Bake, code, why),
+        },
+        None => bundle,
     };
     let file = out_file(input);
     let pack = fs::read(project.root.join(&file))
@@ -647,6 +750,20 @@ fn check_file(game: &dyn GameTools, project: &Project, input: &BakeInput) -> Ans
         Ok(pack) => pack,
         Err(e) => return Answer::failed(Op::Bake, codes::FILE, format!("{file}: {e}")),
     };
+    if pack.language().as_ref() != lang {
+        let said = |lang: Option<&LangCode>| {
+            lang.map_or_else(|| "every language".to_owned(), |code| format!("`{code}`"))
+        };
+        return Answer::failed(
+            Op::Bake,
+            codes::LANGUAGE,
+            format!(
+                "{file} was baked for {}, not {}: bake it again, or check it with its --lang",
+                said(pack.language().as_ref()),
+                said(lang)
+            ),
+        );
+    }
     let errors: Vec<Problem> = bake
         .check(&formats, &bundle, &pack)
         .iter()
@@ -666,6 +783,7 @@ pub fn check_baked(game: &dyn GameTools) -> Result<Vec<ContentError>, String> {
         bake,
         bundle,
         formats,
+        ..
     } = prepared(game, None)?;
     let baked = match bake.bake(&formats, &bundle, None) {
         Ok(baked) => baked,
@@ -692,6 +810,7 @@ pub fn parse_args(args: &[String]) -> Result<BakeInput, String> {
             "--content" => input.content = Some(value()?),
             "--audio" => input.audio = Some(value()?),
             "--check" => input.check = true,
+            "--lang" => input.lang = Some(value()?),
             other => return Err(format!("unknown argument: {other}")),
         }
     }
@@ -702,7 +821,7 @@ pub fn parse_args(args: &[String]) -> Result<BakeInput, String> {
 pub fn usage(command: &str) -> String {
     format!(
         "usage: {command} bake [--target <id>] [--out <file>] [--sheet <file>] \
-         [--content <folder>] [--audio <folder>] [--check] [--json]"
+         [--content <folder>] [--audio <folder>] [--check] [--lang <tag>] [--json]"
     )
 }
 
@@ -746,13 +865,14 @@ pub fn text(output: &BakeOutput) -> String {
     }
     if let Some(pack) = &output.pack {
         let target = pack.target.as_ref().map_or_default(|t| format!(" for {t}"));
+        let lang = pack.lang.as_ref().map_or_default(|l| format!(" in {l}"));
         let percent = (pack.pack_bytes * 100)
             .checked_div(pack.source_bytes)
             .unwrap_or(100);
         // Writing to a `String` can't fail.
         let _ = writeln!(
             out,
-            "bake: {}{target}: {} files, {} baked ({})",
+            "bake: {}{target}{lang}: {} files, {} baked ({})",
             pack.file,
             pack.files,
             pack.baked,
@@ -771,6 +891,9 @@ pub fn text(output: &BakeOutput) -> String {
             ms(pack.load_sources_us),
             ms(pack.load_pack_us)
         );
+        if !pack.without.is_empty() {
+            let _ = writeln!(out, "  left out: {}", pack.without.join(", "));
+        }
         if !pack.spans.is_empty() {
             let spans: Vec<String> = pack
                 .spans

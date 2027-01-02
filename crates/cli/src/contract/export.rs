@@ -1,5 +1,5 @@
 //! `export <target> [--out <dir>] [--release] [--run] [--edition <name>]
-//! [--without <feature>] [--with <feature>]`: the game, or one of its
+//! [--without <feature>] [--with <feature>] [--lang <tag>]`: the game, or one of its
 //! editions ([`crate::export`]), checked
 //! against the target (`check --target` with the target's profile: the
 //! `desktop` one for `windows`, `linux` and `macos`), refused on any
@@ -9,7 +9,10 @@
 //! which holds this answer's result: the target, the version, the sizes,
 //! the check's warnings, the signing and, with `--release`, the debug file
 //! kept beside the package. An edition goes in `dist/export/<edition>/<target>`
-//! without `--out`. The final package is read back into
+//! without `--out`. With `--lang`, the package carries one language: its
+//! pack is baked as `bake --lang` bakes it, its name ends in `-<tag>`, and
+//! the report says the language and the folders left out; a build that ships
+//! no pack is refused. The final package is read back into
 //! `exposure-report.json`, and refused if it breaks the game's `disclosure`
 //! part, or its edition's ([`crate::export::disclosure`]). With `--run`, the package is run
 //! after that.
@@ -44,6 +47,7 @@ use std::path::Path;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use shuyi_assets::lang::LangCode;
 
 use super::check::{self, CheckInput};
 use super::target::{Level, TargetProblem};
@@ -124,6 +128,12 @@ pub struct ExportInput {
     /// and takes no other field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detect_recipient: Option<String>,
+    /// The one language the package carries, by its tag (`ja`, `pt-BR`):
+    /// its pack is baked as `bake --lang` bakes it, and its name ends in the
+    /// tag. It needs a build that ships a pack: `release` with a `packed`
+    /// feature, or the Playdate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lang: Option<String>,
 }
 
 /// The runner a package builds on in CI.
@@ -425,6 +435,12 @@ pub struct ExportOutput {
     /// With `recipient`, the closed build's copy made for them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recipient: Option<RecipientCopy>,
+    /// With `lang`, the one language the package carries.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lang: Option<String>,
+    /// With `lang`, the folders of the languages its pack leaves out.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub without: Vec<String>,
 }
 
 /// `export` on `project`: the target's check, with the game's tools
@@ -475,6 +491,12 @@ pub fn export(
         );
         return Answer::failed(op, codes::NO_EXPORTER, error);
     };
+    if let Some(tag) = &input.lang
+        && let Err(e) = LangCode::parse(tag)
+    {
+        let error = format!("--lang `{tag}`: {e}");
+        return Answer::failed(op, codes::WRONG_ARGUMENTS, error);
+    }
     let part = match disclosure_part(project, input) {
         Ok(part) => part,
         Err(error) => return Answer::failed(op, codes::PROJECT_FILE, error),
@@ -764,7 +786,7 @@ pub fn plan_text(plan: &ExportPlan) -> String {
 }
 
 /// `export`'s arguments (`--json` taken out): the target, then
-/// `--out <dir>`, `--release`, `--run` and `--edition <name>` in any order,
+/// `--out <dir>`, `--release`, `--run`, `--edition <name>` and `--lang <tag>` in any order,
 /// each once, and `--without <feature>` and `--with <feature>`, any number of
 /// times.
 pub fn parse_args(args: &[String]) -> Result<ExportInput, String> {
@@ -805,6 +827,11 @@ pub fn parse_args(args: &[String]) -> Result<ExportInput, String> {
                 once(input.tag.is_some())?;
                 let tag = rest.next().ok_or("--tag needs a tag (`v0.1.0`)")?;
                 input.tag = Some(tag.clone());
+            }
+            "--lang" => {
+                once(input.lang.is_some())?;
+                let tag = rest.next().ok_or("--lang needs a language's tag (`ja`)")?;
+                input.lang = Some(tag.clone());
             }
             "--recipient" => {
                 once(input.recipient.is_some())?;
@@ -880,7 +907,7 @@ fn builds_nothing(input: ExportInput, has_target: bool) -> Result<ExportInput, S
 pub fn usage(command: &str) -> String {
     format!(
         "usage: {command} export <windows | linux | macos | web | playdate> [--out <dir>] [--release] \
-         [--run] [--edition <name>] [--without <feature>] [--with <feature>] \
+         [--run] [--edition <name>] [--without <feature>] [--with <feature>] [--lang <tag>] \
          [--recipient <id> [--label <text>] [--signing-key <file>]] [--json]\n       \
          {command} export --plan [--tag <tag>] [--json]\n       \
          {command} export --detect-recipient <file> [--json]"

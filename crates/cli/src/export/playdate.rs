@@ -326,6 +326,7 @@ pub fn bake_input(cx: &ExportCx) -> BakeInput {
             .edition
             .as_ref()
             .and_then(|edition| edition.content.clone()),
+        lang: cx.lang.clone(),
         ..BakeInput::default()
     }
 }
@@ -611,6 +612,17 @@ fn execute(cx: &ExportCx, steps: &[Step]) -> Result<(), ExportError> {
     Ok(())
 }
 
+/// `part`'s game as its build in the language `tag` names it: the tag after
+/// its bundle id with a dot, in lower case, and in brackets after its name,
+/// so builds for two languages sit side by side on one device, each with its
+/// own data folder.
+fn for_language(part: &AppPart, tag: &str) -> AppPart {
+    let mut part = part.clone();
+    part.id = format!("{}.{}", part.id, tag.to_lowercase());
+    part.name = format!("{} ({tag})", part.name);
+    part
+}
+
 /// The `pdxinfo` of the game `part` says, at `version`, with the launcher's
 /// images in its launcher folder if it has any.
 pub fn pdxinfo(part: &AppPart, version: &str, images: bool) -> String {
@@ -883,6 +895,7 @@ impl Exporter for PlaydateExporter {
         })?;
         let answer = bake(game, project, &bake_input(cx));
         if answer.ok {
+            cx.keep_left_out(&answer);
             Ok(())
         } else {
             let problems: Vec<String> = answer
@@ -892,10 +905,7 @@ impl Exporter for PlaydateExporter {
                 .map(|problem| problem.message.clone())
                 .chain(answer.error.clone())
                 .collect();
-            Err(ExportError::Build(format!(
-                "the pack: {}",
-                problems.join("; ")
-            )))
+            Err(ExportCx::pack_failed(&answer, &problems))
         }
     }
 
@@ -915,6 +925,8 @@ impl Exporter for PlaydateExporter {
         fresh(&dirs.obj)?;
         super::write(&dirs.obj.join("shim.c"), SHIM)?;
         let images = launcher_images(part, &cx.root).map_err(ExportError::Setup)?;
+        let named = cx.lang.as_deref().map(|tag| for_language(part, tag));
+        let part = named.as_ref().unwrap_or(part);
         let info = pdxinfo(part, &cx.version, !images.is_empty());
         super::write(&dirs.source.join("pdxinfo"), &info)?;
         if !images.is_empty() {
