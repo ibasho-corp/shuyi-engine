@@ -88,12 +88,11 @@ pub struct ExportInput {
     #[serde(default)]
     pub run: bool,
     /// Features of `shuyi.ron`'s `export.features` (or the target's own
-    /// list, `export.targets.<target>.features`) to leave off this build (a
-    /// build without the files a feature needs, say).
+    /// list, `export.targets.<target>.features`) to leave off this build.
     #[serde(default)]
     pub without: Vec<String>,
-    /// Features of the game's package to turn on for this build only (a
-    /// measuring build, say): each one the package has.
+    /// Features of the game's package to turn on for this build only: each
+    /// one the package has.
     #[serde(default)]
     pub with: Vec<String>,
     /// The edition of `shuyi.ron`'s `editions` to build: its program,
@@ -128,10 +127,7 @@ pub struct ExportInput {
     /// and takes no other field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detect_recipient: Option<String>,
-    /// The one language the package carries, by its tag (`ja`, `pt-BR`):
-    /// its pack is baked as `bake --lang` bakes it, and its name ends in the
-    /// tag. It needs a build that ships a pack: `release` with a `packed`
-    /// feature, or the Playdate.
+    /// Carry this language only (`ja`): needs a build with a pack.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lang: Option<String>,
 }

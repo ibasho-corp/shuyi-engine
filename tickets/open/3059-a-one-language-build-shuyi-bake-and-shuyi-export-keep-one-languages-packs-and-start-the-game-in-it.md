@@ -346,3 +346,10 @@ and the start in its language stand alone.
 
 *(Filled in by the session that completes the ticket: what was done,
 deviations, follow-up tickets created, notes for Nick.)*
+
+## Progress
+
+- Done: the bundle without folders, `folders_off_chain`, pack version 36,
+  `bake --lang`, the short path's first language, `export --lang` with the
+  Playdate's names, their tests, and the docs.
+- Left: `shuyi-cli`'s tests, schemas, completion notes, gates, the PR.

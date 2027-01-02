@@ -86,9 +86,8 @@ pub struct BakeInput {
     /// none for its default bundle.
     #[serde(default)]
     pub target: Option<String>,
-    /// The pack's file, from the project's root; `target/shuyi/game.shuyipak`
-    /// (or `<target>.shuyipak`, with `-<tag>` before the extension for a
-    /// language) if none.
+    /// The pack's file, from the project's root; if none,
+    /// `target/shuyi/<target or game>[-<lang>].shuyipak`.
     #[serde(default)]
     pub out: Option<String>,
     /// A contact sheet to write, from the project's root: a PNG of every
@@ -97,8 +96,7 @@ pub struct BakeInput {
     pub sheet: Option<String>,
     /// A folder of the project, from its root with `/`, to bake in place of
     /// the files the game's tools embed: an edition's content root. The
-    /// game's tool program is built with it as `SHUYI_CONTENT` and bakes;
-    /// none bakes the files of the tools running now.
+    /// game's tool program is built with it as `SHUYI_CONTENT` and bakes.
     #[serde(default)]
     pub content: Option<String>,
     /// A folder to write the target's sounds and music into, from the
@@ -111,13 +109,10 @@ pub struct BakeInput {
     pub audio: Option<String>,
     /// Bake nothing: read the pack at `out` (its default file without one)
     /// and prove it equal to the sources. Every
-    /// difference is an error of the answer, naming its file, and no pack is
-    /// made. With `content`, the sources are that folder's.
+    /// difference is an error of the answer, naming its file. With `content`, the sources are that folder's.
     #[serde(default)]
     pub check: bool,
-    /// The one language to bake a build in, by its tag (`ja`, `pt-BR`; any
-    /// case, `_` for `-`): the packs off its chain are left out, and the
-    /// game starts in it. None bakes every language.
+    /// Bake a build in this language only (`ja`, `pt-BR`).
     #[serde(default)]
     pub lang: Option<String>,
 }

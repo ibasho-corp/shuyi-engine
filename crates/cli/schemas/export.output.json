@@ -122,6 +122,13 @@
             }
           ]
         },
+        "lang": {
+          "description": "With `lang`, the one language the package carries.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "out": {
           "description": "The export's folder, as the game shows it.",
           "type": "string"
@@ -180,6 +187,13 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/TargetProblem"
+          }
+        },
+        "without": {
+          "description": "With `lang`, the folders of the languages its pack leaves out.",
+          "type": "array",
+          "items": {
+            "type": "string"
           }
         }
       },
