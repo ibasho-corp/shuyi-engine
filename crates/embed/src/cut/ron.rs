@@ -237,12 +237,33 @@ fn value_of(tokens: &[Token], open: usize, field: &str) -> Option<usize> {
 
 /// `text`, which is RON, with only the entries whose key `keep` keeps, of its
 /// top-level map or list, or of the one in field `field` of its top-level
-/// struct. An entry's key is a map's key, a list's string, or a struct's
-/// field `key`.
+/// struct: the cut a `keep` line makes, for a game's own
+/// [`Rule`](super::Rule).
 ///
-/// What is outside the map or list, and each entry kept, stay as they are;
-/// each entry starts a line.
-pub(super) fn keep_entries(
+/// An entry's key is a map's key, a list's string or name, or the field `key`
+/// of a struct in a list (a list's own lines use `"id"`). `keep` gets it as
+/// the file writes it, without its quotes: an escape isn't read. `keep` is
+/// exact: to keep `turnip.plural` with `turnip`, as a list's lines do, test
+/// for that.
+///
+/// What is outside the map or list, its comments too, and the text of each
+/// entry kept stay byte for byte. Each entry kept starts a line and ends in a
+/// comma, and comments between entries go.
+///
+/// ```
+/// use shuyi_embed::cut::keep_entries;
+///
+/// let text = r#"(crops: [(crop: "turnip", days: 4), (crop: "melon", days: 9)])"#;
+/// let cut = keep_entries(text, Some("crops"), "crop", |crop| crop == "turnip");
+/// assert_eq!(cut.as_deref(), Ok("(crops: [\n(crop: \"turnip\", days: 4),\n])"));
+/// ```
+///
+/// # Errors
+///
+/// In words, as [`Rule::rewrite`](super::Rule::rewrite) answers: a comment,
+/// a quote or an attribute never closes; there is no map or list there; or an
+/// entry has no key (a struct without the field `key`).
+pub fn keep_entries(
     text: &str,
     field: Option<&str>,
     key: &str,

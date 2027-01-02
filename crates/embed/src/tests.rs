@@ -506,6 +506,40 @@ fn a_games_rule_cuts_a_table_on_top_of_its_list() {
 }
 
 #[test]
+fn a_games_rule_trims_a_file_by_what_the_list_keeps_of_another() {
+    use super::cut::{Plan, Rule, keep_entries};
+    #[derive(Debug)]
+    struct Descriptions;
+    impl Rule for Descriptions {
+        fn left_out(&self, _: &str, _: &Plan) -> Option<bool> {
+            None
+        }
+
+        fn rewrite(&self, path: &str, text: &str, list: &Plan) -> Result<Option<String>, String> {
+            if path != "about.ron" {
+                return Ok(None);
+            }
+            keep_entries(text, None, "crop", |crop| {
+                list.keeps_entry("crops.ron", crop) != Some(false)
+            })
+            .map(Some)
+        }
+    }
+    let game = farm("cut-entries", "keep crops.ron: turnip");
+    let about = "[(crop: \"turnip\"), (crop: \"melon\")]";
+    put(&game, "files/about.ron", about);
+    let table = Table::new("files").cut_with("demo.cut", Descriptions);
+    let written = table
+        .write_to(&game, &game)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let held = table_of(&written)
+        .into_iter()
+        .find(|(path, _)| path == "about.ron")
+        .map(|(_, file)| fs::read_to_string(file).unwrap_or_default());
+    assert_eq!(held.as_deref(), Some("[\n(crop: \"turnip\"),\n]"));
+}
+
+#[test]
 fn an_error_of_a_cut_file_has_a_source() {
     use std::error::Error as _;
     let game = farm("cut-source", "keep crops.ron: corn");

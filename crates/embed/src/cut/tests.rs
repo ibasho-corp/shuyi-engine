@@ -260,6 +260,89 @@ fn comments_go_and_strings_and_line_numbers_stay() {
     }
 }
 
+#[test]
+fn keep_entries_cuts_a_field_by_the_key_it_is_told() {
+    let text = "Crops(all: [\n    (crop: \"turnip\",   days: 4), // one\n    Crop(crop: melon, days: 9),\n], n: 2)";
+    let cut = |field, key, kept: &str| keep_entries(text, field, key, |crop| crop == kept);
+    assert_eq!(
+        cut(Some("all"), "crop", "turnip").as_deref(),
+        Ok("Crops(all: [\n(crop: \"turnip\",   days: 4),\n], n: 2)")
+    );
+    assert_eq!(
+        cut(Some("all"), "crop", "melon").as_deref(),
+        Ok("Crops(all: [\nCrop(crop: melon, days: 9),\n], n: 2)")
+    );
+    assert_eq!(
+        cut(Some("all"), "id", "turnip"),
+        Err("its line 2 is an entry with no key".to_owned())
+    );
+    assert_eq!(
+        cut(None, "crop", "turnip"),
+        Err("it has no top-level map or list".to_owned())
+    );
+    assert_eq!(
+        keep_entries("[\"a]", None, "crop", |_| true),
+        Err("line 1: a quote never closes".to_owned())
+    );
+}
+
+#[test]
+fn keeps_entry_answers_by_the_keep_lines_and_uses_none() {
+    let plan = plan(
+        "keep data/crops.ron: turnip\nkeep data/farm.ron soil: clay\nkeep data/farm.ron tools: hoe",
+    );
+    for (key, kept) in [
+        ("turnip", true),
+        ("turnip.plural", true),
+        ("turnips", false),
+        ("melon", false),
+    ] {
+        assert_eq!(plan.keeps_entry("data/crops.ron", key), Some(kept), "{key}");
+    }
+    for key in ["clay", "hoe"] {
+        assert_eq!(plan.keeps_entry("data/farm.ron", key), Some(true), "{key}");
+    }
+    assert_eq!(plan.keeps_entry("data/farm.ron", "rake"), Some(false));
+    assert_eq!(plan.keeps_entry("data/melon.ron", "turnip"), None);
+    assert_eq!(plan.unused().len(), 3);
+}
+
+/// Keeps the descriptions of the crops the list keeps, and fails if asking
+/// used a line of the list it is handed.
+#[derive(Debug)]
+struct Descriptions;
+
+impl Rule for Descriptions {
+    fn left_out(&self, _: &str, _: &Plan) -> Option<bool> {
+        None
+    }
+
+    fn rewrite(&self, path: &str, text: &str, list: &Plan) -> Result<Option<String>, String> {
+        if path != "text/crops.ron" {
+            return Ok(None);
+        }
+        let cut = keep_entries(text, None, "crop", |crop| {
+            list.keeps_entry("data/crops.ron", crop) != Some(false)
+        })?;
+        if list.unused().len() == 1 {
+            Ok(Some(cut))
+        } else {
+            Err("asking used a line".to_owned())
+        }
+    }
+}
+
+#[test]
+fn a_rule_asks_what_the_list_keeps_and_uses_no_line_of_it() {
+    let plan = plan("keep data/crops.ron: turnip").with(Descriptions);
+    let text = "[(crop: \"turnip\"), (crop: \"melon\")]";
+    assert_eq!(
+        plan.rewrite("text/crops.ron", text).as_deref(),
+        Ok("[\n(crop: \"turnip\"),\n]")
+    );
+    assert_eq!(plan.unused().len(), 1);
+}
+
 /// A translation goes with the file it translates, and is told so.
 #[derive(Debug)]
 struct Translations;
@@ -376,5 +459,8 @@ proptest! {
         let plan = plan("keep a.ron: a\nkeep a.ron b: a");
         let _ = plan.rewrite("a.ron", &text);
         let _ = strip_comments(&text);
+        for field in [None, Some("a")] {
+            let _ = keep_entries(&text, field, "b", |key| key == "a");
+        }
     }
 }

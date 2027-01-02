@@ -30,6 +30,8 @@ as anyone can read what a package holds.
 5. **A game's own rules** implement `cut::Rule`. The plan a rule is handed
    is the list with no rules, so a rule may ask it about another file
    without recursion, and no line counts as used by a rule's question.
+   `cut::keep_entries` and `Plan::keeps_entry` are public for one (ticket
+   4905).
 6. **The text is cut, not parsed and written again.** What stays is byte
    for byte the file's, so `shuyi-embed` has its own small RON scanner:
    it has no dependency (ADR-0138), and `shuyi-assets` depends on it.

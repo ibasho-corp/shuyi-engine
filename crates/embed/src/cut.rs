@@ -29,6 +29,10 @@
 //! `swap`. A line that matches nothing is an error ([`Plan::unused`]), so
 //! the list can't go stale.
 //!
+//! A game's own [`Rule`] cuts what the lines can't say: [`keep_entries`] is
+//! the cut a `keep` line makes, and [`Plan::keeps_entry`] asks what those
+//! lines keep.
+//!
 //! A [`Plan`] reads no file: it takes the texts handed in, so a game's tests
 //! check the cut its build makes.
 //!
@@ -54,7 +58,7 @@ use crate::matches;
 
 mod ron;
 
-pub use ron::strip_comments;
+pub use ron::{keep_entries, strip_comments};
 
 /// What is wrong at a line of a text: of a cut list, or of a RON file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -102,7 +106,9 @@ impl std::error::Error for Error {}
 /// can't say, such as a translation that goes with the file it translates.
 ///
 /// The [`Plan`] a rule is handed is the list alone, with no rule: asking it
-/// about another file never comes back to the rule, and uses up no line.
+/// about another file ([`Plan::left_out`], [`Plan::keeps_entry`]) never comes
+/// back to the rule, and uses up no line. [`keep_entries`] trims the file by
+/// its entries.
 pub trait Rule: fmt::Debug + Send + Sync + UnwindSafe + RefUnwindSafe {
     /// Whether the file at `path` is left out: `None` leaves it to the next
     /// rule, then to the list.
@@ -226,6 +232,54 @@ impl Plan {
         let list = Self::of(Arc::clone(&self.lines));
         let ruled = self.rules.iter().find_map(|r| r.left_out(path, &list));
         ruled.unwrap_or(out && !back)
+    }
+
+    /// Whether the list's `keep` lines for the file at `path` keep its entry
+    /// `key`: a line keeps the keys it names and those made from them with a
+    /// `.` (`turnip` keeps `turnip.plural`), whichever field it names. `None`
+    /// when no `keep` line names the file, so it is whole. The list alone
+    /// answers, not a [`Rule`], and asking uses no line, so
+    /// [`unused`](Self::unused) still finds a stale one.
+    ///
+    /// ```
+    /// use shuyi_embed::cut::{Plan, Rule, keep_entries};
+    ///
+    /// /// The descriptions of the crops the list keeps.
+    /// #[derive(Debug)]
+    /// struct Descriptions;
+    ///
+    /// impl Rule for Descriptions {
+    ///     fn left_out(&self, _: &str, _: &Plan) -> Option<bool> {
+    ///         None
+    ///     }
+    ///
+    ///     fn rewrite(&self, path: &str, text: &str, list: &Plan) -> Result<Option<String>, String> {
+    ///         if path != "text/crops.ron" {
+    ///             return Ok(None);
+    ///         }
+    ///         keep_entries(text, None, "crop", |crop| {
+    ///             list.keeps_entry("data/crops.ron", crop) != Some(false)
+    ///         })
+    ///         .map(Some)
+    ///     }
+    /// }
+    ///
+    /// let plan = Plan::parse("keep data/crops.ron: turnip").unwrap().with(Descriptions);
+    /// let text = r#"[(crop: "turnip", text: "Round."), (crop: "melon", text: "Sweet.")]"#;
+    /// let cut = plan.rewrite("text/crops.ron", text).unwrap();
+    /// assert_eq!(cut, "[\n(crop: \"turnip\", text: \"Round.\"),\n]");
+    /// ```
+    #[must_use]
+    pub fn keeps_entry(&self, path: &str, key: &str) -> Option<bool> {
+        self.lines
+            .iter()
+            .filter_map(|line| match &line.does {
+                Does::Keep { path: of, keys, .. } if of == path => {
+                    Some(keys.iter().any(|name| dotted(name, key)))
+                }
+                _ => None,
+            })
+            .reduce(|kept, here| kept || here)
     }
 
     /// The edition's copy of the file at `path`, which holds `text`:
