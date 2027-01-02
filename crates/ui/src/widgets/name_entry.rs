@@ -37,8 +37,8 @@
 //! does. [`glyph::paint_grid`] records the box and each cell as hit areas
 //! under the grid's key ([`NameEntry::keyed`]), a cell as
 //! [`grid_item`](crate::frame::grid_item)`(row, column)`; a game's own
-//! painter records the same. The typing box takes no pointer: it is
-//! typed.
+//! painter records the same. In the typing box it places the caret and
+//! selects ([`NameBox::point`]).
 
 mod contract;
 pub mod glyph;
@@ -59,7 +59,7 @@ use crate::input::fixed::{TextKey, text_key};
 use crate::input::pointer::PointerInput;
 use crate::screen::FrameInput;
 use crate::widgets::grid_cursor::GridCursor;
-use crate::widgets::text_field::{FieldEvent, Filter, TextField};
+use crate::widgets::text_field::{FieldEvent, FieldPress, Filter, TextField};
 
 /// The text key of the name grid's cell that types a space.
 pub const SPACE: &str = "name_entry.grid.blank";
@@ -177,6 +177,27 @@ impl NameBox {
         self.field.text()
     }
 
+    /// The same box with the widget key `widget` (0 by default): its skin
+    /// records its hit areas under it.
+    #[must_use]
+    pub fn keyed(mut self, widget: WidgetKey) -> Self {
+        self.field = self.field.keyed(widget);
+        self
+    }
+
+    /// Takes this frame's pointer, before [`handle`](Self::handle), as a
+    /// [`TextField`] does ([`TextField::point`]): a press places the caret,
+    /// a drag or a double click selects. [`glyph::paint_typing`] records
+    /// the box and the name's row as hit areas under the box's key
+    /// ([`keyed`](Self::keyed)).
+    pub fn point<G: GameData>(
+        &mut self,
+        pointer: Option<&PointerInput>,
+        ctx: &mut Ctx<G>,
+    ) -> Option<FieldPress> {
+        self.field.point(pointer, ctx)
+    }
+
     /// One frame: the characters typed, then the text box's keys
     /// ([`TextField::handle`]). Actions are ignored. An edit the rules
     /// refuse sounds denied; typing makes no sound. Cancel makes none
@@ -212,7 +233,8 @@ impl NameBox {
                         .map_or(chords.len(), |at| at + 1);
                     return self.typed(&[], &chords[after..], ctx);
                 };
-                self.field = TextField::new(name, Filter::name(self.rules));
+                let widget = self.field.widget();
+                self.field = TextField::new(name, Filter::name(self.rules)).keyed(widget);
                 ctx.audio.menu(MenuSound::Select);
                 NameEvent::Done
             }
@@ -227,6 +249,7 @@ impl NameBox {
             hint: ctx.text(TYPE_HINT).to_owned(),
             caret: self.field.caret(),
             selection: self.field.selection(),
+            widget: self.field.widget(),
         }
     }
 }
@@ -545,6 +568,9 @@ pub struct TypingView {
     pub caret: usize,
     /// The characters of [`typed`](Self::typed) selected, if any.
     pub selection: Option<Range<usize>>,
+    /// The key the skin records the box's hit areas under: the box's own
+    /// ([`NameBox::keyed`]).
+    pub widget: WidgetKey,
 }
 
 impl TypingView {
@@ -562,6 +588,7 @@ impl TypingView {
             typed,
             hint: hint.into(),
             selection: None,
+            widget: WidgetKey::default(),
         }
     }
 }

@@ -13,6 +13,7 @@ use crate::frame::hit::WidgetKey;
 use crate::prelude::*;
 use crate::text::Label;
 use crate::widgets::contract::{Handled, PaintCtx, Size, Widget, WidgetEvent, WidgetInput};
+use crate::widgets::text_field::FieldPress;
 
 /// A name box with the title it is shown under, which is what makes it a
 /// [`Widget`]: [`NameBox::titled`] and [`NameEntry::titled`] give one.
@@ -20,9 +21,9 @@ use crate::widgets::contract::{Handled, PaintCtx, Size, Widget, WidgetEvent, Wid
 /// Its typing box is a `"name_box"`: what is typed is
 /// [`WidgetEvent::Changed`], its Done key [`WidgetEvent::Done`] and its
 /// Cancel key [`WidgetEvent::Cancelled`]. It uses every action and does
-/// nothing with it, as its letters are letters while it is open, and takes
-/// no pointer, so it records no hit area. Its letter grid is a
-/// `"name_entry"`, with the same events.
+/// nothing with it, as its letters are letters while it is open. It takes
+/// the pointer as a text field does ([`NameBox::point`]). Its letter grid is
+/// a `"name_entry"`, with the same events.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Titled<W> {
@@ -76,6 +77,10 @@ impl<G: GameData> Widget<G> for Titled<NameBox> {
         "name_box"
     }
 
+    fn key(&self) -> WidgetKey {
+        self.widget.field.widget()
+    }
+
     fn measure(&self, ctx: &Ctx<G>, _: Size) -> Size {
         let most = self.widget.rules.max_chars;
         let (w, h) = typing_size(&self.view(ctx), most, ctx.widths());
@@ -83,9 +88,11 @@ impl<G: GameData> Widget<G> for Titled<NameBox> {
     }
 
     fn handle(&mut self, ctx: &mut Ctx<G>, input: &WidgetInput<'_, G::Action>) -> Handled {
+        let pressed = self.widget.point(input.pointer, ctx) == Some(FieldPress::Inside);
         let before = self.widget.name().to_owned();
         let event = self.widget.typed(input.text, input.chords, ctx);
-        let given = input.action.is_some() || !input.text.is_empty() || !input.chords.is_empty();
+        let given =
+            pressed || input.action.is_some() || !input.text.is_empty() || !input.chords.is_empty();
         told(event, self.widget.name() != before, given)
     }
 

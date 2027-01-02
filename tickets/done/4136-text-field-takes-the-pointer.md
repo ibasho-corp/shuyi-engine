@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: ["3232"]
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 4136 — A text field takes the pointer
@@ -92,14 +92,14 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A Harness click on the third character of a field holding "copper" focuses it with the caret before "p"; typing "x" gives "coxpper".
-- [ ] A press on the first character held to the fourth selects "copp".
-- [ ] A click outside a focused field leaves it with its text unchanged, and the click reaches the hit under it.
-- [ ] Every field still works by keys alone (the existing tests pass unchanged).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A Harness click on the third character of a field holding "copper" focuses it with the caret before "p"; typing "x" gives "coxpper".
+- [x] A press on the first character held to the fourth selects "copp".
+- [x] A click outside a focused field leaves it with its text unchanged, and the click reaches the hit under it.
+- [x] Every field still works by keys alone (the existing tests pass unchanged).
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -109,6 +109,38 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+`TextField::point` takes the frame's pointer: a press places the caret, a
+held press selects from the character pressed to the one under the pointer,
+a double click takes the word, and it answers `FieldPress::Inside` or
+`FieldPress::Outside` on the frame of a press. `NameBox::point` is the same
+for a name box, and the profiles screen calls it. Both glyph looks record
+the hits, one item a character (`grid_item(first shown, character)`), and
+both widgets take the pointer through `Widget::handle`.
+
+Deviations:
+- A field is left on the press outside it, as the systems' own boxes are,
+  not on the release: the click still reaches what it hits. Leaving is the
+  screen's move, on `FieldPress::Outside`: the field holds no focus of its
+  own, and `WidgetEvent` got no variant.
+- The profiles screen's typing box is modal, and stays so: a click outside
+  it still does what Cancel does and reaches no row under it (ADR-0134).
+  The criterion on a click reaching the hit under it is tested on a name box
+  on a screen of the test's own.
+- The volume box holds an `end_only` field, which shows no caret (ADR-0337
+  §1), so a pointer has no place to put one and nothing was added to it: its
+  box already records its hit, and a click outside it already cancels. The
+  dialogue preview's line box is the same kind.
+- A text wider than its field doesn't scroll while a press is held, so what
+  was pressed stays under the pointer; a drag selects among what shows.
+  No ticket: Home, End and Shift reach the rest, and a game can ask.
+- No ADR: the hits through the painter are ADR-0134's, and the item's
+  meaning is in the docs of `TextField::point`.
+
+Breaking: none.
+Behaviour: shuyi-ui: in the profiles screen's name box a click places the caret, a drag or a double click selects, and the system's cursor is an I-beam over the name
+Behaviour: shuyi-ui: `text_field::glyph::paint` and `name_entry::glyph::paint_typing` record hit areas, which they didn't
+Behaviour: shuyi-ui: a `TextField` or a titled `NameBox` held as a `Widget` takes the pointer: a press on it is `Handled::Used`
+Book: `games-and-screens.md` updated.
+Skills: `skills/shuyi-input/SKILL.md` updated.
+Follow-ups: none
+Coordinated: no peers told (the conductor's instruction)

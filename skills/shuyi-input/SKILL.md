@@ -132,7 +132,8 @@ the player's keymap.
    `widgets::TextField`, which has its own fixed keys (Enter, Escape,
    Backspace, Delete, the left and right arrows, Home, End, and Shift to
    select): hand it the frame (`handle`) and give no action to anything
-   else while it is open.
+   else while it is open. A click places its caret: call `point` with the
+   frame's pointer too, and focus or leave it as the `FieldPress` says.
 6. **Held and repeated input comes from the engine's input state**, with
    the timings in the keymap file (`repeat`). A screen never times key
    presses itself.

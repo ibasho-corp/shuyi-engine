@@ -100,7 +100,7 @@ None.
 - Speech bubbles over the world (2766's Out says so too).
 - A word filter (Nick's decision; 1149 for games that want one).
 - Editing itself: the caret and the deletes (3232), paste and copy (2441),
-  and selection with the mouse (4136 does it).
+  and selection with the mouse (4136, done: `TextField::point`).
 
 `ChatEntry` and `ChatStyle` are `#[non_exhaustive]`.
 

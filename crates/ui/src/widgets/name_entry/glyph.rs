@@ -7,7 +7,9 @@
 //! The grid records the pointer's hit areas under the view's key
 //! ([`GridView::widget`]): its box as [`Hit::AREA`], then each cell (its
 //! label and the space either side) as [`grid_item`]`(row, column)`. The
-//! typing box records none.
+//! typing box records its box as [`Hit::AREA`] under [`TypingView::widget`],
+//! then the name's row inside the border as a text field's
+//! ([`TextField::point`](crate::widgets::text_field::TextField::point)).
 
 use super::{GridView, TypingView};
 use crate::ctx::{Ctx, GameData};
@@ -111,6 +113,7 @@ fn paint_typing_looking(
     let c = |e| palette.engine(e);
     let bg = look.bg;
     paint_box(buf, rect, &typing.title, look);
+    buf.hit_cells(rect, typing.widget, Hit::AREA);
     // A cell for the cursor after the name, wherever it is, so the name
     // stays in place as it moves.
     let cells = buf.text_cells(&typing.typed).saturating_add(1);
@@ -118,13 +121,20 @@ fn paint_typing_looking(
     let mut name = TextFieldView::new(typing.typed.as_str());
     name.caret = typing.caret;
     name.selection.clone_from(&typing.selection);
-    paint_on(
-        palette,
-        buf,
-        Rect::new(row.x, rect.y + 2, cells, 1),
-        &name,
-        bg,
-    );
+    name.widget = typing.widget;
+    // The rest of the name's row is a place for the pointer too: before it,
+    // the start; after it, the end.
+    let (y, end) = (rect.y + 2, typing.typed.chars().count());
+    let before = Rect::new(rect.x + 1, y, row.x - rect.x - 1, 1);
+    if before.w > 0 {
+        buf.hit_cells(before, typing.widget, grid_item(0, 0));
+    }
+    let after = row.x + cells;
+    let after = Rect::new(after, y, rect.x + rect.w - 1 - after, 1);
+    if after.w > 0 {
+        buf.hit_cells(after, typing.widget, grid_item(0, end));
+    }
+    paint_on(palette, buf, Rect::new(row.x, y, cells, 1), &name, bg);
     let hint = &typing.hint;
     let x = text_x(buf, rect, hint);
     buf.print(x, rect.y + 4, hint, c(EngineColor::TextDim), bg);
