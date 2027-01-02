@@ -227,7 +227,7 @@ fn every_control_is_an_action_of_the_games() {
 /// Ticket 3232: the line box has its keys before the game's actions have
 /// them: Backspace deletes a digit, though the keymap binds Cancel to it.
 #[test]
-fn the_line_boxs_keys_are_its_own_before_they_are_actions() {
+fn keys_in_the_line_box_are_its_own_before_they_are_actions() {
     let (mut h, _) = preview();
     h.act(Action::Confirm);
     open_line_box(&mut h);

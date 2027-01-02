@@ -10,6 +10,7 @@ use super::{GridView, NameBox, NameEntry, NameEvent, TypingView};
 use crate::ctx::{Ctx, GameData};
 use crate::frame::glyph_buffer::GlyphBuffer;
 use crate::frame::hit::WidgetKey;
+use crate::prelude::*;
 use crate::text::Label;
 use crate::widgets::contract::{Handled, PaintCtx, Size, Widget, WidgetEvent, WidgetInput};
 
