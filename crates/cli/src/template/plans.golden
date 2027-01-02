@@ -17,7 +17,7 @@ e631eaa658e5dfa6 .github/workflows/scorecard.yml
 ee5bcb837238487f .github/workflows/security.yml
 bbfc3b0a065270ea .github/zizmor.yml
 7798fc67608aa8a1 .gitignore
-4df7445102c91e5f AGENTS.md
+b502753f96f676d5 AGENTS.md
 affd7179f0813dc2 CLAUDE.md
 1bf3ef7f66136b3e Cargo.toml
 a67e51a23cb25b07 README.md
@@ -71,7 +71,7 @@ e631eaa658e5dfa6 .github/workflows/scorecard.yml
 ee5bcb837238487f .github/workflows/security.yml
 bbfc3b0a065270ea .github/zizmor.yml
 7798fc67608aa8a1 .gitignore
-4df7445102c91e5f AGENTS.md
+b502753f96f676d5 AGENTS.md
 affd7179f0813dc2 CLAUDE.md
 02fb983e56e67874 Cargo.toml
 a67e51a23cb25b07 README.md
@@ -137,7 +137,7 @@ e631eaa658e5dfa6 .github/workflows/scorecard.yml
 ee5bcb837238487f .github/workflows/security.yml
 bbfc3b0a065270ea .github/zizmor.yml
 49ee40e211c25cec .gitignore
-c12fd811a164602a AGENTS.md
+39360b6cc2b3fe4c AGENTS.md
 affd7179f0813dc2 CLAUDE.md
 1bf3ef7f66136b3e Cargo.toml
 9dc5d1e7025c84d7 README.md

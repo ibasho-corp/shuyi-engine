@@ -61,12 +61,10 @@ cargo shuyi verify
 `lint` covers the keys in code and in text, and the rules crate's fence
 where `shuyi.ron` names it (`rules`, as a grid game's does; else it says
 so in its `limits`).
-CI (`.github/workflows/ci.yml`) runs the full list on every pull
-request: the workspace's clippy and tests, `verify`, `check`, `check
+CI (`.github/workflows/ci.yml`; require `ci-result`) runs it all on pull
+requests: the workspace's clippy and tests, `verify`, `check`, `check
 --target all` (read its warnings too), `check-keys` and `lint`. Never
 weaken a gate to pass it: fix the code (`shuyi-gates`).
-A branch rule requires `ci-result`, which stands for every job of that
-workflow. `security.yml`'s checks (cargo-deny, typos, zizmor) are apart.
 
 ## Looking things up
 

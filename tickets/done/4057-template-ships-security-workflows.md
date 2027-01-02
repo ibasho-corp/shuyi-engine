@@ -193,10 +193,13 @@ crate, `check-pins` rule 8 holds both lines in both files, and rustix is
   may not say whether the repository is private. A private repository's
   Scorecard run keeps its report and uploads nothing to code scanning.
 - `security.yml` is not part of `ci-result`, as the scope asks `ci.yml`'s
-  jobs; the game's `AGENTS.md` says so.
+  jobs; the `shuyi-gates` skill and the book say so.
 - `.github/dependabot.yml` already listed the template's workflows, and
   `check-pins` already read them: nothing to add there.
 
 Nothing in the game must change: a game made before this gets no new file.
+
+Templates: none, the template's format and composer are unchanged: only
+files of the built-in template and their tests.
 
 Follow-ups: none
