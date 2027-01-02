@@ -51,7 +51,10 @@
 //!
 //! A negative length, gap, padding or margin counts as 0.
 
+mod anchor;
 mod solve;
+
+pub use anchor::Anchor;
 
 use alloc::collections::BTreeMap;
 

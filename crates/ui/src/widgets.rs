@@ -4,10 +4,10 @@
 //! ([`Ask`]), a how-many question ([`Count`]), the last lines of a message
 //! log ([`LogBox`]), a name typed or spelled on a letter grid
 //! ([`name_entry`]), a pop-up menu beside an anchor ([`popup`]), a label
-//! drawn as a text run in a rectangle of pixels
-//! ([`TextLabel`]), a [`Button`], a [`Card`] that makes an area of the
-//! screen pressable, a [`ScrollBar`] beside a long list, [`word_wrap`] and
-//! [`wrap_hanging`] for text boxes, and
+//! drawn as a text run in a rectangle of pixels ([`TextLabel`]), the
+//! [`hud`] kit over a game's play, a [`Button`], a [`Card`] that makes an
+//! area of the screen pressable, a [`ScrollBar`] beside a long list,
+//! [`word_wrap`] and [`wrap_hanging`] for text boxes, and
 //! [`pad_cells`], [`pad_cells_left`], [`clip_cells`] and [`column_width`]
 //! for text in columns measured in cells. Each widget says what it shows as
 //! plain data (a view) and a skin paints it (`menu::glyph` and `ask::glyph`
@@ -24,6 +24,7 @@ pub mod card;
 pub mod contract;
 pub mod count;
 pub mod grid_cursor;
+pub mod hud;
 pub mod list;
 pub mod log_box;
 pub mod look;
