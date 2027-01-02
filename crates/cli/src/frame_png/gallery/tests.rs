@@ -91,9 +91,15 @@ fn the_report_groups_changed_new_and_same() {
 
     // The changed are listed, and numbered, before the new.
     let two = drawn(&project(&dir, &[("a", "4"), ("c", "5"), ("d", "1")]), &[]);
-    assert_eq!((two.changed.as_slice(), two.new.as_slice()), (&["c".to_owned()][..], &["d".to_owned()][..]));
+    assert_eq!(
+        (two.changed.as_slice(), two.new.as_slice()),
+        (&["c".to_owned()][..], &["d".to_owned()][..])
+    );
     let report = two.report();
-    assert!(report.starts_with("frame-png: → out\nchanged: 1 c\nnew: 2 d\nsame (1)\n"), "{report}");
+    assert!(
+        report.starts_with("frame-png: → out\nchanged: 1 c\nnew: 2 d\nsame (1)\n"),
+        "{report}"
+    );
     let (_, _, sheet) = decode_png(&fs::read(dir.join("out/changed.png")).unwrap()).unwrap();
     // Two cells of 16 × 16 under their strips, `c`'s grey first.
     let greys: Vec<u8> = sheet.chunks(4).map(|p| p[0]).collect();
@@ -128,7 +134,10 @@ fn only_draws_what_it_names_and_an_unmatched_name_is_an_error() {
     assert!(!dir.join("out/shop-buy.png").exists());
     let title = fs::read(dir.join("out/title.png")).unwrap();
 
-    let changed = project(&dir, &[("shop-buy", "1"), ("shop-sell", "2"), ("title", "4")]);
+    let changed = project(
+        &dir,
+        &[("shop-buy", "1"), ("shop-sell", "2"), ("title", "4")],
+    );
     assert_eq!(drawn(&changed, &["shop-*"]).new, ["shop-buy", "shop-sell"]);
     assert_eq!(fs::read(dir.join("out/title.png")).unwrap(), title);
 
@@ -196,6 +205,9 @@ fn the_part_parses_as_shots_does_and_no_entry_takes_a_sheets_name() {
         ("changed-2", "is the name of a sheet"),
     ] {
         let error = Config::parse(&format!(r#"(gallery: {{"{name}": (args: [])}})"#)).unwrap_err();
-        assert!(error.starts_with("gallery: `") && error.contains(why), "{error}");
+        assert!(
+            error.starts_with("gallery: `") && error.contains(why),
+            "{error}"
+        );
     }
 }

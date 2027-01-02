@@ -58,8 +58,16 @@ pub fn build(shots: &[Shot], every: u32, columns: Option<u32>) -> Result<Image, 
 /// As [`build`]'s.
 pub(crate) fn lay(tiles: &[(&Image, String)], columns: Option<u32>) -> Result<Image, String> {
     let count = u32::try_from(tiles.len()).map_err(|_| "too many frames for a sheet")?;
-    let cell_width = tiles.iter().map(|(image, _)| image.width).max().unwrap_or(0);
-    let cell_height = tiles.iter().map(|(image, _)| image.height).max().unwrap_or(0);
+    let cell_width = tiles
+        .iter()
+        .map(|(image, _)| image.width)
+        .max()
+        .unwrap_or(0);
+    let cell_height = tiles
+        .iter()
+        .map(|(image, _)| image.height)
+        .max()
+        .unwrap_or(0);
     let layout = Layout::new(count, columns, cell_width, cell_height)?;
     let (width, height) = (layout.width(), layout.height());
     if width > MAX_SIDE || height > MAX_SIDE {
