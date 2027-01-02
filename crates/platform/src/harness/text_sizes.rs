@@ -350,5 +350,30 @@ mod tests {
         assert!(!fits("from {a} to {b} now", "from here to there"));
         assert!(!fits("from {a} now", "from now"));
         assert!(!fits("now", "now now"));
+        // The last words are the last of the text, not their first place.
+        assert!(fits("{a} now", "here now now"));
+    }
+
+    /// A pack's text counts in its own language, the source's in each.
+    #[test]
+    fn a_text_of_another_language_gives_no_key() {
+        let pack = r#"(
+            info: (name: "Français", made_by: Machine),
+            ui: { "b": (key: "b", source: "Back", text: "Retour") }, data: {}, lines: {},
+        )"#;
+        let pack = ron::from_str(pack).unwrap();
+        let fr = LangCode::new("fr").unwrap();
+        let ui = [("b".to_owned(), "Back".to_owned())];
+        let lang = Lang::new(ui.into(), [(fr.clone(), pack)].into());
+        let key = |shown: &LangCode, text| key_of(&lang, shown, text);
+        assert_eq!(key(&fr, "Retour").as_deref(), Some("b"));
+        assert_eq!(key(&LangCode::default(), "Retour"), None);
+        assert_eq!(key(&fr, "Back").as_deref(), Some("b"), "the source's");
+    }
+
+    #[test]
+    fn a_stop_is_shown_by_its_screen() {
+        let stop = ScreenStop::<shuyi_ui::toy::Toy>::new("home", |_| {});
+        assert_eq!(format!("{stop:?}"), "ScreenStop { screen: \"home\", .. }");
     }
 }

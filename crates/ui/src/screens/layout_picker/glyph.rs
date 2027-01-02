@@ -568,4 +568,86 @@ mod tests {
         );
         assert!(buf.row_text(11).contains("back"), "{}", buf.row_text(11));
     }
+
+    /// The toy's picker at `cols` × `rows`, the layout `focus` focused, and
+    /// its frame, watched for lost text.
+    fn small(focus: usize, cols: u16, rows: u16) -> (LayoutPickerView, GlyphBuffer) {
+        let c = ctx();
+        let mut v = LayoutPickerScreen::change(&c, &toy::LEGEND).view(&c);
+        for (i, layout) in v.layouts.iter_mut().enumerate() {
+            layout.focused = i == focus;
+        }
+        let buf = watched(&v, cols, rows);
+        (v, buf)
+    }
+
+    fn watched(v: &LayoutPickerView, cols: u16, rows: u16) -> GlyphBuffer {
+        let c = ctx();
+        let black = c.palette.engine(EngineColor::Background);
+        let spec = ConsoleSpec::text(cols, rows);
+        let mut buf = GlyphBuffer::with_spec(spec, Cell::new(' ', black, black));
+        buf.watch_lost_text(true);
+        paint(&c, v, &mut buf);
+        buf
+    }
+
+    /// On 48 × 24 the legend starts a blank row under the space bar, and
+    /// the panel fills the rows to the help line, its marks inside it.
+    #[test]
+    fn a_panel_with_its_legend_under_the_keys_is_laid_out_in_these_cells() {
+        let (v, buf) = small(1, 48, 24);
+        let places = Places::new(&v, &buf);
+        assert_eq!(places.panels, [Rect::new(0, 3, 48, 20)]);
+        assert!(buf.row_text(3).starts_with('╔') && buf.row_text(3).ends_with('╗'));
+        assert!(buf.row_text(10).contains("Space"), "{}", buf.row_text(10));
+        assert_eq!(buf.row_text(11).trim_matches(['║', ' ']), "");
+        // Each line's keys from column 3, and what they do from 15.
+        let what = |y| buf.row_text(y).chars().skip(15).collect::<String>();
+        assert!(what(12).starts_with("move "), "{}", buf.row_text(12));
+        assert!(what(21).starts_with("rewind "), "{}", buf.row_text(21));
+        assert!(buf.row_text(22).starts_with('╚') && buf.row_text(22).ends_with('╝'));
+        let mark = |buf: &GlyphBuffer, y| buf.get(47, y).map(|cell| cell.glyph);
+        assert_eq!(mark(&buf, 4), Some('▲'));
+        assert_eq!(mark(&buf, 21), Some('║'));
+        let (_, buf) = small(0, 48, 24);
+        assert_eq!((mark(&buf, 4), mark(&buf, 21)), (Some('║'), Some('▼')));
+    }
+
+    /// The keyboard is 46 cells with its margin: a panel of 47 has it
+    /// inside its border, and one of 46 leaves it out.
+    #[test]
+    fn the_keyboard_needs_a_panel_of_47_cells() {
+        let (v, buf) = small(0, 47, 24);
+        assert!(Places::new(&v, &buf).keys);
+        // The right arrow's cap, then the border.
+        assert!(buf.row_text(8).ends_with("[→]║"), "{}", buf.row_text(8));
+        let (v, buf) = small(0, 46, 24);
+        assert!(!Places::new(&v, &buf).keys);
+    }
+
+    /// A legend's text goes up to the border and no further, and a line
+    /// with no row left is noted whole where it would be.
+    #[test]
+    fn a_legend_stops_at_its_panels_border() {
+        let c = ctx();
+        let mut v = LayoutPickerScreen::change(&c, &toy::LEGEND).view(&c);
+        for layout in &mut v.layouts {
+            layout.legend[0].what = "w".repeat(24);
+            layout.legend[1].what = "w".repeat(25);
+        }
+        let buf = watched(&v, 40, 20);
+        let row = |buf: &GlyphBuffer, y| buf.row_text(y);
+        assert!(row(&buf, 5).ends_with(&format!(" {}║", "w".repeat(24))));
+        assert!(row(&buf, 6).ends_with(&format!(" {}…║", "w".repeat(23))));
+        let lost: Vec<_> = buf.lost_text().iter().map(|l| (l.x, l.y)).collect();
+        assert_eq!(lost, [(15, 6)]);
+
+        // Rows 3 to 10: five lines show, then the border.
+        let (_, buf) = small(0, 40, 12);
+        assert!(row(&buf, 9).starts_with("║  s           next unit "));
+        assert_eq!(row(&buf, 10), format!("╚{}╝", "═".repeat(38)));
+        let lost: Vec<_> = buf.lost_text().iter().map(|l| (l.x, l.y)).collect();
+        let expected: Vec<_> = (10..15).flat_map(|y| [(3, y), (15, y)]).collect();
+        assert_eq!(lost, expected);
+    }
 }
