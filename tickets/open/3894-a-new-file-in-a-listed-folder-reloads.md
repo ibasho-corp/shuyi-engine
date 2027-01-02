@@ -39,8 +39,8 @@ None.
   list of changed paths touch these reads? A changed path inside a listed
   folder does, as `table_list` decides what is inside.
 - `bundle::recording` and `bundle::watch` answer as they do today.
-- The sentences that say a new file isn't seen go: `Loaded::reload`'s doc
-  and ADR-0322's consequence (a new ADR amends it if its decision changes).
+- The sentence in `Loaded::reload`'s doc that says a new file isn't seen
+  goes. ADR-0322 isn't edited: if its decision changes, a new ADR amends it.
 
 **Out (do not do):**
 - A deleted file, which keeps its last bytes (ADR-0071 §1).

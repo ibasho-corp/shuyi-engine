@@ -111,7 +111,10 @@ fn read_prices(bundle: &Bundle, tables: &TableSet) -> Result<Prices, Vec<Content
     let errors: Vec<_> = prices
         .keys()
         .filter(unknown)
-        .map(|id| ContentError::new(&file, format!("no crop \"{id}\"")).near(&text, id))
+        .map(|id| {
+            let key = format!("\"{id}\"");
+            ContentError::new(&file, format!("no crop {key}")).near(&text, &key)
+        })
         .collect();
     if errors.is_empty() {
         Ok(Prices(prices))
@@ -257,6 +260,11 @@ mod tests {
         assert_eq!(unknown.len(), 1, "{unknown:?}");
         let shown = unknown[0].to_string();
         assert_eq!(shown, "files/prices.ron:2: no crop \"leek\"");
+        // The line of its own key, not of a key that holds its letters.
+        let inside = errors(crops, "{\n\"tomato\": 3,\n\"mat\": 2}");
+        assert_eq!(inside.len(), 1, "{inside:?}");
+        let shown = inside[0].to_string();
+        assert_eq!(shown, "files/prices.ron:3: no crop \"mat\"");
         let broken = errors("[(id: 3)]", "{\"tomato\": 3}");
         assert_eq!(broken.len(), 1, "{broken:?}");
         assert_eq!(broken[0].file, "files/crops.ron");
