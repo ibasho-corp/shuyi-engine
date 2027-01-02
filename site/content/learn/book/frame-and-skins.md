@@ -192,8 +192,7 @@ being told, so `i32::try_from(view.at)` converts, and `unwrap_or(0)` says what t
 if it can't.
 {% end %}
 
-There isn't a single fractional number here: cells are counted, and everything lands
-on the same place on every machine.
+Cells are whole numbers, so everything lands on the same place on every machine.
 
 A screen's `draw` builds the view and hands it to the skin. Since the view says nothing
 of how it looks, changing the look changes one line of the skin:
