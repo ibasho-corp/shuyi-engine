@@ -887,7 +887,7 @@ fn a_bake_refuses_a_language_it_cant_make_a_build_in() {
 }
 
 #[test]
-fn a_check_in_one_language_proves_its_pack_and_refuses_anothers() {
+fn a_check_in_one_language_refuses_the_pack_of_another() {
     let dir = folder("check-language");
     let game = Fake::spoken(SPOKEN);
     let input = |tag: Option<&str>, check| BakeInput {
