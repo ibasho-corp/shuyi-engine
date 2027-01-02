@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 3295 — Pause on focus loss names its screens by type
@@ -151,28 +151,28 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `pause_on_focus_lost` takes a screen type and no string; a type
+- [x] `pause_on_focus_lost` takes a screen type and no string; a type
       that isn't a `Screen` of the game doesn't compile (a `compile_fail`
       doc test).
-- [ ] A screen that doesn't override `Screen::as_any` is paused over
+- [x] A screen that doesn't override `Screen::as_any` is paused over
       when named by its type (a test with such a screen).
-- [ ] In a game made with the `flow` template, naming a stage's type
+- [x] In a game made with the `flow` template, naming a stage's type
       pauses over that stage while a `Flow` holds it (a test in the
       template's tests, or on a game `shuyi new` makes with it).
-- [ ] Two screen types named by two calls: losing focus over either
+- [x] Two screen types named by two calls: losing focus over either
       opens the pause menu, and over a third screen nothing opens (the
       test at `crates/platform/src/app/tests.rs:740-755`, rewritten).
-- [ ] Losing focus over the pause menu itself opens no second one.
-- [ ] Snake's and trails' focus tests pass unchanged in what they
+- [x] Losing focus over the pause menu itself opens no second one.
+- [x] Snake's and trails' focus tests pass unchanged in what they
       assert.
-- [ ] `grep -rn 'pause_on_focus_lost("' crates examples site skills templates docs`
+- [x] `grep -rn 'pause_on_focus_lost("' crates examples site skills templates docs`
       finds nothing (today it finds 6 files).
-- [ ] The completion notes have a `Breaking:` line for each changed
+- [x] The completion notes have a `Breaking:` line for each changed
       signature and for `Start::pause_over`.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -183,4 +183,98 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+`pause_on_focus_lost` names screen types. `Screen` has a provided method,
+`is_type(id)`, which the focus-loss branch asks of the top screen
+(`Game::top_is`). The flow template's `Flow` and the engine's `PageHost`
+override it, answering for their own type and the held screen's. 3294 and
+4114 weren't done, so the method is written as the ticket says; 4159 wasn't
+merged.
+
+Deviations:
+
+- The method is `is_type(id) -> bool`, not one returning a `TypeId`: a
+  holder answers for itself and for what it holds, so naming
+  `PageHost<G>` or `Flow` never silently does nothing.
+- `PageHost` (done since the ticket was written) is a second holder.
+- `BasicGame` is `Copy`, so it can't keep a `Vec` without a break: it keeps
+  up to 8 types, and its data doesn't load past that. `Start`, `App` and the
+  Harness have no cap.
+- Snake's and trails' READMEs wrote no string; only their wording changed.
+
+The flow template's new test runs in CI's `perspectives` job; it was run here
+on a game of that job.
+
+Follow-ups: none
+
+Game: game#0928, which reads this form when it is worked (no game code calls
+it: `gh search code --repo ibasho-corp/visions-of-shuyi pause_on_focus_lost`
+finds docs, a skill copy and that ticket).
+
+Coordinated: no peers told (the conductor's instruction)
+
+Breaking: shuyi-platform: Start::pause_on_focus_lost: takes the screen's type, not its name
+```migration
+since: 0.1.1
+what: The pause on focus loss names its screen by type.
+old: "Start::pause_on_focus_lost(screen: &'static str)"
+new: "Start::pause_on_focus_lost::<S: Screen<G>>()"
+before: |
+  let start = start.pause_on_focus_lost("stage");
+after: |
+  let start = start.pause_on_focus_lost::<Stage>();
+find: ["pause_on_focus_lost(\""]
+```
+Breaking: shuyi-platform: BasicGame::pause_on_focus_lost: takes the screen's type, not its name
+```migration
+since: 0.1.1
+what: The short path's pause on focus loss names its screen by type; a screen that holds the stage forwards Screen::is_type.
+old: "BasicGame::pause_on_focus_lost(screen: &'static str)"
+new: "BasicGame::pause_on_focus_lost::<S: Screen<G>>()"
+before: |
+  game().pause_on_focus_lost("stage")
+after: |
+  game().pause_on_focus_lost::<Stage>()
+
+  // In a screen that holds the stage and forwards its name, as a flow does:
+  fn is_type(&self, screen: TypeId) -> bool {
+      screen == TypeId::of::<Self>() || self.stage.is_type(screen)
+  }
+find: ["pause_on_focus_lost(\""]
+```
+Breaking: shuyi-platform: App::set_pause_on_focus_lost: takes the screen's type, not its name
+```migration
+since: 0.1.1
+what: App's pause on focus loss names its screen by type.
+old: "App::set_pause_on_focus_lost(screen: &'static str)"
+new: "App::set_pause_on_focus_lost::<S: Screen<G>>()"
+before: |
+  app.set_pause_on_focus_lost("stage");
+after: |
+  app.set_pause_on_focus_lost::<Stage>();
+find: ["set_pause_on_focus_lost(\""]
+```
+Breaking: shuyi-platform: Harness::with_pause_on_focus_lost: takes the screen's type, not its name
+```migration
+since: 0.1.1
+what: The Harness's pause on focus loss names its screen by type.
+old: "Harness::with_pause_on_focus_lost(screen: &'static str)"
+new: "Harness::with_pause_on_focus_lost::<S: Screen<G>>()"
+before: |
+  let h = h.with_pause_on_focus_lost("stage");
+after: |
+  let h = h.with_pause_on_focus_lost::<Stage>();
+find: ["with_pause_on_focus_lost(\""]
+```
+Breaking: shuyi-platform: Start::pause_over: a Vec<TypeId> of the screens' types, not an Option of a name
+```migration
+since: 0.1.1
+what: Start keeps the types of the screens to pause over.
+old: "Start::pause_over: Option<&'static str>"
+new: "Start::pause_over: Vec<TypeId>"
+before: |
+  start.pause_over = Some("stage");
+after: |
+  start.pause_over.push(TypeId::of::<Stage>());
+find: ["pause_over = Some("]
+```
+Behaviour: shuyi-ui: a PageHost is of its own type and of the shown page's (Screen::is_type)

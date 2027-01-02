@@ -383,13 +383,19 @@ impl<G: GameData> Harness<G> {
         self
     }
 
-    /// Opens the engine's pause menu over the screen named `screen` when
-    /// the window loses focus with it on top ([`system`](Self::system)),
-    /// as [`Start::pause_on_focus_lost`] does on a device.
+    /// Opens the engine's pause menu over a screen of type `S` too when the
+    /// window loses focus with it on top ([`system`](Self::system)), as
+    /// [`Start::pause_on_focus_lost`] does on a device.
     #[must_use]
-    pub fn with_pause_on_focus_lost(mut self, screen: &'static str) -> Self {
-        self.app.set_pause_on_focus_lost(screen);
+    pub fn with_pause_on_focus_lost<S: shuyi_ui::Screen<G> + 'static>(mut self) -> Self {
+        self.app.set_pause_on_focus_lost::<S>();
         self
+    }
+
+    /// Names the screens of the types `screens` too, for a game on the
+    /// short path, which keeps their ids.
+    pub(crate) fn pause_over(&mut self, screens: impl Iterator<Item = core::any::TypeId>) {
+        self.app.pause_over(screens);
     }
 
     /// Makes `policy` what the game does without focus, in place of its

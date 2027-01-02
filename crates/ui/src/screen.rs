@@ -32,7 +32,7 @@
 //! [`AudioQueue::start_sound`]: crate::audio::AudioQueue::start_sound
 
 use crate::prelude::*;
-use core::any::Any;
+use core::any::{Any, TypeId};
 use core::fmt;
 
 use shuyi_core::{Away, StateHash};
@@ -185,6 +185,37 @@ pub trait Screen<G: GameData> {
     /// [`Game::state_hash`]: crate::Game::state_hash
     fn state_hash(&self) -> Option<StateHash> {
         None
+    }
+
+    /// Whether this screen is of the type `screen` is the id of: how the
+    /// engine finds a screen a game names by its type (the pause menu a
+    /// lost focus opens). Nothing is written for it, except by a screen
+    /// that holds another and shows it as its own, which answers for both:
+    ///
+    /// ```
+    /// # use core::any::TypeId;
+    /// # use shuyi_ui::frame::glyph_buffer::GlyphBuffer;
+    /// # use shuyi_ui::{Ctx, FrameInput, GameData, Screen, Transition};
+    /// struct Holder<G: GameData> {
+    ///     held: Box<dyn Screen<G>>,
+    /// }
+    ///
+    /// impl<G: GameData> Screen<G> for Holder<G> {
+    ///     fn is_type(&self, screen: TypeId) -> bool {
+    ///         screen == TypeId::of::<Self>() || self.held.is_type(screen)
+    ///     }
+    /// #   fn name(&self) -> &'static str { self.held.name() }
+    /// #   fn update(&mut self, ctx: &mut Ctx<G>, input: &FrameInput<G::Action>) -> Transition<G> {
+    /// #       self.held.update(ctx, input)
+    /// #   }
+    /// #   fn draw(&self, ctx: &Ctx<G>, buf: &mut GlyphBuffer) { self.held.draw(ctx, buf); }
+    /// }
+    /// ```
+    fn is_type(&self, screen: TypeId) -> bool
+    where
+        Self: 'static,
+    {
+        screen == TypeId::of::<Self>()
     }
 
     /// This screen as [`Any`], for tests that look inside a screen on the
@@ -418,6 +449,14 @@ impl<G: GameData> ScreenStack<G> {
     /// Name of the top screen.
     pub fn top_name(&self) -> Option<&'static str> {
         self.screens.last().map(|s| s.screen.name())
+    }
+
+    /// Whether the top screen is of the type `screen` is the id of
+    /// ([`Screen::is_type`]).
+    pub fn top_is(&self, screen: TypeId) -> bool {
+        self.screens
+            .last()
+            .is_some_and(|s| s.screen.is_type(screen))
     }
 
     /// The actions the top screen declares it reacts to

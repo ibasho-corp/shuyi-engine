@@ -346,7 +346,7 @@ Paused, the game shows its last frame and makes no steps. Muted, its music keeps
 place. `.with_frame_cap(FrameCap::Fps(30))` shows fewer frames there, as the settings
 `()` do. A `BasicGame` may say another policy, cap and all:
 `.background(Background::KEEP_RUNNING.paused())`. To open the engine's pause menu when
-a run loses focus, name its stage: `.pause_on_focus_lost("stage")`
+a run loses focus, name its stage's type: `.pause_on_focus_lost::<Stage>()`
 (`Start::pause_on_focus_lost` off the short path).
 `.on_system(hook)` hears `SystemEvent::FocusLost`.
 

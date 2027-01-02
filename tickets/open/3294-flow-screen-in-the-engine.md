@@ -97,14 +97,11 @@ None.
   workflows that filter inside (`playtest`, `fuzz`, `mutants`,
   `codeql`).
 - ADR-0186 §1 gets an amendment line naming the engine type.
-- **Either order with 3295:** if 3295 is done, `Screen` has the method
-  that tells a screen's type for the pause on focus loss, and the
-  template's `Flow` forwards it to its stage: `Holder` forwards it to
-  the screen it holds like every other method, the probe screen lists
-  it, and a test shows the pause still opens over a stage type named
-  by `pause_on_focus_lost::<S>()` while a `Holder` holds it. If not,
-  nothing to do (3295 adds the method to `Holder` and to the probe's
-  list when it lands).
+- **From 3295 (done):** `Screen::is_type` tells the pause on focus loss a
+  screen's type, and the template's `Flow` answers for itself and for its
+  stage: `Holder` does the same for the screen it holds, the probe screen
+  lists the method, and a test shows the pause still opens over a stage type
+  named by `pause_on_focus_lost::<S>()` while a `Holder` holds it.
 
 - **From 4160 (done):** `Screen::stopping` is called as the game stops
   (ADR-0295), and the template's `Flow` forwards it: `Holder` forwards it to

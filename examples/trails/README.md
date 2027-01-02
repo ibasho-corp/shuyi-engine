@@ -12,7 +12,7 @@ says who won, and three seconds later the next round starts on its own.
 A title, the arena, and over it the engine's pause menu (Cancel).
 
 Without focus the game pauses (`BasicGame::background`), and a game that
-loses it waits in the pause menu (`BasicGame::pause_on_focus_lost`), as it
+loses it waits in the pause menu (`BasicGame::pause_on_focus_lost::<Stage>()`), as it
 does back from a suspend.
 
 ![Trails: a round starts, and the riders lay their trails across the arena](preview.png)

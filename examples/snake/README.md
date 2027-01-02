@@ -19,7 +19,7 @@ The title is drawn in a font of the game's own, `files/fonts/title.fnt`
 (ADR-0284).
 
 Without focus the game pauses (`BasicGame::background`), and a run that
-loses it waits in the pause menu (`BasicGame::pause_on_focus_lost`, on
+loses it waits in the pause menu (`BasicGame::pause_on_focus_lost::<Stage>()`, on
 `SystemEvent::FocusLost`), as it does back from a suspend: the snake never
 moves while the player is elsewhere.
 

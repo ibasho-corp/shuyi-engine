@@ -123,7 +123,7 @@ fn an_event_that_stops_nothing_saves_nothing() {
 
 #[test]
 fn a_stage_under_the_pause_menu_saves_too() {
-    let mut h = playing(toy::ctx()).with_pause_on_focus_lost("run");
+    let mut h = playing(toy::ctx()).with_pause_on_focus_lost::<Keeper>();
     h.system(SystemEvent::FocusLost);
     assert_eq!(h.screens(), ["run", "pause"]);
     h.system(SystemEvent::QuitRequested);

@@ -853,11 +853,32 @@ fn losing_focus_lets_go_of_what_is_held_before_the_hook_hears_it() {
     assert_eq!(rights(&log), 2);
 }
 
-/// Ticket 3275: a lost focus over the screen named opens the engine's
-/// pause menu over it, once; over any other screen, the menu itself
-/// included, nothing opens.
+/// A screen that writes nothing but what every screen must: no `as_any`.
+struct Bare<const N: u8>;
+
+impl<const N: u8> Screen<Toy> for Bare<N> {
+    fn name(&self) -> &'static str {
+        "bare"
+    }
+
+    fn update(&mut self, _: &mut ToyCtx, _: &FrameInput<Action>) -> Transition<Toy> {
+        Transition::None
+    }
+
+    fn draw(&self, _: &ToyCtx, _: &mut GlyphBuffer) {}
+}
+
+/// Puts `screen` on top of the game `app` runs.
+fn push(app: &mut App<Toy>, screen: impl Screen<Toy> + 'static) {
+    let game = app.game_mut().unwrap_or_else(|| panic!("no game"));
+    game.push(Box::new(screen));
+}
+
+/// Ticket 3295: a lost focus over a screen of a type named opens the
+/// engine's pause menu over it, once; over any other screen, the menu
+/// itself included, nothing opens.
 #[test]
-fn a_lost_focus_over_the_named_screen_opens_the_pause_menu_once() {
+fn a_lost_focus_over_a_screen_of_a_named_type_opens_the_pause_menu_once() {
     let lose = |app: &mut App<Toy>, p: &mut HeadlessPlatform, at: u64| {
         p.push_system(SystemEvent::FocusLost);
         let _ = app.frame(p, Millis(at));
@@ -865,17 +886,33 @@ fn a_lost_focus_over_the_named_screen_opens_the_pause_menu_once() {
         let _ = app.frame(p, Millis(at + 17));
         running(app).screens()
     };
-    let mut app = App::running(toy::lobby());
-    app.set_pause_on_focus_lost("lobby");
     let mut p = HeadlessPlatform::new();
-    assert_eq!(lose(&mut app, &mut p, 0), ["lobby", "pause"]);
-    assert_eq!(lose(&mut app, &mut p, 100), ["lobby", "pause"]);
-    // Named another screen, or none, it opens nothing.
+    let named = || {
+        let mut app = App::running(toy::lobby());
+        app.set_pause_on_focus_lost::<Bare<1>>();
+        app.set_pause_on_focus_lost::<Bare<2>>();
+        app
+    };
+    // Each of the two types, and neither a third nor the lobby below them.
+    let mut app = named();
+    assert_eq!(lose(&mut app, &mut p, 0), ["lobby"]);
+    push(&mut app, Bare::<3>);
+    assert_eq!(lose(&mut app, &mut p, 100), ["lobby", "bare"]);
+    push(&mut app, Bare::<1>);
+    let shown = ["lobby", "bare", "bare", "pause"];
+    assert_eq!(lose(&mut app, &mut p, 200), shown);
+    assert_eq!(lose(&mut app, &mut p, 300), shown);
+    let mut app = named();
+    push(&mut app, Bare::<2>);
+    assert_eq!(lose(&mut app, &mut p, 400), ["lobby", "bare", "pause"]);
+    // Named itself, the pause menu never opens over a pause menu.
     let mut app = App::running(toy::lobby());
-    app.set_pause_on_focus_lost("stage");
-    assert_eq!(lose(&mut app, &mut p, 200), ["lobby"]);
+    app.set_pause_on_focus_lost::<PauseMenu>();
+    push(&mut app, PauseMenu::new());
+    assert_eq!(lose(&mut app, &mut p, 500), ["lobby", "pause"]);
+    // None named, it opens nothing.
     let mut app = App::running(toy::lobby());
-    assert_eq!(lose(&mut app, &mut p, 300), ["lobby"]);
+    assert_eq!(lose(&mut app, &mut p, 600), ["lobby"]);
 }
 
 /// By default a game without focus runs on with its sound.

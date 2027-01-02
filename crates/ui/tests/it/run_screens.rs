@@ -148,8 +148,8 @@ fn the_overlays_show_over_the_stage_and_name_the_players_keys() {
 }
 
 #[test]
-fn a_lost_focus_over_the_named_screen_opens_the_pause_menu() {
-    let mut h = stage().with_pause_on_focus_lost("stage");
+fn a_lost_focus_over_a_screen_of_the_named_type_opens_the_pause_menu() {
+    let mut h = stage().with_pause_on_focus_lost::<Stage>();
     h.system(SystemEvent::FocusLost);
     assert_eq!(h.screens(), ["stage", "pause"]);
     // Over the menu itself, no second one.
@@ -165,7 +165,7 @@ fn a_lost_focus_over_the_named_screen_opens_the_pause_menu() {
 
 #[test]
 fn a_lost_focus_over_another_screen_opens_nothing() {
-    let mut h = stage().with_pause_on_focus_lost("stage");
+    let mut h = stage().with_pause_on_focus_lost::<Stage>();
     h.act(Action::Info);
     h.system(SystemEvent::FocusLost);
     assert_eq!(h.screens(), ["stage", "over"]);
@@ -173,11 +173,8 @@ fn a_lost_focus_over_another_screen_opens_nothing() {
     let mut h = stage();
     h.system(SystemEvent::FocusLost);
     assert_eq!(h.screens(), ["stage"]);
-    let mut h = stage().with_pause_on_focus_lost("title");
-    h.system(SystemEvent::FocusLost);
-    assert_eq!(h.screens(), ["stage"]);
     // Named itself, the pause menu never opens over a pause menu.
-    let mut h = stage().with_pause_on_focus_lost("pause");
+    let mut h = stage().with_pause_on_focus_lost::<PauseMenu>();
     h.act(Action::Cancel);
     h.system(SystemEvent::FocusLost);
     h.system(SystemEvent::FocusGained)

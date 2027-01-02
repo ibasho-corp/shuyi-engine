@@ -11,6 +11,7 @@
 
 use crate::alloc_prelude::*;
 use alloc::{format, vec};
+use core::any::TypeId;
 use core::fmt::{self, Debug};
 
 use shuyi_assets::ContentError;
@@ -151,15 +152,41 @@ pub struct BasicGame<A: ActionSet, T: Debug + 'static = (), P: GameSettings<Them
     scale: Option<ScaleMode>,
     /// Its hook for the system's events, if it has one.
     on_system: Option<SystemHook<BasicData<A, T, P>>>,
-    /// The screen over which a lost focus opens the pause menu, if it
-    /// names one.
-    pause_over: Option<&'static str>,
+    /// The types of the screens over which a lost focus opens the pause
+    /// menu, as it names them.
+    pause_over: PauseOver,
     /// Whether it takes a controller.
     controller: bool,
     /// The language it is written in.
     written_in: fn() -> SourceLang,
     /// Whether it takes a pointer.
     pointer: bool,
+}
+
+/// How many types of screen a game on the short path pauses over.
+const PAUSE_OVER: usize = 8;
+
+/// The types a game names to pause over, held in place: a [`BasicGame`] is
+/// `Copy`.
+#[derive(Debug, Clone, Copy, Default)]
+struct PauseOver {
+    screens: [Option<TypeId>; PAUSE_OVER],
+    /// Whether it named more than there is room for.
+    too_many: bool,
+}
+
+impl PauseOver {
+    fn name(&mut self, screen: TypeId) {
+        let mut free = self.screens.iter_mut();
+        match free.find(|s| s.is_none_or(|s| s == screen)) {
+            Some(free) => *free = Some(screen),
+            None => self.too_many = true,
+        }
+    }
+
+    fn ids(self) -> impl Iterator<Item = TypeId> {
+        self.screens.into_iter().flatten()
+    }
 }
 
 /// What a game on the short path is painted with: its font and pictures.
@@ -218,7 +245,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
             background: None,
             scale: None,
             on_system: None,
-            pause_over: None,
+            pause_over: PauseOver::default(),
             controller: true,
             written_in: SourceLang::default,
             pointer: true,
@@ -347,15 +374,16 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
         self
     }
 
-    /// The same game, where the window losing focus while the screen named
-    /// `screen` is on top (its stage) opens the engine's pause menu over it
-    /// ([`Start::pause_on_focus_lost`]; nothing until said). The screen
+    /// The same game, where the window losing focus while a screen of type
+    /// `S` is on top (its stage) opens the engine's pause menu over it
+    /// ([`Start::pause_on_focus_lost`]; nothing until said). Each call names
+    /// one more type, up to 8: past that its data doesn't load. The screen
     /// reads the menu's [`RunChoice`] as it is uncovered.
     ///
     /// [`RunChoice`]: shuyi_ui::screens::run::RunChoice
     #[must_use]
-    pub fn pause_on_focus_lost(mut self, screen: &'static str) -> Self {
-        self.pause_over = Some(screen);
+    pub fn pause_on_focus_lost<S: Screen<BasicData<A, T, P>> + 'static>(mut self) -> Self {
+        self.pause_over.name(TypeId::of::<S>());
         self
     }
 
@@ -522,6 +550,11 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
         if let Some(why) = self.unreadable {
             return Err(vec![ContentError::new(self.files.name, why)]);
         }
+        // check-text: not player text, an error for the game's author
+        if self.pause_over.too_many {
+            let why = "the game names more than 8 types in BasicGame::pause_on_focus_lost";
+            return Err(vec![ContentError::new(self.files.name, why)]);
+        }
         if let Some(why) = self.scale_said_twice() {
             return Err(vec![ContentError::new(self.files.name, why)]);
         }
@@ -640,7 +673,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
     /// screens ([`Screen::state_hash`]). A crash report carries its
     /// [`crash_record`](Self::crash_record), if it has one; the start, its
     /// [`background`](Self::background) policy, its [`scale`](Self::scale),
-    /// its [`on_system`](Self::on_system) hook and the screen it
+    /// its [`on_system`](Self::on_system) hook and the screens it
     /// [pauses over](Self::pause_on_focus_lost), if it says them.
     pub fn start(self) -> Start<BasicData<A, T, P>> {
         let made = self.made();
@@ -664,7 +697,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
         start.background = background;
         start.scale = scale;
         start.on_system = on_system;
-        start.pause_over = pause_over;
+        start.pause_over = pause_over.ids().collect();
         start
     }
 
@@ -769,7 +802,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
 
     /// `game`, one of its [`game`](Self::game)s, in the test Harness, with
     /// its [`background`](Self::background) policy, its
-    /// [`on_system`](Self::on_system) hook and the screen it
+    /// [`on_system`](Self::on_system) hook and the screens it
     /// [pauses over](Self::pause_on_focus_lost) as [`start`](Self::start)
     /// gives them a device.
     #[cfg(any(test, feature = "harness"))]
@@ -784,9 +817,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
         if let Some(hook) = self.on_system {
             harness = harness.with_system_hook(hook);
         }
-        if let Some(screen) = self.pause_over {
-            harness = harness.with_pause_on_focus_lost(screen);
-        }
+        harness.pause_over(self.pause_over.ids());
         harness
     }
 }
