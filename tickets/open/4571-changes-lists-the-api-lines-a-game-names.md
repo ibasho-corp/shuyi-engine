@@ -79,10 +79,9 @@ None.
   if 4574 is done, its `[find …]` reads this index for the `*.rs` files
   alone (3728's walk still searches the others), and both amend one
   paragraph of ADR-0171 §5; if not, nothing to do (4574 reads it).
-- **Either order with 4084:** if 4084 is done, the listed lines and the
-  counts go under its `## API` heading, and its count of impls becomes part
-  of these; if not, this ticket prints them where API lines are printed
-  today, and 4084 moves them.
+- **From 4084 (done):** the listed lines and the counts go under the text's
+  `## API` heading (`api_text` in `contract/changes/text.rs`), and its
+  count of derived and automatic impls (`is_quiet`) becomes part of these.
 
 **Out (do not do):**
 - Which `Breaking:` and `Behaviour:` lines can reach the game (4574 does

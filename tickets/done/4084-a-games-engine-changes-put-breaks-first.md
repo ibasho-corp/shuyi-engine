@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-02
 touches: ["crates/cli/src/contract/changes.rs", "crates/xtask/src/changes.rs", "crates/xtask/src/tickets.rs", "templates/shuyi-default/base/.github/workflows/engine-changes.yml"]
 ---
 
@@ -117,22 +117,22 @@ None.
 
 ## Acceptance criteria
 
-- [ ] Over a feed as large as the week of 14 December's, every
+- [x] Over a feed as large as the week of 14 December's, every
       `Breaking:` line is in the first 60,000 bytes of the text.
-- [ ] 2429's `Behaviour:` line is read whole, to its full stop.
-- [ ] A marked line followed by a list item, a fence, a heading or
+- [x] 2429's `Behaviour:` line is read whole, to its full stop.
+- [x] A marked line followed by a list item, a fence, a heading or
       another mark stops there.
-- [ ] `--json` has the same API lines as before.
-- [ ] A text with a limit is never over it and cuts no line or migration
+- [x] `--json` has the same API lines as before.
+- [x] A text with a limit is never over it and cuts no line or migration
       in half. It drops a line of one kind only when every kind after it
       is dropped, and says how many of each kind it left out.
-- [ ] A feed whose breaks alone pass the limit still gives a body GitHub
+- [x] A feed whose breaks alone pass the limit still gives a body GitHub
       takes, with a count of the breaks left out.
-- [ ] The live feed's older entries hold whole lines, or the notes name
+- [x] The live feed's older entries hold whole lines, or the notes name
       the step after the merge that writes them and who checked it.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -148,4 +148,59 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+`shuyi changes` prints what a game must act on first, in whole lines, and
+`--max-bytes N` keeps the text within a limit
+([ADR-0338](../../docs/adr/0338-changes-says-breaks-first-in-a-limit.md)).
+
+**Measured** on the live feed of 2027-01-02 (312 entries), mended by this
+branch's `cargo xtask changes`, from `026b929a7` with this repository as the
+game:
+
+- The whole text is 743,558 bytes. Its `Breaking:` lines end at byte 17,435,
+  and `## API` starts at 178,445, so all that is not API is under 179 KB.
+- With `--max-bytes 60000` it is 59,507 bytes: every `Breaking:` line and 24
+  of 26 migrations with call sites (the engine's own source holds many more
+  than a game's), then the counts left out.
+- 12,228 derived, automatic and repeated API lines are counts.
+- 65 lines of 30 entries were cut in the feed and are whole; each starts
+  with the words it had. A second run changes nothing.
+
+**The live feed is not mended yet.** The first Pages build after the merge
+writes it. I checked that step on a copy of the live feed, not on the site.
+
+Decisions and deviations:
+
+- **A missed default feature (3798) comes second**, right after `Breaking`:
+  it has a site in this game and can turn a part of the engine off without a
+  compile error, so it comes before the migrations.
+- **The limit is a field of `ChangesInput` but not of its schema.** An MCP
+  answer is JSON, which is never cut; the field there would do nothing.
+  The least limit is 2,000 bytes, room for the counts.
+- **Each build mends the feed**, not a script run once: a published line
+  that is exactly the first physical line of a longer one in the done ticket
+  becomes the whole line. Nothing else of an old entry changes.
+- **An entry has `subjects`**, the commit's subject of each ticket it names.
+  The text writes the pull request's number in backticks, so GitHub doesn't
+  link the game's own issue of that number.
+- **21 done tickets have a blank line more**, before the prose after a
+  `Behaviour:` line that says how a game was searched, and 3049 names an app
+  `<name>.app`: read whole, those words would have gone into the public feed
+  and the changelog. No statement of theirs changed.
+- "No break." also ends a marked line, as several notes put it right below
+  one.
+- 3911, 4571 and 4572 are open: the reader is in `notes_lines`, the impls
+  are counted here, and the workflow passes the limit.
+
+Behaviour: shuyi-cli: `changes`' text puts the breaking lines first, then default features the game misses, migrations with call sites, behaviour lines, the other migrations and, under `## API`, the API's lines, with derived impls and repeats as counts; a script that read the old order reads `--json`.
+
+Behaviour: shuyi-cli: `changes --max-bytes N` keeps the text within N bytes, in whole lines, and says what it left out; a new game's `engine-changes.yml` uses it. A game that has the workflow already takes the new file itself, once its engine pin has this flag.
+
+Guard: `a_games_issue_holds_every_break_or_says_how_many_it_leaves_out` (shuyi-cli) prints two made feeds with the limit read from the workflow's file; `a_done_tickets_wrapped_line_is_read_to_its_full_stop` (xtask) reads 2429's notes.
+
+Book: `tools-for-agents.md` says the order and the limit.
+
+Skills: `shuyi-new-game` says the order of the weekly issue.
+
+Follow-ups: none.
+
+Coordinated: no peers told (the conductor's instruction). Starts from 3798's branch (#1340), which starts from 3728's (#1334).

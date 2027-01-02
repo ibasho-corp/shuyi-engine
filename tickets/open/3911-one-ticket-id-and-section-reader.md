@@ -145,10 +145,9 @@ None.
   here (4022's property covers `docs.rs` when it is on the shared
   scanner). `docs.rs` is in the light build, which has no `shuyi-cli`,
   so it can't call `shuyi_cli::rust_lines`.
-- **Either order with 4084:** if 4084 is done, `notes_lines` reads a
-  marked line that wraps to its end: move that reading as it is, with its
-  tests; if not, nothing to do (4084 writes it in `section_lines`'s
-  callers).
+- **From 4084 (done):** `notes_lines` reads a marked line that wraps to its
+  end (`wrapped_notes_lines`, `ends_a_line`, `starts_a_mark`) and gives
+  owned lines: move that reading as it is, with its tests.
 - **Either order with 3546:** if 3546 is done, its `ticket_ids` and
   `ticket_file` call `is_ticket_id` in place of the old name. If not,
   nothing to do (3546 calls it).

@@ -83,9 +83,11 @@ None.
   of their own beside the fetch. `engine_sha` is never passed to `--to`.
   Their cases in `ci.yml`'s step (held, unheld, bad and short) are kept
   when that step goes, without `yq`.
-- **Either order with 4084:** if 4084 is done, its cut below `## API` moves
-  into the body's function with its guard test, which then reads the
-  constant; if not, 4084 writes the cut here and not in the workflow.
+- **From 4084 (done):** the cut is `text_within`, which the workflow calls
+  by `--max-bytes` with its `limit=` less its heading. The body's function
+  calls it instead, and the guard test
+  (`a_games_issue_holds_every_break_or_says_how_many_it_leaves_out`) then
+  reads the constant.
 
 **Out (do not do):**
 - Writing to a game that has the old file. It keeps working, since no flag
