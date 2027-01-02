@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 4056 — A new game's engine-changes workflow takes the engine's dispatch
@@ -136,16 +136,16 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `gh workflow run engine-changes.yml -f engine_sha=<sha>` is accepted by a game made from the template (the workflow's `on:` has the input; checked by the template test reading the YAML).
-- [ ] An `engine_sha` of anything but 7–40 hex digits fails the run naming the input.
-- [ ] With `engine_sha` empty, the run is the weekly run as before.
-- [ ] With a feed that ends before `engine_sha` and an open issue, the run is green, prints the notice, and updates the issue from the feed as it is: it doesn't close it (the `templates` job's step).
-- [ ] No line of the workflow passes `--to`.
-- [ ] `pages.yml`'s `notify` job needs `deploy`, runs after a failed build, and starts nobody from a branch other than `main`. ADR-0045 says so.
-- [ ] actionlint and zizmor pass on the changed workflow.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] `gh workflow run engine-changes.yml -f engine_sha=<sha>` is accepted by a game made from the template (the workflow's `on:` has the input; checked by the template test reading the YAML).
+- [x] An `engine_sha` of anything but 7–40 hex digits fails the run naming the input.
+- [x] With `engine_sha` empty, the run is the weekly run as before.
+- [x] With a feed that ends before `engine_sha` and an open issue, the run is green, prints the notice, and updates the issue from the feed as it is: it doesn't close it (the `templates` job's step).
+- [x] No line of the workflow passes `--to`.
+- [x] `pages.yml`'s `notify` job needs `deploy`, runs after a failed build, and starts nobody from a branch other than `main`. ADR-0045 says so.
+- [x] actionlint and zizmor pass on the changed workflow.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -156,6 +156,40 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+The template's `engine-changes.yml` takes the input `engine_sha`, checked
+as 7 to 40 hex digits before anything reads it, and says in a notice when
+the fetched feed doesn't hold that commit. The engine's notice now goes out
+from `pages.yml`'s `notify` job, after the deploy (ADR-0298, which amends
+ADR-0045 §1), through `scripts/notify-dependents.sh`, which
+`notify-dependents.yml` runs when started by hand.
+
+Deviations:
+- The check and the look-up are in the step *What changed since the pin*,
+  not a step of their own, so CI's step runs them with the fetch.
+- `notify-dependents.yml`'s job and the new one have `contents: read`, to
+  check the script out (the old job had no permission).
+- The header comment says the notice reaches only a repository of the
+  engine owner's, as ADR-0045's token does.
+
+What only a real run shows: that GitHub accepts the dispatch with
+`engine_sha`, that the `notify` job gets the `dependents` environment's
+token from a run of Pages, and that the run it starts finds the commit in
+the live feed (Pages' CDN may serve the older feed for a while: the run then
+prints the notice and is the weekly run). Nothing was dispatched to try it.
+CI's `templates` job runs the changed step over stand-ins; it wasn't run on
+the machine it was written on, which has no `jq`.
+
+Nothing in the game must change: it pins by revision and has its own
+watcher, which hears the same notice, later than before.
+
+Behaviour: shuyi-cli: a new game's `engine-changes.yml` takes an `engine_sha` input, which the engine's notice sends; an empty one is the weekly run.
+
+Contract: none, no operation, field or problem code changed.
+
+Templates: none, only a test of the template's own workflow was added; the
+format and the composer are unchanged.
+
+Site: none, site/README.md says how the site is built, and the new job only
+tells the dependents after it.
+
+Follow-ups: none

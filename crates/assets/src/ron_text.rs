@@ -902,6 +902,15 @@ impl<'a> Parser<'a> {
     }
 }
 
+/// The value at `span` of `text`, its places in `text`: of a map's key,
+/// which [`parse`]'s tree keeps the span of alone. `span` is one [`parse`]
+/// gave.
+pub(crate) fn value_at(text: &str, span: Range<usize>) -> Option<Node> {
+    let mut parser = Parser::new(&text[..span.end]);
+    parser.at = span.start;
+    parser.value().ok()
+}
+
 /// The bytes of each string literal of the value at `span` of `text`, in
 /// order, map keys among them: `"…"` and raw strings, no byte string.
 /// Comments and characters are passed over. `span` is one [`parse`] gave.

@@ -764,6 +764,7 @@ fn played(name: &str, summary: &[&str]) -> Played {
         label: None,
         seconds_per_try: 0.5,
         summary: summary.iter().map(|s| (*s).to_owned()).collect(),
+        lines: Vec::new(),
         was: None,
         outcomes: BTreeMap::new(),
         turns: None,

@@ -44,7 +44,7 @@ None.
   game's own code that holds one, given to `play_sound`, `start_sound`,
   `play_music` or `play_music_with`, is looked up in the game's
   `audio.ron`. One that isn't there is a finding with its file, line and a
-  problem code of its own: the next free `SH21xx` (2579 plans `SH2105`).
+  problem code of its own: the next free `SH21xx` (2579 took `SH2105`).
 - **What it leaves alone:** a cue built at run time, one the game adds
   itself (`add_sound`), and the engine's widget cues, which may be missing
   on purpose. A game with no `audio.ron` gets a limit, as the other checks

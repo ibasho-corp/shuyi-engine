@@ -247,6 +247,9 @@
                 // field its whole meaning (4123).
                 "shuyi_ui::screens::levels::LevelWon",
 
+                // A column's first cell and its cells, and nothing else (4652).
+                "shuyi_ui::widgets::ColumnPlace", "shuyi_ui::widgets::text_columns::ColumnPlace",
+
                 // A width and a height, and nothing else (3230).
                 "shuyi_ui::widgets::Size", "shuyi_ui::widgets::contract::Size",
 

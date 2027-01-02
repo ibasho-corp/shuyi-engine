@@ -310,6 +310,10 @@ nor a table of buttons.
   `h.double_click(x, y)` and `h.hold_at(x, y, seconds)` do,
   `h.wheel(notches)` and `h.wheel_x(notches)` turn the wheel, and
   `h.cursor_shape()` is the cursor's shape in the last frame.
+  `h.down(chord)` and `h.up(chord)` hold a key; `h.click_hit(widget, item)`
+  clicks what has no words. A script (`run`, `play.ron`) has `down`, `up`,
+  `hold`, `click`, `click_text`, `click_hit`, `wheel` steps
+  (`shuyi schema run.input`).
 - A test of rebinding rebinds in the test, then presses the new key.
 
 ## Before you push input work

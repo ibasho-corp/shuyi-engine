@@ -160,7 +160,9 @@ None.
 
 - **Either order with 3802** (Tunes from text; written 2026-11-28 from the analysis of other engines): 3802 builds beside this ticket and its scope says what it takes from here. If 3802 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3802 does its part when it lands).
 
-- **Either order with 3276** (Save slots for every game; written 2026-11-28): 3276 builds beside this ticket and its scope says what it takes from here. If 3276 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3276 does its part when it lands).
+- **From 3276 (done):** `shuyi_ui::saves::SaveSlots` and
+  `SaveSlotsScreen` are the engine's save slots. A recipe on saving may
+  show them; the saves chapter and the `shuyi-screen` skill name them.
 
 - **Step 10's *Where next*** (`box-pusher/10-ship.md`) links a recipe, or
   a chapter's section, for each idea it gives. **Either order with

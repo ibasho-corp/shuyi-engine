@@ -176,6 +176,284 @@
           "required": [
             "drop"
           ]
+        },
+        {
+          "description": "Keys held from here.",
+          "type": "object",
+          "properties": {
+            "down": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "down"
+          ]
+        },
+        {
+          "description": "Held keys let go.",
+          "type": "object",
+          "properties": {
+            "up": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "up"
+          ]
+        },
+        {
+          "description": "Buttons held from here.",
+          "type": "object",
+          "properties": {
+            "pad_down": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "pad_down"
+          ]
+        },
+        {
+          "description": "Held buttons let go.",
+          "type": "object",
+          "properties": {
+            "pad_up": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "pad_up"
+          ]
+        },
+        {
+          "description": "An action held from here.",
+          "type": "object",
+          "properties": {
+            "act_down": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "act_down"
+          ]
+        },
+        {
+          "description": "A held action let go.",
+          "type": "object",
+          "properties": {
+            "act_up": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "act_up"
+          ]
+        },
+        {
+          "description": "One of `keys`, `pad` or `act` held for `seconds`.",
+          "type": "object",
+          "properties": {
+            "hold": {
+              "type": "object",
+              "properties": {
+                "act": {
+                  "description": "An action's name.",
+                  "type": "string"
+                },
+                "keys": {
+                  "description": "Key chords, as [`Keys`](Step::Keys) writes them.",
+                  "type": "string"
+                },
+                "pad": {
+                  "description": "Controller buttons, as [`Pad`](Step::Pad) writes them.",
+                  "type": "string"
+                },
+                "seconds": {
+                  "description": "How long.",
+                  "type": "number",
+                  "format": "float"
+                }
+              },
+              "required": [
+                "seconds"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "hold"
+          ]
+        },
+        {
+          "description": "Pointer to a console pixel.",
+          "type": "object",
+          "properties": {
+            "point": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "description": "From the left edge.",
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "y": {
+                  "description": "From the top edge.",
+                  "type": "integer",
+                  "format": "int32"
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "point"
+          ]
+        },
+        {
+          "description": "Click a console pixel.",
+          "type": "object",
+          "properties": {
+            "click": {
+              "type": "object",
+              "properties": {
+                "double": {
+                  "description": "Twice.",
+                  "type": "boolean"
+                },
+                "right": {
+                  "description": "With the right button.",
+                  "type": "boolean"
+                },
+                "x": {
+                  "description": "From the left edge.",
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "y": {
+                  "description": "From the top edge.",
+                  "type": "integer",
+                  "format": "int32"
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "click"
+          ]
+        },
+        {
+          "description": "Click that shown text; not over the link.",
+          "type": "object",
+          "properties": {
+            "click_text": {
+              "type": "object",
+              "properties": {
+                "double": {
+                  "description": "Twice.",
+                  "type": "boolean"
+                },
+                "right": {
+                  "description": "With the right button.",
+                  "type": "boolean"
+                },
+                "text": {
+                  "description": "The words clicked.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "click_text"
+          ]
+        },
+        {
+          "description": "Click a widget's item that has no text.",
+          "type": "object",
+          "properties": {
+            "click_hit": {
+              "type": "object",
+              "properties": {
+                "double": {
+                  "description": "Twice.",
+                  "type": "boolean"
+                },
+                "item": {
+                  "description": "The item in it.",
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                },
+                "right": {
+                  "description": "With the right button.",
+                  "type": "boolean"
+                },
+                "widget": {
+                  "description": "The widget's key, 0 unless the screen gives its own.",
+                  "type": "integer",
+                  "format": "uint16",
+                  "maximum": 65535,
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "widget",
+                "item"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "click_hit"
+          ]
+        },
+        {
+          "description": "Wheel notches turned.",
+          "type": "object",
+          "properties": {
+            "wheel": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "wheel"
+          ]
+        },
+        {
+          "description": "The pointer leaves.",
+          "type": "string",
+          "const": "leave_pointer"
+        },
+        {
+          "description": "Press and hold the pointer.",
+          "type": "string",
+          "const": "pointer_down"
+        },
+        {
+          "description": "Let the pointer go.",
+          "type": "string",
+          "const": "pointer_up"
         }
       ]
     }

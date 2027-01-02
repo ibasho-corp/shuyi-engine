@@ -24,7 +24,7 @@
 //! | Part | Code | Holds when |
 //! | ---- | ---- | ---------- |
 //! | `title` | `SH2201` | a fresh game's top screen is [`Ship::title`] |
-//! | `menus` | `SH2202` | [`Ship::play`], actions with a Confirm, leaves the title |
+//! | `menus` | `SH2202` | [`Ship::play`], actions and clicks, with a Confirm or a click, leaves the title |
 //! | `pause` | `SH2203` | after `play`, [`Ship::pause`] opens [`Ship::pause_screen`], or [`Ship::pause_at`] is `true` |
 //! | `settings` | `SH2204` | the game's screens include [`Ship::settings`] and [`Ship::rebinding`] |
 //! | `hud` | `SH2205` | after `play`, each of [`Ship::hud`]'s pointers has a value |
@@ -96,8 +96,9 @@ const EVERY_GAMES: [&str; 9] = [
 pub struct Ship {
     /// The screen a fresh game opens on: `"title"`.
     pub title: String,
-    /// The steps from the title into play, by the menus: actions only,
-    /// with a Confirm. None by default: a stage's part writes them.
+    /// The steps from the title into play, by the menus: actions and
+    /// clicks, with a Confirm or a click. None by default: a stage's part
+    /// writes them.
     pub play: Vec<Step>,
     /// The steps that pause in play: `[act("Cancel")]`.
     pub pause: Vec<Step>,
@@ -500,8 +501,8 @@ fn title(ship: &Ship, fresh: &Result<Value, String>) -> Result<(), String> {
     }
 }
 
-/// `menus`, before the steps play: they are there, actions only, with a
-/// Confirm, and the fresh game starts.
+/// `menus`, before the steps play: they are there, actions and clicks
+/// only, with a Confirm or a click, and the fresh game starts.
 fn menus(ship: &Ship, fresh: &Result<Value, String>) -> Result<(), String> {
     if ship.play.is_empty() {
         return Err(
@@ -510,21 +511,29 @@ fn menus(ship: &Ship, fresh: &Result<Value, String>) -> Result<(), String> {
                 .to_owned(),
         );
     }
+    let click = |s: &Step| {
+        matches!(
+            s,
+            Step::Click { .. } | Step::ClickText { .. } | Step::ClickHit { .. }
+        )
+    };
     if let Some((n, step)) = (1..)
         .zip(&ship.play)
-        .find(|(_, step)| !matches!(step, Step::Act(_) | Step::Wait(_)))
+        .find(|(_, s)| !matches!(s, Step::Act(_) | Step::Wait(_)) && !click(s))
     {
         return Err(format!(
             "ship.play's step {n} is {step:?}: the menus are worked with the player's actions \
-             (act(\"Confirm\")), never their keys"
+             (act(\"Confirm\")) or clicks, never their keys"
         ));
     }
     if !ship
         .play
         .iter()
-        .any(|s| matches!(s, Step::Act(a) if a == "Confirm"))
+        .any(|s| click(s) || matches!(s, Step::Act(a) if a == "Confirm"))
     {
-        return Err("ship.play has no act(\"Confirm\"): a menu is chosen by Confirm".to_owned());
+        return Err(
+            "ship.play has no act(\"Confirm\") and no click: a menu is chosen by one".to_owned(),
+        );
     }
     fresh
         .as_ref()

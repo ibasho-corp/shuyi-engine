@@ -90,7 +90,7 @@ file, line and column. Run it before moving the pin: its answer is the plan, and
 compiler finds the rest. `--feed <file>` reads a saved feed, with no network. A pin the
 feed doesn't hold is placed by asking GitHub, with `GITHUB_TOKEN` if set: past the feed's
 end it is `SH3022` (nothing newer is known until the site publishes), and when GitHub
-can't answer it is `SH3023`, never a guess. A new game runs it each Monday in
+can't answer it is `SH3023`, never a guess. A new game runs it each Monday, and on the engine's notice, in
 `.github/workflows/engine-changes.yml`, with its own `GITHUB_TOKEN`, keeping one open issue
 labelled `engine-changes` with the answer, closed once the pin is current or past the
 feed's end (the run fails until the site publishes). Off the default branch it only logs

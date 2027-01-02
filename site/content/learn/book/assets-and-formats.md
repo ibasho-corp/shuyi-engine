@@ -146,7 +146,8 @@ JSON save inside `with_names(&set, || ...)`, which puts the ids in it. A binary 
 must keep ids of its own.
 
 `Ron::templated` also reads `Over(["iron", "copper"], (id: "lump_{m}"))` in a list: one
-row for each.
+row for each. In a map, `Over(["iron", "copper"], "lump_{m}"): "{M} lump"` is one entry
+for each.
 
 ### Renaming and removing a row
 

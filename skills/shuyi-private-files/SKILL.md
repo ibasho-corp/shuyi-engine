@@ -128,7 +128,7 @@ merge first.
 Before the push, `cargo shuyi private-assets --check` holds the rules: the
 base only moves forward, on the private `main`, from where this branch
 began (`--base <ref>`; `origin/main` by default), and each pin file names a
-commit of its own branch.
+commit of its own branch. A new game's CI checks them on each pull request.
 
 ## 5. Merge, and the fold
 
