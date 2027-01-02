@@ -98,9 +98,9 @@ changed at which step; `view` gives plain data, which serializes and is a
   so it adds no item to that card.
 - **Looked at:** the pictures of `crates/cli/tests/it/hud.rs` in both
   looks. The first ones showed a cooldown's shade as a small patch inside
-  its slot; it now reaches the box's line.
+  its slot; it now reaches the box's line or frame.
 
-Size: 2,025 counted lines, a third of them tests; the elements share one
+Size: 2,240 counted lines, over a third of them tests; the elements share one
 painter and one set of pictures, `EdgeMarker` was split off already, and
 finished, tested work lands here.
 

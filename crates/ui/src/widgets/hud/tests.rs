@@ -355,6 +355,13 @@ fn a_boss_has_its_name_on_the_box_of_its_bar() {
     let boss = BossBar::new(says("Gate"), bar).view(&ctx, 0);
     let boxed = ["┌─ Gate ─────┐", "│ █████▒▒▒▒▒ │", "└────────────┘"];
     assert_eq!(painted(&ctx, (14, 3), &boss).rows(), boxed);
+    // The box is its bar and two cells on each side, whatever room is left.
+    for width in [1, 10, 17] {
+        let bar = HudBar::new(10).with_width(width);
+        let boss = BossBar::new(says("Gate"), bar).view(&ctx, 0);
+        let (_, place) = painted_at(&ctx, (40, 6), (3, 1), &boss);
+        assert_eq!(place, Rect::new(3, 1, i32::from(width) + 4, 3));
+    }
     // A frame too small for the box paints no bar past it.
     painted(&ctx, (3, 2), &boss);
 }
@@ -467,15 +474,15 @@ fn a_toasts_text_is_level_with_its_icon_and_cut_inside_its_box() {
     for (size, y) in [((2, 6), 3), ((2, 3), 2), ((2, 1), 1)] {
         let mut toasts = Toasts::new();
         toasts.push(
-            Toast::new(says("You found it")).with_icon(big(&ctx, size)),
+            Toast::new(says("012345678901")).with_icon(big(&ctx, size)),
             0,
         );
         let view = toasts.view(&ctx, 0);
         let buf = painted(&ctx, (14, 9), &view);
-        assert_eq!(buf.row_text(y), "│    You fo… │", "{size:?}");
+        assert_eq!(buf.row_text(y), "│    012345… │", "{size:?}");
         let (buf, place) = painted_at(&ctx, (30, 12), (1, 0), &view);
         assert_eq!(place, Rect::new(1, 0, 19, size.1.cast_signed() + 2));
-        assert_eq!(buf.text_at(6, y, 12), "You found it");
+        assert_eq!(buf.text_at(6, y, 12), "012345678901");
     }
 }
 
