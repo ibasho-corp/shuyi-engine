@@ -501,13 +501,7 @@ pub fn export(
         Ok(cx) => cx,
         Err(e) => return failed(&e),
     };
-    let asked = match asked_of(project, input).and_then(|asked| {
-        match &asked {
-            Some(asked) => recipient::refuse(&cx, exporter, project, asked),
-            None => Ok(()),
-        }
-        .map(|()| asked)
-    }) {
+    let asked = match asked_for(&cx, exporter, project, input) {
         Ok(asked) => asked,
         Err(e) => return failed(&e),
     };
@@ -599,6 +593,20 @@ fn build(
 /// An answer of `export` that failed with `error`.
 fn failed<T>(error: &ExportError) -> Answer<T> {
     Answer::failed(Op::Export, error.code(), error.message())
+}
+
+/// The recipient `input` asks a copy for, if the export can make it.
+fn asked_for(
+    cx: &ExportCx,
+    exporter: &dyn Exporter,
+    project: &Project,
+    input: &ExportInput,
+) -> Result<Option<recipient::Asked>, ExportError> {
+    let asked = asked_of(project, input)?;
+    if let Some(asked) = &asked {
+        recipient::refuse(cx, exporter, project, asked)?;
+    }
+    Ok(asked)
 }
 
 /// What `input` asks of a recipient's copy, if it names a recipient: its id,

@@ -474,15 +474,7 @@ impl ExportCx {
         let edition = edition
             .map(|(name, edition)| EditionBuild::of(root, name, edition, &turned_on))
             .transpose()?;
-        let lang = input
-            .lang
-            .as_deref()
-            .map(|tag| {
-                LangCode::parse(tag)
-                    .map(|code| code.to_string())
-                    .map_err(|e| ExportError::Language(format!("--lang `{tag}`: {e}")))
-            })
-            .transpose()?;
+        let lang = tag_of(input)?;
         let made = Self {
             target: exporter.id().to_owned(),
             profile: exporter.profile().to_owned(),
@@ -1159,6 +1151,16 @@ fn present(root: &Path, listed: &[Beside]) -> Result<Vec<Beside>, ExportError> {
         }
     }
     Ok(found)
+}
+
+/// The canonical tag of the language `input` asks for, if it asks.
+fn tag_of(input: &ExportInput) -> Result<Option<String>, ExportError> {
+    let Some(tag) = &input.lang else {
+        return Ok(None);
+    };
+    let code =
+        LangCode::parse(tag).map_err(|e| ExportError::Language(format!("--lang `{tag}`: {e}")))?;
+    Ok(Some(code.to_string()))
 }
 
 /// The edition `name` of `project`'s `editions`, with its name, if `name` is

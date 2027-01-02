@@ -25,7 +25,7 @@ static PACKS: &[(&str, &[u8])] = &[
 type Data = BasicData<UiAction>;
 
 fn code(tag: &str) -> LangCode {
-    LangCode::new(tag).unwrap()
+    LangCode::new(tag).unwrap_or_else(|| panic!("{tag}"))
 }
 
 fn load(bundle: Bundle) -> Data {

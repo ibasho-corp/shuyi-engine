@@ -312,6 +312,30 @@ fn lang_of(input: &BakeInput) -> Result<Option<LangCode>, String> {
         .transpose()
 }
 
+/// What a bake works on: the game's bake, its bundle, its formats and the
+/// folders of languages left out of the bundle.
+type Prepared = (Bake, Bundle, Formats, Vec<String>);
+
+/// What a bake of `target` works on, its bundle reduced to `lang`'s chain if
+/// the build is in one language.
+fn prepared_for(
+    game: &dyn GameTools,
+    target: Option<&str>,
+    lang: Option<&LangCode>,
+) -> Result<Prepared, (codes::Code, String)> {
+    let GameBake {
+        bake,
+        bundle,
+        formats,
+        languages,
+    } = prepared(game, target).map_err(|e| (code_of(&e), e))?;
+    let (bundle, without) = match lang {
+        Some(code) => for_language(game, languages.as_deref(), bundle, code)?,
+        None => (bundle, Vec::new()),
+    };
+    Ok((bake, bundle, formats, without))
+}
+
 /// The bundle a build in `code` bakes, of the game's `bundle` whose
 /// language packs are in the folder `languages`: without the folders off
 /// the code's chain, which it names too.
@@ -623,21 +647,9 @@ pub fn bake(game: &dyn GameTools, project: &Project, input: &BakeInput) -> Answe
     // The stages a task's status counts (`crate::progress`).
     let stage = |at, words: &str| progress::stage(at, 5, &format!("bake: {words}"));
     stage(1, "reading the sources");
-    let GameBake {
-        bake,
-        bundle,
-        formats,
-        languages,
-    } = match prepared(game, target) {
+    let (bake, bundle, formats, without) = match prepared_for(game, target, lang.as_ref()) {
         Ok(prepared) => prepared,
-        Err(e) => return Answer::failed(Op::Bake, code_of(&e), e),
-    };
-    let (bundle, without) = match &lang {
-        Some(code) => match for_language(game, languages.as_deref(), bundle, code) {
-            Ok(reduced) => reduced,
-            Err((code, why)) => return Answer::failed(Op::Bake, code, why),
-        },
-        None => (bundle, Vec::new()),
+        Err((code, why)) => return Answer::failed(Op::Bake, code, why),
     };
     stage(2, "baking the pack");
     let start = Instant::now();
@@ -725,21 +737,9 @@ fn check_file(
     input: &BakeInput,
     lang: Option<&LangCode>,
 ) -> Answer<BakeOutput> {
-    let GameBake {
-        bake,
-        bundle,
-        formats,
-        languages,
-    } = match prepared(game, input.target.as_deref()) {
+    let (bake, bundle, formats, _) = match prepared_for(game, input.target.as_deref(), lang) {
         Ok(prepared) => prepared,
-        Err(e) => return Answer::failed(Op::Bake, code_of(&e), e),
-    };
-    let bundle = match lang {
-        Some(code) => match for_language(game, languages.as_deref(), bundle, code) {
-            Ok((bundle, _)) => bundle,
-            Err((code, why)) => return Answer::failed(Op::Bake, code, why),
-        },
-        None => bundle,
+        Err((code, why)) => return Answer::failed(Op::Bake, code, why),
     };
     let file = out_file(input);
     let pack = fs::read(project.root.join(&file))
