@@ -40,10 +40,8 @@ None.
 - An oracle property over panel positions for `panel_border`, then
   `title_plate` and `nine_slice`.
 - 3298's input kept as a fixed case.
-- **Either order with 3293:** if 3293 is done, the plate's property
-  takes its rule (a plate is never pulled in, and its slices are drawn
-  uncut when it fits); if not, the plate's property states the same rule
-  as its premise, and 3293 keeps it green.
+- **From 3293 (done):** the plate's property takes its rule (a plate is
+  never pulled in, and its slices are drawn uncut when it fits).
 
 **Out (do not do):**
 - Pulling a plate in at the edge (3293 says it isn't).

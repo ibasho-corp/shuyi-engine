@@ -45,9 +45,8 @@ None.
   would not fit the small console and would move every snapshot).
 - A property that `GlyphBuffer::print` advances by `text_cells(s)`
   (2257's class).
-- **Either order with 3293:** if 3293 is done, generate its title plate
-  over the panel too; if not, nothing to do (3293 adds the plate to
-  this generator).
+- **From 3293 (done):** generate a title plate over the panel too; the
+  panel stays at `TitlePlate::rows_above` or lower (`screens/plate_tests.rs`).
 - **Either order with 4108:** if 4108 is done, put this generator into
   its `layout_props.rs` Options case; if not, nothing to do (4108 adds
   this generator to its module when it lands).

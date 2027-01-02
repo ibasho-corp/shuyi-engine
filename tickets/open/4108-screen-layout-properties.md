@@ -98,9 +98,10 @@ None.
   for the panels shown only, with tests on 40 by 20, 48 by 24 and 80 by 24.
   Put it under the property and keep what it holds. Profiles' help line may
   take two rows, its message still unclamped.
-- **Either order with 3293:** if 3293 is done, the generator uses its
-  title plates and its plate rule; if not, generate an optional
-  `TitlePlate` here and 3293 reuses this generator.
+- **From 3293 (done):** the screens place their titled panels by
+  `TitlePlate::rows_above` (`clear_of_plate` in `screens.rs`): generate a
+  `TitlePlate` for the screens' plates and hold that rule, as
+  `screens/plate_tests.rs` does for fixed reaches.
 - **Either order with 4109:** if 4109 is done, add its options-row
   generator to this module's Options case; if not, nothing to do (4109
   adds its row property beside this module).

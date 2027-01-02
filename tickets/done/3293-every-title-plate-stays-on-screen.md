@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 3293 — Every engine box drawn with a title plate keeps the plate on the screen
@@ -141,18 +141,18 @@ None.
 
 ## Acceptance criteria
 
-- [ ] **Guard:** a test over every `PanelKind` (exhaustive `match`)
+- [x] **Guard:** a test over every `PanelKind` (exhaustive `match`)
       fails when any engine box draws a title plate that the screen cuts.
       It is checked to fail when key bindings' panel stays on row 1 with
       a plate that reaches two rows.
-- [ ] Options places as it does today, with and without a plate:
+- [x] Options places as it does today, with and without a plate:
       3813's test passes unchanged.
-- [ ] Without a plate, no checked-in snapshot changes.
-- [ ] `rows_above` has a doc example, and the text box's and the name
+- [x] Without a plate, no checked-in snapshot changes.
+- [x] `rows_above` has a doc example, and the text box's and the name
       entry's docs name it.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -163,10 +163,36 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+- `TitlePlate::rows_above(spec)` is the one rule; `clear_of_plate`
+  (`screens.rs`) places by it: Options (as before), key bindings (the panel
+  moves down, its bottom stays, while one action still fits), profiles (its
+  panel, its actions' box and the name boxes it opens), and the layout
+  picker (its panels start lower, scrolling as before).
+- The caller-placed boxes' docs name the rule: the text box (with its
+  growth by replies), the name entry's two, and, beside the ticket's
+  list, `MenuFrame::with_title` and `PanelPen::open`.
+- The guard is `screens/plate_tests.rs`: every `PanelKind` through an
+  exhaustive `match`, at reaches of 1, 2, 7 and 14 rows. Checked to fail
+  with key bindings left on row 1 ("2 rows: a slice cut").
+
+Deviations:
+
+- The menu does draw a title when its caller gives one
+  (`MenuFrame::with_title`), and `PanelPen` titles a game's panel; the
+  guard holds both at `rows_above`, and the untitled menu draws no plate.
+- The profiles screen places the name boxes itself, so they moved into
+  the rule too.
+- A box moved down by a plate may cover the title of the panel under it
+  (the guard's 14-row case); the plate is drawn whole.
+- 4108, 4109 and 4111 were open: their clauses on this ticket now say what
+  holds.
+
+Book: the *Frame and skins* chapter says the rule.
+Skills: none, no schema, template, format or problem code changed.
+Behaviour: shuyi-ui: with a title plate that reaches past a panel's resting row, the key bindings, profiles and layout picker screens, and the boxes the profiles screen opens, sit lower
+No break: `TitlePlate::rows_above` is an addition.
+Game: nothing to adopt, its plate reaches less than a row, so nothing moves.
+
+Follow-ups: none
+Guard: `no_engine_box_has_its_title_plate_cut_by_the_screen` walks every `PanelKind`
+Coordinated: no peers told (the conductor's instruction)
