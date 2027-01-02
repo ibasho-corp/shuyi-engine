@@ -224,12 +224,10 @@ blinking, and a sprite skin's `with_edge_marks` paints your own pictures there. 
 with `with_outline` draws a line round the ranges you name, so what stands on them stays
 readable; give the style `RangeLook::Fill` and list them in its `skip` to drop the fill.
 
-Units whose pictures are taller than a tile are painted by `grid::pieces`. In your
-`UnitPainter`, make a `PieceLook` of each (its tile, its picture, how far it has walked to
-the next tile, an outline, a fall, a flash) and call `pieces::paint(grid, &looks, buf,
-PieceOptions::new())`. Each stands with its feet on its tile, its head over the tile above
-but never over a unit standing there (`with_clip(false)` lets it). Pieces are keyed in
-`UNITS` by their feet's row, so give a health bar over them `SortKey::EFFECTS`.
+Pictures taller than a tile are painted by `grid::pieces`: your `UnitPainter` makes a
+`PieceLook` of each unit (its tile, picture, walk offset, outline, fall and flash) and
+calls `pieces::paint`. Each stands on its tile, its head over the tile above but not over
+a unit there. They are keyed in `UNITS`.
 
 The sprite skin paints the ground from a tileset's terrain tiles: a picture for each
 terrain, and layers over them (a shore round a pond, a bridge that turns to cross the
@@ -257,20 +255,17 @@ A game may draw them, or make them from the water's one tile with a tool it opts
 ```
 
 `cargo shuyi corners files-src/water.corners.ron` writes the sheet, a PNG of 8 × 2
-pictures drawn as a hand-drawn one is. The corners sit round the point, so their edges
-come out rounded and meet without a seam. The tileset's corner layer names the sheet as
-its own image, `image: "tiles/water-corners.png"`, its 15 pictures the sheet's cells
-(`shuyi::assets::corners::sheet_layer` in code), so nothing is pasted into the tileset's
-picture. A test keeps the sheet equal to its recipe: `shuyi_cli::corners::check` fails
-naming the file and the command that remakes it. Or make the sheet once, touch it up by
-hand and drop the recipe.
+pictures. The corners sit round the point, so their edges come out rounded and meet
+without a seam. The tileset's corner layer names the sheet as its own image, `image:
+"tiles/water-corners.png"`, its 15 pictures the sheet's cells
+(`shuyi::assets::corners::sheet_layer` in code). A test keeps the sheet equal to its
+recipe: `shuyi_cli::corners::check` fails naming the file and the command that remakes it.
 
 A shore drawn by hand needs only 5 of the 15: one corner of water, two side by side, two
 across, three, and all four. The other 10 are their quarter turns. A recipe of
 `make: Rotated(image: "tiles/shore.png", size: (16, 16), pieces: [(0, 0), (16, 0), (32, 0),
 (48, 0), (64, 0)])` names the 5 square pieces in that order, and the same command turns
-them into the sheet (`shuyi::assets::corners::rotated` in code). The turns are baked into the
-sheet, so the painter draws it as any other.
+them into the sheet (`shuyi::assets::corners::rotated` in code).
 
 A bought kit has the 15 pictures already, laid out its own way, and a recipe cuts them into
 the same sheet. A Tiled tileset whose terrains, or a Wang set of corners, tag each tile's

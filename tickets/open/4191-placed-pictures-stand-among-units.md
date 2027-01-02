@@ -65,7 +65,10 @@ None: the default look doesn't change.
   `crates/ui/src/grid/path.rs:104`) would fall under every standing
   picture. The sprite skin keys it `SortKey::band(150)`, between the units
   and the effects, only when the scene places a standing picture, so no
-  other frame changes.
+  other frame changes. **From 3250 (done):** `grid::pieces` keys its
+  pieces in `UNITS`, so a piece's head covers the arrowhead too. Key it
+  also when the painter added an item in the `UNITS` band, and test it
+  with the toy's `Tall`.
 - **The contract with a game's painter**, in `UnitPainter`'s docs and the
   book: in a map with standing pictures, a unit is keyed
   `SortKey::UNITS` by its foot, and what lies over units (bars, marks) goes

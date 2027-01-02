@@ -357,7 +357,7 @@ fn a_fall_that_isnt_a_number_paints_as_standing() {
     // Half fallen: no outline left; fallen: nothing.
     let falling = painted(&[standing.with_fall(0.5)]);
     assert_eq!((falling.len(), falling[0].opacity), (1, 128));
-    assert!(painted(&[standing.with_fall(1.0)]).is_empty());
+    assert_eq!(painted(&[standing.with_fall(1.0)]), [] as [Sprite; 0]);
 }
 
 /// The bases of `sprites`, each once, in the order drawn.
@@ -368,7 +368,7 @@ fn order(sprites: &[Sprite]) -> Vec<PxRect> {
 }
 
 #[test]
-fn pieces_go_by_their_feets_row_and_a_walker_last_in_its_row() {
+fn pieces_go_by_the_row_of_their_feet_and_a_walker_last_in_its_row() {
     let back = piece(p(2, 0));
     let walker = piece(p(0, 1)).with_offset((0.5, 0.0));
     let front = piece(p(1, 1));

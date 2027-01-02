@@ -240,12 +240,15 @@ and `paint`. Additions only.
   in the same layer with no key (a health bar, an effect mark) is under
   them now, and takes `SortKey::EFFECTS`. A snapshot of keyed pieces gains
   ` sort=` words.
+- The path's arrowhead, which the sprite skin adds with no key, is under
+  a keyed piece where they meet (a head reaching over the arrowhead's
+  tile). 4191 owns the arrowhead's key, and now covers this case.
 - 4191 isn't done: it adds the test of a piece behind and in front of a
   standing placed picture. Here the test uses a prop keyed by its foot.
 - The original was read on its repository's default branch: 230080d is its
   engine pin, not a commit there.
 - No guide changed: this adds no direction, module or move.
 
-Follow-ups: none
+Follow-ups: 4191
 Game: game#1411
 Coordinated: no peers told (the conductor's instruction)
