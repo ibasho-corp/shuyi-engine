@@ -411,7 +411,9 @@ impl FocusMap {
             .filter_map(|to| {
                 let (here, there) = self.beyond(from, to, dir)?;
                 let shared = here.shared(&there);
-                let distance = there.near - here.far + (-shared).max(0);
+                // Where it starts stands for the gap along: each is measured
+                // from the same edge. Plus the gap across.
+                let distance = there.near + (-shared).max(0);
                 Some(((shared <= 0, distance, -shared.max(0)), to))
             })
             // The first listed of those equally good.

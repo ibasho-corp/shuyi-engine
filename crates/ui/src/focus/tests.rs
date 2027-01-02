@@ -119,6 +119,12 @@ fn a_wrapping_map_goes_round_to_the_furthest_level_node() {
     // Node 3 is beyond that way, if not level: no wrap.
     assert_eq!(map.next(NodeKey(2), Dir::Left), Some(NodeKey(3)));
     assert_eq!(map.next(NodeKey(0), Dir::Up), None, "alone in its column");
+    // One whose edge only touches the line isn't level, so there is no line
+    // to go round; a unit more and it is.
+    let touching = self::map(&[(20, 0, 4, 2), (10, 2, 4, 2)]).wrapping();
+    assert_eq!(touching.next(NodeKey(0), Dir::Right), None);
+    let level = self::map(&[(20, 0, 4, 2), (10, 1, 4, 2)]).wrapping();
+    assert_eq!(level.next(NodeKey(0), Dir::Right), Some(NodeKey(1)));
     // Two as far: the first listed.
     let tied = [(9, 0, 4, 9), (0, 5, 4, 2), (0, 0, 4, 2)];
     let map = self::map(&tied).wrapping();
