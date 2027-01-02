@@ -1,0 +1,29 @@
+---
+source: crates/ui/src/widgets/menu/tests.rs
+expression: "painted(&c, &inactive(1))"
+---
+                  
+ ┌──────────────┐ 
+ │ Hoe          │ 
+ │ Can (empty)  │ 
+ │ Seeds        │ 
+ ├─────────────▼┤ 
+ │              │ 
+ └──────────────┘ 
+                  
+--- colours ---
+aaaaaaaaaaaaaaaaaa
+abbbbbbbbbbbbbbbba
+abccccccccccccccba
+abcccccdddddddccba
+abeeeeeeeeeeeeeeba
+abbbbbbbbbbbbbbcba
+abccccccccccccccba
+abbbbbbbbbbbbbbbba
+aaaaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:text bg:background
+b = fg:border bg:panel
+c = fg:text bg:panel
+d = fg:warning bg:panel
+e = fg:text_dim bg:panel

@@ -9,7 +9,7 @@
 //! its shore, by a mask. And one white seed picture drawn in each plot's
 //! colour, a spark added over it and a shadow multiplied under it. And a
 //! widget of the game's own, a ring of seed bags, beside the engine's menu.
-//! And a shop laid out in rows and columns.
+//! And a shop laid out in rows and columns, its focus moved by the d-pad.
 
 use shuyi::assets::font::FontTable;
 use shuyi::assets::image::{ImageId, Picture};
@@ -18,6 +18,7 @@ use shuyi::core::prelude::{Dir, Ease, Family, TurnRules, Tween};
 use shuyi::prelude::audio::MenuSound;
 use shuyi::prelude::*;
 use shuyi::ui::debug::gizmo::{Channel, Gizmo, GizmoRole, Gizmos};
+use shuyi::ui::focus::{Focus, FocusError, FocusMap, FocusNode};
 use shuyi::ui::frame::draw::PanelFrame;
 use shuyi::ui::frame::hit::WidgetKey;
 use shuyi::ui::frame::slice::{Borders, EdgeFill, NineSlice};
@@ -370,7 +371,8 @@ impl<G: GameData> Widget<G> for SeedRing {
         let w = paint.rect.w / 3;
         for (place, bag) in (0..).zip(self.view()) {
             let x = paint.rect.x + place * w;
-            let (fg, bg) = if place == 1 { (bg, bar) } else { (text, bg) };
+            let marked = place == 1 && paint.focused;
+            let (fg, bg) = if marked { (bg, bar) } else { (text, bg) };
             buf.bar_label(x, paint.rect.y, paint.ctx.text(bag), fg, bg);
             let item = place.unsigned_abs();
             buf.hit_cells(Rect::new(x, paint.rect.y, w, 1), RING, item);
@@ -437,6 +439,38 @@ pub fn shop<G: GameData>(
     layout_widgets(ctx, &tree, room, &[(GOODS, goods), (BAGS, bags)])
 }
 // ANCHOR_END: layout
+
+// ANCHOR: focus
+/// The focus between the shop's widgets, on the goods first. The ring
+/// keeps Left and Right, so Up leads back to the goods.
+pub fn shop_focus<G: GameData>(
+    places: &Layout,
+    goods: &dyn Widget<G>,
+    bags: &dyn Widget<G>,
+) -> Result<Focus, FocusError> {
+    let goods = FocusNode::new(GOODS).keeps(goods.keeps());
+    let bags = FocusNode::new(BAGS).keeps(bags.keeps());
+    let nodes = vec![goods, bags.neighbour(Dir::Up, GOODS)];
+    Ok(Focus::new(FocusMap::new(places, nodes)?))
+}
+
+/// Gives `action` to the widget with the focus. A direction it has no use
+/// for moves the focus.
+pub fn act<G: GameData>(
+    ctx: &mut Ctx<G>,
+    focus: &mut Focus,
+    widget: &mut dyn Widget<G>,
+    action: G::Action,
+) -> Handled {
+    let handled = widget.handle(ctx, &WidgetInput::new(Some(action), None));
+    if let (Handled::Unused, Some(dir)) = (handled, action.ui().and_then(UiAction::dir))
+        && focus.pass(dir)
+    {
+        ctx.audio.menu(MenuSound::Move);
+    }
+    handled
+}
+// ANCHOR_END: focus
 
 // ANCHOR: pen
 /// The shed: each kind of seed and how many bags are left, the one at `at`
@@ -552,6 +586,25 @@ mod tests {
     }
     // ANCHOR_END: test_layout
 
+    // ANCHOR: test_focus
+    #[test]
+    fn every_widget_of_the_shop_is_reached_without_a_pointer() {
+        let mut h = game().harness();
+        let mut goods = Menu::new(vec![MenuItem::new("Buy"), MenuItem::new("Leave")]);
+        let mut bags = ring();
+        let places = shop(h.ctx(), Size { w: 48, h: 8 }, &goods, &bags);
+        let mut focus = shop_focus::<Data>(&places, &goods, &bags).unwrap();
+        assert_eq!(focus.map().unreachable(), []);
+
+        act(h.ctx_mut(), &mut focus, &mut goods, UiAction::Right);
+        assert_eq!(focus.at(), Some(BAGS));
+        act(h.ctx_mut(), &mut focus, &mut bags, UiAction::Left);
+        assert_eq!(focus.at(), Some(BAGS), "the ring turned");
+        act(h.ctx_mut(), &mut focus, &mut bags, UiAction::Up);
+        assert_eq!(focus.at(), Some(GOODS));
+    }
+    // ANCHOR_END: test_focus
+
     #[test]
     fn one_painter_draws_the_shed_in_either_look() {
         let mut h = game().harness();
@@ -657,8 +710,12 @@ mod tests {
         assert_eq!(click(28, RING), (Handled::Used, 0));
         assert_eq!(click(29, RING), (Handled::Unused, 0));
         // The bag in front is on the bar, and only it.
-        let on_bar = [3, 12, 21].map(|x| buf.get(x, 1).unwrap().bg == bar);
-        assert_eq!(on_bar, [false, true, false]);
+        let on_bar = |buf: &GlyphBuffer| [3, 12, 21].map(|x| buf.get(x, 1).unwrap().bg == bar);
+        assert_eq!(on_bar(&buf), [false, true, false]);
+        // With the focus elsewhere there is no bar, as in the engine's menus.
+        let paint = PaintCtx::new(h.ctx(), Rect::new(2, 1, 27, 1));
+        ring.paint(&paint.with_focused(false), &mut buf);
+        assert_eq!(on_bar(&buf), [false; 3]);
     }
 
     #[test]

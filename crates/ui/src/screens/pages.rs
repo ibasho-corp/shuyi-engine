@@ -62,6 +62,7 @@ use shuyi_core::StateHash;
 use crate::audio::MenuSound;
 use crate::ctx::{Ctx, GameData};
 use crate::debug::gizmo::Gizmos;
+use crate::focus::Focus;
 use crate::frame::color::EngineColor;
 use crate::frame::console::ConsoleSpec;
 use crate::frame::draw::PanelKind;
@@ -624,6 +625,10 @@ impl<G: GameData> Screen<G> for PageHost<G> {
 
     fn state_hash(&self) -> Option<StateHash> {
         self.page().state_hash()
+    }
+
+    fn widget_focus(&self) -> Option<&Focus> {
+        self.page().widget_focus()
     }
 
     /// The page shown, so the tools and the tests find it as if it were on

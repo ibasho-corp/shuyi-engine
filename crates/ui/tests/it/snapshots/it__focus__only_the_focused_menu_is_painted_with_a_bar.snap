@@ -1,0 +1,49 @@
+---
+source: crates/ui/tests/it/focus.rs
+expression: h.snapshot()
+---
+┌────────┐  ┌─────┐                     
+│ Turnip │  │ Hoe │                     
+│ Melon  │  │ Can │                     
+│ Fern   │  └─────┘                     
+└────────┘                              
+┌───────┐                               
+│ Leave │                               
+└───────┘                               
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+--- colours ---
+aaaaaaaaaabbaaaaaaabbbbbbbbbbbbbbbbbbbbb
+abbbbbbbbabbacccccabbbbbbbbbbbbbbbbbbbbb
+abbbbbbbbabbabbbbbabbbbbbbbbbbbbbbbbbbbb
+abbbbbbbbabbaaaaaaabbbbbbbbbbbbbbbbbbbbb
+aaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+aaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+abbbbbbbabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+aaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+--- legend ---
+a = fg:border bg:panel
+b = fg:text bg:panel
+c = fg:panel bg:focus

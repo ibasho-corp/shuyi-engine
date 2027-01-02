@@ -9,6 +9,7 @@ mod count;
 mod cursor;
 mod debug_pause;
 mod debug_view;
+mod focus;
 mod grid;
 mod growing_types;
 mod key_bindings;

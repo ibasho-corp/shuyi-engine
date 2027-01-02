@@ -2,7 +2,8 @@
 //! single-line box of text rows with the focused one as a bar and, when
 //! its items have notes, the focused item's note under a rule. A menu that
 //! scrolls shows its window, with a mark on the border where more items
-//! are out of the box. In a menu with pictures every
+//! are out of the box. A menu without the focus
+//! ([`MenuView::active`]) has neither the bar nor the note, in the same box. In a menu with pictures every
 //! row is as tall as the tallest, the labels in a column beside them.
 //! Everything
 //! about the look lives here; nothing here decides what the menu shows.
@@ -295,14 +296,15 @@ fn paint_rows<G: GameData>(
         let index = u32::try_from(index).unwrap_or(Hit::AREA);
         let cells = Rect::new(x + 1, top, w - 2, tall);
         buf.hit_cells(cells, view.widget, index);
-        let (fg, row_bg) = match (item.focused, item.enabled) {
+        let marked = view.marks(item);
+        let (fg, row_bg) = match (marked, item.enabled) {
             (true, false) => (bg, color(look.bar_off)),
             (false, false) => (color(look.off), bg),
             (true, true) => (bg, color(look.bar)),
             (false, true) => (color(EngineColor::Text), bg),
         };
         buf.fill_rect(cells, Cell::new(' ', fg, row_bg));
-        if item.focused {
+        if marked {
             let focus = FocusRow::new(PanelKind::Menu, cells, bg).with_enabled(item.enabled);
             focused = Some(focus);
         }
@@ -318,7 +320,7 @@ fn paint_rows<G: GameData>(
         if let Some((text, kind)) = &item.suffix {
             let at = x + 3 + beside + buf.text_cells(label);
             // On the focus bar the colour would vanish: keep the bar's.
-            let fg = if item.focused {
+            let fg = if marked {
                 fg
             } else {
                 color(look.suffix(*kind))
@@ -336,7 +338,7 @@ fn paint_rows<G: GameData>(
     if has_notes(view) {
         let rule = y + h - 3;
         look.rule_on(&ctx.palette, buf, Rect::new(x + 1, rule, w - 2, 1), boxed);
-        if let Some(note) = view.focused().and_then(|i| i.note.as_ref()) {
+        if let Some(note) = view.note() {
             buf.print(x + 2, rule + 1, note, color(EngineColor::Text), bg);
         }
     }

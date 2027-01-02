@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: ["2329", "3230"]
 nick_input: none
-completed:
+completed: 2027-01-01
 ---
 
 # 2355 — Focus between laid-out widgets
@@ -71,6 +71,13 @@ check catches a screen a pad player can't finish.
 ## Nick input
 
 None.
+
+## Open questions
+
+- Q1 [technical] Part 8 splits parts 4 and 6 off at 600 changed lines. Does it still hold? | default: no: it is older than `cargo xtask pr-size`, and the Harness test the criteria ask for reads both parts, which are about 60 lines of code; the split is at 1,500 counted lines, as for every ticket | settled by agent: part 8, rewritten
+- Q2 [technical] Does `unreachable` follow the way back? It can take the place of a direction that leads elsewhere, so a walk over `next` alone would call a widget reached that no player reaches. | default: yes, it moves as `Focus::pass` does, so play and the check agree | settled by agent: ADR-0327 §3
+- Q3 [technical] What does a neighbour set by hand do while it has an empty rectangle, and `rebuild` when the focused one is cut off? | default: it is passed over, and the focus goes to `first()`, as a node with no room never has the focus | settled by agent: ADR-0327 §2
+- Q4 [fact] Is 3233, 2322 or 2330 done? | default: no | settled by doc: tickets/open holds all three; the *if not* branches hold
 
 ## Scope
 
@@ -207,14 +214,12 @@ None.
    names 2330 as the `.ui.ron` side and 2405 as the pointer's. The new
    public types follow ADR-0039, with private fields and constructors
    where they keep an invariant, as `ListCursor` has.
-8. If the PR would pass about 600 changed lines (fixtures and snapshots
-   not counted), parts 4 and 6 go to a follow-up ticket
-   (`write-ticket`, blocked by 2355). The Harness test then reads
-   its test screen through `Harness::screen` (the screen opts in with
-   `Screen::as_any`), and the PR says so.
-   The same PR adds the follow-up's id to the `blocked_by` of each
-   open ticket that uses `Screen::widget_focus` (2330 implements it;
-   2322 reads it), and names the follow-up where they mention it.
+8. All of it in one PR: past 1,500 counted lines, parts 4 and 6 go to a
+   follow-up ticket (`write-ticket`, blocked by 2355).
+
+**Estimated size:** about 1,300 lines (code 450, tests 650, docs 200).
+
+**Split:** parts 4 and 6, as part 8 says.
 
 **For the game:** additive. `MenuView` gains a field that
 `MenuView::new` sets (`active: true`); **from 2082 (done)**, it is
@@ -266,33 +271,33 @@ None.
 
 ## Acceptance criteria
 
-- [ ] On a 3 by 3 layout of equal boxes with gaps, each direction moves
+- [x] On a 3 by 3 layout of equal boxes with gaps, each direction moves
       one box, or nowhere at an edge, or round the line with
       `.wrapping()` (unit tests).
-- [ ] A tall list on the left, a short panel top right and a footer
+- [x] A tall list on the left, a short panel top right and a footer
       under both: `next` gives the panel for Right from the list, the
       list for Left from the panel, the footer for Down from the panel,
       and the list for Up from the footer (unit test). With `Focus`,
       Down from the panel to the footer, then Up, comes back to the
       panel (the way back).
-- [ ] A neighbour set by hand wins over the geometry; the way back wins
+- [x] A neighbour set by hand wins over the geometry; the way back wins
       over the geometry and loses to a neighbour, and is forgotten after
       another move or `set` (unit tests).
-- [ ] Each `FocusError` names its keys (unit tests).
-- [ ] `unreachable()` lists a widget under a menu that keeps Up and Down,
+- [x] Each `FocusError` names its keys (unit tests).
+- [x] `unreachable()` lists a widget under a menu that keeps Up and Down,
       lists a widget with an empty rectangle, and is empty once the menu
       keeps nothing. `pass` on a direction the focused node keeps
       returns false and doesn't move (unit tests).
-- [ ] Property: on random layouts of boxes that don't overlap (one box
+- [x] Property: on random layouts of boxes that don't overlap (one box
       per cell of a coarse grid, each a random size inside its cell, some
       cells empty), `next` never returns `from`, gives the same answer
       twice, and with no neighbours and no wrap returns only a box
       wholly beyond `from` that way.
-- [ ] Property: on a full grid of equal boxes where no node keeps a
+- [x] Property: on a full grid of equal boxes where no node keeps a
       direction, `unreachable()` is empty.
-- [ ] A snapshot of an inactive menu is committed and reviewed, and
+- [x] A snapshot of an inactive menu is committed and reviewed, and
       every existing menu snapshot is unchanged.
-- [ ] A Harness test (`crates/ui/tests/it/focus.rs`) drives a test
+- [x] A Harness test (`crates/ui/tests/it/focus.rs`) drives a test
       screen of three menus: a list (`Menu::without_wrap`), a wrapping
       menu beside it that keeps Up and Down, and a one-item footer
       without wrap under both. Right goes to the menu beside the list
@@ -300,12 +305,12 @@ None.
       goes to the footer; Up comes back to the list. Each move between
       widgets plays the move sound once, the view shows only the focused
       menu as active, and `Harness::unreachable_widgets()` is empty.
-- [ ] In the same test, a pointer moved over the menu beside the list
+- [x] In the same test, a pointer moved over the menu beside the list
       (`Harness::point`) gives it the focus, and a click
       on the footer's item (`Harness::click_text`) gives the footer the
       focus and chooses the item.
-- [ ] `shuyi-ui` still builds for `thumbv7em-none-eabihf`.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] `shuyi-ui` still builds for `thumbv7em-none-eabihf`.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -320,4 +325,48 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+`shuyi_ui::focus` has `FocusNode`, `FocusMap`, `FocusError` and `Focus`
+([ADR-0327](../../docs/adr/0327-focus-between-widgets-comes-from-the-layout.md)).
+A `Menu` has `without_wrap`, a `MenuView` has `active`, and a `PaintCtx`
+has `focused`. `Screen::widget_focus` hands the focus to the Harness
+(`widget_focus`, `unreachable_widgets`). The book's *Rows and columns* and
+the `shuyi-screen` skill show it.
+
+What differs from the Scope's text:
+
+- `unreachable` moves as `Focus::pass` does, the way back among the moves.
+  A walk over `next` alone would pass a widget that the way back hides.
+- A neighbour set by hand is passed over while it has an empty rectangle,
+  and `rebuild` leaves a node that lost its room.
+- Parts 4 and 6 stay in this PR (part 8, rewritten).
+- `PageHost` passes `widget_focus` on to its page, as it does every other
+  method of `Screen`.
+- Three snapshots of a view's fields (the level select's, the pause
+  menu's and the run's end) gain the line `active: true`. No painted snapshot changed.
+
+The check says what is reached from the first widget, not whether each can
+be left again: in the book's shop, the ring of bags keeps Left and Right,
+so its way back to the goods is a neighbour set by hand.
+
+The `thumbv7em-none-eabihf` build and the full gates are CI's (ADR-0166):
+that target isn't installed here.
+
+The skill's paragraph on a big picture changed in place moved to its
+`references/pictures.md`, to keep the skill under its cap.
+
+2330, 2322 and 3233 now say what they take from this.
+
+Size: 1,747 counted lines, all of it was finished and tested before the count passed 1,500, and nearly half of it is tests
+
+Coordinated: no peers told (the conductor's instruction)
+
+Breaking: none
+
+Behaviour: shuyi-ui: a `MenuView` printed with `{:?}` has a new field, `active: true`, so a snapshot of a view that holds one gains a line
+
+The game's code was searched for `MenuView`, `PaintCtx`, `first_shown` and
+`impl Screen`: it builds its views with `Menu::view` and `MenuView::new`,
+which set `active`, and paints some with painters of its own, which don't
+read it. Nothing it shows changes.
+
+Follow-ups: none

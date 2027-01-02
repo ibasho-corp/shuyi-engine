@@ -283,6 +283,11 @@
             why: "floating text, named by its module in the screen that floats a word, as the widgets are: `paint` is too general for a prelude",
         ),
         (
+            path: "shuyi::ui::focus",
+            in: ["site/snippets/src/frame.rs", "skills/shuyi-screen"],
+            why: "the focus between the widgets a layout places, named by its module beside the layout it is built from",
+        ),
+        (
             path: "shuyi::ui::layout",
             in: ["site/snippets/src/frame.rs", "skills/shuyi-screen"],
             why: "the rows and columns that place a screen's widgets, named by their module in a screen that lays itself out, as the widgets are: `Node`, `Style` and `Length` are too general for a prelude",

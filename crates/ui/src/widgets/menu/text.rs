@@ -5,7 +5,8 @@
 //! [`FontTable`](shuyi_assets::font::FontTable), the focused one on a
 //! [`Focus`](EngineColor::Focus) bar, a two-pixel bar along the top or the
 //! bottom edge where items are scrolled out, and the focused item's note
-//! under the items. It records the same hit areas as the glyph look, in
+//! under the items; a menu without the focus ([`MenuView::active`]) has
+//! neither the bar nor the note. It records the same hit areas as the glyph look, in
 //! pixels: the box, then each row shown ([`crate::frame::hit`]).
 //!
 //! The [`TextStyle`] given says the font, the outline, the shadow and the
@@ -198,7 +199,7 @@ pub fn paint<G: GameData>(
     for (row, ((index, item), _)) in (0..).zip(shown()) {
         let bar = Rect::new(x, top_of(row), w, line);
         buf.hit(bar, view.widget, u32::try_from(index).unwrap_or(Hit::AREA));
-        if item.focused {
+        if view.marks(item) {
             let shade = if item.enabled {
                 EngineColor::Focus
             } else {
@@ -218,7 +219,8 @@ pub fn paint<G: GameData>(
     let mut rows = 0;
     for (row, ((_, item), label)) in (0..).zip(shown()) {
         let top = top_of(row);
-        let fg = match (item.focused, item.enabled) {
+        let marked = view.marks(item);
+        let fg = match (marked, item.enabled) {
             (true, _) => EngineColor::Panel,
             (false, false) => EngineColor::TextDim,
             (false, true) => EngineColor::Text,
@@ -227,11 +229,7 @@ pub fn paint<G: GameData>(
         buf.add_text_in(face, label, (left, from(top, label)), &run, rect);
         if let Some((text, kind)) = &item.suffix {
             // On the focus bar the colour would vanish: keep the bar's.
-            let fg = if item.focused {
-                fg
-            } else {
-                suffix_color(*kind)
-            };
+            let fg = if marked { fg } else { suffix_color(*kind) };
             let after = left
                 .saturating_add(width(scaled, label, style))
                 .saturating_add(PAD);
@@ -240,7 +238,7 @@ pub fn paint<G: GameData>(
         }
         rows = row + 1;
     }
-    if let Some(note) = view.focused().and_then(|i| i.note.as_ref()) {
+    if let Some(note) = view.note() {
         let run = run_style(style, Some(color(EngineColor::Text)));
         let top = from(top_of(rows), note);
         buf.add_text_in(face, note, (left, top), &run, rect);

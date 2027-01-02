@@ -283,3 +283,21 @@ fn rows_drawn_from_a_taller_fallback_are_as_high_as_it_needs_on_one_baseline() {
     let feet: Vec<i32> = buf.sprites().iter().map(|s| s.dest.y + s.dest.h).collect();
     assert_eq!(feet, [4 + 9, 4 + 12 + 9, 4 + 12 + 9, 4 + 24 + 9]);
 }
+
+#[test]
+fn an_inactive_menu_has_no_bar_and_no_note_in_the_same_box() {
+    let mut first = item("A", true, true);
+    first.suffix = Some(("B".to_owned(), SuffixKind::Warning));
+    first.note = Some("V".to_owned());
+    let mut view = MenuView::new(vec![first, item("V", false, false)]);
+    let size = size_of(&view);
+    view.active = false;
+    assert_eq!(size_of(&view), size);
+    let (buf, ctx) = painted(&view);
+    let mut plain = view.clone();
+    plain.active = true;
+    plain.items[0].focused = false;
+    let (expected, _) = painted(&plain);
+    assert_eq!(buf, expected);
+    insta::assert_snapshot!(buf.to_snapshot(&ctx.palette));
+}

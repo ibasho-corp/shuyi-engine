@@ -227,17 +227,9 @@ fn draw(&self, _: &Ctx<Data>, buf: &mut GlyphBuffer) {
 }
 ```
 
-A big picture changed in place writes through `pixels_mut` (or
-`palette_mut`) only in a frame that changes it: every borrow moves the
-picture's revision, and the window uploads it again only when the
-revision moved. A one-bit target dithers an RGBA or indexed picture as
-it draws it; a one-bit picture shows as it is. Tests read the view; the
-snapshot lists the picture as one line with its revision and a hash of
-its pixels, so a test sees that it changed without reading it.
-
-A picture too costly to make each frame, and a whole frame shown small
-in a window (a live preview, a replay's thumbnail):
-[references/pictures.md](references/pictures.md).
+A big picture changed in place, a picture too costly to make each
+frame, and a whole frame shown small in a window (a live preview, a
+replay's thumbnail): [references/pictures.md](references/pictures.md).
 
 ## A screen that answers the one below
 
@@ -406,18 +398,27 @@ Before writing one, look for it here:
   `empty` being the two `Cell`s. From two cells
   wide, it never shows a bar as empty or full that isn't.
 - **A widget of your own** implements `Widget` (`measure`, `handle`,
-  `keeps`, `paint`), as the engine's do, so a screen holds both as
+  `keeps`, `paint`), so a screen holds it and the engine's as
   `Box<dyn Widget<G>>`. Give the one with the focus its frame with
   `update`, and act on the `Handled` it answers (`Unused`: the input is
   the screen's). `GameData::widget_kinds` names a game's own. The book's
-  *Writing a widget* (*The frame and skins*) has a whole one.
+  *Writing a widget* has a whole one.
 - **Where they go** (`shuyi::ui::layout`): don't add up columns and rows
   by hand. Build a tree of `Node`s (`Style::row()`, `Style::column()`,
   `with_gap`, `with_padding`, `Length::Fill` for what is left), and
   `layout_widgets(ctx, &tree, room, &[(KEY, &menu)])` gives each key's
-  `Rect` to paint in, in cells (or all in pixels, for `TextLabel`s). A
-  test checks `overflows()` is empty: nothing shrinks to fit. A
-  `TextLabel`'s font takes a letter it lacks from the fonts
+  `Rect` to paint in, in cells (or pixels, for `TextLabel`s). A
+  test checks `overflows()` is empty: nothing shrinks to fit.
+- **Which one has the focus** (`shuyi::ui::focus`):
+  `Focus::new(FocusMap::new(&places, nodes)?)`, a
+  `FocusNode::new(KEY).keeps(widget.keeps())` each, moves by where they
+  sit. The widget at `focus.at()` gets each action first; on `Unused`,
+  `focus.pass(dir)`, and `focus.point(..)` before the pointer. Paint the
+  rest inactive (`PaintCtx::with_focused`), and after each move call
+  `set_focus` on a `Button` or card. A menu above another is
+  `Menu::without_wrap`. Return it from `Screen::widget_focus`, and test
+  that `h.unreachable_widgets()` is empty.
+- **A letter a `TextLabel`'s font lacks** comes from the fonts
   `FontTable::set_fallbacks` gives it.
 - The engine's screens react to `UiAction`s. A game with its own actions
   declares them for an engine screen with `ui_actions`

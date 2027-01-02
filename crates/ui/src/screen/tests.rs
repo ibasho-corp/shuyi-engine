@@ -554,3 +554,38 @@ fn asking_about_an_undeclared_action_panics() {
     let (seen, _) = input.declared("s", &[Action::Confirm]);
     let _ = seen.is_held(Action::Cancel);
 }
+
+/// A screen of one widget, with the focus.
+struct Focused(Focus);
+
+impl Screen<Toy> for Focused {
+    fn name(&self) -> &'static str {
+        "focused"
+    }
+
+    fn update(&mut self, _: &mut ToyCtx, _: &FrameInput<Action>) -> Transition<Toy> {
+        Transition::None
+    }
+
+    fn draw(&self, _: &ToyCtx, _: &mut GlyphBuffer) {}
+
+    fn widget_focus(&self) -> Option<&Focus> {
+        Some(&self.0)
+    }
+}
+
+#[test]
+fn the_stack_asks_the_top_screen_for_its_widget_focus() {
+    use crate::focus::{FocusMap, FocusNode};
+    use crate::frame::glyph_buffer::Rect;
+    use crate::layout::{Layout, NodeKey};
+
+    let key = NodeKey(4);
+    let places = Layout::of([(key, Rect::new(0, 0, 4, 1))]);
+    let map = FocusMap::new(&places, vec![FocusNode::new(key)]).unwrap();
+    let mut stack = ScreenStack::new(Box::new(Focused(Focus::new(map))));
+    assert_eq!(stack.widget_focus().and_then(Focus::at), Some(key));
+    stack.push(Probe::boxed("over", true, &Log::default()));
+    assert!(stack.widget_focus().is_none(), "the top one has none");
+    assert!(ScreenStack::<Toy>::default().widget_focus().is_none());
+}

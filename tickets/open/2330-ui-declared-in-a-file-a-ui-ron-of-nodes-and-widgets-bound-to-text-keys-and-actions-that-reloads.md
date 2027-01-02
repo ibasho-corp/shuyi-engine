@@ -116,9 +116,14 @@ None.
   `MenuView::active` false), moves the focus between them with 2355's
   `Focus` over a `FocusMap` built from the layout (each widget gets a
   direction first, and only a direction it leaves unused moves the
-  focus), implements `Screen::widget_focus`, and returns a
+  focus), paints each widget with `PaintCtx::with_focused`, implements
+  `Screen::widget_focus`, and returns a
   `ScreenResult` (ADR-0018) with the chosen item's value. A game fills
   a `Slot` with a closure.
+  **From 2355 (done, ADR-0327):** a `Button` and a card show the focus
+  and take Confirm by their own `set_focus`, which a `Box<dyn Widget<G>>`
+  can't reach: give the contract a way to tell them if a file may name
+  one.
 - **Reload:** a `DocScreen` holds a `Hot<UiDoc>` (2220); a changed file
   rebuilds it, keeping the focus on the item with the same value and on
   the same widget (`Focus::rebuild`).

@@ -551,3 +551,63 @@ fn a_row_with_a_tall_picture_writes_on_its_middle_row() {
         assert_eq!(at(9, row), Some('?'), "the suffix, row {row}");
     }
 }
+
+#[test]
+fn a_menu_without_wrap_stops_at_its_ends() {
+    // The ends are the first and the last item the focus may stop on.
+    let items = vec![
+        MenuItem::disabled("Hoe"),
+        MenuItem::new("Can"),
+        MenuItem::new("Seeds"),
+        MenuItem::disabled("Net"),
+    ];
+    let mut m = Menu::new(items.clone()).without_wrap();
+    m.handle(CursorUp);
+    assert_eq!(m.focus(), 1);
+    m.handle(CursorDown);
+    m.handle(CursorDown);
+    assert_eq!(m.focus(), 2);
+    let mut all = Menu::new(items).browsing_disabled().without_wrap();
+    for _ in 0..4 {
+        all.handle(CursorDown);
+    }
+    assert_eq!(all.focus(), 3);
+}
+
+/// A scrolled menu with a suffix, a note and a disabled item focused or an
+/// enabled one, without its screen's focus.
+fn inactive(focus: usize) -> MenuView {
+    let mut view = Menu::new(vec![
+        MenuItem::new("Hoe"),
+        MenuItem::new("Can")
+            .with_suffix("(empty)", SuffixKind::Warning)
+            .with_note("Waters a row"),
+        MenuItem::disabled("Seeds").with_note("None left"),
+        MenuItem::new("Net"),
+    ])
+    .browsing_disabled()
+    .showing(3, Scroll::KeepInView)
+    .focused(focus)
+    .view();
+    view.active = false;
+    view
+}
+
+#[test]
+fn an_inactive_menu_snapshot() {
+    let mut c = toy::ctx();
+    c.palette = crate::frame::color::tests::engine_palette();
+    insta::assert_snapshot!(painted(&c, &inactive(1)));
+}
+
+#[test]
+fn a_menu_looks_the_same_wherever_its_focus_is_while_inactive() {
+    let c = toy::ctx();
+    let mut active = inactive(1);
+    active.active = true;
+    assert_eq!(glyph::size(&c, &inactive(1)), glyph::size(&c, &active));
+    assert_ne!(painted(&c, &inactive(1)), painted(&c, &active));
+    assert_eq!(painted(&c, &inactive(1)), painted(&c, &inactive(2)));
+    // The item the focus comes back to is still in the view.
+    assert_eq!(inactive(2).focused().map(|i| i.enabled), Some(false));
+}

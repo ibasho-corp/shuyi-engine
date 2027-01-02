@@ -170,7 +170,8 @@ pub enum MenuEvent<T = ()> {
 }
 
 /// A vertical list of items in a single-line box. `CursorDown`/`CursorUp`
-/// move the focus (wrapping, skipping disabled items), `Confirm` chooses the
+/// move the focus (wrapping unless the menu is
+/// [`without_wrap`](Self::without_wrap), skipping disabled items), `Confirm` chooses the
 /// focused item, `Cancel` cancels (unless the menu is
 /// [`without_cancel`](Self::without_cancel)). A menu
 /// [`showing`](Self::showing) fewer rows than it has scrolls. The pointer
@@ -187,6 +188,8 @@ pub struct Menu<T = ()> {
     /// Whether the focus also stops on disabled items, so their notes can
     /// be read (they still can't be chosen).
     browse_disabled: bool,
+    /// Whether Up on the first stop goes to the last, and Down back.
+    wraps: bool,
     /// The key its skin records its hit areas under.
     widget: WidgetKey,
 }
@@ -211,6 +214,7 @@ impl<T> Menu<T> {
             rows_shown: None,
             cancellable: true,
             browse_disabled: false,
+            wraps: true,
             widget: WidgetKey::default(),
         }
     }
@@ -234,6 +238,16 @@ impl<T> Menu<T> {
     #[must_use]
     pub fn without_cancel(mut self) -> Self {
         self.cancellable = false;
+        self
+    }
+
+    /// The same menu where Up on the first item the focus may stop on, and
+    /// Down on the last, do nothing: above or below another widget, the menu
+    /// gives them away, and they move the screen's focus
+    /// ([`crate::focus`]).
+    #[must_use]
+    pub fn without_wrap(mut self) -> Self {
+        self.wraps = false;
         self
     }
 
@@ -433,11 +447,12 @@ impl<T> Menu<T> {
     }
 
     /// Moves the focus to the next (or previous) item it may stop on
-    /// (enabled, unless the menu browses disabled ones too), wrapping.
-    /// Stays put if there is none.
+    /// (enabled, unless the menu browses disabled ones too), wrapping
+    /// unless it is [`without_wrap`](Self::without_wrap). Stays put if there is none.
     fn step(&mut self, down: bool) {
         let (items, browse) = (&self.items, self.browse_disabled);
-        if self.cursor.step(down, true, |i| items[i].enabled || browse) {
+        let stops = |i: usize| items[i].enabled || browse;
+        if self.cursor.step(down, self.wraps, stops) {
             self.follow();
         }
     }
@@ -472,6 +487,7 @@ impl<T> Menu<T> {
             first_shown,
             shown,
             widget: self.widget,
+            active: true,
         }
     }
 }

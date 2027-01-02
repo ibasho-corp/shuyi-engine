@@ -93,12 +93,11 @@ None.
     screen too: a `List` named by the board, a `ListItem` per entry with
     its rank, name and score; if not, nothing to do (3054 describes it
     when it lands);
-  - **Either order with 2355** (focus between widgets): if 2355 is
-    done, on a screen whose widgets share the focus through its
-    `Focus` (`Screen::widget_focus`), the tree's `focus` is the focused
-    item inside the widget `Focus::at()` names, and a menu with
-    `MenuView::active` false has no focused item; if not, nothing to do
-    here (2355 does it, its clause says so).
+  - **From 2355 (done, ADR-0327):** on a screen whose widgets share the
+    focus through its `Focus` (`Screen::widget_focus`), the tree's
+    `focus` is the focused item inside the widget `Focus::at()` names,
+    and a menu with `MenuView::active` false has no focused item, with a
+    test;
 - **From 3230 (done, ADR-0266):** add `fn describe(&self, ctx:
   &Ctx<G>) -> Option<AccessNode>` to `shuyi_ui::widgets::Widget`,
   defaulted to `None`, and the menu, question and name entry describe
@@ -171,7 +170,7 @@ None.
 ## Implementation steps
 
 1. Read ADR-0020, the menu, question, options, name entry and profiles
-   modules, `Game::frame`, and 2355's `focus` module if it is done.
+   modules, `Game::frame`, and 2355's `focus` module.
 2. Write the `access` types and the text printer.
 3. Add `Screen::describe`, and implement it on each engine screen and
    widget, with a snapshot test each.
