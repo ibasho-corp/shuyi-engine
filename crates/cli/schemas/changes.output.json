@@ -196,6 +196,37 @@
         "changed"
       ]
     },
+    "DefaultSite": {
+      "description": "A line of the game's `Cargo.toml` that turns a crate's default features\noff and doesn't name a feature they gained.",
+      "type": "object",
+      "properties": {
+        "crate": {
+          "description": "The engine crate (`shuyi`).",
+          "type": "string"
+        },
+        "feature": {
+          "description": "The feature its default features gained.",
+          "type": "string"
+        },
+        "file": {
+          "description": "The `Cargo.toml`, from the game's root, `/`-separated.",
+          "type": "string"
+        },
+        "line": {
+          "description": "The 1-based line that holds `default-features = false`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "line",
+        "crate",
+        "feature"
+      ]
+    },
     "Entry": {
       "description": "An entry of the feed past the game's pin: what one build of the\nengine's site brought.",
       "type": "object",
@@ -219,6 +250,14 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/Line"
+          }
+        },
+        "defaults": {
+          "description": "Where the game turns a crate's default features off without a\nfeature a `Behaviour:` line says they gained.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/DefaultSite"
           }
         },
         "from": {

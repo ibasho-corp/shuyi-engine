@@ -1649,7 +1649,8 @@ range with nothing a game sees, counted and not listed) and `entries`,
 oldest first: each entry after the one holding the pin up to the one
 holding `to`, and the pin's own when the pin isn't its last commit
 (`partial: true`). Each has its `from`, `to`, `version`, `prs` (of its
-commits in the range), `api`, `breaking`, `behaviour` and `migrations`,
+commits in the range), `api`, `breaking`, `behaviour`, `migrations` and
+`defaults`,
 each migration with `found`: every place one of its `find` strings occurs
 at word boundaries (an end of the string that is `_`, a letter or a digit
 has none beside it) in the game's `rs`, `toml`, `ron`, `dlg`, `map`, `sh`,
@@ -1657,7 +1658,14 @@ has none beside it) in the game's `rs`, `toml`, `ron`, `dlg`, `map`, `sh`,
 (`file` from the root, `/`-separated, 1-based `line` and `column` in
 characters, and the line's `text`; `*.rs` and `*.toml` files first; `target/`, folders starting with `.` but `.cargo/` and `.github/`,
 and a folder with its own `[workspace]` are skipped). The text says a
-migration with no `find` string wasn't searched. A sha in no entry is placed by asking GitHub's
+migration with no `find` string wasn't searched. An entry's `defaults` are
+the lines of the game's `Cargo.toml` files that turn a crate's default
+features off and don't name a feature a `Behaviour:` line says those
+gained (`` default features gain `x` ``, ticket 3798): each the `file`, the
+`line` of `default-features = false`, the `crate` and the `feature`, in
+`[workspace.dependencies]` and every `dependencies` table (a member's
+`workspace = true` counts the features it adds, and the site is the
+workspace's line). A sha in no entry is placed by asking GitHub's
 compare API of the feed's `repo` (ADR-0219), through `curl` with
 `GITHUB_TOKEN` as a header on its input when set, sent to
 `api.github.com` only: ahead of the feed's newest commit and on `main`,

@@ -77,6 +77,17 @@ fn metadata_json_without(packages: &[&str], missing: &[(&str, &str)]) -> String 
     metadata_json_with(packages, missing, &[])
 }
 
+/// [`metadata_json`], where `krate`'s default features are `defaults`.
+fn metadata_json_defaults(packages: &[&str], krate: &str, defaults: &[&str]) -> String {
+    let mut json: serde_json::Value = serde_json::from_str(&metadata_json(packages)).unwrap();
+    for package in json["packages"].as_array_mut().unwrap() {
+        if package["name"] == krate {
+            package["features"]["default"] = serde_json::json!(defaults);
+        }
+    }
+    json.to_string()
+}
+
 /// [`metadata_json_without`], with each crate of `deps` depending on its
 /// list: a name `dev:<name>` as a dev-dependency, any other as a normal one.
 fn metadata_json_with(
@@ -3216,5 +3227,155 @@ fn a_run_fails_an_open_path_the_bases_file_lacks() {
     let fake = exhaustive_run(&root).answer("head: git show abc123:", Ok(ok(head)));
     let outcome = run(&root, &Options::default(), &fake);
     assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
+    let _ = fs::remove_dir_all(&root);
+}
+
+// -- the default features --
+
+fn defaults_of(gained: &[&str], lost: &[&str]) -> Vec<CrateApi> {
+    ["shuyi", "shuyi-app", "shuyi-core"]
+        .iter()
+        .map(|name| {
+            let mut api = CrateApi::new(name, Some(&[]), &[], Vec::new());
+            if *name != "shuyi-core" {
+                api.defaults_gained = lines(gained);
+                api.defaults_lost = lines(lost);
+            }
+            api
+        })
+        .collect()
+}
+
+#[test]
+fn default_changes_are_the_features_added_and_removed() {
+    let none: Vec<String> = Vec::new();
+    let of = |base: &[&str], head: &[&str]| default_changes(&lines(base), &lines(head));
+    assert_eq!(
+        of(&["std"], &["std", "foo"]),
+        (lines(&["foo"]), none.clone())
+    );
+    assert_eq!(
+        of(&["std", "bots"], &["std"]),
+        (none.clone(), lines(&["bots"]))
+    );
+    // A new order is no change.
+    assert_eq!(
+        of(&["std", "bots"], &["bots", "std"]),
+        (none.clone(), none.clone())
+    );
+    // A manifest with no `default` has none.
+    assert_eq!(of(&[], &["std"]), (lines(&["std"]), none.clone()));
+    assert_eq!(of(&[], &[]), (none.clone(), none));
+}
+
+#[test]
+fn the_examples_of_the_tickets_readme_are_the_fixed_form() {
+    let readme = include_str!("../../../../tickets/README.md").replace("\r\n", "\n");
+    // `shuyi changes`' reader is tested on the same file.
+    let examples = include_str!("../../../cli/src/contract/changes/default_lines.txt");
+    let read: Vec<_> = examples
+        .lines()
+        .map(|line| {
+            assert!(readme.contains(&format!("\n{line}\n")), "{line}");
+            default_form(line)
+        })
+        .collect();
+    assert_eq!(
+        read,
+        [Some((true, "in-house-sound")), Some((false, "bots"))]
+    );
+    for prose in [
+        "Behaviour: shuyi: a game that turns the default features off plays on quad-snd",
+        "Behaviour: shuyi: default features gain in-house-sound",
+        "Behaviour: shuyi: default features gain `in-house-sound` too",
+        "Breaking: shuyi: default features gain `in-house-sound`",
+    ] {
+        assert_eq!(default_form(prose), None, "{prose}");
+    }
+}
+
+#[test]
+fn a_default_feature_gained_or_lost_needs_its_behaviour_line() {
+    let rule = |crates: &[CrateApi], notes: &'static str| {
+        defaults_rule(crates, &pr("t2100-a"), &done_with(notes))
+    };
+    for (crates, verb) in [
+        (defaults_of(&["foo"], &[]), "gain"),
+        (defaults_of(&[], &["foo"]), "lose"),
+    ] {
+        let Some(Verdict::Fail(why)) = rule(&crates, "Done.") else {
+            panic!("passed");
+        };
+        let line = format!("    Behaviour: shuyi, shuyi-app: default features {verb} `foo`\n");
+        assert!(why.ends_with(&line), "{why}");
+        let both = format!("Behaviour: shuyi, shuyi-app: default features {verb} `foo`");
+        let verdict = rule(&crates, both.leak());
+        assert!(matches!(verdict, Some(Verdict::Pass(_))), "{verdict:?}");
+        // A line may name more crates than changed.
+        let more =
+            format!("- Behaviour: `shuyi`, shuyi-app, shuyi-ui: default features {verb} `foo`");
+        assert!(matches!(rule(&crates, more.leak()), Some(Verdict::Pass(_))));
+        // One that names another crate, or another feature, doesn't do.
+        for wrong in [
+            format!("Behaviour: shuyi, shuyi-ui: default features {verb} `foo`"),
+            format!("Behaviour: shuyi, shuyi-app: default features {verb} `bar`"),
+        ] {
+            let Some(Verdict::Fail(why)) = rule(&crates, wrong.leak()) else {
+                panic!("passed");
+            };
+            assert!(why.contains("default features"), "{why}");
+        }
+    }
+    assert_eq!(rule(&defaults_of(&[], &[]), "Done."), None);
+    let Some(Verdict::Pass(_)) =
+        defaults_rule(&defaults_of(&["foo"], &[]), &pr("sonar/12"), &no_ticket)
+    else {
+        panic!("failed");
+    };
+}
+
+#[test]
+fn a_run_reads_the_default_features_of_both_sides() {
+    let root = temp_root("defaults");
+    fs::write(
+        root.join("tickets/done/2100-a.md"),
+        "## Completion notes\n\nDone.\n",
+    )
+    .unwrap();
+    let options = Options {
+        base: Some("abc123".to_string()),
+        pr_branch: Some("t2100-a".to_string()),
+        ..Options::default()
+    };
+    let names = catalog_names();
+    let fake = Fake::new(&root)
+        .with_tools()
+        .with_base("abc123")
+        .answer(
+            "head: cargo metadata --no-deps --format-version 1",
+            Ok(ok(&metadata_json_defaults(
+                &names,
+                "shuyi",
+                &["std", "foo"],
+            ))),
+        )
+        .answer(
+            "base: cargo metadata --no-deps --format-version 1",
+            Ok(ok(&metadata_json_defaults(&names, "shuyi", &["std"]))),
+        );
+    let outcome = run(&root, &options, &fake);
+    assert!(
+        outcome
+            .errors
+            .iter()
+            .any(|e| e.contains("    Behaviour: shuyi: default features gain `foo`")),
+        "{:?}",
+        outcome.errors
+    );
+    assert!(
+        outcome.summary.contains("**Default features, fail:**"),
+        "{}",
+        outcome.summary
+    );
     let _ = fs::remove_dir_all(&root);
 }

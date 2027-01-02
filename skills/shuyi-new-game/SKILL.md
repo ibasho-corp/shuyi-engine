@@ -34,6 +34,8 @@ game one part at a time.
 - Moving the engine's pin: run `cargo shuyi changes` (or the MCP tool
   `changes`) first. It lists what changed since the pin, and every place
   the game's code holds what a migration renames: that is the plan.
+  It also names each `Cargo.toml` line that turns default features off
+  without a feature they gained: add it, or leave it off on purpose.
   `SH3022` says the feed ends before the pin: nothing newer is known
   until the engine's site publishes, so there is nothing to move yet.
   Each Monday, and on the engine's notice, the game's

@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 3798 — A game that names the engine's default features by hand learns when they change
@@ -141,21 +141,21 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A PR that adds `foo` to `shuyi`'s `default` fails `cargo xtask api
+- [x] A PR that adds `foo` to `shuyi`'s `default` fails `cargo xtask api
       --pr-branch` without ``Behaviour: shuyi: default features gain `foo` ``
       in its ticket, and passes with it; the same for a removal and
       `lose`.
-- [ ] `shuyi changes --feed <fixture>` on a game whose `Cargo.toml` is
+- [x] `shuyi changes --feed <fixture>` on a game whose `Cargo.toml` is
       the Visions of Shuyi line of #1008 (`shuyi` with
       `default-features = false` and no `in-house-sound`), with an entry
       ``Behaviour: shuyi, shuyi-app: default features gain `in-house-sound` ``,
       lists that `Cargo.toml` line as a site, in the JSON and the text.
-- [ ] A game that names the feature, or keeps the default features on,
+- [x] A game that names the feature, or keeps the default features on,
       gets no site.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -174,9 +174,28 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A criterion that wasn't
-done stays unticked, `- [ ] ~~…~~ (not done: moved to NNNN)` or `(not
-done: dropped, <why>)`, and the title and the heading drop what it moved
-out.)*
+`cargo xtask api --pr-branch` now asks each feature a default list gains
+or loses for its `Behaviour:` line (ADR-0336), and `shuyi changes` lists
+the `Cargo.toml` lines that miss a gained one, under each entry's
+`defaults`.
+
+Deviations:
+
+- The default lists are read from `cargo metadata`, which the api job
+  already runs on both sides, not by parsing the two `Cargo.toml` texts
+  with `toml`; `default_changes` takes the two lists.
+- An ADR (0336) records the fixed form, which the ticket didn't plan.
+- No guide changed: no direction, module or move was added.
+- The branch started from 3728's (`shuyi changes`' `walk.rs`).
+
+Guard: `a_run_reads_the_default_features_of_both_sides` and
+`a_default_feature_gained_or_lost_needs_its_behaviour_line`, and the api
+job itself on each PR.
+
+Coordinated: no peers told (the conductor's instruction)
+
+Behaviour: shuyi-cli: `changes` lists, in each entry's new `defaults` field and its text, the lines of a game's `Cargo.toml` that turn a crate's default features off without a feature they gained
+
+Game: nothing to adopt, its engine-pin review may read the new sites in a ticket of its own.
+
+Follow-ups: none

@@ -1,0 +1,2 @@
+Behaviour: shuyi, shuyi-app: default features gain `in-house-sound`
+Behaviour: shuyi-core: default features lose `bots`: <more>

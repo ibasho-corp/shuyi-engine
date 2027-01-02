@@ -1195,3 +1195,167 @@ fn the_text_says_a_migration_with_no_find_string_was_not_searched() {
     );
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_examples_of_the_tickets_readme_are_read() {
+    // `xtask`'s test holds `tickets/README.md` to the same lines.
+    let said: Vec<Option<&str>> = include_str!("default_lines.txt")
+        .lines()
+        .map(|line| {
+            let mut parts = line.splitn(3, ": ");
+            defaults::gained(parts.nth(2).unwrap())
+        })
+        .collect();
+    assert_eq!(said, [Some("in-house-sound"), None]);
+    assert_eq!(
+        defaults::gained("default features gain `a`: more"),
+        Some("a")
+    );
+    for prose in [
+        "a game that turns the default features off plays on quad-snd",
+        "default features gain in-house-sound",
+        "default features gain `in-house-sound` too",
+    ] {
+        assert_eq!(defaults::gained(prose), None, "{prose}");
+    }
+}
+
+/// The sites of one `Behaviour:` line, that `crates`' default features gained
+/// `feature`, in the manifests `files`: each by file, line and crate.
+fn sites(files: &[(&str, &str)], crates: &[&str], feature: &str) -> Vec<(String, u32, String)> {
+    let sources: Vec<walk::Source> = files
+        .iter()
+        .map(|(path, text)| walk::Source {
+            path: (*path).to_owned(),
+            text: (*text).to_owned(),
+        })
+        .collect();
+    let line = Line {
+        ticket: "3084".to_owned(),
+        crates: crates.iter().map(|c| (*c).to_owned()).collect(),
+        text: format!("default features gain `{feature}`"),
+    };
+    defaults::Dependencies::read(&sources)
+        // Said twice, a dependency still has one site.
+        .sites(&[line.clone(), line])
+        .into_iter()
+        .map(|site| {
+            assert_eq!(site.feature, feature);
+            (site.file, site.line, site.krate)
+        })
+        .collect()
+}
+
+fn at(file: &str, line: u32, krate: &str) -> (String, u32, String) {
+    (file.to_owned(), line, krate.to_owned())
+}
+
+#[test]
+fn a_dependency_with_its_default_features_off_is_a_site() {
+    let manifest = "[dependencies]\n\
+                    shuyi = { git = \"u\", default-features = false, features = [\"std\"] }\n\
+                    shuyi-app = { git = \"u\", default-features = false, features = [\"new\"] }\n\
+                    shuyi-ui = { git = \"u\", default-features = false }\n\
+                    \n\
+                    [dev-dependencies.engine]\n\
+                    package = \"shuyi\"\n\
+                    default-features = false\n\
+                    \n\
+                    [target.'cfg(unix)'.build-dependencies]\n\
+                    shuyi-core = { version = \"1\", default-features = false }\n";
+    let files = [("crates/game/Cargo.toml", manifest)];
+    assert_eq!(
+        sites(&files, &["`shuyi`", "shuyi-app", "shuyi-core"], "new"),
+        [
+            at("crates/game/Cargo.toml", 2, "shuyi"),
+            at("crates/game/Cargo.toml", 8, "shuyi"),
+            at("crates/game/Cargo.toml", 11, "shuyi-core"),
+        ]
+    );
+    // A crate no line names has none.
+    assert_eq!(sites(&files, &["shuyi-assets"], "new"), []);
+}
+
+#[test]
+fn a_dependency_that_keeps_its_default_features_or_names_the_feature_is_no_site() {
+    let manifest = "[dependencies]\n\
+                    shuyi = \"1\"\n\
+                    shuyi-app = { git = \"u\" }\n\
+                    shuyi-ui = { git = \"u\", default-features = true, features = [] }\n\
+                    shuyi-core = { default-features = false, features = [\"new\"] }\n";
+    let all = ["shuyi", "shuyi-app", "shuyi-ui", "shuyi-core"];
+    assert_eq!(sites(&[("Cargo.toml", manifest)], &all, "new"), []);
+    // A file that isn't TOML, and one that isn't a manifest, have none.
+    let off = "[dependencies]\nshuyi = { default-features = false }\n";
+    assert_eq!(
+        sites(
+            &[("a/Cargo.toml", "[dependencies"), ("b/other.toml", off)],
+            &all,
+            "new"
+        ),
+        []
+    );
+}
+
+#[test]
+fn a_workspaces_dependency_is_the_site_unless_a_member_adds_the_feature() {
+    let root = "[workspace]\nmembers = [\"game\"]\n\n\
+                [workspace.dependencies]\n\
+                shuyi = { git = \"u\", default-features = false, features = [\"std\"] }\n";
+    let member = "[dependencies]\nshuyi = { workspace = true, features = [\"app\"] }\n";
+    assert_eq!(
+        sites(
+            &[("Cargo.toml", root), ("game/Cargo.toml", member)],
+            &["shuyi"],
+            "new"
+        ),
+        [at("Cargo.toml", 5, "shuyi")]
+    );
+    let adds = "[dependencies]\nshuyi = { workspace = true, features = [\"new\"] }\n";
+    assert_eq!(
+        sites(
+            &[("Cargo.toml", root), ("game/Cargo.toml", adds)],
+            &["shuyi"],
+            "new"
+        ),
+        []
+    );
+}
+
+#[test]
+fn a_missed_default_feature_is_named() {
+    let dir = game("defaults", Some(&git(&sha("b2"))));
+    let mut feed: serde_json::Value = serde_json::from_str(FIXTURE).unwrap();
+    feed["entries"][0]["behaviour"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({
+            "ticket": "3084",
+            "crates": ["shuyi", "shuyi-app"],
+            "text": "default features gain `in-house-sound`",
+        }));
+    fs::write(dir.join("feed.json"), feed.to_string()).unwrap();
+    fs::write(
+        dir.join("Cargo.toml"),
+        "[workspace]\nmembers = []\n\n[workspace.dependencies]\n\
+         shuyi = { git = \"https://github.com/ibasho-corp/shuyi-engine\", default-features = \
+         false, features = [\"std\", \"app\", \"system-languages\", \"grid\", \"dialogue\", \
+         \"cinematic\", \"bots\"] }\n",
+    )
+    .unwrap();
+    let output = run(&dir, None).result.unwrap();
+    let last = output.entries.last().unwrap();
+    assert_eq!(
+        serde_json::to_value(&last.defaults).unwrap(),
+        serde_json::json!([{
+            "file": "Cargo.toml",
+            "line": 5,
+            "crate": "shuyi",
+            "feature": "in-house-sound",
+        }])
+    );
+    // An entry with no such line has no site.
+    assert_eq!(output.entries[0].defaults, []);
+    insta::assert_snapshot!(text(&output));
+    fs::remove_dir_all(&dir).unwrap();
+}
