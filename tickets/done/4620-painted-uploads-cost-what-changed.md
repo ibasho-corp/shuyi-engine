@@ -205,6 +205,9 @@ engine's own screens do none of these but the toy's plasma.
   and a rectangle written since one of them would have been uploaded over
   the old table's pixels.
 
+**Size:** about 1,010 counted lines, most of them tests. It would split
+after step 3 and before step 6; each part edits the same function.
+
 Behaviour: shuyi-app: a painted picture's texture stays on the graphics card for 60 frames after it was last drawn, while the frame's table has the picture; it went with the first frame that didn't draw it
 Book: `frame-and-skins.md` says an inserted sprite's own pixels are sent, and names `write_rect`
 Skills: `shuyi-screen` names `write_rect`

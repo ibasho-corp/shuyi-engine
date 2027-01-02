@@ -689,7 +689,7 @@ fn an_rgba_picture_lends_its_own_pixels() {
     let mut scratch = Vec::new();
     let lent = picture.rgba_bytes(&mut scratch).as_ptr();
     assert_eq!(lent, picture.pixels().as_ptr());
-    assert_eq!(scratch, []);
+    assert_eq!(scratch, Vec::<u8>::new());
 }
 
 #[test]
