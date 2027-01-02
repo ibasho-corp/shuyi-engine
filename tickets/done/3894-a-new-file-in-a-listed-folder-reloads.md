@@ -93,7 +93,7 @@ leave out a file that was listed and not read, and says so.
 
 Behaviour: shuyi-assets: a `Hot` value, and a part of a `ContentParts` list, is read again when a file in a folder it listed changes or appears, and when one it only asked `Bundle::has` about does
 Game: nothing to adopt, its reload module (`crates/ui/src/hot.rs`) uses neither `Hot` nor `ContentParts` (searched its code for `hot::Hot` and `content_parts`)
-Book: *Assets and formats*, *Files checked against each other* and *Reloading while the game runs*
+Book: *Assets and formats*, *Files checked against each other* and *Reloading while the game runs*; some of their sentences were cut shorter to stay under the chapter's cap
 Skills: none, `shuyi-new-game` says a changed file reloads what it touches, which still holds
 Guides: none, no new direction, module or move
 Coordinated: no peers told (the conductor's instruction)

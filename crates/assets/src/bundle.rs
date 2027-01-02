@@ -52,9 +52,7 @@
 //! [`Bundle::replace`] takes its new bytes, and [`hot`](crate::hot) values
 //! decode again.
 use alloc::borrow::Cow;
-use alloc::collections::BTreeMap;
-#[cfg(feature = "std")]
-use alloc::collections::BTreeSet;
+use alloc::collections::{BTreeMap, BTreeSet};
 
 use shuyi_core::ContentHash;
 
@@ -1215,6 +1213,7 @@ impl Reads {
     /// Whether a file among `changed` (paths in the bundle) is one of these
     /// reads: asked for, asked about, or inside a folder that was listed,
     /// so a file that appears is too.
+    #[cfg(feature = "std")]
     pub(crate) fn touched_by<'a>(&self, changed: impl IntoIterator<Item = &'a String>) -> bool {
         changed.into_iter().any(|path| {
             self.asked.contains(path)

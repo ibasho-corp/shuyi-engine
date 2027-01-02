@@ -173,7 +173,7 @@ part a step, for a [loading card](@/learn/book/targets-and-export.md#size-and-sp
 
 `loaded.get::<Prices>()` hands out a value. Keep `loaded` too, and a module's `reloaded`
 hook can call `loaded.reload(bundle, changed)`, which reads again only what a changed
-file touches (a file new in a folder a part listed too), and keeps every old value if
+file touches (one new in a listed folder too), and keeps every old value if
 anything is wrong. For a file alone, [`Hot<T>`](#reloading-while-the-game-runs) is enough.
 
 ## Decimal numbers
@@ -482,8 +482,8 @@ found](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#imp
 `cargo shuyi run --watch` starts the
 game in its window, in a debug build, with the folder of its files on disk laid over
 the embedded ones (`assets:` in `shuyi.ron` names it). Save a file there, and within a
-second the bundle has its new bytes. The pictures the window draws, the font's and the
-images', are redrawn from them with no code of yours; a sprite keeps its source
+second the bundle has its new bytes. The window's pictures, the font's and the
+images', are redrawn with no code of yours; a sprite keeps its source
 rectangle, so one past the edge of a smaller picture shows as missing, in magenta.
 
 A game made with `cargo shuyi new` reloads more with no code of its own: its text
@@ -494,10 +494,10 @@ built from the old one, so the game starts over at its first screen, with its se
 profile and layout as they were. A new picture, or a new font atlas description, still
 needs a restart.
 
-A value of a game's own data you want to follow it is a `Hot<T>`: any kind, read through
-the registry, which remembers every file its decode asked for (its picture, its settings)
-and every folder it listed, and reads like the value. A small module of the game's keeps it, and refreshes it when
-files change:
+A value of your own that should follow is a `Hot<T>`: any kind, read through the
+registry, which remembers every file its decode read (its picture, its settings) and
+folder it listed, and reads like the value. A small module keeps it, and refreshes it
+when files change:
 
 {{ snippet(file="src/assets.rs", anchor="hot") }}
 
