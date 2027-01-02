@@ -125,7 +125,7 @@ pub(crate) fn print_in_styled(
 /// use shuyi_ui::screens::paint_scroll_marks;
 /// # use shuyi_ui::frame::{EngineColor, GlyphBuffer};
 /// # let ctx = shuyi_ui::toy::ctx();
-/// # let mut buf = GlyphBuffer::new(ctx.console, ctx.game.blank_cell(&ctx.palette));
+/// # let mut buf = GlyphBuffer::with_spec(ctx.console, ctx.game.blank_cell(&ctx.palette));
 /// # use shuyi_ui::GameData;
 /// let color = |role| ctx.palette.engine(role);
 /// let colors = (color(EngineColor::TextDim), color(EngineColor::Panel));

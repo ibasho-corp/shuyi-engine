@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-01
 ---
 
 # 4131 — A slot grid widget for long lists of one-cell entries
@@ -107,15 +107,15 @@ into a new ticket.
 
 ## Acceptance criteria
 
-- [ ] A grid of 2,000 slots paints only the rows in view (the frame's sprite count equals the slots shown).
-- [ ] The wheel and the arrow keys keep the focused slot in view.
-- [ ] A filter or a sort that keeps the focused slot shown keeps the focus on it.
-- [ ] A click on a slot yields it once; a Shift-click is reported with its modifier.
-- [ ] The bench's frame time for 2,000 slots is within 10% of 100 slots, on the bench runner.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A grid of 2,000 slots paints only the rows in view (the frame's sprite count equals the slots shown).
+- [x] The wheel and the arrow keys keep the focused slot in view.
+- [x] A filter or a sort that keeps the focused slot shown keeps the focus on it.
+- [x] A click on a slot yields it once; a Shift-click is reported with its modifier.
+- [x] The bench's frame time for 2,000 slots is within 10% of 100 slots, on the bench runner.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -127,10 +127,25 @@ into a new ticket.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+`shuyi_ui::widgets::SlotGrid` (with `SlotView`, `ShownSlot`,
+`SlotGridView`, `Slotted` and `slot_grid::glyph`), `with_bar()` for 4135's
+`ScrollBar`, and `screens::paint_scroll_marks` made public. A screen gives
+the list with `arrange` (count, key, filter, sort) and a function of a
+slot's index, called for the slots in view alone. A click or Confirm yields
+a `Press<usize>`, the button's, whose `held` has the modifier.
 
-## Progress
+- The bench: the toy's `--slots N` with `toy/bench/slots-100` and
+  `slots-2000`, and a step of CI's `bench` job that holds the worst frame of
+  the second within 10% of the first's instructions. It runs under
+  Valgrind, so only CI has run it.
+- Deviation: the widget contract takes no function, so `with_slots` wraps
+  the grid with one (`Slotted`), as `Titled` wraps a name box.
+- Deviation: the filter and the sort weren't split off; see *Settled when
+  worked*.
+- 3614 is still open: nothing to do for it here.
+- No ADR: a widget under ADR-0266's contract, with no new pattern.
 
-- Coordinated: no peers told (the conductor's instruction).
+Follow-ups: none
+Book: `games-and-screens.md`, *The engine's own screens and widgets*.
+Skills: `shuyi-screen` names `SlotGrid` with the widgets.
+Coordinated: no peers told (the conductor's instruction).
