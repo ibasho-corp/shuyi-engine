@@ -82,9 +82,9 @@ None.
   - *searched*: `[find …]`, with each place found, or none, by 3728's word
     rule in the files `walk.rs` lists;
   - *unknown*: everything else, `[tool text]` in a group of its own.
-- **The words are exact.** No hit reads "searched for `X` in your Rust and
-  Cargo.toml files: no hit", never "can't reach this game": two breaks in the
-  ledger were in a shell script.
+- **The words are exact.** No hit reads "searched for `X` in your code,
+  data, scripts and workflows: no hit", never "can't reach this game":
+  two breaks in the ledger were in a shell script.
 - **Nothing is dropped.** The text lists the lines that may reach the game
   first, in 4084's order, then one line for each reason with its tickets'
   ids. `ok` ignores only the lines that can't reach.
@@ -97,8 +97,8 @@ None.
   `docs/change-feed.md`, `docs/contract.md` and the skill that names the
   command.
 - **Either order with 4571** (an index of the names the game's code uses):
-  if 4571 is done, `[find …]` searches its index of the `*.rs` files, and
-  both amend one paragraph of ADR-0171 §5; if not, nothing to do (4571
+  if 4571 is done, `[find …]` searches its index for the `*.rs` files and
+  3728's walk for every other file that `walk.rs` lists, and both amend one paragraph of ADR-0171 §5; if not, nothing to do (4571
   shares the walk this ticket uses).
 - The template's `AGENTS.md`, where it says to write `engine-notes.md`: when
   an engine ticket exists, write `engine#NNNN` beside the workaround.

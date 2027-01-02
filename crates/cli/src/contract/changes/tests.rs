@@ -1081,3 +1081,117 @@ fn an_answer_without_to_names_the_feeds_end_and_one_with_to_doesnt() {
         to.limits
     );
 }
+
+/// The `(file, line)` of each call site.
+fn places(found: &[CallSite]) -> Vec<(&str, u32)> {
+    found.iter().map(|s| (s.file.as_str(), s.line)).collect()
+}
+
+/// The migration of E2 of the fixture with `find` instead of its own, searched
+/// in `dir`.
+fn searched(dir: &Path, find: &[&str]) -> Migration {
+    let feed = read_feed(FIXTURE, "fixture").unwrap();
+    let mut m = feed.entries[2].migrations[0].clone();
+    m.find = find.iter().map(|&f| f.to_owned()).collect();
+    migration(&m, &walk::sources(dir))
+}
+
+#[test]
+fn a_find_string_is_searched_in_scripts_data_and_workflows_code_first() {
+    let dir = game("kinds", None);
+    let write = |path: &str, text: &[u8]| {
+        let path = dir.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+    // 3361's string and 2576's.
+    let script = "program=\"$out/$folder/$bin\"";
+    let keys = "{CursorLeft}/{CursorRight}";
+    write("scripts/check.sh", format!("set -e\n{script}\n").as_bytes());
+    write("files/en.ron", format!("\"{keys} to move\"\n").as_bytes());
+    write(".github/workflows/ci.yml", b"- run: Timer::new(1)\n");
+    write(".cargo/config.toml", b"# Timer::new(2)\n");
+    // Not searched: prose, agents' skills, an unknown kind, a file past the
+    // size limit and one that isn't UTF-8.
+    let quiet = format!("{script} {keys} Timer::new(3)\n");
+    write("docs/pins.md", quiet.as_bytes());
+    write("files/notes.json", quiet.as_bytes());
+    write(".claude/skills/shuyi-x/check.sh", quiet.as_bytes());
+    let mut large = quiet.clone().into_bytes();
+    large.resize(usize::try_from(walk::LARGEST).unwrap() + 1, b'\n');
+    write("web/large.js", &large);
+    write("scripts/latin.sh", b"# \xe9 Timer::new(4)\n");
+    assert_eq!(
+        places(&searched(&dir, &[script]).found),
+        [("scripts/check.sh", 2)]
+    );
+    assert_eq!(
+        places(&searched(&dir, &[keys]).found),
+        [("files/en.ron", 1)]
+    );
+    // Code before the rest, whatever the paths' order and the strings'.
+    assert_eq!(
+        places(&searched(&dir, &[keys, "Timer::new("]).found),
+        [
+            (".cargo/config.toml", 1),
+            ("src/lib.rs", 3),
+            ("files/en.ron", 1),
+            (".github/workflows/ci.yml", 1),
+        ]
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_find_string_matches_at_word_boundaries() {
+    let columns = |find: &str, text: &str| -> Vec<u32> {
+        let source = walk::Source {
+            path: "a.rs".to_owned(),
+            text: text.to_owned(),
+        };
+        walk::call_sites(find, &[source])
+            .iter()
+            .map(|s| s.column)
+            .collect()
+    };
+    assert_eq!(columns("Plan {", "let p = Plan {"), [9]);
+    assert_eq!(columns("Plan {", "Plan {"), [1]);
+    assert_eq!(columns("Plan {", "Plan {x"), [1]);
+    assert_eq!(
+        columns("Plan {", "AttackPlan { my_Plan { éPlan {"),
+        [0_u32; 0]
+    );
+    assert_eq!(columns("Timer::new(", "Timer::new(60)"), [1]);
+    assert_eq!(columns("Timer::new(", "CropTimer::new(60)"), [0_u32; 0]);
+    assert_eq!(columns(".entry(", "agent.entry(k)"), [6]);
+    assert_eq!(
+        columns("PadKind", "PadKinds PadKind2 PadKind_ (PadKind)"),
+        [29]
+    );
+    // A match that starts inside a refused one is still found.
+    assert_eq!(columns("a.a", "xa.a.a"), [4]);
+}
+
+#[test]
+fn the_text_says_a_migration_with_no_find_string_was_not_searched() {
+    let dir = game("unsearched", Some(&git(&sha("b2"))));
+    let mut output = run(&dir, None).result.unwrap();
+    let mut said = |find: &[&str]| {
+        let migration = &mut output.entries[0].migrations[0];
+        migration.find = find.iter().map(|&f| f.to_owned()).collect();
+        migration.found.clear();
+        text(&output)
+    };
+    let not_searched = "Call sites: not searched (this migration has no find strings): look for \
+                        its \"before\" by hand.\n";
+    for find in [&[] as &[&str], &[""]] {
+        let said = said(find);
+        assert!(said.contains(not_searched), "{said}");
+    }
+    let said = said(&["nowhere("]);
+    assert!(
+        said.contains("Call sites: none in this game's code, data, scripts and workflows.\n"),
+        "{said}"
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
