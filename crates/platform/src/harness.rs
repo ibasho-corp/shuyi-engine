@@ -394,7 +394,7 @@ impl<G: GameData> Harness<G> {
 
     /// Names the screens of the types `screens` too, for a game on the
     /// short path, which keeps their ids.
-    pub(crate) fn pause_over(&mut self, screens: &[core::any::TypeId]) {
+    pub(crate) fn pause_over(&mut self, screens: impl Iterator<Item = core::any::TypeId>) {
         self.app.pause_over(screens);
     }
 

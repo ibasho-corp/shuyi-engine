@@ -628,7 +628,7 @@ impl<G: GameData> Screen<G> for PageHost<G> {
 
     /// The host's own type, and the page shown's.
     fn is_type(&self, screen: TypeId) -> bool {
-        screen == TypeId::of::<Self>() || self.page().is_type(screen)
+        screen == TypeId::of::<Self>() || self.pages[self.shown].screen.is_type(screen)
     }
 
     /// The page shown, so the tools and the tests find it as if it were on

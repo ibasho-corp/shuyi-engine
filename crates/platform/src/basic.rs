@@ -154,13 +154,39 @@ pub struct BasicGame<A: ActionSet, T: Debug + 'static = (), P: GameSettings<Them
     on_system: Option<SystemHook<BasicData<A, T, P>>>,
     /// The types of the screens over which a lost focus opens the pause
     /// menu, as it names them.
-    pause_over: Vec<TypeId>,
+    pause_over: PauseOver,
     /// Whether it takes a controller.
     controller: bool,
     /// The language it is written in.
     written_in: fn() -> SourceLang,
     /// Whether it takes a pointer.
     pointer: bool,
+}
+
+/// How many types of screen a game on the short path pauses over.
+const PAUSE_OVER: usize = 8;
+
+/// The types a game names to pause over, held in place: a [`BasicGame`] is
+/// `Copy`.
+#[derive(Debug, Clone, Copy, Default)]
+struct PauseOver {
+    screens: [Option<TypeId>; PAUSE_OVER],
+    /// Whether it named more than there is room for.
+    too_many: bool,
+}
+
+impl PauseOver {
+    fn name(&mut self, screen: TypeId) {
+        let mut free = self.screens.iter_mut();
+        match free.find(|s| s.is_none_or(|s| s == screen)) {
+            Some(free) => *free = Some(screen),
+            None => self.too_many = true,
+        }
+    }
+
+    fn ids(self) -> impl Iterator<Item = TypeId> {
+        self.screens.into_iter().flatten()
+    }
 }
 
 /// What a game on the short path is painted with: its font and pictures.
@@ -219,7 +245,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
             background: None,
             scale: None,
             on_system: None,
-            pause_over: Vec::new(),
+            pause_over: PauseOver::default(),
             controller: true,
             written_in: SourceLang::default,
             pointer: true,
@@ -351,13 +377,13 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
     /// The same game, where the window losing focus while a screen of type
     /// `S` is on top (its stage) opens the engine's pause menu over it
     /// ([`Start::pause_on_focus_lost`]; nothing until said). Each call names
-    /// one more type. The screen reads the menu's [`RunChoice`] as it is
-    /// uncovered.
+    /// one more type, up to 8: past that its data doesn't load. The screen
+    /// reads the menu's [`RunChoice`] as it is uncovered.
     ///
     /// [`RunChoice`]: shuyi_ui::screens::run::RunChoice
     #[must_use]
     pub fn pause_on_focus_lost<S: Screen<BasicData<A, T, P>> + 'static>(mut self) -> Self {
-        self.pause_over.push(TypeId::of::<S>());
+        self.pause_over.name(TypeId::of::<S>());
         self
     }
 
@@ -524,6 +550,11 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
         if let Some(why) = self.unreadable {
             return Err(vec![ContentError::new(self.files.name, why)]);
         }
+        // check-text: not player text, an error for the game's author
+        if self.pause_over.too_many {
+            let why = "the game names more than 8 types in BasicGame::pause_on_focus_lost";
+            return Err(vec![ContentError::new(self.files.name, why)]);
+        }
         if let Some(why) = self.scale_said_twice() {
             return Err(vec![ContentError::new(self.files.name, why)]);
         }
@@ -651,7 +682,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
             self.background,
             self.scale,
             self.on_system,
-            self.pause_over.clone(),
+            self.pause_over,
         );
         let card = Card::text(self.app.name);
         let mut start = Start::in_steps(card, look::<A, T, P>, move |setup| {
@@ -666,7 +697,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
         start.background = background;
         start.scale = scale;
         start.on_system = on_system;
-        start.pause_over = pause_over;
+        start.pause_over = pause_over.ids().collect();
         start
     }
 
@@ -786,7 +817,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
         if let Some(hook) = self.on_system {
             harness = harness.with_system_hook(hook);
         }
-        harness.pause_over(&self.pause_over);
+        harness.pause_over(self.pause_over.ids());
         harness
     }
 }

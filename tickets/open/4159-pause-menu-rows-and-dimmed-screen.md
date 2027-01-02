@@ -56,9 +56,8 @@ None.
 - **Either order with 4103:** if 4103 is done, its look file may set the
   strength, and the new rows take its look. If not, 4103 reads the
   strength from here.
-- **Either order with 3295:** if 3295 is done, the pause opens over a
-  screen's type, and the rows go through that builder. If not, 3295 keeps
-  the rows when it changes how the pause opens.
+- **From 3295 (done):** the pause opens over a screen's type
+  (`pause_on_focus_lost::<S>()`), and the rows go through that builder.
 - **Either order with 4083:** if 4083 is done, add Options to the grid
   stage's pause. If not, 4083 does.
 

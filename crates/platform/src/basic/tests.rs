@@ -459,6 +459,49 @@ fn a_game_says_its_scale_in_its_settings_or_in_its_builder_never_in_both() {
     }
 }
 
+/// A screen type per number, for a game that names many.
+struct Numbered<const N: u8>;
+
+impl<const N: u8> Screen<Data> for Numbered<N> {
+    fn name(&self) -> &'static str {
+        "numbered"
+    }
+
+    fn update(&mut self, _: &mut Ctx<Data>, _: &FrameInput<UiAction>) -> Transition<Data> {
+        Transition::None
+    }
+
+    fn draw(&self, _: &Ctx<Data>, _: &mut GlyphBuffer) {}
+}
+
+#[test]
+fn a_game_pauses_over_eight_types_of_screen_and_says_so_past_them() {
+    let eight = demo(GOOD)
+        .pause_on_focus_lost::<Numbered<1>>()
+        .pause_on_focus_lost::<Numbered<2>>()
+        .pause_on_focus_lost::<Numbered<3>>()
+        .pause_on_focus_lost::<Numbered<4>>()
+        .pause_on_focus_lost::<Numbered<5>>()
+        .pause_on_focus_lost::<Numbered<6>>()
+        .pause_on_focus_lost::<Numbered<7>>()
+        .pause_on_focus_lost::<Numbered<8>>()
+        // Named again, it takes no more room.
+        .pause_on_focus_lost::<Numbered<1>>();
+    assert!(eight.data().is_ok());
+    assert_eq!(eight.start().pause_over.len(), 8);
+    let mut game = eight.game(eight.ctx().unwrap()).unwrap();
+    game.push(Box::new(Numbered::<8>));
+    let mut h = eight.harness_on(game);
+    h.system(crate::SystemEvent::FocusLost);
+    assert_eq!(h.screens().last(), Some(&"pause"));
+
+    let errors = eight.pause_on_focus_lost::<Numbered<9>>().data().unwrap_err();
+    assert_eq!(
+        errors[0].to_string(),
+        "files: the game names more than 8 types in BasicGame::pause_on_focus_lost"
+    );
+}
+
 #[test]
 fn its_harness_pauses_and_hears_the_system_as_its_start_says() {
     let mut h = demo(GOOD).harness();

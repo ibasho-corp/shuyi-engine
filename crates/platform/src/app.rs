@@ -1134,8 +1134,8 @@ impl<G: GameData> App<G> {
     /// [`set_pause_on_focus_lost`](Self::set_pause_on_focus_lost), by the
     /// types' ids.
     #[cfg(any(test, feature = "harness"))]
-    pub(crate) fn pause_over(&mut self, screens: &[TypeId]) {
-        self.pause_over.extend_from_slice(screens);
+    pub(crate) fn pause_over(&mut self, screens: impl Iterator<Item = TypeId>) {
+        self.pause_over.extend(screens);
     }
 
     /// Runs one frame at `now` on the backend's clock: the system's events,

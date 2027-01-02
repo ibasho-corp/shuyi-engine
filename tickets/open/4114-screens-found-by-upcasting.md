@@ -95,9 +95,9 @@ None.
   `held` and `held_mut` instead of the `as_any` pair, and its probe's
   list changes with them; if not, the template's `Flow` implements them
   (3294 moves them to `Holder`).
-- **Either order with 3295:** if 3295 is done, the pause on focus loss
-  compares types down the `held` chain and the method that told a
-  screen's type goes; if not, nothing to do (3295 reads the chain).
+- **From 3295 (done):** the pause on focus loss compares types down the
+  `held` chain, and `Screen::is_type` goes, with the overrides in `Flow`
+  and `PageHost` (and `PageHost`'s test's entry).
 - **From 4132 (done):** `PageHost`'s `as_any` pair
   (`crates/ui/src/screens/pages.rs`) returns the page shown's: it becomes
   `held` and `held_mut`, so the host itself is found too, and its test's
