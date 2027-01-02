@@ -292,7 +292,7 @@ fn every_end_keeps_the_last_sim_and_sends_nothing_more() {
         for _ in 0..2 * Dots::STEPS_PER_SECOND {
             session.update(&mut wire, &held(RIGHT));
             assert_eq!(*session.state(), state);
-            assert!(session.events().is_empty());
+            assert_eq!(session.events(), []);
         }
         session.leave(&mut wire);
         assert_eq!(*session.state(), state);
@@ -338,5 +338,5 @@ fn a_steps_events_are_read_once() {
     idle(&mut session, &mut wire);
     assert_eq!(session.events(), [crate::room::testing::DotEvent::Out(0)]);
     idle(&mut session, &mut wire);
-    assert!(session.events().is_empty());
+    assert_eq!(session.events(), []);
 }

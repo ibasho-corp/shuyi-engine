@@ -99,7 +99,9 @@ None.
     binary behind a `server` feature calling `shuyi_server::run`; the
     client's `net` feature and its connection screen; the director's
     config (rooms, warm rooms, seats);
-  - joining from the client with 2653's type, and drawing its states;
+  - joining from the client with 2653's type (done:
+    `shuyi_net::room::RoomSession`, stepped by `shuyi_ui::tick::InputSteps`),
+    and drawing its states;
   - the client transports behind `net`, and the bytes each adds to a
     shipped game, copied from 2617's and 1142's completion notes;
   - testing over `MemoryNetwork` with seeded faults, and finding a

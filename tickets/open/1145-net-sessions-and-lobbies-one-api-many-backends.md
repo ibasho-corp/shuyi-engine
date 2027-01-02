@@ -68,7 +68,8 @@ None. Our game's lobby look comes later with 0053.
   player's side of quick play. If 2653 is done, `QuickPlay` wraps it and
   turns its states into `SessionEvent`s, with no hello, retry or wait of
   its own; if not, keep those three in one private type that 2653 then
-  replaces.
+  replaces. **From 2653 (done):** it is `shuyi_net::room::RoomSession`,
+  its states `SessionState`.
 - **Quick play:** `QuickPlay`, a backend over 2615's `Director`, through
   2616's server and the client transports (2617 on native, 1142 on the
   web), as the Context says. Its refusals (2615's `Refusal`:

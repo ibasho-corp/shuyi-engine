@@ -71,6 +71,10 @@ None.
 - **Either order with 2653:** if 2653 is done, its client's state becomes
   lost at `Advance::Silent`, and when a `Hello` or a `Play` has had no
   answer for as long; if not, nothing to do (2653 maps both).
+  **From 2653 (done):** it is `shuyi_net::room::RoomSession`. `play`
+  (`crates/net/src/room/session.rs`) matches each `Advance`: give `Lost`
+  a variant for the silence there, and count the steps in
+  `SessionState::Finding` beside it.
 
 **Out (do not do):**
 - Reconnecting by itself: the game or 2653's client decides.
