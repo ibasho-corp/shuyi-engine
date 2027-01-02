@@ -2020,3 +2020,85 @@ fn a_new_games_engine_changes_takes_the_engines_commit() {
         assert!(!run.split_whitespace().any(|word| word == "--to"), "{run}");
     }
 }
+
+// The supply-chain checks (ticket 4057).
+
+/// A new game has the supply-chain files, its cargo-deny action is the
+/// engine's, and its `deny.toml` judges every advisory.
+#[test]
+fn a_new_game_gets_the_supply_chain_checks() {
+    let plan = built_in_plan("blank");
+    for path in [
+        ".github/dependabot.yml",
+        ".github/workflows/security.yml",
+        ".github/workflows/codeql.yml",
+        ".github/workflows/scorecard.yml",
+        ".github/actions/cargo-deny/action.yml",
+        ".github/zizmor.yml",
+        "deny.toml",
+        "_typos.toml",
+    ] {
+        assert!(plan.files.contains_key(Path::new(path)), "{path}");
+    }
+    let engine = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let action = ".github/actions/cargo-deny/action.yml";
+    assert_eq!(
+        text_of(&plan, action),
+        std::fs::read_to_string(engine.join(action)).unwrap(),
+        "a copy of the engine's"
+    );
+    let deny = text_of(&plan, "deny.toml");
+    let deny: toml_edit::DocumentMut = deny.parse().unwrap();
+    for key in ["unsound", "unmaintained"] {
+        assert_eq!(deny["advisories"][key].as_str(), Some("all"), "{key}");
+    }
+    let git = deny["sources"]["allow-git"].as_array().unwrap();
+    assert_eq!(git.len(), 1);
+    assert_eq!(
+        git.get(0).and_then(toml_edit::Value::as_str),
+        Some(crate::contract::new::ENGINE_GIT)
+    );
+}
+
+/// `ci-result` needs every other job of the game's `ci.yml`, runs whatever
+/// they did, and fails on a failed or cancelled one, not on a skipped one.
+/// CodeQL is skipped on a private repository.
+#[test]
+fn a_new_games_ci_result_needs_every_job() {
+    for name in ["blank", "grid"] {
+        let plan = built_in_plan(name);
+        let ci: serde_norway::Value =
+            serde_norway::from_str(&text_of(&plan, ".github/workflows/ci.yml")).unwrap();
+        let mut jobs: Vec<&str> = ci["jobs"]
+            .as_mapping()
+            .unwrap()
+            .keys()
+            .filter_map(serde_norway::Value::as_str)
+            .filter(|job| *job != "ci-result")
+            .collect();
+        let result = &ci["jobs"]["ci-result"];
+        let mut needs: Vec<&str> = result["needs"]
+            .as_sequence()
+            .unwrap()
+            .iter()
+            .filter_map(serde_norway::Value::as_str)
+            .collect();
+        jobs.sort_unstable();
+        needs.sort_unstable();
+        assert_eq!(needs, jobs, "{name}");
+        assert_eq!(result["if"].as_str(), Some("always()"), "{name}");
+        let run = result["steps"][0]["run"].as_str().unwrap();
+        assert!(
+            run.contains(r#"any(. == "failure" or . == "cancelled")"#),
+            "{run}"
+        );
+        assert!(!run.contains("skipped"), "{run}");
+        let codeql: serde_norway::Value =
+            serde_norway::from_str(&text_of(&plan, ".github/workflows/codeql.yml")).unwrap();
+        assert_eq!(
+            codeql["jobs"]["analyze"]["if"].as_str(),
+            Some("${{ !github.event.repository.private }}"),
+            "{name}"
+        );
+    }
+}

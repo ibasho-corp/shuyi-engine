@@ -79,6 +79,9 @@ weakened to pass it: fix the code.
    ```
 
    A game with private files runs `cargo shuyi check-leaks` there too.
+   `.github/workflows/security.yml` runs `cargo deny --all-features check`
+   (`deny.toml`), `typos` (`_typos.toml`) and `zizmor` beside it. A
+   branch rule requires `ci-result`, which stands for `ci.yml`'s jobs.
 
    `check` loads every file of the game through every validator: each
    error with its file, line and code. `check --target all` checks that

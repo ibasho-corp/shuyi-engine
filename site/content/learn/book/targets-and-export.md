@@ -528,6 +528,15 @@ private language pack or table, or copies a private file whole, naming the
 places but never the text, and on a CI job with the private files that caches its
 build or uploads it. Its public CI log names a failed gate, not their text.
 
+## Its supply-chain checks
+
+A new game also checks what it is built from. `.github/workflows/security.yml` runs
+cargo-deny (`deny.toml`: advisories, licenses, sources), `typos` and `zizmor` on each pull
+request, and opens an issue when a weekly look finds a new advisory; Dependabot moves its
+crates and actions (the engine moves by its pin). A public repository also gets CodeQL and
+OpenSSF Scorecard. Delete a file to turn its check off. A branch rule can require
+`ci-result`, which stands for every job of `ci.yml`, not for these.
+
 ## Releasing
 
 Your machine builds the packages its own system can. The others come from CI: a game made with
