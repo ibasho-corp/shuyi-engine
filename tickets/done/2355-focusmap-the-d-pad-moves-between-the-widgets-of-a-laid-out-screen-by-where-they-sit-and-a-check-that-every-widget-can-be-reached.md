@@ -348,6 +348,9 @@ The check says what is reached from the first widget, not whether each can
 be left again: in the book's shop, the ring of bags keeps Left and Right,
 so its way back to the goods is a neighbour set by hand.
 
+The `thumbv7em-none-eabihf` build and the full gates are CI's (ADR-0166):
+that target isn't installed here.
+
 2330, 2322 and 3233 now say what they take from this.
 
 Size: SIZE counted lines, all of it was finished and tested before the count passed 1,500, and nearly half of it is tests
