@@ -17,10 +17,10 @@ use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Layer, Overlay, PxRect, Rect
 use crate::grid::laid::{Laid, wash};
 use crate::grid::layout::px_rect;
 use crate::grid::ranges::RangeShow;
-use crate::grid::scene::{CursorStyle, CursorView, MapScene, RangeName};
+use crate::grid::scene::{CursorStyle, CursorView, MapScene, RangeName, TileView};
 use crate::grid::skin::{Looks, MapColors};
 use crate::grid::threat;
-use shuyi_core::Pos;
+use shuyi_core::{Pos, TerrainId};
 
 /// How far a range's outline and a raised tile's lit edges go from its
 /// color toward white on the glyph skin's dark ground.
@@ -261,9 +261,16 @@ impl GlyphStyle {
         lay: impl FnOnce(&mut GlyphBuffer) -> Laid,
     ) {
         let mut terrains = TerrainColors::<N>::new();
+        // What the tile would become, if that has glyphs: drawn from the
+        // start, so what `lay` puts there stands on it.
+        let replaced = |tile: &TileView| {
+            let drawn = |&id: &TerrainId| looks.terrains.glyphs(id).is_some();
+            tile.becomes.filter(drawn)
+        };
         for dy in 0..layout.tiles.1 {
             for dx in 0..layout.tiles.0 {
-                if let Some(id) = scene.tile_at(dx, dy).and_then(|tile| tile.terrain) {
+                let shown = |tile: &TileView| replaced(tile).or(tile.terrain);
+                if let Some(id) = scene.tile_at(dx, dy).and_then(shown) {
                     let at = (layout.cell.0 + TILE_W_CELLS * dx, layout.cell.1 + dy);
                     terrains.draw(looks, buf, id, at);
                 }
@@ -284,17 +291,16 @@ impl GlyphStyle {
                 // tinted with it, in one wash over both.
                 let laid_on = laid.on(grid.rect_at(dx, dy));
                 let mut washed = Vec::new();
+                // A tile drawn as what it would become shows no tint.
+                let steady = replaced(tile).is_none();
                 let mut tint = |buf: &mut GlyphBuffer, color: Rgb, strength: f32| {
+                    if !steady {
+                        return;
+                    }
                     if laid_on {
                         washed.push((color, strength));
                     } else {
                         buf.blend_bg(cells, color, strength);
-                    }
-                };
-                // A tile drawn as what it would become shows no tint.
-                let wash_steady = |buf: &mut GlyphBuffer, tints: &[(Rgb, f32)]| {
-                    if tile.becomes.is_none() {
-                        wash(buf, grid.rect_at(dx, dy), tints);
                     }
                 };
                 match self.flash {
@@ -320,8 +326,8 @@ impl GlyphStyle {
                         for &kind in ranges {
                             tint(buf, looks.range(kind), strength);
                         }
-                        wash_steady(buf, &washed);
                         let rect = grid.rect_at(dx, dy);
+                        wash(buf, rect, &washed);
                         let color = |kind| looks.range(kind);
                         for o in show.overlays(scene, &tints, (dx, dy), rect, 1, LIT, color, clip) {
                             buf.add_overlay(o);
@@ -331,16 +337,13 @@ impl GlyphStyle {
                         let pos = Pos::new(scene.origin.x + dx, scene.origin.y + dy);
                         let reached = show.spread_at(pos, scene.ranges_shown, scene.clock_ms) > 0.0;
                         let last = ranges.iter().rev().find(|kind| !skip.contains(kind));
-                        if let Some(&kind) = last.filter(|_| reached) {
+                        if let Some(&kind) = last.filter(|_| reached && steady) {
                             let fg = looks.named(glyphs, EngineColor::Text);
                             fill(buf, cells, fg, looks.range(kind));
                         } else {
-                            wash_steady(buf, &washed);
+                            wash(buf, grid.rect_at(dx, dy), &washed);
                         }
                     }
-                }
-                if let Some(id) = tile.becomes {
-                    terrains.draw(looks, buf, id, (x, y));
                 }
             }
         }

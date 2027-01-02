@@ -296,6 +296,97 @@ fn only_what_the_step_adds_is_laid_down() {
     );
 }
 
+/// A painter that seals the buffer, or fills cells (which seals it, and
+/// cuts what is there), moves the items there before: they still keep their
+/// layer and key, and what it added is still what is laid down.
+#[test]
+fn a_step_that_seals_or_fills_lays_down_its_own_items_alone() {
+    let menu = Overlay::new(Rect::new(0, 0, 32, 16), UNIT, Layer::Over).with_sort(SortKey::UI);
+    let under = Overlay::new(Rect::new(0, 0, 32, 16), UNIT, Layer::Under);
+    let tree = Overlay::new(Rect::new(8, 16, 8, 8), TREE, Layer::Over).with_sort(SortKey::UNITS);
+    let ground = Overlay::new(tree.rect, TREE, Layer::Under);
+    let blank = Cell::new(' ', UNIT, UNIT);
+    let lay = |step: &dyn Fn(&mut GlyphBuffer)| {
+        let mut buf = GlyphBuffer::new(4, 2, blank);
+        buf.add_overlay(menu);
+        buf.add_overlay(under);
+        let laid = buf.lay_down(Paint::Image, |buf| {
+            buf.add_overlay(tree);
+            step(buf);
+        });
+        assert_eq!(laid, [tree.rect]);
+        buf.seal();
+        let of = |layer| move |o: &Overlay| o.layer == layer;
+        let all = buf.overlays();
+        let over: Vec<Overlay> = all.iter().copied().filter(of(Layer::Over)).collect();
+        let under: Vec<Overlay> = all.into_iter().filter(of(Layer::Under)).collect();
+        (over, under)
+    };
+    assert_eq!(lay(&GlyphBuffer::seal), (vec![menu], vec![under, ground]));
+    // The second cell of the first row: each is cut in two.
+    let parts = |o: Overlay| {
+        [(0, 8), (16, 16)].map(|(x, w)| Overlay {
+            rect: Rect::new(x, 0, w, 16),
+            ..o
+        })
+    };
+    let (over, below) = lay(&|buf| buf.fill_rect(Rect::new(1, 0, 1, 1), blank));
+    assert_eq!(over, parts(menu));
+    let [left, right] = parts(under);
+    assert_eq!(below, [left, right, ground]);
+}
+
+/// Writes a letter in each cell of the tile (0, 1).
+struct Crops;
+
+/// What [`Crops`] writes.
+const CROP: Cell = Cell::new('T', TREE, UNIT);
+
+impl UnitPainter<Piece, Trees> for Crops {
+    fn paint_ground(&self, _: &Scene, grid: &Grid, buf: &mut GlyphBuffer) {
+        let tile = grid.rect_at(0, 1);
+        for x in 0..2 {
+            buf.set(tile.x / 8 + x, tile.y / 16, CROP);
+        }
+    }
+
+    fn paint(&self, _: &Scene, _: &Grid, _: &mut GlyphBuffer) {}
+}
+
+#[test]
+fn cells_laid_on_a_tile_that_would_change_stay_in_every_skin() {
+    let kit = Kit::new();
+    let mut scene = wood();
+    scene.tiles[3].becomes = Some(WATER);
+    scene.tiles[3].flashes.push(0.4);
+    scene.tint([p(0, 1)], RangeName("move"));
+    for skin in skins(&kit) {
+        let name = skin.name();
+        let tile = skin.grid(&scene, AREA).rect_at(0, 1);
+        let cells = |units: &dyn UnitPainter<Piece, Trees>, scene: &Scene| {
+            let buf = painted(&kit, skin.as_ref(), units, scene);
+            [0, 1].map(|x| buf.get(tile.x / 8 + x, tile.y / 16).copied())
+        };
+        assert_eq!(cells(&Crops, &scene), [Some(CROP); 2], "{name}");
+        // With nothing laid there it is the plain new terrain.
+        let mut changed = wood();
+        changed.tiles[3].terrain = Some(WATER);
+        assert_eq!(cells(&NoUnits, &scene), cells(&NoUnits, &changed), "{name}");
+    }
+}
+
+/// A tile that would become a terrain with no glyphs is drawn as it is, and
+/// tinted as it is.
+#[test]
+fn a_tile_that_would_become_nothing_drawn_is_tinted() {
+    let kit = Kit::new();
+    let mut scene = plains().with_map(Trees(Vec::new()));
+    scene.tint([p(0, 1)], RangeName("move"));
+    let plain = painted(&kit, &GLYPH, &NoUnits, &scene);
+    scene.tiles[3].becomes = Some(shuyi_core::TerrainId(999));
+    assert_eq!(painted(&kit, &GLYPH, &NoUnits, &scene), plain);
+}
+
 #[test]
 fn several_tints_are_one() {
     assert_eq!(one_tint(&[]), None);

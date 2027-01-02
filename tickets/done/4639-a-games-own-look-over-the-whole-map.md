@@ -121,7 +121,9 @@ None.
   every tint in the glyph, one-bit and sprite skins, and on the sprite
   skin's glyph ground. What it paints is moved under the glyphs and loses
   its sort keys, keeping their order, so `pieces::paint` stands tall trees
-  there. A tile with something laid on it is tinted whole.
+  there. A tile with something laid on it is tinted whole. A tile that
+  would change is drawn as what it becomes before the step, so cells
+  laid there stay, and a painter may seal the buffer or fill cells.
 - **A limit:** a one-bit style that fills its ranges shows a laid picture
   over the fill, as one bit has no tint; cells laid there are filled as the
   ground's are.
@@ -137,6 +139,19 @@ None.
 
 Follow-ups: none
 Game: game#1287 (small adoptions land in the PR that moves the pin): that PR drops the two workarounds of game#1316 and game#1356
-Breaking: shuyi-ui: `MapPicture::paint` takes two generic types: a call that spells the first out adds the second, `picture.paint::<Piece>(..)` becomes `picture.paint::<Piece, _>(..)`; a call that leaves them out stays as it is
+Breaking: shuyi-ui: `MapPicture::paint` takes two generic types: a call that spells the first out adds the second, `MapPicture::paint::<Piece>(..)` becomes `MapPicture::paint::<Piece, _>(..)`; a call that leaves them out stays as it is
+
+```migration
+since: 0.1.1
+what: MapPicture::paint names the type of the scene's own data too, after the units' type.
+old: MapPicture::paint::<U>
+new: MapPicture::paint::<U, M>
+before: |
+  MapPicture::paint::<Piece>(&looks, skin, units, &scene, console, blank)
+after: |
+  MapPicture::paint::<Piece, _>(&looks, skin, units, &scene, console, blank)
+find: ["MapPicture::paint::<Piece>("]
+```
+
 Behaviour: shuyi-ui: a `MapScene` printed with `{:?}` ends with one more field, `map: ()`; a game's test that lists the scene's fields by name adds it
 Coordinated: no peers told (the conductor's instruction)

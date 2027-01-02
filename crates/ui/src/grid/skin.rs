@@ -391,7 +391,9 @@ pub trait UnitPainter<U, M = ()> {
     /// units, the cursor. Nothing unless the painter says.
     ///
     /// Everything painted here is laid on the ground: under the glyphs, in
-    /// the order of its sort keys, which it then loses. So
+    /// the order it would have been drawn in (what is in
+    /// [`Layer::Under`](crate::frame::glyph_buffer::Layer::Under) first,
+    /// then by sort key), and it then loses its layer and key. So
     /// [`pieces::paint`](super::pieces::paint) stands tall pictures here,
     /// row by row. On terrain tiles, an image in its own colours takes the
     /// map's light too. Where a range [fills](super::glyph::RangeLook::Fill)

@@ -224,11 +224,11 @@ and list them in its `skip` to drop the fill.
 
 Pictures taller than a tile are painted by `grid::pieces`: your `UnitPainter` makes a
 `PieceLook` of each unit (its tile, picture, walk offset, outline, fall and flash) and
-calls `pieces::paint`. Each stands on its tile, its head over the tile above but not over
-a unit there, keyed in `UNITS`.
+calls `pieces::paint`. Each stands on its tile, its head over the tile above but not a
+unit there.
 
-Trees and crops go in the painter's `paint_ground`: ranges tint them, all else covers
-them. What drifts over the map is your own data, `scene.with_map(sky)`, which an
+Trees and crops go in the painter's `paint_ground`: ranges tint them (a
+`RangeLook::Fill` stays under pictures), all else covers them. What drifts over the map is your own data, `scene.with_map(sky)`, which an
 `impl UnitPainter<Piece, Sky>` reads as `scene.map`.
 
 The sprite skin paints the ground from a tileset's terrain tiles: a picture for each

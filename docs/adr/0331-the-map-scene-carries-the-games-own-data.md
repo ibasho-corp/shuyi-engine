@@ -57,8 +57,9 @@ inferred, and it couldn't before.
    comes after the ground's pictures (or glyphs) and before every tint, in
    every skin.
 5. **What it paints is laid on the ground** (`GlyphBuffer::lay_down`):
-   moved to `Layer::Under`, put in the order of its sort keys, which are
-   then cleared. So it lies under the path, the units and the cursor
+   put in the order it would have been drawn in (by layer, `Under` before
+   `Over`, then by sort key), then moved to `Layer::Under` with its keys
+   cleared. So it lies under the path, the units and the cursor
    whatever layer it was painted in, and `pieces::paint`, which paints over
    the glyphs in the units' band, stands trees on the ground row by row. On
    terrain tiles an image in its own colors takes the map's light.
