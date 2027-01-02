@@ -363,16 +363,16 @@ impl<G: GameData> Widget<G> for SeedRing {
 
     fn paint(&self, paint: &PaintCtx<'_, G>, buf: &mut GlyphBuffer) {
         let c = |color| paint.ctx.palette.engine(color);
-        let bar = if paint.focused {
-            EngineColor::Focus
-        } else {
-            EngineColor::Border
-        };
-        let (text, bg, bar) = (c(EngineColor::Text), c(EngineColor::Panel), c(bar));
+        let (text, bg, bar) = (
+            c(EngineColor::Text),
+            c(EngineColor::Panel),
+            c(EngineColor::Focus),
+        );
         let w = paint.rect.w / 3;
         for (place, bag) in (0..).zip(self.view()) {
             let x = paint.rect.x + place * w;
-            let (fg, bg) = if place == 1 { (bg, bar) } else { (text, bg) };
+            let marked = place == 1 && paint.focused;
+            let (fg, bg) = if marked { (bg, bar) } else { (text, bg) };
             buf.bar_label(x, paint.rect.y, paint.ctx.text(bag), fg, bg);
             let item = place.unsigned_abs();
             buf.hit_cells(Rect::new(x, paint.rect.y, w, 1), RING, item);
@@ -710,14 +710,12 @@ mod tests {
         assert_eq!(click(28, RING), (Handled::Used, 0));
         assert_eq!(click(29, RING), (Handled::Unused, 0));
         // The bag in front is on the bar, and only it.
-        let on = |buf: &GlyphBuffer, bar| [3, 12, 21].map(|x| buf.get(x, 1).unwrap().bg == bar);
-        assert_eq!(on(&buf, bar), [false, true, false]);
-        // With the focus elsewhere, the bar there is the quiet one.
+        let on_bar = |buf: &GlyphBuffer| [3, 12, 21].map(|x| buf.get(x, 1).unwrap().bg == bar);
+        assert_eq!(on_bar(&buf), [false, true, false]);
+        // With the focus elsewhere there is no bar, as in the engine's menus.
         let paint = PaintCtx::new(h.ctx(), Rect::new(2, 1, 27, 1));
         ring.paint(&paint.with_focused(false), &mut buf);
-        let quiet = h.ctx().palette.engine(EngineColor::Border);
-        assert_eq!(on(&buf, bar), [false; 3]);
-        assert_eq!(on(&buf, quiet), [false, true, false]);
+        assert_eq!(on_bar(&buf), [false; 3]);
     }
 
     #[test]

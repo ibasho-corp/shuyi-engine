@@ -6,8 +6,9 @@ Three rarer cases of `shuyi-screen`'s *Sprites or a painted picture*.
 
 A big picture changed in place writes through `pixels_mut` (or
 `palette_mut`) only in a frame that changes it: every borrow moves the
-picture's revision, and the window uploads it again only when the
-revision moved. A one-bit target dithers an RGBA or indexed picture as
+picture's revision, and while the picture is drawn every frame at one
+size, the window uploads it again only when the revision moved. (A
+picture left out for a frame is uploaded anew when it comes back.) A one-bit target dithers an RGBA or indexed picture as
 it draws it; a one-bit picture shows as it is. Tests read the view; the
 snapshot lists the picture as one line with its revision and a hash of
 its pixels, so a test sees that it changed without reading it.
