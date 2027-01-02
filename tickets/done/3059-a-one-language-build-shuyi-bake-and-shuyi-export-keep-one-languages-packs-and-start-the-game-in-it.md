@@ -358,6 +358,8 @@ Deviations:
   `versions.json` has no new line (`docs/contract.md`, *The schemas*).
 - A few input descriptions of `bake` and `export` are shorter, to keep the
   MCP tool list under its budget.
+- The PR passes 1,000 counted lines: `export --lang` was finished and
+  tested with `bake --lang`, so it stays here and no ticket takes it.
 - `bake --check` refuses a pack of another language whether the check
   names a language or none.
 
