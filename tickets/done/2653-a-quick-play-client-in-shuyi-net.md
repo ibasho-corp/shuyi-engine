@@ -188,6 +188,10 @@ that step and the round's end until the next round's first step. That is
 its buffer's rule (2 steps before it starts), and 2658 is about the steps
 a late client holds.
 
+Size: 1,577 counted lines, 973 of them tests: finished and tested at
+1,447, and the rest are the tests CI's mutation run on this pull request
+asked for, which can't land apart from the code they hold.
+
 Follow-ups: none
 
 Coordinated: no peers told (the conductor's instruction)
