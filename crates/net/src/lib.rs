@@ -71,7 +71,8 @@
 //! seats players and bots, steps the real sim, and sends every step's
 //! inputs, encoded by [`room::wire`], so each client steps its own copy
 //! with exactly those. A game gives it its rules through
-//! [`room::RoomGame`]. [`director`] is quick play over rooms: a
+//! [`room::RoomGame`], and its screen plays through one
+//! [`room::RoomSession`]. [`director`] is quick play over rooms: a
 //! [`director::Director`] seats each player who asks to play in a room
 //! with a free seat, and opens rooms up to a cap.
 //!

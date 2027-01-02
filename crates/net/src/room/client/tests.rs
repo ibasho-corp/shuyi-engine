@@ -1,12 +1,15 @@
 use std::collections::VecDeque;
 
 use shuyi_core::tick::{SeatInput, TickInput, TickSim};
+use shuyi_core::{Made, SimRng};
 
-use super::{Advance, Hold, RoomClient};
+use super::{Advance, Hold, RoomClient, ended};
 use crate::PeerId;
-use crate::room::testing::{DotEvent, Dots, OUT, RIGHT, UP};
-use crate::room::wire::{ClientMsg, Frame};
-use crate::room::{CATCH_UPS, FAR_BEHIND, HASH_EVERY, Joined, Outbox, Room, RoomGame, SeatKind};
+use crate::room::testing::{DotEvent, Dots, DotsSim, OUT, RIGHT, UP};
+use crate::room::wire::{ClientMsg, Frame, Roster, RoundStart};
+use crate::room::{
+    CATCH_UPS, FAR_BEHIND, HASH_EVERY, Joined, Outbox, Room, RoomGame, RoundEnd, SeatKind,
+};
 
 /// The peer the client is.
 const ME: PeerId = PeerId(1);
@@ -513,4 +516,199 @@ fn the_bounds_are_the_tickets_numbers() {
     // A hash every second of Dots, four catch-ups a round, and a client
     // four checks behind resyncs.
     assert_eq!((HASH_EVERY, CATCH_UPS, FAR_BEHIND), (15, 4, 60));
+}
+
+#[test]
+fn the_last_winner_is_the_seat_that_won_and_stays_through_the_next_round() {
+    let (mut room, peers) = seat_7_wins(4);
+    let me = peers[7];
+    let mut client = RoomClient::new(Dots);
+    assert_eq!(client.last_winner(), None);
+    // The catch-up, then the one step of the round and its end.
+    feed(&mut client, &step(&mut room, me));
+    assert_eq!(client.last_winner(), None);
+    while client.round() < 2 || client.step < 3 {
+        for peer in &peers {
+            room.receive(*peer, ClientMsg::Alive);
+        }
+        feed(&mut client, &step(&mut room, me));
+        client.advance();
+    }
+    assert_eq!(client.last_winner(), Some(RoundEnd::Won(7)));
+    assert_eq!(client.wins()[7], 1);
+}
+
+#[test]
+fn the_last_winner_is_a_draw_when_all_go_out_at_once() {
+    let (mut room, mut client) = crowded(5);
+    for peer in 1..=8 {
+        room.receive(PeerId(peer), ClientMsg::Input(press(OUT)));
+    }
+    // The round's one step waits in the buffer until the next round's first.
+    while client.round() < 2 {
+        tick(&mut room, &mut client);
+        client.advance();
+    }
+    assert_eq!(client.last_winner(), Some(RoundEnd::Draw));
+    assert_eq!(client.wins(), &[0; Dots::SEATS]);
+}
+
+#[test]
+fn the_last_winner_is_a_draw_when_a_round_ran_out_of_steps() {
+    let (mut room, mut client) = crowded(6);
+    for _ in 0..Dots::MAX_ROUND_STEPS {
+        assert_eq!(client.last_winner(), None);
+        tick(&mut room, &mut client);
+        client.advance();
+    }
+    // One step waits in the buffer.
+    tick(&mut room, &mut client);
+    client.advance();
+    assert_eq!(client.last_winner(), Some(RoundEnd::Draw));
+}
+
+#[test]
+fn a_catch_up_in_the_pause_names_the_winner_and_one_past_the_end_none() {
+    let (mut room, peers) = seat_7_wins(4);
+    step(&mut room, peers[7]);
+    // Seat 1 is free, its dot out: a joiner watches, in the pause.
+    room.leave(peers[1]);
+    assert_eq!(room.join(ME), Ok(Joined::Watching));
+    let mut client = RoomClient::new(Dots);
+    step_and_feed(&mut room, &mut client);
+    assert_eq!(client.last_winner(), Some(RoundEnd::Won(7)));
+
+    // A catch-up two rounds on: the end of the one between wasn't seen.
+    let on = |round| Frame::Joined {
+        place: Joined::Watching,
+        roster: client.roster().clone(),
+        round_start: RoundStart {
+            round,
+            seed: 1,
+            wins: vec![0; Dots::SEATS],
+        },
+        steps: Vec::new(),
+    };
+    let (next, past) = (on(2).encode(), on(3).encode());
+    assert_eq!(client.on_frame(&next), Ok(()));
+    assert_eq!(client.last_winner(), Some(RoundEnd::Won(7)));
+    assert_eq!(client.on_frame(&past), Ok(()));
+    assert_eq!(client.last_winner(), None);
+}
+
+#[test]
+fn a_catch_up_of_the_longest_round_ended_in_a_draw_and_one_step_less_goes_on() {
+    let steps = usize::try_from(Dots::MAX_ROUND_STEPS).unwrap();
+    for (steps, end) in [(steps - 1, None), (steps, Some(RoundEnd::Draw))] {
+        let frame = Frame::Joined {
+            place: Joined::Seat(0),
+            roster: Roster::default(),
+            round_start: RoundStart {
+                round: 1,
+                seed: 1,
+                wins: vec![0; Dots::SEATS],
+            },
+            steps: vec![TickInput::new(Vec::new()); steps],
+        };
+        let mut client = RoomClient::new(Dots);
+        assert_eq!(client.on_frame(&frame.encode()), Ok(()));
+        assert_eq!(client.last_winner(), end, "{steps} steps");
+    }
+}
+
+/// Dots whose winner is the seat numbered as the steps run, a seat of the
+/// game or not.
+struct AnySeat;
+
+impl RoomGame for AnySeat {
+    type Sim = DotsSim;
+    const SEATS: usize = Dots::SEATS;
+    const STEPS_PER_SECOND: u32 = Dots::STEPS_PER_SECOND;
+    const MAX_ROUND_STEPS: u32 = Dots::MAX_ROUND_STEPS;
+    const PAUSE_STEPS: u32 = Dots::PAUSE_STEPS;
+
+    fn made(&self) -> Made {
+        Dots.made()
+    }
+
+    fn new_round(&self, seed: u64, round: u32) -> DotsSim {
+        Dots.new_round(seed, round)
+    }
+
+    fn round_winner(sim: &DotsSim) -> RoundEnd {
+        RoundEnd::Won(usize::try_from(sim.steps).unwrap())
+    }
+
+    fn seat_alive(sim: &DotsSim, seat: usize) -> bool {
+        Dots::seat_alive(sim, seat)
+    }
+
+    fn bot_input(sim: &DotsSim, seat: usize, rng: &mut SimRng) -> SeatInput {
+        Dots::bot_input(sim, seat, rng)
+    }
+}
+
+#[test]
+fn a_round_won_by_a_seat_the_game_hasnt_is_a_draw() {
+    let won = |seat: usize| {
+        let mut sim = AnySeat.new_round(1, 1);
+        sim.steps = u32::try_from(seat).unwrap();
+        ended::<AnySeat>(&sim, seat)
+    };
+    let seats = AnySeat::SEATS;
+    assert_eq!(won(seats - 1), Some(RoundEnd::Won(seats - 1)));
+    assert_eq!(won(seats), Some(RoundEnd::Draw));
+    assert_eq!(won(seats + 1), Some(RoundEnd::Draw));
+}
+
+/// Dots' pause and five seconds of its steps.
+const SILENCE: u32 = 3 + 5 * 15;
+
+/// Advances with no frame: each waits until the `SILENCE`-th since the last
+/// frame, `already` of them past, and that one and the next are silent.
+fn falls_silent(client: &mut RoomClient<Dots>, already: u32) {
+    for n in already + 1..SILENCE {
+        assert_eq!(client.advance(), Advance::Waiting, "advance {n}");
+    }
+    assert_eq!(client.advance(), Advance::Silent);
+    assert_eq!(client.advance(), Advance::Silent);
+}
+
+#[test]
+fn a_room_is_silent_after_its_pause_and_five_seconds_until_any_frame() {
+    let (mut room, mut client) = joined(50);
+    step_and_feed(&mut room, &mut client);
+    step_and_feed(&mut room, &mut client);
+    // What waits is applied first.
+    assert_eq!(client.advance(), Advance::Stepped(1));
+    assert_eq!(client.advance(), Advance::Stepped(1));
+    falls_silent(&mut client, 2);
+    // A frame that is no step ends it, and the count starts afresh.
+    let roster = Frame::Roster {
+        place: Joined::Seat(0),
+        roster: client.roster().clone(),
+    };
+    assert_eq!(client.on_frame(&roster.encode()), Ok(()));
+    falls_silent(&mut client, 0);
+    // Steps play on after it.
+    room.receive(ME, ClientMsg::Alive);
+    step_and_feed(&mut room, &mut client);
+    step_and_feed(&mut room, &mut client);
+    assert_eq!(client.advance(), Advance::Stepped(1));
+    assert_eq!(client.steps_behind(), 1);
+}
+
+#[test]
+fn a_client_with_no_catch_up_yet_waits_and_one_that_asked_for_one_falls_silent() {
+    let mut client = RoomClient::new(Dots);
+    for _ in 0..3 * SILENCE {
+        assert_eq!(client.advance(), Advance::Waiting);
+    }
+    let (mut room, mut client) = joined(51);
+    step_and_feed(&mut room, &mut client);
+    step(&mut room, ME);
+    step_and_feed(&mut room, &mut client);
+    step_and_feed(&mut room, &mut client);
+    assert!(matches!(client.advance(), Advance::Resync(_)));
+    falls_silent(&mut client, 1);
 }

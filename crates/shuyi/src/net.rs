@@ -39,7 +39,11 @@ mod ws {
     /// [`NetEvent::Connected`] comes when the link opens, every message
     /// arrives on [`Channel::Reliable`], and [`NetEvent::Disconnected`]
     /// ends it, with [`DisconnectReason::Refused`] or
-    /// [`DisconnectReason::TimedOut`] when the connect failed. A send on
+    /// [`DisconnectReason::TimedOut`] when the connect failed, and on a
+    /// desktop `TimedOut` too when an open link went silent for 10 seconds
+    /// with a ping unanswered. A web page can't ping: there a
+    /// [`RoomSession`](shuyi_net::room::RoomSession) notices a silent room
+    /// itself, and other code counts its own waits. A send on
     /// [`Channel::Unreliable`] goes reliably too, as everything on a
     /// WebSocket does. A send before the link opens waits, and goes once
     /// it does. A send the client's outbound cap (1 MiB) can't take now is
