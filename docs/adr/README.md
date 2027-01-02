@@ -115,7 +115,7 @@ newer ADR's forward line.
 | [0083](0083-a-crash-report-says-whether-the-panic-ended-the-game-and-only-those-are-offered.md) | A crash report says whether the panic ended the game, and only those are offered | Accepted |
 | [0084](0084-one-description-of-a-games-types.md) | One description of a game's types: serde for values, `schemars` for shapes in the tools, names given at registration, and views as the game's own types | Accepted; extended by ADR-0093 §7 (2101's part) |
 | [0085](0085-the-debug-view-gizmos-as-data-from-screens-in-channels-turned-on-from-the-debug-menu.md) | The debug view: gizmos as data from screens, in channels turned on from the debug menu | Accepted; extended by ADR-0153 (the debug view; the pause, the step, slow motion and the readout); amended by ADR-0268 (a new setting needs no change of a game's `GameSettings::to_ron`, which is gone) |
-| [0086](0086-wide-glyph-sets-named-beside-the-unnamed-one-the-languages-set-and-widths-carried-in-cellwidths.md) | Wide glyph sets: named sets beside the unnamed one, and the language's set and widths carried in `CellWidths` | Accepted |
+| [0086](0086-wide-glyph-sets-named-beside-the-unnamed-one-the-languages-set-and-widths-carried-in-cellwidths.md) | Wide glyph sets: named sets beside the unnamed one, and the language's set and widths carried in `CellWidths` | Accepted; extended by ADR-0321 §5 (the game may pick a wide set over the pack's) |
 | [0087](0087-sounds-made-at-run-time-samples-as-a-cue-through-the-queue-which-keeps-the-limits-and-a-provided-backend-method.md) | Sounds made at run time: samples as a cue through the queue, which keeps the limits, and a provided backend method | Accepted |
 | [0088](0088-one-operation-plays-a-games-bots-playtest-keeps-the-commands-and-record-of-each-try-and-the-entrant-gives-the-record.md) | One operation plays a game's bots: `playtest` keeps each try's commands and record, and the entrant gives the record | Accepted |
 | [0089](0089-one-bit-roles-draw-everything-the-inks-do-a-dots-pattern-and-a-roles-edge-and-invert.md) | One-bit roles draw everything the inks do: a `Dots` pattern, and a role's `edge` and `invert` | Accepted |
@@ -336,6 +336,7 @@ newer ADR's forward line.
 | [0310](0310-a-planning-bots-copies-are-checked-once-a-game-in-release.md) | A planning bot's copies are checked at its first decision of a game in release, at every one in debug | Accepted |
 | [0319](0319-a-games-panels-take-the-look-too.md) | A game's own panels take the look too, painted with a pen that is told roles | Accepted |
 | [0320](0320-only-a-raise-of-the-contract-adds-a-version-line.md) | Only a raise of the contract's version adds a line to `versions.json` | Accepted |
+| [0321](0321-a-players-wide-set-and-the-space-between-lines.md) | The player's wide set over the pack's, and empty rows between the lines of wrapped text | Accepted |
 | [0323](0323-a-map-entry-written-once-over-a-list.md) | A map's entry written once over a list: `Over(<list>, <key>): <value>` | Accepted |
 | [0325](0325-the-heap-counters-budget-is-a-share-of-the-systems-allocator.md) | The heap counter's budget is a share of what the system's allocator takes | Accepted |
 
