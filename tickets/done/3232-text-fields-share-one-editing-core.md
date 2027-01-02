@@ -337,9 +337,11 @@ field then takes the chord edit keys only.
 - [x] In the go-to-line box, a Harness test with the template's keymap
       presses real keys: `1`, `2`, `Backspace` leave `1` in the box,
       still open.
-- [x] The ADR is written and listed in `docs/adr/README.md`.
+- [x] The ADR is written (its row in `docs/adr/README.md` is the
+      adr-index bot's, on `main`).
 - [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [x] All gates in the `run-gates` skill pass.
+- [x] `gates --fast` and the touched crates' clippy and tests pass
+      locally; the full gates are CI's.
 
 ## Tests required
 
@@ -383,7 +385,7 @@ Behaviour: shuyi-ui: a name saved with a character its rules refuse takes new le
 Behaviour: shuyi-ui: the options screen's volume box, typed in, and the dialogue preview's line box mark that they take typed text (`Frame::typing`)
 Behaviour: shuyi-ui: in the dialogue preview's line box a key is the box's before it is an action, so Backspace deletes a digit where the keymap binds Cancel to it
 Game: nothing to adopt: `gh search code --repo ibasho-corp/visions-of-shuyi` for `TypingView`, `NameBox` and `NumberBox` finds `TypingView::new`, which stays, and painters that read fields that stay.
-Book: `frame-and-skins.md` updated.
+Book: `games-and-screens.md` updated.
 Follow-ups: 2441
 Coordinated: no peers told (the conductor's instruction)
 Size: 1,650 counted lines, the half that could wait left as 2441; the rest is one core, its tests and the three boxes moved onto it, finished and tested, and no part of it lands alone

@@ -75,7 +75,7 @@ fn a_letter_goes_where_the_caret_is() {
     assert_eq!(frame(&mut f, &mut c, "h", &[]), Open);
     assert_eq!(shown(&f), "Joh|n");
     assert_eq!(f.caret(), 3);
-    assert!(sounds(&mut c).is_empty());
+    assert!(sounds(&mut c).is_empty(), "typing is silent");
 }
 
 #[test]

@@ -408,7 +408,7 @@ pixels. The pointer finds its rows in either look.
 
 ## Writing a widget
 
-The engine's menu, question, name boxes, text field and pop-up are **widgets**. Each implements one
+The engine's menu, question, name boxes and pop-up are **widgets**. Each implements one
 trait, `Widget`, and so can yours. Here is a farming game's ring of seed bags:
 
 {{ snippet(file="src/frame.rs", anchor="widget") }}
@@ -417,11 +417,6 @@ trait, `Widget`, and so can yours. Here is a farming game's ring of seed bags:
 an `Event`: `Chosen` with an item's index, `Cancelled`, `Changed` or `Done`. `keeps` names
 the directions it uses itself. A click finds it by the hit areas `paint` records under its
 `key`.
-
-For a line the player types (a search, a level's code), hold a `widgets::TextField`. It has
-a caret, a selection and an undo history, and its `Filter` says what it takes:
-`TextField::new("", Filter::new(8).with_check(is_code))`. Its keys are its own, never
-actions, so a letter bound to an action is a letter there.
 
 A screen can hold its widgets as `Box<dyn Widget<G>>`. `update` gives one a whole frame's
 input, the pointer first, and stops at a choice. A widget registered by name is built from

@@ -97,7 +97,7 @@ None.
 5. Docs: `docs/platform-backends.md` (`set_clipboard`, `Edit` and `Pasted`,
    and when a backend sends them), the `input-actions` skill and the
    shipped `shuyi-input` skill, the book's paragraph on `TextField`
-   (`site/content/learn/book/frame-and-skins.md`).
+   (`site/content/learn/book/games-and-screens.md`).
 
 ## Acceptance criteria
 
