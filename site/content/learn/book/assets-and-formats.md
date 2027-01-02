@@ -283,6 +283,11 @@ its quotes, ellipsis and dash (`“ ” ‘ ’ … —`) are wide, as Chinese w
 (name: "简体中文", made_by: Machine, wide_font: Some("zh-Hans"), wide_punctuation: true)
 ```
 
+A player may prefer another set: offer `ctx.wide_fonts()` in your options and answer
+`GameData::wide_font` from the setting. For looser lines answer `GameData::line_spacing`;
+a screen with a text box then calls `set_line_spacing(ctx.line_spacing())` each update
+and hands `line_spacing()` to its `TextView`.
+
 A pack's `lang.ron` also lists the pages of the letter grid a name is spelled on where the
 player has no keyboard (`name_grid`): `[Latin, Accented]` for French (A to Z, then `À` to
 `ÿ`), or its own letters, one string a row (`Rows(["あいうえお", "かきくけこ"])`). Without

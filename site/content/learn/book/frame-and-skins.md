@@ -521,6 +521,9 @@ and `.count()` counts them.
 before and this one's, it is true once, so the screen plays its sound or moves on
 without keeping a flag.
 
+On a grid, `shuyi::prelude::grid::MovePlayback` plays a computer side's move: the camera
+pans, the marked piece walks, and a held key hurries it.
+
 ## Seeing what the game sees
 
 A debug build can draw what your logic works with over the running game: where the map's
