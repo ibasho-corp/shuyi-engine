@@ -6,7 +6,7 @@ use std::path::Path;
 
 use hello_grid::tools::HelloTools;
 use shuyi_cli::frame_png::gallery;
-use shuyi_cli::project::{Config, Project};
+use shuyi_cli::prelude::{Config, Project};
 
 /// A project whose gallery is the title, the opening talk and the stage,
 /// the stage drawn with `--seed` or tiles as `stage` says.
