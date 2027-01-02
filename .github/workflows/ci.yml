@@ -2113,6 +2113,17 @@ jobs:
           expect 1 holds-11-mb playdate "holds-11-mb on playdate: the heap's peak reached"
           expect 0 holds-11-mb desktop ""
           expect 0 resolves-10000-rows desktop ""
+      - name: A slot grid of 2,000 slots costs what one of 100 does
+        working-directory: crates/cli/toy
+        run: |
+          worst() {
+            cargo run -q -p shuyi-cli -- bench --scenario "slots-$1" --target desktop --out "dist/bench/slots-$1" >&2 &&
+            jq -e '[.runs[].frames[].instructions] | max' "dist/bench/slots-$1/bench-report.json"
+          }
+          few=$(worst 100)
+          many=$(worst 2000)
+          echo "the worst frame: $few instructions with 100 slots, $many with 2,000"
+          if [ $((many * 10)) -gt $((few * 11)) ]; then echo "::error::2,000 slots take over 10% more than 100"; exit 1; fi
       - name: The toy's long-run fixtures fail where they must
         working-directory: crates/cli/toy
         run: |

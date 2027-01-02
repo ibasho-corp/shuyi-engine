@@ -120,7 +120,19 @@ pub(crate) fn print_in_styled(
 /// The marks of a scrolled list on column `x`: `▲` on row `top` when rows
 /// are hidden above `shown` (the rows of `len` shown), `▼` on row `bottom`
 /// when rows are hidden below it, in `fg` on `bg`.
-pub(crate) fn paint_scroll_marks(
+///
+/// ```
+/// use shuyi_ui::screens::paint_scroll_marks;
+/// # use shuyi_ui::frame::{EngineColor, GlyphBuffer};
+/// # let ctx = shuyi_ui::toy::ctx();
+/// # let mut buf = GlyphBuffer::with_spec(ctx.console, ctx.game.blank_cell(&ctx.palette));
+/// # use shuyi_ui::GameData;
+/// let color = |role| ctx.palette.engine(role);
+/// let colors = (color(EngineColor::TextDim), color(EngineColor::Panel));
+/// // Rows 2 to 4 of 10 show: both marks, on rows 0 and 3 of column 9.
+/// paint_scroll_marks(&mut buf, 9, (0, 3), &(2..5), 10, colors);
+/// ```
+pub fn paint_scroll_marks(
     buf: &mut GlyphBuffer,
     x: i32,
     (top, bottom): (i32, i32),

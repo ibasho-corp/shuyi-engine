@@ -379,7 +379,8 @@ Before writing one, look for it here:
   text keys `count.done` and `count.cancel` to `files/en.ron`),
   `NameEntry` (a name typed or spelled on a letter grid: any letter the
   font draws, the grid's pages from the language's `lang.ron`,
-  `name_grid`) and
+  `name_grid`), `SlotGrid` (an inventory of thousands: `arrange` it with a
+  key, filter and sort) and
   `word_wrap` (in cells, with `ctx.widths()`: Japanese breaks between
   characters, never before `。` or after `「`; Chinese never splits `……`),
   `wrap_hanging` (a marker such as `"- "` on the first line, later lines
