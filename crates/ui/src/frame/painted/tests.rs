@@ -1,5 +1,7 @@
 use alloc::rc::Rc;
 
+use proptest::prelude::*;
+
 use super::*;
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Item, Rect};
 
@@ -603,4 +605,176 @@ fn tables_of_the_same_pictures_are_equal_whatever_was_taken_out() {
     assert_eq!(format!("{table:?}"), "PaintedTable {}");
     table.insert(map, painted(0));
     assert_ne!(table, PaintedTable::default());
+}
+
+/// A picture of any kind, size and bytes.
+fn any_picture() -> impl Strategy<Value = Painted> {
+    let bytes = || proptest::collection::vec(any::<u8>(), 1..40);
+    (0..4, 0..20_u16, 0..5_u16, bytes(), bytes()).prop_map(|(kind, w, h, bytes, others)| {
+        let grey = |&b: &u8| Rgb::new(b, b ^ 0x55, b.wrapping_mul(3));
+        let mut picture = match kind {
+            0 => Painted::rgba(w, h),
+            1 => Painted::indexed(w, h, &others.iter().map(grey).collect::<Vec<_>>()),
+            2 => Painted::one_bit(w, h),
+            _ => Painted::one_bit(w, h).with_mask(),
+        };
+        let fill = |to: &mut [u8], from: &[u8]| {
+            for (to, from) in to.iter_mut().zip(from.iter().cycle()) {
+                *to = *from;
+            }
+        };
+        fill(picture.pixels_mut(), &bytes);
+        if let Some(mask) = picture.mask_mut() {
+            fill(mask, &others);
+        }
+        picture
+    })
+}
+
+proptest! {
+    #[test]
+    fn the_whole_picture_as_rgba_is_each_pixel_as_rgba(
+        picture in any_picture(),
+        old in proptest::collection::vec(any::<u8>(), 0..500),
+    ) {
+        let (w, h) = picture.size();
+        let pixels: Vec<u8> = (0..h)
+            .flat_map(|y| (0..w).map(move |x| (x, y)))
+            .flat_map(|(x, y)| picture.rgba_at(x, y))
+            .collect();
+        let mut out = old.clone();
+        picture.rgba_into(&mut out);
+        prop_assert_eq!(&out, &pixels);
+        let mut scratch = old;
+        prop_assert_eq!(picture.rgba_bytes(&mut scratch), &pixels[..]);
+    }
+
+    /// Any writes: what differs from an older revision, if it can say, lies
+    /// in the rectangle it names.
+    #[test]
+    fn what_was_written_since_a_revision_holds_all_that_differs(
+        writes in proptest::collection::vec((0..8, 0..8, 1..4, 1..4, 0..9_u8), 1..30),
+        start in prop_oneof![Just(0), Just(u32::MAX - 5)],
+    ) {
+        let mut picture = Painted::rgba(8, 8);
+        picture.set_revision(start);
+        let mut seen = vec![picture.clone()];
+        for (x, y, w, h, byte) in writes {
+            if byte == 0 {
+                picture.pixels_mut()[0] ^= 1;
+            } else {
+                let bytes = usize::try_from(w * h * 4).unwrap();
+                picture.write_rect(Rect::new(x, y, w, h), &vec![byte; bytes]);
+            }
+            seen.push(picture.clone());
+            // The revision before is always known, unless all was written.
+            let before = seen[seen.len() - 2].revision();
+            prop_assert_eq!(picture.written_since(before).is_none(), byte == 0);
+            for old in &seen {
+                let Some(part) = picture.written_since(old.revision()) else {
+                    continue;
+                };
+                for (x, y) in (0..8).flat_map(|y| (0..8).map(move |x| (x, y))) {
+                    let same = old.rgba_at(x, y) == picture.rgba_at(x, y);
+                    prop_assert!(same || part.contains(x.into(), y.into()));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn an_rgba_picture_lends_its_own_pixels() {
+    let picture = Painted::rgba(3, 2);
+    let mut scratch = Vec::new();
+    let lent = picture.rgba_bytes(&mut scratch).as_ptr();
+    assert_eq!(lent, picture.pixels().as_ptr());
+    assert!(scratch.is_empty());
+}
+
+#[test]
+fn a_rectangle_that_doesnt_fit_writes_nothing() {
+    let refused = |mut picture: Painted, rect, bytes| {
+        let before = picture.clone();
+        assert!(!picture.write_rect(rect, &vec![9; bytes]), "{rect:?}");
+        assert_eq!(picture, before);
+    };
+    let at = Rect::new;
+    for (rect, bytes) in [
+        (at(-1, 0, 2, 1), 8),
+        (at(3, 0, 2, 1), 8),
+        (at(0, 3, 1, 2), 8),
+        (at(i32::MAX, 0, i32::MAX, 1), 8),
+        (at(0, 0, 0, 1), 0),
+        (at(0, 0, -1, -1), 4),
+        (at(0, 0, 2, 1), 7),
+        (at(0, 0, 2, 1), 12),
+    ] {
+        refused(Painted::rgba(4, 4), rect, bytes);
+    }
+    refused(Painted::indexed(4, 4, &[]), at(0, 0, 1, 1), 4);
+    refused(Painted::one_bit(8, 8), at(0, 0, 1, 1), 4);
+    refused(Painted::rgba(0, 4), at(0, 0, 1, 1), 4);
+}
+
+#[test]
+fn rectangles_written_since_a_revision_are_joined() {
+    let mut picture = Painted::rgba(64, 4);
+    let mut dot = |x| {
+        assert!(picture.write_rect(Rect::new(x, 1, 1, 1), &[9; 4]));
+        picture.clone()
+    };
+    // A copy knows nothing of before it.
+    assert_eq!(dot(1).written_since(0), None);
+    for x in [3, 5] {
+        dot(x);
+    }
+    assert_eq!(picture.written_since(3), Some(Rect::new(0, 0, 0, 0)));
+    assert_eq!(picture.written_since(2), Some(Rect::new(5, 1, 1, 1)));
+    assert_eq!(picture.written_since(1), Some(Rect::new(3, 1, 3, 1)));
+    assert_eq!(picture.written_since(0), Some(Rect::new(1, 1, 5, 1)));
+    // A revision it never had.
+    assert_eq!(picture.written_since(4), None);
+    // Past what it tells apart, the last ones still stand alone.
+    for x in 10..30 {
+        assert!(picture.write_rect(Rect::new(x, 2, 1, 1), &[9; 4]));
+    }
+    assert_eq!(picture.written_since(22), Some(Rect::new(29, 2, 1, 1)));
+    assert_eq!(picture.written_since(0), Some(Rect::new(1, 1, 29, 2)));
+}
+
+#[test]
+fn a_picture_put_in_a_table_forgets_what_was_written() {
+    let dotted = |byte| {
+        let mut picture = Painted::rgba(4, 4);
+        assert!(picture.write_rect(Rect::new(1, 1, 1, 1), &[byte; 4]));
+        picture
+    };
+    let known = |table: &PaintedTable| {
+        let picture = table.get(ID).unwrap();
+        picture.written_since(picture.revision().wrapping_sub(1))
+    };
+    let mut table = PaintedTable::default();
+    table.insert(ID, dotted(1));
+    assert_eq!(known(&table), None);
+    table.insert(ID, dotted(2));
+    assert_eq!(known(&table), None);
+    table.update(ID, dotted(3));
+    assert_eq!(known(&table), None);
+    table.absorb(ID, &dotted(4));
+    assert_eq!(known(&table), None);
+    let one = Rect::new(2, 2, 1, 1);
+    assert!(table.get_mut(ID).unwrap().write_rect(one, &[9; 4]));
+    assert_eq!(known(&table), Some(one));
+    // Kept, as it looks the same: so is what it knows.
+    let same = table.get(ID).unwrap().clone();
+    table.absorb(ID, &same);
+    table.update(ID, same);
+    assert_eq!(known(&table), Some(one));
+    let mut copy = table.clone();
+    assert_eq!(known(&copy), None);
+    assert_eq!(copy, table);
+    assert!(copy.get_mut(ID).unwrap().write_rect(one, &[8; 4]));
+    copy.clone_from(&table);
+    assert_eq!(known(&copy), None);
 }

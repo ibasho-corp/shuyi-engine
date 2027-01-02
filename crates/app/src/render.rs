@@ -14,13 +14,14 @@
 //! panned and zoomed, is drawn the same way inside its window, behind the
 //! console. A wide glyph (its continuation cell after it) is one quad over
 //! both its cells, as the raster paints it. A painted picture (ADR-0078) is
-//! a texture of its own, uploaded only in a frame whose revision moved
-//! (`PaintedTextures`, in `painted.rs`), drawn with nearest-pixel sampling.
+//! a texture of its own, uploaded only in a frame whose revision moved, and
+//! only the part written where the picture can say (`PaintedTextures`, in
+//! `painted.rs`), drawn with nearest-pixel sampling.
 //! An image's texture is made the first frame a sprite draws it
 //! (`ImageTextures`, in `image_textures.rs`; ADR-0128 §5). A sprite
 //! atlas's page is a painted picture (`shuyi_ui::frame::atlas`, ADR-0157):
-//! uploaded the first frame a sprite draws it, and again in a frame
-//! whose page changed.
+//! uploaded the first frame a sprite draws it, then only what is added to
+//! it.
 //!
 //! A frame equal to the last one ([`Renderer::draw_again`]) isn't painted
 //! again on native: its picture is kept in a texture at the first repeat,
@@ -41,7 +42,7 @@ use shuyi_assets::image::{self as assets_image, ImageId, ImageRect, PNG_SIGNATUR
 use shuyi_ui::frame::Rgb;
 use shuyi_ui::frame::console::{ConsoleSpec, Layout, Placement, ScaleMode, frame_of, place};
 use shuyi_ui::frame::glyph_buffer::{
-    Backdrop, BackdropScale, GlyphBuffer, Item, Layer, Masking, Overlay, Paint, Sprite,
+    Backdrop, BackdropScale, GlyphBuffer, Item, Layer, Masking, Overlay, Paint, PxRect, Sprite,
 };
 use shuyi_ui::frame::painted::{PaintedSprite, PaintedTable};
 
@@ -348,7 +349,7 @@ impl Renderer {
         self.pass.set();
         clear_background(color(self.clear));
         self.draw_whole(buf, placed, (window, 1.0), Surface::Target(&target));
-        self.end_paint();
+        self.end_paint(buf);
         self.pass = Pass::Window;
         self.pass.set();
     }
@@ -376,13 +377,13 @@ impl Renderer {
             });
             self.stretch = stretch;
         }
-        self.end_paint();
+        self.end_paint(buf);
     }
 
-    /// A buffer is painted: lets go of the textures it didn't use, and of
+    /// `buf` is painted: lets go of the textures it no longer needs, and of
     /// its picture if a file of it is still to be read.
-    fn end_paint(&mut self) {
-        self.painted.end_frame();
+    fn end_paint(&mut self, buf: &GlyphBuffer) {
+        self.painted.end_frame(buf.pictures());
         self.masks.end_frame();
         if core::mem::take(&mut self.unread) {
             self.repeats.forget();
@@ -424,6 +425,7 @@ impl Renderer {
         let scale = fit.scale as f32 / dpi;
         let (offset_x, offset_y) = (fit.offset_x / dpi, fit.offset_y / dpi);
         let pictures = buf.pictures();
+        self.painted.start_frame(buf);
         // A shake moves the backdrop's window and the layers, not the veil:
         // what moves past the console is drawn over the black around it.
         let shaken = shaken(fit, buf.shake());
@@ -809,12 +811,25 @@ impl Renderer {
             return;
         }
         // A sprite atlas's page is one of these pictures (ADR-0157):
-        // made the first frame a sprite draws it, again when it changed.
+        // made the first frame a sprite draws it, updated when it changed.
         let make = |rgba: &[u8]| upload_rgba(width, height, rgba);
         let update = |texture: &Texture2D, rgba: &[u8]| {
             texture.update_from_bytes(width.into(), height.into(), rgba);
         };
-        let texture = self.painted.texture(painted.picture, picture, make, update);
+        let update_part = |texture: &Texture2D, part: PxRect, rgba: &mut Vec<u8>| {
+            let side = |px: i32| u16::try_from(px).unwrap_or(0);
+            // An image owns its bytes: lent the list, which comes back.
+            let image = Image {
+                bytes: core::mem::take(rgba),
+                width: side(part.w),
+                height: side(part.h),
+            };
+            texture.update_part(&image, part.x, part.y, part.w, part.h);
+            *rgba = image.bytes;
+        };
+        let texture = self
+            .painted
+            .texture(painted.picture, picture, make, update, update_part);
         gl_use_default_material();
         let [sx, sy, sw, sh] = painted.clipped_src();
         let bright = painted.brightness;

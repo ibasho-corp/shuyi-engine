@@ -350,8 +350,8 @@ game loads (`(from: "sprites/", page_size: 1024, padding: 1)`). Its pages
 go in the frame as painted pictures with `shuyi::ui::frame::atlas::show`,
 and `atlas::sprite` places one of its sprites. A picture made while the
 game runs (a player's avatar) goes in with `atlas::insert`: it finds free
-space on a page, or starts a new one, and only that page is sent to the
-graphics card again.
+space on a page, or starts a new one, and only its own pixels are sent to
+the graphics card. `write_rect` does that for a part of any `Painted::rgba`.
 
 A game with many made-up people (villagers, monsters in colour variants) can build each
 one's picture from **parts**: heads, eyes, hair and hats drawn once in grey, where each

@@ -260,10 +260,12 @@ next. `frame.show` is one of:
   font's can't be made, show why instead, as for `Errors`.
   A painted item (`Item::Painted`, ADR-0078) shows a picture of the
   buffer's own table (`buffer.pictures()`), also for an item of a
-  backdrop's scene: keep a texture per `PaintedId`, upload it again only
-  when its `revision()` moved, drop it when a frame no longer draws it,
-  and sample it at the nearest pixel (`Painted::rgba_into` gives any kind
-  as RGBA). A sprite's `paint` and `blend`, and a rectangle's `opacity`
+  backdrop's scene: keep a texture per `PaintedId` and upload it again only
+  when its `revision()` moved (`Painted::written_since` names the part that
+  changed, if it can). Drop it once the table lacks the picture or a second
+  passed without drawing it, and every one when a buffer of another size
+  comes, which counts its revisions anew. Sample it at the nearest pixel
+  (`Painted::rgba_bytes` gives any kind as RGBA). A sprite's `paint` and `blend`, and a rectangle's `opacity`
   and `blend`, are drawn as `shuyi_ui::frame::blend` says (ticket 2337):
   `Paint::Tinted` multiplies each texel by its colour (draw it as the
   colour a texture is multiplied by, never from a recoloured copy),

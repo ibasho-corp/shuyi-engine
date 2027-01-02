@@ -69,7 +69,12 @@ Facts that shape the choice:
    the larger (ticket 4183). The floor is 0 until a picture is taken
    out, and no part of the table's equality. A skin borrows the
    pixels only in a frame that changes them; one that can't tell
-   compares first.
+   compares first. `write_rect` writes a rectangle of an RGBA picture and
+   moves the revision too, and the picture remembers its last such
+   writes: `written_since(revision)` names the rectangle that may differ
+   from an older revision, or `None` for all of it (ticket 4620). Any
+   other write, and a picture cloned or put in a table, forgets them.
+   They are no part of the picture's equality, fingerprint or snapshot.
 3. **Pictures come along with their items.** `blit` copies the
    pictures of the source's painted items, and `set_backdrop` those of
    the scene, into the receiving buffer's table: one whose pixels,
@@ -98,8 +103,10 @@ Facts that shape the choice:
      optional mask of the same shape, a set bit drawn
      (`Painted::one_bit(w, h)`, all black; `.with_mask()`, all drawn).
    Sides are `u16`. `Painted::rgba_into` expands any kind to RGBA8 (a
-   one-bit pixel white or black, its masked-out pixels clear); a
-   painter that wants RGBA calls it and never matches on the kind.
+   one-bit pixel white or black, its masked-out pixels clear), and
+   `Painted::rgba_bytes` lends an RGBA picture's own pixels instead of a
+   copy; a painter that wants RGBA calls one of them and never matches
+   on the kind.
 5. **It is placed like a sprite.** `Item::Painted(PaintedSprite)`: the
    picture's id, a `src` in its pixels, a `dest` and a `clip` in console
    pixels, a `Layer`, and a `brightness` that `GlyphBuffer::fade`
@@ -115,11 +122,16 @@ Facts that shape the choice:
 7. **Each painter:**
    - `shuyi-app` keeps a texture per `PaintedId`: made the first frame
      the picture is drawn (`Texture2D::from_rgba8`), updated
-     (`update_from_bytes`) only in a frame whose revision differs from
-     the one uploaded (made again if its size changed), and dropped at
-     the end of a frame that didn't draw the picture. An indexed picture
-     is expanded through its palette at upload. Debug builds count the
-     uploads, for a test.
+     only in a frame whose revision differs from the one uploaded (made
+     again if its size changed): the rectangle `written_since` names
+     (`update_part`), or the whole picture (`update_from_bytes`). An
+     indexed picture is expanded through its palette at upload. A texture
+     is dropped at the end of a frame whose table lacks the picture, or
+     once the picture wasn't drawn for more than 60 frames (ticket 4620;
+     until then it went with the first frame that didn't draw it, and a
+     sprite that blinked uploaded its page at each blink). Every one is
+     dropped when a buffer of another shape is drawn, as its table counts
+     revisions of its own. Test builds count the uploads.
    - The raster painter (`frame-png`) makes the picture RGBA and draws
      it through the sprite's own blit: pixel for pixel equal to a sprite
      of the same pixels.
