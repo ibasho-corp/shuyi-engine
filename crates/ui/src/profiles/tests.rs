@@ -1,3 +1,5 @@
+use alloc::collections::BTreeSet;
+
 use proptest::prelude::*;
 
 use super::*;
@@ -470,4 +472,171 @@ fn another_profiles_previous_save_is_restored_under_its_own_key() {
     assert_eq!(keys.restore_previous("slot"), Ok(()));
     assert_eq!(keys.read("slot"), Ok(Some("two before".to_owned())));
     assert_eq!(computer.read("p3-slot"), Ok(Some("three now".to_owned())));
+}
+
+/// A saved list of `ids`, each called `name <its place>`.
+fn saved(ids: &[u32], current: u32, next_id: u32) -> String {
+    let profile = |(n, id): (usize, &u32)| Profile {
+        id: ProfileId(*id),
+        name: format!("name {n}"),
+    };
+    let file = ProfilesFile {
+        version: PROFILES_VERSION,
+        profiles: ids.iter().enumerate().map(profile).collect(),
+        current: ProfileId(current),
+        next_id,
+    };
+    ron::to_string(&file).unwrap()
+}
+
+#[test]
+fn a_repeated_profile_is_dropped_with_a_warning_and_the_first_can_go() {
+    let mut storage = MemoryStorage::new();
+    storage
+        .write(PROFILES_KEY, &saved(&[2, 2, 0], 2, 3))
+        .unwrap();
+    let (mut p, warnings) = load(&mut storage, numbered);
+    assert_eq!(
+        warnings,
+        ["profiles: a second profile 2, \"name 1\", is dropped"]
+    );
+    let names: Vec<&str> = p.all().iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, ["name 0", "name 2"]);
+    p.remove(ProfileId(2)).unwrap();
+    assert_eq!(p.current(), ProfileId(0));
+    // Alone, its double doesn't count as another.
+    let mut p = Profiles::from_ron(&saved(&[2, 2], 2, 3)).unwrap();
+    assert_eq!(p.remove(ProfileId(2)), Err(ProfileError::LastOne));
+}
+
+#[test]
+fn a_list_out_of_numbers_takes_no_new_profile() {
+    for text in [saved(&[1], 1, u32::MAX), saved(&[1, u32::MAX], 1, 2)] {
+        let mut p = Profiles::from_ron(&text).unwrap();
+        let before = p.clone();
+        assert_eq!(p.add("New"), Err(ProfileError::TooMany));
+        assert_eq!(p, before);
+    }
+    // One before the last is given, and is the last given.
+    let mut p = Profiles::from_ron(&saved(&[1], 1, u32::MAX - 1)).unwrap();
+    assert_eq!(p.add("New"), Ok(ProfileId(u32::MAX - 1)));
+    assert_eq!(p.add("Newer"), Err(ProfileError::TooMany));
+    // A list made from the keys of the largest.
+    let mut storage = MemoryStorage::new();
+    let largest = ProfileId(u32::MAX);
+    storage.write(&largest.key("slot_01"), "save").unwrap();
+    let (mut p, _) = load(&mut storage, numbered);
+    assert_eq!(p.current(), largest);
+    assert_eq!(p.add("New"), Err(ProfileError::TooMany));
+}
+
+/// The list is lost beside other profiles' keys, and an old key is left.
+#[test]
+fn a_missing_list_is_made_from_the_keys_after_the_old_ones_move() {
+    let others = || {
+        let mut storage = old_storage();
+        storage.write(&ProfileId(3).key("slot_01"), "save").unwrap();
+        storage
+    };
+    let check = |mut storage: MemoryStorage| {
+        let (p, _) = load(&mut storage, numbered);
+        let ids: Vec<u32> = p.all().iter().map(|p| p.id.get()).collect();
+        assert_eq!(ids, [1, 3]);
+        assert_eq!(p.clone().add("New"), Ok(ProfileId(4)));
+        for key in keys_from_before_profiles() {
+            let moved = storage.read(&ProfileId::FIRST.key(&key));
+            assert_eq!(moved, Ok(Some(format!("old {key}"))));
+            assert_eq!(storage.read(&key), Ok(None));
+        }
+        assert_eq!(load(&mut storage, numbered), (p, Vec::new()));
+    };
+    check(others());
+    // Stopped at any write, the next launch does the same.
+    for writes in 0..=keys_from_before_profiles().len() {
+        let mut storage = stopping(others(), writes);
+        let (p, warnings) = load(&mut storage, numbered);
+        assert!(!warnings.is_empty(), "stopped after {writes} writes");
+        assert_eq!(p.all().len(), 2);
+        assert_eq!(storage.memory().read(PROFILES_KEY), Ok(None));
+        check(storage.memory());
+    }
+}
+
+#[test]
+fn an_old_key_that_looks_like_a_profiles_makes_no_profile() {
+    let old = ["p7-slot".to_owned()];
+    let mut storage = MemoryStorage::new();
+    storage.write(&old[0], "save").unwrap();
+    let (p, warnings) = super::load(&mut storage, &old, numbered);
+    assert_eq!((p, warnings), (Profiles::first("Player 1"), Vec::new()));
+    assert_eq!(storage.read("p1-p7-slot"), Ok(Some("save".to_owned())));
+}
+
+#[test]
+fn a_list_that_stands_in_for_one_not_read_is_never_saved() {
+    let down = StorageError::Backend("down".to_owned());
+    let mut inner = MemoryStorage::new();
+    inner.write(PROFILES_KEY, &two().to_ron()).unwrap();
+    let mut storage = FaultyStorage::over(inner).failing_reads_of(PROFILES_KEY);
+    let (mut p, warnings) = load(&mut storage, numbered);
+    assert_eq!(warnings, ["profiles: can't be read: storage error: down"]);
+    p.add("New").unwrap();
+    assert_eq!(p.save(&mut storage), Err(down.clone()));
+    let text = storage.memory().read(PROFILES_KEY).unwrap();
+    assert_eq!(text, Some(two().to_ron()));
+    // Nor is one that was to be made from keys nobody can list.
+    let mut storage = FaultyStorage::new().failing_lists();
+    let (p, warnings) = load(&mut storage, numbered);
+    assert_eq!(
+        warnings,
+        ["profiles: the saves can't be listed: storage error: down"]
+    );
+    assert_eq!(p.save(&mut storage), Err(down));
+    assert_eq!(storage.memory().list(), Ok(Vec::new()));
+}
+
+fn an_id() -> impl Strategy<Value = u32> {
+    prop_oneof![0..4_u32, u32::MAX - 2..=u32::MAX, any::<u32>()]
+}
+
+/// A change to a list: what is done, to which profile, under which name.
+fn a_change() -> impl Strategy<Value = (u8, prop::sample::Index, String)> {
+    let name = prop_oneof![" ?[a-c]{0,2}", ".{0,14}"];
+    (0..4_u8, any::<prop::sample::Index>(), name)
+}
+
+proptest! {
+    /// Any saved list loads or is refused, and no change of it panics,
+    /// repeats an id or leaves the one in use off the list.
+    #[test]
+    fn a_list_of_any_ids_is_safe_to_use(
+        ids in proptest::collection::vec(an_id(), 0..6),
+        current in an_id(),
+        next_id in an_id(),
+        changes in proptest::collection::vec(a_change(), 0..20),
+    ) {
+        let Ok(mut p) = Profiles::from_ron(&saved(&ids, current, next_id)) else {
+            prop_assert!(ids.is_empty());
+            return Ok(());
+        };
+        let mut given: BTreeSet<ProfileId> = ids.iter().copied().map(ProfileId).collect();
+        prop_assert_eq!(p.all().len(), given.len());
+        for (change, at, name) in changes {
+            let id = at.get(p.all()).id;
+            match change {
+                0 => {
+                    if let Ok(new) = p.add(&name) {
+                        prop_assert!(given.insert(new), "{new:?} is given twice");
+                    }
+                }
+                1 => drop(p.rename(id, &name)),
+                2 => prop_assert_eq!(p.remove(id).is_ok(), p.get(id).is_none()),
+                _ => prop_assert_eq!(p.set_current(id), Ok(())),
+            }
+            let held: BTreeSet<ProfileId> = p.all().iter().map(|p| p.id).collect();
+            prop_assert_eq!(held.len(), p.all().len());
+            prop_assert!(held.contains(&p.current()));
+            prop_assert_eq!(Profiles::from_ron(&p.to_ron()), Ok(p.clone()));
+        }
+    }
 }

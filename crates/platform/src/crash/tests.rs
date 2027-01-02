@@ -1,8 +1,10 @@
 //! Reports' keys and order, their text both ways, the reader's limits and
 //! what the game is offered.
 
+use alloc::collections::BTreeMap;
+
 use proptest::prelude::*;
-use shuyi_ui::storage::MemoryStorage;
+use shuyi_ui::storage::{FaultyStorage, MemoryStorage};
 
 use super::*;
 
@@ -241,12 +243,14 @@ proptest! {
         message in ".{0,40}",
         location in proptest::option::of(".{0,20}"),
         frame: u32,
+        fatal: bool,
         log in proptest::collection::vec(".{0,20}", 0..4),
         record in proptest::option::of(".{0,40}"),
     ) {
         let mut report = CrashReport::new(when, message);
         report.location = location;
         report.frame = frame;
+        report.fatal = fatal;
         report.log = log;
         report.record = record;
         prop_assert_eq!(CrashReport::parse(&report.to_text()), Ok(report));
@@ -258,4 +262,71 @@ fn a_frames_offset_is_written_as_a_number_and_another_modules_as_none() {
     let text = full().to_text();
     assert!(text.contains("offset: Some(6699)"), "{text}");
     assert!(text.contains("offset: None"), "{text}");
+}
+
+#[test]
+fn a_marker_that_cant_be_read_offers_no_old_crash_and_stays() {
+    let mut storage = FaultyStorage::over(with_reports(&[5]));
+    assert_eq!(offer_last_crash(&mut storage).map(|l| l.when), Some(5));
+    let before = entries(&storage);
+    let mut failing = storage.clone().failing_reads_of(OFFERED_KEY);
+    assert_eq!(offer_last_crash(&mut failing), None);
+    assert_eq!(entries(&storage), before);
+    // The next launch reads it: a crash since is offered then.
+    let text = CrashReport::new(8, "panic 8").to_text();
+    storage.write(&crash_key(8), &text).unwrap();
+    assert_eq!(offer_last_crash(&mut failing), None);
+    assert_eq!(offer_last_crash(&mut storage).map(|l| l.when), Some(8));
+}
+
+/// Every key of `storage` and its text.
+fn entries(storage: &FaultyStorage) -> BTreeMap<String, Option<String>> {
+    let keys = storage.list().unwrap().into_iter();
+    keys.map(|key| (key.clone(), storage.read(&key).unwrap()))
+        .collect()
+}
+
+/// What happens before a launch, and whether it can read the marker: the
+/// reports written, each with its time and whether it ended the game.
+type Launch = (Vec<(u64, bool)>, bool);
+
+fn launches() -> impl Strategy<Value = Vec<Launch>> {
+    let report = (0..40_u64, any::<bool>());
+    let launch = (proptest::collection::vec(report, 0..4), any::<bool>());
+    proptest::collection::vec(launch, 1..5)
+}
+
+proptest! {
+    /// Each launch that reads the marker offers the newest fatal report
+    /// newer than every one there at the last such launch, so each at most
+    /// once; any other launch offers nothing and writes nothing.
+    #[test]
+    fn a_crash_is_offered_once_whichever_reads_of_the_marker_fail(launches in launches()) {
+        let mut storage = FaultyStorage::new();
+        let (mut reports, mut offered) = (BTreeMap::new(), Vec::new());
+        let mut newest = None;
+        for (written, reads) in launches {
+            for (when, fatal) in written {
+                // A report is written once: its time is its key.
+                let fatal = *reports.entry(when).or_insert(fatal);
+                let mut report = CrashReport::new(when, "boom");
+                report.fatal = fatal;
+                storage.write(&crash_key(when), &report.to_text()).unwrap();
+            }
+            if !reads {
+                let before = entries(&storage);
+                let mut failing = storage.clone().failing_reads_of(OFFERED_KEY);
+                prop_assert_eq!(offer_last_crash(&mut failing), None);
+                prop_assert_eq!(entries(&storage), before);
+                continue;
+            }
+            let new = reports.iter().filter(|(when, _)| Some(**when) > newest);
+            let last = new.filter(|(_, fatal)| **fatal).map(|(when, _)| *when).last();
+            let told = offer_last_crash(&mut storage).map(|l| l.when);
+            prop_assert_eq!(told, last);
+            prop_assert!(told.is_none_or(|when| !offered.contains(&when)), "offered twice");
+            offered.extend(told);
+            newest = newest.max(reports.keys().last().copied());
+        }
+    }
 }

@@ -11,7 +11,7 @@
 //! before a game had profiles into it ([`migrate`]).
 
 use crate::prelude::*;
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use core::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -89,7 +89,8 @@ pub enum ProfileError {
     NameTooLong,
     /// Another profile has this name (ignoring case).
     NameTaken,
-    /// There are [`MAX_PROFILES`] already.
+    /// There are [`MAX_PROFILES`] already, or no number is left for
+    /// another (a damaged list can hold the largest).
     TooMany,
     /// The only profile left can't be deleted.
     LastOne,
@@ -121,8 +122,11 @@ impl core::error::Error for ProfileError {}
 pub struct Profiles {
     list: Vec<Profile>,
     current: ProfileId,
-    /// The number the next profile made gets.
+    /// The number the next profile made gets; `u32::MAX` is never given.
     next_id: u32,
+    /// Why the list saved couldn't be read, if this one stands in for it
+    /// ([`load`]): it is then never saved.
+    unread: Option<StorageError>,
 }
 
 /// The saved form of [`Profiles`].
@@ -145,6 +149,7 @@ impl Profiles {
             }],
             current: ProfileId::FIRST,
             next_id: ProfileId::FIRST.0 + 1,
+            unread: None,
         }
     }
 
@@ -178,7 +183,8 @@ impl Profiles {
         }
         let name = self.check_name(name, None)?;
         let id = ProfileId(self.next_id);
-        self.next_id += 1;
+        // The largest would leave none for the next, so it isn't given.
+        self.next_id = id.0.checked_add(1).ok_or(ProfileError::TooMany)?;
         self.list.push(Profile { id, name });
         Ok(id)
     }
@@ -201,8 +207,10 @@ impl Profiles {
             return Err(ProfileError::LastOne);
         }
         self.list.retain(|p| p.id != id);
-        if self.current == id {
-            self.current = self.list[0].id;
+        if self.current == id
+            && let Some(first) = self.list.first()
+        {
+            self.current = first.id;
         }
         Ok(())
     }
@@ -245,10 +253,16 @@ impl Profiles {
     /// Reads the saved form. Text that can't be read, of another version
     /// or with no profile in it gives `Err` with why. A `current` that
     /// isn't on the list is the first profile; a `next_id` that some
-    /// profile already has is moved past them all.
-    // check-text: not player text (warnings for the log)
+    /// profile already has is moved past them all; of two profiles with one
+    /// id, the first stays.
     pub fn from_ron(text: &str) -> Result<Self, String> {
-        let file: ProfilesFile = ron::from_str(text).map_err(|e| format!("unreadable: {e}"))?;
+        Self::read(text).map(|(profiles, _)| profiles)
+    }
+
+    /// [`from_ron`](Self::from_ron), and a warning for each profile dropped.
+    // check-text: not player text (warnings for the log)
+    fn read(text: &str) -> Result<(Self, Vec<String>), String> {
+        let mut file: ProfilesFile = ron::from_str(text).map_err(|e| format!("unreadable: {e}"))?;
         if file.version != PROFILES_VERSION {
             let version = file.version;
             return Err(format!("version {version} isn't {PROFILES_VERSION}"));
@@ -259,18 +273,42 @@ impl Profiles {
         } else {
             first
         };
-        let past_all = file.profiles.iter().map(|p| p.id.0 + 1).max().unwrap_or(1);
-        Ok(Self {
+        let (mut ids, mut dropped) = (BTreeSet::new(), Vec::new());
+        file.profiles.retain(|p| {
+            let new = ids.insert(p.id);
+            if !new {
+                let (id, name) = (p.id.0, &p.name);
+                dropped.push(format!("a second profile {id}, {name:?}, is dropped"));
+            }
+            new
+        });
+        let profiles = Self {
             current,
-            next_id: file.next_id.max(past_all),
+            next_id: file.next_id.max(past_all(&ids)),
             list: file.profiles,
-        })
+            unread: None,
+        };
+        Ok((profiles, dropped))
     }
 
     /// Saves the list under [`PROFILES_KEY`].
+    ///
+    /// # Errors
+    ///
+    /// The storage's. A list that stands in for one [`load`] couldn't read
+    /// is never saved, as that would lose the players on it: that read's
+    /// error.
     pub fn save(&self, storage: &mut dyn Storage) -> Result<(), StorageError> {
+        if let Some(e) = &self.unread {
+            return Err(e.clone());
+        }
         storage.write(PROFILES_KEY, &self.to_ron())
     }
+}
+
+/// The number after every one of `ids`, or the largest there is.
+fn past_all(ids: &BTreeSet<ProfileId>) -> u32 {
+    ids.last().map_or(1, |id| id.0.saturating_add(1))
 }
 
 /// Whether `key` can be a key of any profile: whether the largest
@@ -287,12 +325,14 @@ pub fn fits_every_profile(key: &str) -> bool {
 /// - None saved (a first launch, or a player from before the game had
 ///   profiles): one profile called `numbered(1)`, with the player's keys
 ///   from before profiles (`old_keys`: those the game kept them under)
-///   moved into it ([`migrate`]).
+///   moved into it ([`migrate`]). If `storage` has keys of other
+///   profiles, the list was lost: it is made from them, as the next is.
 /// - Saved but unreadable: a profile for each that has keys in `storage`,
 ///   called `numbered(id)`, so no save is lost; with none, as if none was
 ///   saved.
-/// - `storage` can't be read: one profile, for this launch only; nothing
-///   is written.
+/// - `storage` can't be read, or can't list the keys to make the list
+///   from: one profile, for this launch only. Nothing is written, now or
+///   by [`Profiles::save`].
 pub fn load(
     storage: &mut dyn Storage,
     old_keys: &[String],
@@ -300,48 +340,89 @@ pub fn load(
 ) -> (Profiles, Vec<String>) {
     let mut warnings = Vec::new();
     let profiles = match storage.read(PROFILES_KEY) {
-        Ok(Some(text)) => match Profiles::from_ron(&text) {
-            Ok(profiles) => profiles,
+        Ok(Some(text)) => match Profiles::read(&text) {
+            Ok((profiles, dropped)) => {
+                warnings.extend(dropped.iter().map(|why| format!("{PROFILES_KEY}: {why}")));
+                profiles
+            }
             Err(why) => {
                 // check-text: not player text (a warning for the log)
                 warnings.push(format!("{PROFILES_KEY}: {why}, made again from the saves"));
-                rebuild(storage, old_keys, &numbered, &mut warnings)
+                rebuild(
+                    storage,
+                    old_keys,
+                    &numbered,
+                    Lost::Unreadable,
+                    &mut warnings,
+                )
             }
         },
-        Ok(None) => migrate(
-            storage,
-            old_keys,
-            &numbered(ProfileId::FIRST.0),
-            &mut warnings,
-        ),
+        Ok(None) => rebuild(storage, old_keys, &numbered, Lost::Missing, &mut warnings),
         Err(e) => {
             // check-text: not player text (a warning for the log)
             warnings.push(format!("{PROFILES_KEY}: can't be read: {e}"));
-            Profiles::first(&numbered(ProfileId::FIRST.0))
+            stand_in(&numbered, e)
         }
     };
     (profiles, warnings)
 }
 
+/// The list of one profile for a launch that can't read the one saved.
+fn stand_in(numbered: &impl Fn(u32) -> String, unread: StorageError) -> Profiles {
+    Profiles {
+        unread: Some(unread),
+        ..Profiles::first(&numbered(ProfileId::FIRST.0))
+    }
+}
+
+/// Why there is no list to read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Lost {
+    /// None is saved: a first launch, a move from before profiles that
+    /// didn't finish, or a list lost beside its profiles' keys.
+    Missing,
+    /// Its text can't be read.
+    Unreadable,
+}
+
 /// A list with a profile for each one that has keys in `storage`, saved;
-/// [`migrate`] if none has.
+/// [`migrate`] if none has, or if none is saved and the first alone has.
 fn rebuild(
     storage: &mut dyn Storage,
     old_keys: &[String],
     numbered: &impl Fn(u32) -> String,
+    lost: Lost,
     warnings: &mut Vec<String>,
 ) -> Profiles {
-    let mut ids: Vec<ProfileId> = storage
-        .list()
-        .unwrap_or_default()
+    let keys = match storage.list() {
+        Ok(keys) => keys,
+        Err(e) => {
+            // check-text: not player text (a warning for the log)
+            warnings.push(format!("{PROFILES_KEY}: the saves can't be listed: {e}"));
+            return stand_in(numbered, e);
+        }
+    };
+    let mut ids: BTreeSet<ProfileId> = keys
         .iter()
+        // A key from before profiles may look like a profile's.
+        .filter(|key| !old_keys.contains(key))
         .filter_map(|key| ProfileId::of_key(key))
         .collect();
-    ids.sort_unstable();
-    ids.dedup();
-    let Some(&first) = ids.first() else {
+    let others = ids.iter().any(|&id| id != ProfileId::FIRST);
+    if ids.is_empty() || (lost == Lost::Missing && !others) {
         return migrate(storage, old_keys, &numbered(ProfileId::FIRST.0), warnings);
-    };
+    }
+    let mut moved = Moved::default();
+    if lost == Lost::Missing {
+        // check-text: not player text (a warning for the log)
+        warnings.push(format!(
+            "{PROFILES_KEY}: missing, made again from the saves"
+        ));
+        moved = copy_old_keys(storage, old_keys, warnings);
+        if moved.failed || !moved.keys.is_empty() {
+            ids.insert(ProfileId::FIRST);
+        }
+    }
     let profiles = Profiles {
         list: ids
             .iter()
@@ -350,13 +431,11 @@ fn rebuild(
                 name: numbered(id.0),
             })
             .collect(),
-        current: first,
-        next_id: ids.iter().map(|id| id.0 + 1).max().unwrap_or(1),
+        current: ids.first().copied().unwrap_or(ProfileId::FIRST),
+        next_id: past_all(&ids),
+        unread: None,
     };
-    if let Err(e) = profiles.save(storage) {
-        // check-text: not player text (a warning for the log)
-        warnings.push(format!("{PROFILES_KEY}: can't be saved: {e}"));
-    }
+    finish_move(storage, &profiles, moved, warnings);
     profiles
 }
 
@@ -375,9 +454,27 @@ pub fn migrate(
     warnings: &mut Vec<String>,
 ) -> Profiles {
     let profiles = Profiles::first(name);
+    let moved = copy_old_keys(storage, old_keys, warnings);
+    finish_move(storage, &profiles, moved, warnings);
+    profiles
+}
+
+/// The keys from before profiles the first profile has now.
+#[derive(Debug, Default)]
+struct Moved<'a> {
+    keys: Vec<&'a String>,
+    /// Whether one of them couldn't be copied.
+    failed: bool,
+}
+
+/// [`migrate`]'s first step: copies `old_keys` into the first profile.
+fn copy_old_keys<'a>(
+    storage: &mut dyn Storage,
+    old_keys: &'a [String],
+    warnings: &mut Vec<String>,
+) -> Moved<'a> {
     let id = ProfileId::FIRST;
-    let mut moved = Vec::new();
-    let mut failed = false;
+    let mut moved = Moved::default();
     for key in old_keys {
         let copied = match storage.read(key) {
             Ok(None) => continue,
@@ -389,33 +486,43 @@ pub fn migrate(
             Err(e) => Err(e),
         };
         match copied {
-            Ok(()) => moved.push(key),
+            Ok(()) => moved.keys.push(key),
             Err(e) => {
                 // check-text: not player text (a warning for the log)
                 warnings.push(format!("{key}: can't be moved into the first profile: {e}"));
-                failed = true;
+                moved.failed = true;
             }
         }
     }
-    if failed {
+    moved
+}
+
+/// [`migrate`]'s last steps: saves `profiles`, then deletes the old keys
+/// `moved`.
+fn finish_move(
+    storage: &mut dyn Storage,
+    profiles: &Profiles,
+    moved: Moved<'_>,
+    warnings: &mut Vec<String>,
+) {
+    if moved.failed {
         // check-text: not player text (a warning for the log)
         warnings.push(format!(
             "{PROFILES_KEY}: not saved, so the move is tried again"
         ));
-        return profiles;
+        return;
     }
     if let Err(e) = profiles.save(storage) {
         // check-text: not player text (a warning for the log)
         warnings.push(format!("{PROFILES_KEY}: can't be saved: {e}"));
-        return profiles;
+        return;
     }
-    for key in moved {
+    for key in moved.keys {
         if let Err(e) = storage.delete(key) {
             // check-text: not player text (a warning for the log)
             warnings.push(format!("{key}: moved, but can't be deleted: {e}"));
         }
     }
-    profiles
 }
 
 /// Deletes every key of the profile `id` from the computer's `storage`.
