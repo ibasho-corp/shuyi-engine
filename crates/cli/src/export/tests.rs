@@ -318,16 +318,24 @@ fn a_missing_beside_path_refuses_the_export_by_name_unless_it_is_optional() {
         part
     };
     let missing = part(beside("no-such-folder", None, false));
-    let refused = present(&root, &missing.beside).unwrap_err();
+    let refused = present(&root, &missing.beside, "export.beside").unwrap_err();
     assert_eq!(refused.code(), codes::PROJECT_FILE);
     assert!(refused.message().contains("no-such-folder"), "{refused:?}");
     let optional = part(beside("no-such-folder", None, true));
-    assert_eq!(present(&root, &optional.beside).unwrap(), []);
+    assert_eq!(
+        present(&root, &optional.beside, "export.beside").unwrap(),
+        []
+    );
     let there = part(beside("capture", None, false));
-    assert_eq!(present(&root, &there.beside).unwrap().len(), 1);
+    assert_eq!(
+        present(&root, &there.beside, "export.beside")
+            .unwrap()
+            .len(),
+        1
+    );
     let path_name = part(beside("capture", Some("../up"), false));
     assert!(
-        present(&root, &path_name.beside)
+        present(&root, &path_name.beside, "export.beside")
             .unwrap_err()
             .message()
             .contains("plain name")

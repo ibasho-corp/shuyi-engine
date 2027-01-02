@@ -292,6 +292,13 @@ pub struct Frame<'a> {
     /// screen played with the pointer. An arrow on a card's frame and the
     /// errors'.
     pub cursor: CursorShape,
+    /// Whether a game's frame ([`Show::Game`]) is equal to the last one of
+    /// the game presented: the same buffer, background and look. A backend
+    /// may then show its last picture of it again in place of drawing it,
+    /// if nothing of its own changed (the window, a texture), and one that
+    /// draws each frame ignores it. `false` in doubt, and on a card's frame
+    /// and the errors'.
+    pub repeats: bool,
 }
 
 impl<'a> Frame<'a> {
@@ -312,6 +319,7 @@ impl<'a> Frame<'a> {
             scale: ScaleMode::Integer,
             typing: false,
             cursor: CursorShape::Arrow,
+            repeats: false,
         }
     }
 
