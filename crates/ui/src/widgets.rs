@@ -3,7 +3,8 @@
 //! does the same over rows of cells, a question over the screen
 //! ([`Ask`]), a how-many question ([`Count`]), the last lines of a message
 //! log ([`LogBox`]), a name typed or spelled on a letter grid
-//! ([`name_entry`]), a pop-up menu beside an anchor ([`popup`]), a label
+//! ([`name_entry`]), a line of text the player edits ([`TextField`]), a
+//! pop-up menu beside an anchor ([`popup`]), a label
 //! drawn as a text run in a rectangle of pixels
 //! ([`TextLabel`]), a [`Button`], a [`Card`] that makes an area of the
 //! screen pressable, a [`ScrollBar`] beside a long list, [`word_wrap`] and
@@ -14,8 +15,8 @@
 //! for glyphs, and so on) in a [`WidgetLook`], one for a screen with colours and one for
 //! a black and white one, and a [`PanelPen`] paints a game's own panel in
 //! either; its [`columns`](PanelPen::columns) lines up a list's rows
-//! ([`TextColumns`]). The menus, the questions, the name boxes and the
-//! label, and a game's own widgets, implement one contract, [`Widget`]
+//! ([`TextColumns`]). The menus, the questions, the name boxes, the text
+//! field and the label, and a game's own widgets, implement one contract, [`Widget`]
 //! ([`contract`]). A [layout](crate::layout) places them in rows and columns.
 
 pub mod ask;
@@ -35,6 +36,7 @@ pub mod popup;
 mod press;
 pub mod scroll_bar;
 pub mod text_columns;
+pub mod text_field;
 pub mod text_label;
 
 pub use ask::{AnswerView, Ask, AskView};
@@ -62,4 +64,5 @@ pub use text_columns::{
     ColumnCell, ColumnPlace, ColumnRow, ColumnSide, ColumnWidth, TextColumn, TextColumns,
     TextColumnsView,
 };
+pub use text_field::{FieldEvent, TextField, TextFieldView};
 pub use text_label::TextLabel;

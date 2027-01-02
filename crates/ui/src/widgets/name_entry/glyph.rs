@@ -16,6 +16,7 @@ use crate::frame::draw::{FocusRow, PanelKind, PanelLook, TITLE_FRAME};
 use crate::frame::glyph_buffer::{BoxStyle, GlyphBuffer, Rect};
 use crate::frame::hit::{Hit, grid_item};
 use crate::prelude::*;
+use crate::widgets::text_field::{TextFieldView, glyph::paint_on};
 use shuyi_assets::font::CellWidths;
 use shuyi_assets::lang::text_width;
 
@@ -80,8 +81,9 @@ fn paint_box(buf: &mut GlyphBuffer, rect: Rect, title: &str, look: &PanelLook) {
 }
 
 /// The typing box at `rect` ([`TYPING_HEIGHT`] tall): the name so far
-/// with a cursor, and the hint to type, in [`look`]. The cursor's cell is
-/// the buffer's text caret ([`GlyphBuffer::set_text_caret`]). The engine's
+/// with a cursor, as a [text field](crate::widgets::text_field::glyph)
+/// shows it, and the hint to type, in [`look`]. The cursor's cell is the
+/// buffer's text caret ([`GlyphBuffer::set_text_caret`]). The engine's
 /// screens paint with [`paint_typing_in`], which asks the game.
 pub fn paint_typing(palette: &Palette, buf: &mut GlyphBuffer, rect: Rect, typing: &TypingView) {
     paint_typing_looking(palette, buf, (rect, &look(palette)), typing);
@@ -109,11 +111,20 @@ fn paint_typing_looking(
     let c = |e| palette.engine(e);
     let bg = look.bg;
     paint_box(buf, rect, &typing.title, look);
-    let shown = format!("{}_", typing.typed);
-    let x = text_x(buf, rect, &shown);
-    buf.print(x, rect.y + 2, &shown, c(EngineColor::Text), bg);
-    // Typed text goes where the `_` is: the cell after the name.
-    buf.set_text_caret(x + buf.text_cells(&typing.typed), rect.y + 2);
+    // A cell for the cursor after the name, wherever it is, so the name
+    // stays in place as it moves.
+    let cells = buf.text_cells(&typing.typed).saturating_add(1);
+    let row = Rect::centered_in(rect, cells, 1);
+    let mut name = TextFieldView::new(typing.typed.as_str());
+    name.caret = typing.caret;
+    name.selection.clone_from(&typing.selection);
+    paint_on(
+        palette,
+        buf,
+        Rect::new(row.x, rect.y + 2, cells, 1),
+        &name,
+        bg,
+    );
     let hint = &typing.hint;
     let x = text_x(buf, rect, hint);
     buf.print(x, rect.y + 4, hint, c(EngineColor::TextDim), bg);

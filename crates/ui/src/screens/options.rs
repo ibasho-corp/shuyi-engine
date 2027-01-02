@@ -60,14 +60,13 @@ use crate::ctx::{Ctx, GameData};
 use crate::frame::console::ScaleMode;
 use crate::frame::glyph_buffer::GlyphBuffer;
 use crate::frame::hit::{Hit, WidgetKey, grid_cell};
-use crate::input::fixed::{TextKey, text_key};
 use crate::input::pointer::PointerInput;
 use crate::profiles::ProfileId;
 use crate::screen::{FrameInput, Screen, Transition};
 use crate::settings::{GameSettings, MAX_SHAKE_STRENGTH, MAX_VOLUME, Motion, TextSpeed};
 use crate::widgets::ask::{NO_MARK, YES_MARK};
 use crate::widgets::count::{CANCEL_KEY, DONE_KEY};
-use crate::widgets::{Ask, ListCursor};
+use crate::widgets::{Ask, FieldEvent, ListCursor, TextField};
 
 /// Text key ([`Ctx::text`]) of the screen title.
 pub const TITLE: &str = "options.title";
@@ -902,21 +901,26 @@ fn stepped_volume(volume: u8, forward: bool) -> u8 {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NumberBox {
     /// What is typed so far (in a stepped box, the number).
-    digits: String,
+    field: TextField,
     /// Whether it is stepped: a controller or a click opened it.
     stepped: bool,
 }
 
 impl NumberBox {
+    fn new(digits: String, stepped: bool) -> Self {
+        let field = TextField::digits(digits, MAX_DIGITS);
+        Self { field, stepped }
+    }
+
     /// The number in the box, at most [`MAX_VOLUME`]; `None` while empty.
     pub fn value(&self) -> Option<u8> {
-        let typed: u32 = self.digits.parse().ok()?;
+        let typed: u32 = self.digits().parse().ok()?;
         Some(u8::try_from(typed.min(u32::from(MAX_VOLUME))).unwrap_or(MAX_VOLUME))
     }
 
     /// The digits in the box.
     pub fn digits(&self) -> &str {
-        &self.digits
+        self.field.text()
     }
 }
 
@@ -1164,7 +1168,7 @@ impl<G: GameData> OptionsScreen<G> {
             let focused = row.key == focus;
             let value = match self.typing.as_ref().filter(|_| focused) {
                 Some(typing) => ValueView::NumberBox {
-                    digits: typing.digits.clone(),
+                    digits: typing.digits().to_owned(),
                     typing: !typing.stepped,
                 },
                 None => Self::value(ctx, &row),
@@ -1249,7 +1253,7 @@ impl<G: GameData> OptionsScreen<G> {
         } else {
             String::new()
         };
-        self.typing = Some(NumberBox { digits, stepped });
+        self.typing = Some(NumberBox::new(digits, stepped));
         ctx.audio.menu(MenuSound::Select);
     }
 
@@ -1281,7 +1285,7 @@ impl<G: GameData> OptionsScreen<G> {
             now.saturating_sub(1)
         };
         if to != now {
-            b.digits = to.to_string();
+            *b = NumberBox::new(to.to_string(), b.stepped);
             ctx.audio.menu(MenuSound::Move);
         }
     }
@@ -1316,26 +1320,11 @@ impl<G: GameData> OptionsScreen<G> {
             }
             return;
         }
-        for &c in input.text() {
-            let Some(b) = &mut self.typing else { return };
-            if c.is_ascii_digit() && b.digits.len() < MAX_DIGITS {
-                b.digits.push(c);
-            } else {
-                ctx.audio.menu(MenuSound::Denied);
-            }
-        }
-        for &chord in input.pressed_chords() {
-            match text_key(chord) {
-                Some(TextKey::Done) => return self.close_box(ctx, true),
-                Some(TextKey::Cancel) => return self.close_box(ctx, false),
-                Some(TextKey::Delete) => {
-                    let Some(b) = &mut self.typing else { return };
-                    if b.digits.pop().is_some() {
-                        ctx.audio.menu(MenuSound::Cancel);
-                    }
-                }
-                None => {}
-            }
+        let Some(b) = &mut self.typing else { return };
+        match b.field.handle(input, ctx) {
+            FieldEvent::Done => self.close_box(ctx, true),
+            FieldEvent::Cancel => self.close_box(ctx, false),
+            FieldEvent::Open | FieldEvent::Refused => {}
         }
     }
 

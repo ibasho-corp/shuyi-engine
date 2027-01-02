@@ -12,6 +12,7 @@ use crate::frame::glyph_buffer::Cell;
 use crate::frame::hit::{Hit, grid_item};
 use crate::text::Label;
 use crate::toy::{self, Action, Toy, ToyCtx, ctx};
+use crate::widgets::text_field::{self, Filter, TextField};
 use crate::widgets::{
     Ask, Count, Menu, MenuItem, NameBox, NameEntry, NameRules, PopupMenu, Scroll, Titled, ask,
     menu, name_entry, popup,
@@ -57,6 +58,10 @@ fn name_box(name: &str) -> Titled<NameBox> {
     NameBox::new(name, RULES).titled(title())
 }
 
+fn text_field(text: &str) -> TextField {
+    TextField::new(text, Filter::new(8))
+}
+
 fn name_entry(name: &str) -> Titled<NameEntry> {
     NameEntry::new(name, RULES).keyed(KEY).titled(title())
 }
@@ -79,6 +84,7 @@ fn all() -> Vec<Box<dyn Widget<Toy>>> {
         Box::new(name_entry("Ana")),
         Box::new(open_popup()),
         Box::new(Count::new("options.question.keep", 5).keyed(KEY)),
+        Box::new(text_field("Ana")),
     ]
 }
 
@@ -167,6 +173,7 @@ fn each_widget_says_its_kind() {
         "name_entry",
         "popup_menu",
         "count",
+        "text_field",
     ];
     assert_eq!(kinds, expected);
 }
@@ -420,6 +427,51 @@ fn a_name_box_takes_what_is_typed_and_keeps_every_action() {
 }
 
 #[test]
+fn a_text_field_takes_the_keys_it_has_a_use_for_and_gives_up_and_down_away() {
+    let mut c = ctx();
+    let mut field = text_field("");
+    // A letter bound to an action is a letter, and the action goes nowhere.
+    let input = pressed(&[CursorUp]).with_typing(vec![Chord::plain(Key::K)], vec!['k']);
+    assert_eq!(field.update(&mut c, &input), Handled::Event(Changed));
+    assert_eq!(field.text(), "k");
+    let key =
+        |key, actions: &[Action]| pressed(actions).with_typing(vec![Chord::plain(key)], vec![]);
+    for (input, handled) in [
+        (key(Key::Left, &[CursorLeft]), Handled::Used),
+        (key(Key::Delete, &[Cancel]), Handled::Event(Changed)),
+        (key(Key::Backspace, &[Cancel]), Handled::Used),
+        (key(Key::Down, &[CursorDown]), Handled::Unused),
+        (pressed(&[CursorLeft]), Handled::Used),
+        (pressed(&[Confirm]), Handled::Unused),
+        (pressed(&[]).with_typing(vec![], vec!['\n']), Handled::Used),
+        (key(Key::Escape, &[]), Handled::Event(Cancelled)),
+        (key(Key::Enter, &[Confirm]), Handled::Event(Done)),
+    ] {
+        assert_eq!(field.update(&mut c, &input), handled, "{input:?}");
+    }
+    assert_eq!(Widget::<Toy>::keeps(&field), [Dir::Left, Dir::Right]);
+    let mut digits = text_field("").end_only();
+    assert_eq!(Widget::<Toy>::keeps(&digits), []);
+    assert_eq!(act(&mut digits, &mut c, CursorLeft), Handled::Unused);
+}
+
+#[test]
+fn a_text_field_is_a_row_of_its_most_cells_and_its_caret() {
+    let c = ctx();
+    let field = text_field("Anabelle");
+    assert_eq!(field.measure(&c, ROOM), Size { w: 9, h: 1 });
+    same_as(&field, (2, 3), |buf, rect| {
+        text_field::glyph::paint(&c.palette, buf, rect, &field.view(&c, 9));
+    });
+    // In less room it takes what there is, and scrolls in it.
+    let size = field.measure(&c, Size { w: 5, h: 1 });
+    assert_eq!(size, Size { w: 5, h: 1 });
+    let mut buf = frame(&c);
+    field.paint(&PaintCtx::new(&c, Rect::new(0, 0, 5, 1)), &mut buf);
+    assert!(buf.row_text(0).starts_with("elle_x"), "{}", buf.row_text(0));
+}
+
+#[test]
 fn an_open_popup_uses_everything_and_closes_on_an_answer() {
     let mut c = ctx();
     let mut popup = open_popup();
@@ -467,8 +519,8 @@ fn every_widget_records_its_hits_in_its_rectangle_under_its_key() {
     for widget in all() {
         let (rect, buf) = painted(widget.as_ref(), &c, (0, 1));
         let kind = widget.kind();
-        if kind == "name_box" {
-            assert_eq!(buf.hits(), [], "the typing box takes no pointer");
+        if matches!(kind, "name_box" | "text_field") {
+            assert_eq!(buf.hits(), [], "a typing box takes no pointer");
             continue;
         }
         let middle = ((rect.x + rect.w / 2) * 8, (rect.y + 1) * 16);

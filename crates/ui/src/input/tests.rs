@@ -1137,6 +1137,21 @@ fn a_text_box_has_its_own_fixed_keys_shifted_or_not() {
 }
 
 #[test]
+fn a_text_box_moves_its_caret_by_fixed_keys_and_selects_with_shift() {
+    for select in [false, true] {
+        let edit = |key| edit_key(Chord { key, shift: select });
+        assert_eq!(edit(Key::Left), Some(EditKey::Left { select }));
+        assert_eq!(edit(Key::Right), Some(EditKey::Right { select }));
+        assert_eq!(edit(Key::Home), Some(EditKey::Home { select }));
+        assert_eq!(edit(Key::End), Some(EditKey::End { select }));
+        assert_eq!(edit(Key::Delete), Some(EditKey::DeleteForward));
+        for key in [Key::Backspace, Key::Enter, Key::Up, Key::A] {
+            assert_eq!(edit(key), None);
+        }
+    }
+}
+
+#[test]
 fn has_input_asks_the_device_in_use() {
     let def = load_keymap().unwrap_or_default();
     let km = Keymap::for_layout(&def, RIGHT_HANDED);
