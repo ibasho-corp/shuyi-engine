@@ -1,0 +1,9 @@
+// A fixture of `bench`: the toy draws a slot grid of 2,000 slots. CI's
+// `bench` job checks that a frame of 2,000 slots takes within 10% of the
+// instructions of one of 100.
+(
+    format_version: 1,
+    about: "the toy draws a slot grid of 2,000 slots",
+    start: [(flag: "--slots", value: "2000")],
+    frames: 5,
+)

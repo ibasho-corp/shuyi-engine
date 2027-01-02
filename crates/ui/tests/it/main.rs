@@ -36,6 +36,7 @@ mod scroll_bar;
 mod secondary_click;
 mod sessions;
 mod shake_flash;
+mod slot_grid;
 mod sprites;
 mod text_missing;
 mod text_speed;

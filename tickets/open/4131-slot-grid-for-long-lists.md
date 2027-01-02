@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -45,7 +45,7 @@ None.
 - Q2 [technical] (needs Q1) What keeps the focus on a slot? | default: a screen-given key | settled by agent: Scope, *Settled by the cold read*
 - Q3 [technical] What paging do keys and pads get? | default: none; one slot with repeat | settled by agent: Scope, *Settled by the cold read*
 - Q4 [fact] What are the sprite count and the bench format? | default: the Harness's frame; a bench scenario | settled by agent: Scope, *Settled by the cold read*
-- Q5 [look] Where do the count, the badge and the tint go? | default: count bottom right, badge top right, selected as a border, disabled dimmed | open
+- Q5 [look] Where do the count, the badge and the tint go? | default: count bottom right, badge top right, selected as a border, disabled dimmed | settled by agent: Scope, *Settled when worked*
 
 ## Scope
 
@@ -76,6 +76,13 @@ None.
   - The grid takes the slot count and a `fn(index) -> SlotView` called for the rows in view only, and a screen-given key per slot (`Eq`), which the filter and the sort keep the focus on.
   - The keys and a pad move by one slot, with the keymap's repeat; there is no page key.
   - The bench is a `shuyi bench` scenario over the Harness's frame, which counts the frame's sprites.
+
+- **Settled when worked:**
+  - The default of Q5, as written. The count and the badge sit on the slot's last and first row, right aligned, over the selected border; the tint is the role of the slot's background; the focused slot is the look's bar, over the tint.
+  - The focus stops on a disabled slot, which can't be chosen: skipping it would call the view function for slots out of view.
+  - A move doesn't wrap: at an edge the input is the screen's.
+  - A `Slotted` wraps the grid with its view function for the widget contract (as `Titled` does a name box).
+  - The filter and the sort stay in this ticket (the *Split* line): they are one method, and an acceptance line needs them.
 
 **Out (do not do):**
 - Items of several cells, stashes and placing (2759).
@@ -123,3 +130,7 @@ into a new ticket.
 *(Filled in by the session that completes the ticket: what was done,
 deviations, notes for Nick, and always a `Follow-ups:` line naming the
 tickets it leaves or saying `Follow-ups: none`.)*
+
+## Progress
+
+- Coordinated: no peers told (the conductor's instruction).

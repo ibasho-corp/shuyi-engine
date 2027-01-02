@@ -185,6 +185,16 @@ impl GridCursor {
         moved
     }
 
+    /// Scrolls a box of `rows_shown` rows by `rows`, as
+    /// [`ListCursor::scroll_by`] does: a focus the window left goes to the
+    /// nearest row in it. Returns whether anything moved.
+    pub(crate) fn scroll_by(&mut self, rows: i32, rows_shown: usize) -> bool {
+        let aim = self.aim();
+        let moved = self.rows.scroll_by(rows, rows_shown, |_| true);
+        self.col = self.within(self.rows.focus(), aim);
+        moved
+    }
+
     /// The rows a box of `rows_shown` rows shows, as
     /// [`ListCursor::window`] gives them.
     pub fn window(&mut self, rows_shown: usize) -> Range<usize> {

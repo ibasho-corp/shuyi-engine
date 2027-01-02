@@ -16,7 +16,8 @@
 //! `bench`'s fixtures (`toy/*.bench.ron`) start it with `--burn-frame N`,
 //! which spends some millions of instructions in frame N, `--hold-mb N`,
 //! which holds N MB from the first frame on, or `--resolve-rows N`, which
-//! resolves a table of N rows in one frame. Each gives it the real clock
+//! resolves a table of N rows in one frame, and `--slots N`, which draws a
+//! slot grid of N slots. Each gives it the real clock
 //! and heap a measured session reads; its session on the Playdate
 //! converts each frame as the device does ([`GameTools::session_on`]).
 //!
@@ -32,6 +33,7 @@
 
 pub mod link;
 mod rows;
+mod slots;
 
 use std::collections::BTreeMap;
 
@@ -55,7 +57,7 @@ use crate::frame_png::{Capture, Painter, Script, Shot, one_bit_picture};
 use crate::game::{GameArg, GameLang, GameOption, GameTools};
 
 /// The toy's own `frame-png` options.
-const OPTIONS: [GameOption; 10] = [
+const OPTIONS: [GameOption; 11] = [
     GameOption {
         flag: "--lobby",
         value: None,
@@ -90,6 +92,11 @@ const OPTIONS: [GameOption; 10] = [
         flag: "--resolve-rows",
         value: Some("N"),
         help: "check and resolve a table of N rows in frame 3 (a bench fixture)",
+    },
+    GameOption {
+        flag: "--slots",
+        value: Some("N"),
+        help: "start on a slot grid of N slots (a bench fixture)",
     },
     GameOption {
         flag: "--leak-bytes",
@@ -128,7 +135,7 @@ fn number(options: &[GameArg], flag: &str) -> Result<Option<u64>, String> {
 }
 
 /// What `--burn-frame`, `--hold-mb`, `--resolve-rows` and `--leak-bytes`
-/// ask of each frame presented, if one is given: a burn in that frame, that
+/// (and `--slots`, which asks for nothing but the real heap) ask of each frame presented, if one is given: a burn in that frame, that
 /// heap held from the first, a table of so many rows resolved in one frame
 /// ([`rows`]), and those bytes kept more each frame.
 fn fixture(options: &[GameArg]) -> Result<Option<impl FnMut() + 'static>, String> {
@@ -138,7 +145,8 @@ fn fixture(options: &[GameArg]) -> Result<Option<impl FnMut() + 'static>, String
         number(options, "--leak-bytes")?,
     );
     let count = number(options, "--resolve-rows")?;
-    if burn.is_none() && hold_mb.is_none() && leak.is_none() && count.is_none() {
+    let asked = [burn, hold_mb, leak, count, number(options, "--slots")?];
+    if asked.iter().all(Option::is_none) {
         return Ok(None);
     }
     let mut ring = count.map(rows::Ring::new).transpose()?;
@@ -234,7 +242,9 @@ fn game_on(ctx: ToyCtx, options: &[GameArg]) -> Game<Toy> {
         stack.push(Box::new(humming));
         return Game::with_stack(ctx, stack, toy::hooks());
     }
-    if has("--plasma") {
+    if let Ok(Some(count)) = number(options, "--slots") {
+        slots::game_on(ctx, count)
+    } else if has("--plasma") {
         toy::plasma::game_on(ctx)
     } else if has("--dot") {
         Game::new(ctx, Box::new(toy::tick::DotStage::new()), toy::hooks())

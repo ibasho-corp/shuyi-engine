@@ -19,7 +19,7 @@ fn lobby() -> Harness<Toy> {
 }
 
 /// Binds `chord` to `action` in the layout in use, in its last slot.
-fn bind(h: &mut Harness<Toy>, action: Action, chord: &str) {
+pub fn bind(h: &mut Harness<Toy>, action: Action, chord: &str) {
     let ctx = h.ctx_mut();
     let Some(layout) = ctx.layout() else {
         panic!("no layout is chosen");

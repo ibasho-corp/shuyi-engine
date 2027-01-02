@@ -338,7 +338,7 @@ game](@/learn/book/box-pusher/01-new.md#what-the-game-is-lib-rs) shows). `cargo 
 ## The engine's own screens and widgets
 
 Before writing a screen, look in the engine: options, key rebinding, the layout picker,
-profiles and save slots in `shuyi::ui::screens`; a menu, `Button`/`Card`, a list's focus, `ScrollBar`, `Ask`,
+profiles and save slots in `shuyi::ui::screens`; a menu, `Button`/`Card`, a list's focus, `ScrollBar`, `SlotGrid`, `Ask`,
 `Count` (how many), name entry and word wrap in `shuyi::ui::widgets`.
 
 So are two overlays, in `shuyi::ui::screens::run` and the prelude. A `PauseMenu` offers
@@ -385,6 +385,8 @@ where a `×` marks what can't be chosen. So does your own menu, painted with
 `menu::glyph::paint_in(ctx, &view, buf, at, &ctx.widget_look(), &frame)`: a `MenuFrame`
 sets its title, footer and most rows. So does
 [your own panel](@/learn/book/frame-and-skins.md#a-panel-of-your-own).
+
+A long inventory or collection is a `SlotGrid`, a picture and a count to a cell. `arrange` gives it the list, each entry's key, a filter and a sort; `view`, `handle` and `point` take a function that says what one entry shows, called for those in view alone. The focus stays on its entry through each change, and `with_bar()` adds the scroll bar.
 
 A context menu is a `PopupMenu`. A right click (`pointer.secondary_clicked`) or your action on the focused entry opens it: `open_at_hit(&hit)`, `open_at(rect)` or `open_at_pointer(&pointer)`. While `is_open()`, give it the frame's actions and pointer first: a click outside only closes it. It answers once, `Popup::Chosen(value)` or `Popup::Closed`, and its painter, `widgets::popup::glyph::paint`, flips it to stay in the frame.
 
