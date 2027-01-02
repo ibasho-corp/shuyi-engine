@@ -338,13 +338,15 @@ what: A text size finding says which console it was found on, for a game whose c
 old: "TextSizeProblem::Lost { screen, size, x, y, text, key }"
 new: "TextSizeProblem::Lost { screen, size, console, x, y, text, key }"
 before: |
-  TextSizeProblem::Missed { screen: "MapScreen", size: "size.large", shown: "Title" }
+  let TextSizeProblem::Missed { screen, size, shown } = problem else { return };
 after: |
-  TextSizeProblem::Missed { screen: "MapScreen", size: "size.large", console: None, shown: "Title" }
-find: ["TextSizeProblem::Missed {", "TextSizeProblem::Lost {"]
+  let TextSizeProblem::Missed { screen, size, shown, .. } = problem else { return };
+find: ["TextSizeProblem::Missed { screen, size, shown }"]
 ```
 
 Behaviour: shuyi-platform: a session record's frame has a `display` where the display changed, the first one included; an older record still plays, and an older engine refuses a new one
+
+Size: 1,010 counted lines, most of them tests; it would split at `check_text_sizes`' four consoles
 
 Follow-ups: 4659
 Coordinated: no peers told (the conductor's instruction)
