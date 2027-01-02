@@ -240,12 +240,12 @@ sounds: [
 ],
 ```
 
-A looped sound with `streams: true` plays from a file in the music folder, as music does:
+A looped sound with `streams: true` plays from a file in the music folder:
 it takes no memory until heard (on the Playdate, from the start).
 
 A `ducks` list lowers a group while a voice plays: down to a position on the loudness
 curve (80 is 12 dB down) over `attack_ms`, and back over `release_ms` after it. Only
-`voice` can lower another group for now, and one turned down to 0 lowers nothing:
+`voice` can for now, and one turned down to 0 lowers nothing:
 
 ```ron
 ducks: [
@@ -253,7 +253,7 @@ ducks: [
 ],
 ```
 
-A sound of several files plays one of them each time. Its entry can say how: `pick` is
+A sound of several files plays one each time. Its entry can say how: `pick` is
 `Random` (the default), `NoRepeat` (never the last one again), `Shuffle` (each once, in a
 new order each round) or `InOrder`; each play picks a volume from `volume_min`
 up to `volume`; and `min_gap_ms` drops a play that comes sooner after the last
