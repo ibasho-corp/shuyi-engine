@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-01
 ---
 
 # 3250 — A sprite piece painter in the grid kit
@@ -94,19 +94,26 @@ None. The clip rule is the game's look (game tickets 0039 and 0436);
 this ticket moves it unchanged and makes it a choice that is on by
 default.
 
+## Open questions
+
+- Q1 [fact] Does `PieceArt` (an image, a source rect, its size) exist already? | default: yes, `shuyi_assets::image::Picture` | settled by doc: ADR-0198
+- Q2 [technical] How does a caller of `place` turn the clip off, and give the strip under the feet? | default: `place` takes the `PieceOptions`, which hold `foot_px` | settled by agent: the Scope's `place` and `PieceOptions`
+- Q3 [technical] What does a band of `SortKey::DEFAULT` mean? | default: no key at all, as a keyed row would put the pieces over what is added after them | settled by agent: the Scope's `PieceOptions`
+
 ## Scope
 
 **In:**
 - `PieceLook` (`#[non_exhaustive]`, built by
-  `PieceLook::new(tile: Pos, picture: PieceArt)` with setters):
+  `PieceLook::new(tile: Pos, picture: Picture)` with setters):
   - `offset: (f32, f32)`;
   - `outline: Option<Rgb>`;
   - `paint: Paint`;
   - `fall: f32` (`0..=1`; anything that isn't a number counts as 0);
   - `flash: Option<(Rgb, f32)>`.
 
-  `PieceArt` is the image, the source rect and its size in pixels. A
-  new public type that may grow, per ADR-0039 and ADR-0151.
+  `Picture` (`shuyi_assets::image`) is the image and the source rect,
+  whose size is the picture's. `PieceLook` is a new public type that may
+  grow, per ADR-0039 and ADR-0151.
 - `pieces::foot_dest(art_size, tile: PxRect) -> PxRect`: centred
   across, feet on `tile`'s foot, less a `foot_px` the caller gives (the
   strip a game keeps for a bar). This is the game's `unit_dest`.
@@ -120,7 +127,7 @@ default.
   - the picture fades as the piece falls;
   - the outline is gone by half way through the fall;
   - the flash is at full strength, then fades out with the picture.
-- `pieces::place(grid, pieces: &[PieceLook], index) -> Option<Placed>`:
+- `pieces::place(grid, pieces: &[PieceLook], index, PieceOptions) -> Option<Placed>`:
   - `Placed` is `{ tile: PxRect, row: i32, open: Vec<PxRect>, under:
     bool }`, `#[non_exhaustive]`.
   - It applies the clip mask, moved from the game unchanged: in each
@@ -143,7 +150,8 @@ default.
   - `PieceOptions` (`#[non_exhaustive]`, with a constructor): `clip:
     bool`, `true` unless set, turns the clip mask off for a game that
     wants heads over heads; `band: SortKey`, `SortKey::UNITS` unless set,
-    for a game whose layer keys nothing.
+    and with `SortKey::DEFAULT` no key, for a game whose layer keys
+    nothing; `foot_px: i32`, 0 unless set, the strip under the feet.
 - **Either order with 4191:** if 4191 is done, its standing placed
   pictures are in the `UNITS` band too: a test shows a piece behind one
   and a piece in front of it; if not, key the pieces as above all the
@@ -182,26 +190,26 @@ default.
 
 ## Acceptance criteria
 
-- [ ] `pieces::place` gives the game's `place` results on the game's
+- [x] `pieces::place` gives the game's `place` results on the game's
       test cases (ported as `place_*` unit tests).
-- [ ] With `PieceOptions::clip` off, every piece's `open` is the whole
+- [x] With `PieceOptions::clip` off, every piece's `open` is the whole
       view.
-- [ ] A piece with `fall` at NaN paints as if standing.
-- [ ] Pieces paint by their feet's row, and a piece between two tiles
+- [x] A piece with `fall` at NaN paints as if standing.
+- [x] Pieces paint by their feet's row, and a piece between two tiles
       paints after those standing in its row, whatever order they are
       given in (a test reads the sprite items' order).
-- [ ] A prop keyed `SortKey::UNITS` by its foot, one row in front of a
+- [x] A prop keyed `SortKey::UNITS` by its foot, one row in front of a
       piece, is drawn over it, and one a row behind under it, added before
       or after the pieces.
-- [ ] Each piece's outlines, picture and flash stay together in the
+- [x] Each piece's outlines, picture and flash stay together in the
       items, in that order.
-- [ ] Cells filled over a piece's tile leave none of its head showing.
-- [ ] The toy's sprite skin shows two tall pieces in one column, the
+- [x] Cells filled over a piece's tile leave none of its head showing.
+- [x] The toy's sprite skin shows two tall pieces in one column, the
       lower one's head not over the upper one's feet (a frame snapshot).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass. (The fast ones and the touched crate's; the rest run in CI.)
 
 ## Tests required
 
@@ -212,5 +220,32 @@ default.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+`shuyi_ui::grid::pieces`: `PieceLook`, `PieceOptions` (both also in
+`grid`, so in `shuyi::prelude::grid`), `Placed`, `Opacities`, and
+`foot_dest`, `outline_dests`, `offset_px`, `toward`, `opacities`, `place`
+and `paint`. Additions only.
+
+- The toy has `Tall` (a 16 × 24 picture), `small_tiles` and `Field::tall`:
+  two tall pieces in one column, with a snapshot.
+- Deviation: no `PieceArt`. It would be `shuyi_assets::image::Picture`
+  again (ADR-0198: one type per concept).
+- Deviation: `place` takes the `PieceOptions`, as the clip is theirs, and
+  they hold `foot_px` too, which `paint` needs.
+- Deviation: with `band` at `SortKey::DEFAULT` the pieces carry no key.
+  With a row in it, a bar added after them with no key would be under
+  them. They are added in draw order either way.
+- `toward` treats an infinite offset as none, as `offset_px` does; the
+  original took a step.
+- What a game changes as it adopts this: a mark it draws over its pieces
+  in the same layer with no key (a health bar, an effect mark) is under
+  them now, and takes `SortKey::EFFECTS`. A snapshot of keyed pieces gains
+  ` sort=` words.
+- 4191 isn't done: it adds the test of a piece behind and in front of a
+  standing placed picture. Here the test uses a prop keyed by its foot.
+- The original was read on its repository's default branch: 230080d is its
+  engine pin, not a commit there.
+- No guide changed: this adds no direction, module or move.
+
+Follow-ups: none
+Game: game#1411
+Coordinated: no peers told (the conductor's instruction)

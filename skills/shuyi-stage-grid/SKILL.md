@@ -227,6 +227,10 @@ What it shows is plain data, and a skin paints it:
 - `GlyphSkin` paints a scene, two glyph cells a tile, through `Looks`
   (the palette, the game's `Terrains`, the map's lights). The game's
   `UnitPainter` paints its units between the skin's layers.
+- Pictures taller than a tile: in that painter, a `PieceLook` for each
+  unit, then `pieces::paint(grid, &looks, buf, PieceOptions::new())`. It
+  does the row order, the walk's offset, the outline and the cut under
+  the unit above. A bar over them takes `SortKey::EFFECTS`.
 - With `scene.more` set (`MapEdges::of_view`), `GlyphStyle::with_edges`
   marks each side the map goes on past with an arrow (`SpriteSkin`'s
   pictures: `with_edge_marks`). `with_outline` draws a line round the

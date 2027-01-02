@@ -224,6 +224,13 @@ blinking, and a sprite skin's `with_edge_marks` paints your own pictures there. 
 with `with_outline` draws a line round the ranges you name, so what stands on them stays
 readable; give the style `RangeLook::Fill` and list them in its `skip` to drop the fill.
 
+Units whose pictures are taller than a tile are painted by `grid::pieces`. In your
+`UnitPainter`, make a `PieceLook` of each (its tile, its picture, how far it has walked to
+the next tile, an outline, a fall, a flash) and call `pieces::paint(grid, &looks, buf,
+PieceOptions::new())`. Each stands with its feet on its tile, its head over the tile above
+but never over a unit standing there (`with_clip(false)` lets it). Pieces are keyed in
+`UNITS` by their feet's row, so give a health bar over them `SortKey::EFFECTS`.
+
 The sprite skin paints the ground from a tileset's terrain tiles: a picture for each
 terrain, and layers over them (a shore round a pond, a bridge that turns to cross the
 water) picked from the tiles around, so a map names only its terrain. A game writes them

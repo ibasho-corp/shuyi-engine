@@ -1,0 +1,154 @@
+---
+source: crates/ui/tests/it/grid.rs
+expression: h.snapshot()
+---
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+--- colours ---
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:text bg:panel
+--- overlays ---
+under sprite 80,96 16x16  grid_tiles.png 0,0 16x16
+under sprite 96,96 16x16  grid_tiles.png 0,0 16x16
+under sprite 112,96 16x16  grid_tiles.png 0,0 16x16
+under sprite 128,96 16x16  grid_tiles.png 0,0 16x16
+under sprite 144,96 16x16  grid_tiles.png 0,0 16x16
+under sprite 160,96 16x16  grid_tiles.png 24,0 16x16
+under sprite 176,96 16x16  grid_tiles.png 0,0 16x16
+under sprite 192,96 16x16  grid_tiles.png 0,0 16x16
+under sprite 208,96 16x16  grid_tiles.png 0,0 16x16
+under sprite 224,96 16x16  grid_tiles.png 0,0 16x16
+under sprite 80,112 16x16  grid_tiles.png 0,0 16x16
+under sprite 96,112 16x16  grid_tiles.png 0,0 16x16
+under sprite 112,112 16x16  grid_tiles.png 0,0 16x16
+under sprite 128,112 16x16  grid_tiles.png 0,0 16x16
+under sprite 144,112 16x16  grid_tiles.png 0,0 16x16
+under sprite 160,112 16x16  grid_tiles.png 24,0 16x16
+under sprite 176,112 16x16  grid_tiles.png 0,0 16x16
+under sprite 192,112 16x16  grid_tiles.png 0,0 16x16
+under sprite 208,112 16x16  grid_tiles.png 0,0 16x16
+under sprite 224,112 16x16  grid_tiles.png 0,0 16x16
+under sprite 80,128 16x16  grid_tiles.png 0,0 16x16
+under sprite 96,128 16x16  grid_tiles.png 0,0 16x16
+under sprite 112,128 16x16  grid_tiles.png 0,0 16x16
+under sprite 128,128 16x16  grid_tiles.png 0,0 16x16
+under sprite 144,128 16x16  grid_tiles.png 0,0 16x16
+under sprite 160,128 16x16  grid_tiles.png 48,0 16x16
+under sprite 176,128 16x16  grid_tiles.png 0,0 16x16
+under sprite 192,128 16x16  grid_tiles.png 0,0 16x16
+under sprite 208,128 16x16  grid_tiles.png 0,0 16x16
+under sprite 224,128 16x16  grid_tiles.png 0,0 16x16
+under sprite 80,144 16x16  grid_tiles.png 0,0 16x16
+under sprite 96,144 16x16  grid_tiles.png 0,0 16x16
+under sprite 112,144 16x16  grid_tiles.png 0,0 16x16
+under sprite 128,144 16x16  grid_tiles.png 0,0 16x16
+under sprite 144,144 16x16  grid_tiles.png 0,0 16x16
+under sprite 160,144 16x16  grid_tiles.png 24,0 16x16
+under sprite 176,144 16x16  grid_tiles.png 0,0 16x16
+under sprite 192,144 16x16  grid_tiles.png 0,0 16x16
+under sprite 208,144 16x16  grid_tiles.png 0,0 16x16
+under sprite 224,144 16x16  grid_tiles.png 0,0 16x16
+under sprite 80,160 16x16  grid_tiles.png 0,0 16x16
+under sprite 96,160 16x16  grid_tiles.png 0,0 16x16
+under sprite 112,160 16x16  grid_tiles.png 0,0 16x16
+under sprite 128,160 16x16  grid_tiles.png 0,0 16x16
+under sprite 144,160 16x16  grid_tiles.png 0,0 16x16
+under sprite 160,160 16x16  grid_tiles.png 24,0 16x16
+under sprite 176,160 16x16  grid_tiles.png 0,0 16x16
+under sprite 192,160 16x16  grid_tiles.png 0,0 16x16
+under sprite 208,160 16x16  grid_tiles.png 0,0 16x16
+under sprite 224,160 16x16  grid_tiles.png 0,0 16x16
+under sprite 80,176 16x16  grid_tiles.png 0,0 16x16
+under sprite 96,176 16x16  grid_tiles.png 0,0 16x16
+under sprite 112,176 16x16  grid_tiles.png 0,0 16x16
+under sprite 128,176 16x16  grid_tiles.png 0,0 16x16
+under sprite 144,176 16x16  grid_tiles.png 0,0 16x16
+under sprite 160,176 16x16  grid_tiles.png 24,0 16x16
+under sprite 176,176 16x16  grid_tiles.png 0,0 16x16
+under sprite 192,176 16x16  grid_tiles.png 0,0 16x16
+under sprite 208,176 16x16  grid_tiles.png 0,0 16x16
+under sprite 224,176 16x16  grid_tiles.png 0,0 16x16
+under sprite 80,192 16x16  grid_tiles.png 0,0 16x16
+under sprite 96,192 16x16  grid_tiles.png 72,0 16x16
+under sprite 112,192 16x16  grid_tiles.png 72,0 16x16
+under sprite 128,192 16x16  grid_tiles.png 0,0 16x16
+under sprite 144,192 16x16  grid_tiles.png 0,0 16x16
+under sprite 160,192 16x16  grid_tiles.png 24,0 16x16
+under sprite 176,192 16x16  grid_tiles.png 0,0 16x16
+under sprite 192,192 16x16  grid_tiles.png 0,0 16x16
+under sprite 208,192 16x16  grid_tiles.png 0,0 16x16
+under sprite 224,192 16x16  grid_tiles.png 0,0 16x16
+under sprite 80,208 16x16  grid_tiles.png 0,0 16x16
+under sprite 96,208 16x16  grid_tiles.png 0,0 16x16
+under sprite 112,208 16x16  grid_tiles.png 72,0 16x16
+under sprite 128,208 16x16  grid_tiles.png 0,0 16x16
+under sprite 144,208 16x16  grid_tiles.png 0,0 16x16
+under sprite 160,208 16x16  grid_tiles.png 24,0 16x16
+under sprite 176,208 16x16  grid_tiles.png 0,0 16x16
+under sprite 192,208 16x16  grid_tiles.png 0,0 16x16
+under sprite 208,208 16x16  grid_tiles.png 0,0 16x16
+under sprite 224,208 16x16  grid_tiles.png 0,0 16x16
+over  sprite 112,135 16x24  grid_tiles.png 0,72 16x24 solid=piece sort=100,159,0
+over  sprite 112,137 16x24  grid_tiles.png 0,72 16x24 solid=piece sort=100,159,0
+over  sprite 111,136 16x24  grid_tiles.png 0,72 16x24 solid=piece sort=100,159,0
+over  sprite 113,136 16x24  grid_tiles.png 0,72 16x24 solid=piece sort=100,159,0
+over  sprite 112,136 16x24  grid_tiles.png 0,72 16x24 sort=100,159,0
+over  sprite 112,151 16x24  grid_tiles.png 0,72 16x24 solid=piece clip=112,160 16x15 sort=100,175,0
+over  sprite 112,153 16x24  grid_tiles.png 0,72 16x24 solid=piece clip=112,160 16x17 sort=100,175,0
+over  sprite 111,152 16x24  grid_tiles.png 0,72 16x24 solid=piece clip=111,160 16x16 sort=100,175,0
+over  sprite 113,152 16x24  grid_tiles.png 0,72 16x24 solid=piece clip=113,160 16x16 sort=100,175,0
+over  sprite 112,152 16x24  grid_tiles.png 0,72 16x24 clip=112,160 16x16 sort=100,175,0
+over  112,144 6x4  background sort=300,0,0
+over  112,144 4x6  background sort=300,0,0
+over  122,144 6x4  background sort=300,0,0
+over  124,144 4x6  background sort=300,0,0
+over  112,156 6x4  background sort=300,0,0
+over  112,154 4x6  background sort=300,0,0
+over  122,156 6x4  background sort=300,0,0
+over  124,154 4x6  background sort=300,0,0
+over  113,145 4x2  cursor sort=300,0,0
+over  113,145 2x4  cursor sort=300,0,0
+over  123,145 4x2  cursor sort=300,0,0
+over  125,145 2x4  cursor sort=300,0,0
+over  113,157 4x2  cursor sort=300,0,0
+over  113,155 2x4  cursor sort=300,0,0
+over  123,157 4x2  cursor sort=300,0,0
+over  125,155 2x4  cursor sort=300,0,0
