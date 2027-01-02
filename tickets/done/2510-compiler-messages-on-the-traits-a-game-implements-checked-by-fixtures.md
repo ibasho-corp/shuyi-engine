@@ -334,7 +334,9 @@ book's chapters as they stand.
 Behaviour: shuyi-core, shuyi-assets, shuyi-ui, shuyi-cli: a type that
 doesn't implement one of the 18 traits a game implements gets the
 trait's own message, label and notes from rustc, in place of "the trait
-bound … is not satisfied" (still E0277). Searched the game for tests of
+bound … is not satisfied" (still E0277).
+
+Searched the game for tests of
 compiler output (`gh search code --repo Zafnok/visions-of-shuyi 'trait
 bound'`, `'compile_fail'`): none.
 

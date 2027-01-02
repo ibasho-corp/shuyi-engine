@@ -192,7 +192,9 @@ None.
 Behaviour: shuyi-app: the system's cursor hides over a game's window
 once the mouse has neither moved nor clicked for 2 seconds, and at once
 when the window enters fullscreen or starts in it; a move, a mouse
-button or losing the focus shows it again. Searched the game
+button or losing the focus shows it again.
+
+Searched the game
 (`gh search code --repo Zafnok/visions-of-shuyi` for `show_mouse`,
 `set_cursor_grab`, `mouse_position` and `cursor`): it never shows,
 hides or reads the system's cursor (its cursor is the grid's, ADR-0006

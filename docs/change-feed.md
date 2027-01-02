@@ -78,7 +78,7 @@ doesn't know. Each entry, in this order:
 | `version` | The workspace `version` of the root `Cargo.toml` at `to` |
 | `commits` | Each first-parent commit of `main` in the range, oldest first: `sha`, `date` (ISO 8601), `subject`, `pr` (the `(#NNN)` on the subject's end), `ticket` (the `[NNNN]` on its start) and `tag` (a `vX.Y.Z` on the commit), each `null` when absent. A release is tagged after its commit's build, so a later build fills an earlier entry's `tag` in (ADR-0256) |
 | `api` | Each engine crate whose public API changed: `crate` (its package name), `removed` and `added` (lines of `cargo public-api --simplified`), and `changed`, each `{ path, old, new }`: an item whose one line was removed and one added. An item whose path has several lines (a trait's overloads) is in `removed` and `added`. A crate new in the range is all `added`. The first entry has none: there was nothing to diff against |
-| `breaking` | Each `Breaking:` line of the range's tickets: `ticket`, `crates` (the names before its second `:`) and `text` (the rest, the item and what a game changes) |
+| `breaking` | Each `Breaking:` line of the range's tickets: `ticket`, `crates` (the names before its second `:`) and `text` (the rest, the item and what a game changes), read whole from the notes: its wrapped lines are joined by a space |
 | `behaviour` | Each `Behaviour:` line, the same way: a change a game sees with no break of the API (a default, a validation, an error's text, an order); a default feature gained or lost is ``default features gain `x` `` or ``lose `x` ``, which `shuyi changes` reads |
 | `migrations` | Each migration block of the range's tickets, with its `ticket`: `since`, `what`, `old`, `new`, `before` and `after` (a game's code), and `find` (strings in `before` that mark a call site to search for) |
 | `quiet` | `true` when `api`, `breaking`, `behaviour` and `migrations` are all empty |
@@ -99,7 +99,10 @@ adds one entry and writes the files again (`atom.xml` from
 this build's commit and listings for the next. A build that fails
 leaves the last site up, and the next entry covers its commits too. A
 build at a commit that already has its entry adds none, but fills in a
-release's tag. A build at a commit that doesn't descend from the feed's
+release's tag. Each build also makes whole a line that was published cut
+at the end of its first line in the ticket, as lines were before ticket
+4084 (ADR-0338), and keeps every other published line as it was. A build
+at a commit that doesn't descend from the feed's
 newest (an old run started again) fails and writes nothing. With
 `listing.json` missing, or of another build than `changes.json`, the entry
 lists no API diff and says so in its `note`, and the build warns

@@ -211,6 +211,7 @@ Deviations:
 
 Behaviour: shuyi-core: `RolloutSettings` and `PlanSettings` (and so a
 `Persona`'s `settings`) refuse an unknown field instead of dropping it.
+
 The game's `crates/bots/personas.ron` names only known fields
 (checked with `gh api` on its `main`), so it still loads.
 Behaviour: shuyi-default (grid template): a new game's playtest random

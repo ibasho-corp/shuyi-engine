@@ -17,7 +17,8 @@
 //! what came before.
 //!
 //! A release is tagged after the build of its commit, so each build also
-//! gives an earlier entry's commit its tag. A build at a commit that doesn't
+//! gives an earlier entry's commit its tag. An earlier entry's line that was
+//! published cut is made whole from its ticket (ADR-0338). A build at a commit that doesn't
 //! descend from the feed's newest writes nothing. A `listing.json` that is
 //! missing, or of another build than `changes.json`, is rebuilt: the entry
 //! follows the feed's newest and lists no API diff (ADR-0256).
@@ -34,7 +35,9 @@ use crate::api_text::listed_path;
 use crate::changelog::{
     REPO_URL, is_release_tag, migrations, subject_pr, subject_ticket, workspace_version,
 };
-use crate::tickets::{behaviour_lines, breaking_lines, read_ticket_files};
+use crate::tickets::{
+    behaviour_lines, breaking_lines, read_ticket_files, says_none, wrapped_notes_lines,
+};
 use crate::unnamed::scrub;
 
 #[cfg(test)]
@@ -198,7 +201,7 @@ pub struct Listings {
 }
 
 /// `changes.json` as written: the previous entries are kept as they were,
-/// but for one a release's tag was filled into.
+/// but for one a release's tag was filled into or a cut line mended in.
 #[derive(Serialize)]
 struct FeedOut<'a> {
     schema: u64,
@@ -427,12 +430,12 @@ fn ticket_lines(commits: &[Commit], done: &[(String, String)]) -> Result<TicketL
         breaking.extend(
             breaking_lines(&content)
                 .into_iter()
-                .map(|l| read_line(id, l, "Breaking:")),
+                .map(|l| read_line(id, &l, "Breaking:")),
         );
         behaviour.extend(
             behaviour_lines(&content)
                 .into_iter()
-                .map(|l| read_line(id, l, "Behaviour:")),
+                .map(|l| read_line(id, &l, "Behaviour:")),
         );
         let path = format!("tickets/done/{file}");
         blocks.extend(
@@ -451,6 +454,58 @@ fn ticket_lines(commits: &[Commit], done: &[(String, String)]) -> Result<TicketL
         );
     }
     Ok((breaking, behaviour, blocks))
+}
+
+/// Makes whole each line of `entries` that was published cut at its first
+/// line's end, as entries were before ticket 4084, and returns the entries
+/// that changed. A line is changed only when it is exactly the first line of
+/// a longer one in its ticket, so an entry whose lines are whole, or whose
+/// ticket was edited since, stays as it was. `done` is `tickets/done/`'s
+/// files.
+pub fn mend_lines(entries: &mut [Entry], done: &[(String, String)]) -> Vec<usize> {
+    // The published text has no name of a game that isn't out.
+    let read =
+        |ticket: &str, line: &str, mark: &str| read_line(ticket, &scrub(line.to_owned()), mark);
+    let mut whole: HashMap<(String, &str), Vec<(Line, Line)>> = HashMap::new();
+    let mut lines_of = |ticket: &str, mark: &'static str| {
+        whole
+            .entry((ticket.to_owned(), mark))
+            .or_insert_with(|| {
+                let prefix = format!("{ticket}-");
+                let Some((_, content)) = done.iter().find(|(file, _)| file.starts_with(&prefix))
+                else {
+                    return Vec::new();
+                };
+                wrapped_notes_lines(content, mark)
+                    .into_iter()
+                    .filter(|lines| lines.len() > 1 && !says_none(lines[0], mark))
+                    .map(|lines| {
+                        (
+                            read(ticket, lines[0], mark),
+                            read(ticket, &lines.join(" "), mark),
+                        )
+                    })
+                    .collect()
+            })
+            .clone()
+    };
+    let mut changed = Vec::new();
+    for (at, entry) in entries.iter_mut().enumerate() {
+        let breaking = entry.breaking.iter_mut().map(|l| ("Breaking:", l));
+        let behaviour = entry.behaviour.iter_mut().map(|l| ("Behaviour:", l));
+        let mut mended = false;
+        for (mark, line) in breaking.chain(behaviour) {
+            let lines = lines_of(&line.ticket, mark);
+            if let Some((_, whole)) = lines.into_iter().find(|(first, _)| first == line) {
+                *line = whole;
+                mended = true;
+            }
+        }
+        if mended {
+            changed.push(at);
+        }
+    }
+    changed
 }
 
 /// What [`build`] reads.
@@ -971,7 +1026,8 @@ pub fn run(
         let tags = parse_tags(&git(&["for-each-ref", TAG_FORMAT, "refs/tags"])?)?;
         fill_tags(&mut entries, &tags)
     };
-    for &at in &filled {
+    let mended = mend_lines(&mut entries, &done);
+    for &at in filled.iter().chain(&mended) {
         previous_raw[at] = raw_entry(&entries[at])?;
     }
     let new_raw = entry.as_ref().map(raw_entry).transpose()?;
@@ -1012,6 +1068,10 @@ pub fn run(
     let note = match filled.len() {
         0 => note,
         n => format!("{note}; entries given a release's tag: {n}"),
+    };
+    let note = match mended.len() {
+        0 => note,
+        n => format!("{note}; entries whose lines were made whole: {n}"),
     };
     Ok(Written {
         files: vec![

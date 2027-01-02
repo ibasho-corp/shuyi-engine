@@ -179,7 +179,7 @@ pub(crate) struct At<'a> {
 /// prints after it (`new`'s repositories).
 pub(crate) struct Said {
     pub(crate) json: String,
-    text: String,
+    pub(crate) text: String,
     failed: bool,
     exit: u8,
     after: Option<Box<dyn FnOnce()>>,
@@ -339,7 +339,7 @@ pub(crate) fn answer(op: Op, json: bool, args: &[String], at: At<'_>) -> Result<
         }
         Op::Docs => parsed(docs::parse_args(args), usage()).map(|i| said(op, &i, at, docs::text)),
         Op::Changes => {
-            parsed(changes::parse_args(args), usage()).map(|i| said(op, &i, at, changes::text))
+            parsed(changes::parse_args(args), usage()).map(|i| changes_said(&asked(op, &i, at), &i))
         }
         Op::Attach => {
             parsed(attach::parse_args(args), usage()).map(|i| said(op, &i, at, attach::text))
@@ -511,6 +511,14 @@ fn playtest_said(args: &[String], at: At<'_>, root: &Path, options: &[GameOption
     } else {
         Said::of(&answer, |outputs: &Vec<_>| playtest::text(outputs))
     }
+}
+
+/// `answer`, of `changes`: with `--max-bytes`, its text leaves room for the
+/// answer's limits, which are printed after it.
+fn changes_said(answer: &Answer<changes::ChangesOutput>, input: &changes::ChangesInput) -> Said {
+    let after = answer.to_text(|_| String::new()).len();
+    let max = input.max_bytes.map(|max| max.saturating_sub(after));
+    Said::of(answer, |output| changes::text_within(output, max))
 }
 
 /// `replay`'s input from `args` (without `--json`): one or two records,

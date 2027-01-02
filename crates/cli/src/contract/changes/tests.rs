@@ -4,6 +4,7 @@
 //! migration, E1 the feed's first at `a1…`, quiet) and a scratch game.
 
 use std::cell::RefCell;
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -561,6 +562,12 @@ fn parse_args_reads_each_flag_once() {
     assert_eq!(input.to.as_deref(), Some("0.2.0"));
     assert_eq!(input.feed.as_deref(), Some("f"));
     assert_eq!(parse_args(&[]).unwrap(), ChangesInput::default());
+    let max = |given: &str| parse_args(&args(&["--max-bytes", given]));
+    assert_eq!(max("2000").unwrap().max_bytes, Some(MIN_TEXT_BYTES));
+    for wrong in ["1999", "many", "-1", ""] {
+        let error = max(wrong).unwrap_err();
+        assert!(error.contains("2000 or more"), "{error}");
+    }
     assert_eq!(
         parse_args(&args(&["--to"])).unwrap_err(),
         "--to takes a value"
@@ -1357,5 +1364,354 @@ fn a_missed_default_feature_is_named() {
     // An entry with no such line has no site.
     assert_eq!(output.entries[0].defaults, []);
     insta::assert_snapshot!(text(&output));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+// --- The text's order and its limit -------------------------------------
+
+/// A `Breaking:` or `Behaviour:` line of `ticket`.
+fn line(ticket: &str, text: &str) -> Line {
+    Line {
+        ticket: ticket.to_owned(),
+        crates: vec!["shuyi-core".to_owned()],
+        text: text.to_owned(),
+    }
+}
+
+/// The fixture's migration, `what` it says and its `find` strings changed.
+fn made_migration(ticket: &str, what: &str, find: &str) -> FeedMigration {
+    let mut made = read_feed(FIXTURE, "fixture").unwrap().entries[2].migrations[0].clone();
+    made.ticket = ticket.to_owned();
+    made.what = what.to_owned();
+    made.find = vec![find.to_owned()];
+    made
+}
+
+/// A feed of `entries`, newest first, after the fixture's first: each
+/// with one commit, pull request `n` of ticket `20nn`, from 10 up.
+fn made_feed(entries: Vec<FeedEntry>) -> Feed {
+    let mut feed = read_feed(FIXTURE, "fixture").unwrap();
+    let first = feed.entries.pop().unwrap();
+    feed.entries = entries;
+    feed.entries.push(first);
+    feed
+}
+
+/// An entry of [`made_feed`] at pull request `n`, with nothing in it.
+fn made_entry(n: u8) -> FeedEntry {
+    let mut made = read_feed(FIXTURE, "fixture").unwrap().entries.remove(0);
+    made.to = sha(&format!("{n:02}"));
+    made.commits[0].sha = made.to.clone();
+    made.commits[0].subject = format!("[20{n}] Change {n} (#{n})");
+    made.commits[0].pr = Some(u64::from(n));
+    made.commits[0].ticket = Some(format!("20{n}"));
+    made.behavior.clear();
+    made
+}
+
+/// The output of `feed` after its first entry, in a game that holds
+/// `Timer::new(60)` once.
+fn made_output(feed: &Feed) -> ChangesOutput {
+    let sources = [walk::Source {
+        path: "src/lib.rs".to_owned(),
+        text: "let t = Timer::new(60);\n".to_owned(),
+    }];
+    let from = Rev::Sha(sha("a1"));
+    let answer = super::answer(feed, &from, true, None, &sources, &offline());
+    answer.result.unwrap()
+}
+
+/// Entries 11 and 12, each with a break, a migration with a call site and
+/// one without, two behaviour lines and API lines.
+fn two_entries() -> ChangesOutput {
+    let entry = |n: u8| {
+        let ticket = format!("20{n}");
+        let mut made = made_entry(n);
+        made.api = vec![CrateApi {
+            krate: "shuyi-core".to_owned(),
+            removed: Vec::new(),
+            added: vec![format!("pub fn shuyi_core::api_{n}()")],
+            changed: Vec::new(),
+        }];
+        made.breaking = vec![line(&ticket, &format!("break {n}"))];
+        made.behavior = vec![
+            line(&ticket, &format!("seen {n} a")),
+            line(&ticket, &format!("seen {n} b")),
+        ];
+        made.migrations = vec![
+            made_migration(&ticket, &format!("other {n}"), "nowhere("),
+            made_migration(&ticket, &format!("found {n}"), "Timer::new(60)"),
+        ];
+        made
+    };
+    made_output(&made_feed(vec![entry(12), entry(11)]))
+}
+
+#[test]
+fn what_a_game_must_act_on_comes_first_and_the_api_last() {
+    let said = text(&two_entries());
+    let order = [
+        "## Breaking\n\n`#11` [2011] Change 11:\n\n- shuyi-core: break 11\n",
+        "`#12` [2012] Change 12:\n\n- shuyi-core: break 12\n",
+        "## Migrations with call sites in this game\n\n### Migration (`#11`, 2011): found 11\n",
+        "(`#12`, 2012): found 12\n",
+        // One pull request's lines stand under one line.
+        "## Behaviour\n\n`#11` [2011] Change 11:\n\n- shuyi-core: seen 11 a\n- shuyi-core: seen 11 b\n",
+        "`#12` [2012] Change 12:\n\n- shuyi-core: seen 12 a\n",
+        "## Migrations with no call site found\n\n### Migration (`#11`, 2011): other 11\n",
+        "other 12\n",
+        "## API\n",
+        "pub fn shuyi_core::api_11()\n",
+        "pub fn shuyi_core::api_12()\n",
+    ];
+    let mut at = 0;
+    for part in order {
+        let found = said[at..].find(part);
+        at += found.unwrap_or_else(|| panic!("{part:?} isn't after byte {at} of:\n{said}"));
+    }
+    assert_eq!(said.matches("## API").count(), 1);
+}
+
+#[test]
+fn a_line_whose_pull_request_the_feed_doesnt_say_names_its_ticket() {
+    let mut output = two_entries();
+    output.entries[0].subjects = vec!["[2011] Change 11".to_owned()];
+    output.entries[1].subjects.clear();
+    let said = text(&output);
+    assert!(said.contains("\n[2011] Change 11:\n"), "{said}");
+    assert!(said.contains("\nTicket 2012:\n"), "{said}");
+}
+
+#[test]
+fn derived_impls_and_repeats_are_one_count_a_crate_in_the_text_alone() {
+    let quiet = [
+        "impl core::clone::Clone for shuyi_core::A",
+        "pub fn shuyi_core::A::clone(&self) -> shuyi_core::A",
+        "impl<T: core::clone::Clone> core::fmt::Debug for shuyi_core::B<T>",
+        "impl core::marker::Send for shuyi_core::A",
+        "impl<T> !core::marker::Sync for shuyi_core::B<T>",
+        "impl<'de> serde_core::de::Deserialize<'de> for shuyi_core::A",
+        "pub fn shuyi_core::A::serialize<__S>(&self, __S) -> core::result::Result",
+    ];
+    let loud = [
+        "impl core::fmt::Display for shuyi_core::A",
+        "impl<T: core::clone::Clone> shuyi_core::B<T>",
+        "impl<T: core::marker::Send> shuyi_core::Kind for shuyi_core::B<T>",
+        "impl core::cmp::PartialEq<u32> for shuyi_core::A",
+        "pub fn shuyi_core::A::hash(&self) -> u64",
+        "pub struct shuyi_core::A",
+    ];
+    for line in quiet {
+        assert!(super::text::is_quiet(line), "{line}");
+    }
+    for line in loud {
+        assert!(!super::text::is_quiet(line), "{line}");
+    }
+    let lines = |parts: &[&[&str]]| parts.concat().iter().map(|&l| l.to_owned()).collect();
+    let mut entry = made_entry(11);
+    entry.api = vec![CrateApi {
+        krate: "shuyi-core".to_owned(),
+        removed: lines(&[&quiet[..1]]),
+        added: lines(&[&quiet, &loud, &loud[..2]]),
+        changed: Vec::new(),
+    }];
+    let output = made_output(&made_feed(vec![entry.clone()]));
+    let said = text(&output);
+    assert!(
+        said.contains("(`--json` has them): shuyi-core 10.\n"),
+        "{said}"
+    );
+    for line in quiet {
+        assert!(!said.contains(&format!("{line}\n")), "{line}: {said}");
+    }
+    for line in loud {
+        assert_eq!(
+            said.matches(&format!("{line}\n")).count(),
+            1,
+            "{line}: {said}"
+        );
+    }
+    assert_eq!(output.entries[0].api, entry.api);
+}
+
+/// The kinds of a text's ending, in order, with how many were left out.
+fn left_out(said: &str) -> Vec<(usize, String)> {
+    let Some((_, ending)) = said.split_once("\nLeft out to fit the limit: ") else {
+        return Vec::new();
+    };
+    let (each, command) = ending.split_once(". `").unwrap();
+    assert!(
+        command.starts_with("cargo shuyi changes --from a1a1a1a1a1a1 --to "),
+        "{command}"
+    );
+    each.split(", ")
+        .map(|part| {
+            let (count, kind) = part.split_once(' ').unwrap();
+            (count.parse().unwrap(), kind.to_owned())
+        })
+        .collect()
+}
+
+#[test]
+fn a_limit_cuts_no_line_and_drops_the_last_kinds_first_at_every_size() {
+    let output = two_entries();
+    let whole = text(&output);
+    assert_eq!(text_within(&output, Some(whole.len())), whole);
+    let mut kept_before = 0;
+    for max in 700..whole.len() {
+        let said = text_within(&output, Some(max));
+        assert!(said.len() <= max, "{} over {max}", said.len());
+        let (kept, _) = said
+            .split_once("\nLeft out")
+            .expect("something is left out");
+        // Each line kept is a whole line of the text, in its place, but for
+        // the end of a fence.
+        let kept = kept.strip_suffix("```\n").unwrap_or(kept);
+        assert!(whole.starts_with(kept), "{max}: {kept}");
+        assert!(
+            whole[kept.len()..].starts_with(['\n', '`', '-', 'p']),
+            "{max}: {kept}"
+        );
+        assert_eq!(said.matches("```").count() % 2, 0, "{max}: an open fence");
+        assert!(kept.len() >= kept_before, "{max}");
+        kept_before = kept.len();
+        // What is left out and what is kept add up, kind by kind.
+        let left = left_out(&said);
+        let of = |name: &str| {
+            let found = left.iter().find(|(_, kind)| kind.starts_with(name));
+            found.map_or(0, |(count, _)| *count)
+        };
+        assert_eq!(of("breaking line") + kept.matches(": break ").count(), 2);
+        assert_eq!(of("migration") + kept.matches("): found ").count(), 2);
+        assert_eq!(of("behaviour line") + kept.matches(": seen ").count(), 4);
+        assert_eq!(of("other migration") + kept.matches("): other ").count(), 2);
+        assert_eq!(of("API line") + kept.matches("::api_").count(), 2);
+    }
+}
+
+#[test]
+fn the_least_limit_has_room_for_every_count_and_the_answers_limits() {
+    let mut output = two_entries();
+    for entry in &mut output.entries {
+        entry.partial = true;
+        entry.breaking = vec![line("2011", &"b".repeat(3_000)); 100_000];
+    }
+    let said = text_within(&output, Some(MIN_TEXT_BYTES));
+    assert_eq!(left_out(&said)[0].0, 200_000);
+    // The longest limits an answer has are under 600 bytes.
+    assert!(said.len() + 600 <= MIN_TEXT_BYTES, "{}", said.len());
+}
+
+/// The template's workflow that keeps a game's issue.
+const WORKFLOW: &str = include_str!(
+    "../../../../../templates/shuyi-default/base/.github/workflows/engine-changes.yml"
+);
+
+/// The most bytes [`WORKFLOW`] gives an issue's body.
+fn workflow_limit() -> usize {
+    let mut limits = WORKFLOW
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("limit="));
+    let limit = limits.next().unwrap().parse().unwrap();
+    assert_eq!(limits.next(), None);
+    limit
+}
+
+#[test]
+fn a_games_issue_holds_every_break_or_says_how_many_it_leaves_out() {
+    // The workflow cuts nothing itself: `changes` is given what its heading
+    // leaves of the limit, which GitHub takes (65 536 characters).
+    let limit = workflow_limit();
+    assert!((MIN_TEXT_BYTES + 1_000..65_536).contains(&limit), "{limit}");
+    assert!(WORKFLOW.contains("max=$((limit - $(wc -c < \"$RUNNER_TEMP/heading.md\")))"));
+    assert!(WORKFLOW.contains("cargo shuyi changes --feed \"$feed\" --max-bytes \"$max\""));
+    assert!(!WORKFLOW.contains("head -c"));
+
+    // Hundreds of API lines in the entries before the last break.
+    let entries = (10..90)
+        .rev()
+        .map(|n| {
+            let mut made = made_entry(n);
+            let added = (0..40).map(|i| format!("pub fn shuyi_core::long_name_{n}::{i}(&self)"));
+            made.api = vec![CrateApi {
+                krate: "shuyi-core".to_owned(),
+                removed: Vec::new(),
+                added: added.collect(),
+                changed: Vec::new(),
+            }];
+            made.breaking = vec![line(&format!("20{n}"), &format!("break {n}."))];
+            made
+        })
+        .collect();
+    let output = made_output(&made_feed(entries));
+    assert!(text(&output).len() > 2 * limit);
+    let said = text_within(&output, Some(limit));
+    assert!(said.len() <= limit);
+    for n in 10..90 {
+        assert!(said.contains(&format!("- shuyi-core: break {n}.\n")), "{n}");
+    }
+    let left = left_out(&said);
+    assert!(
+        matches!(&left[..], [(_, kind)] if kind == "API lines"),
+        "{left:?}"
+    );
+
+    // Breaks and behaviour lines that pass the limit before any API line.
+    let mut made = made_entry(11);
+    made.breaking = vec![line("2011", &"b".repeat(400)); 60];
+    made.behavior = vec![line("2011", &"s".repeat(400)); 400];
+    made.api = vec![CrateApi {
+        krate: "shuyi-core".to_owned(),
+        removed: vec!["pub fn shuyi_core::gone()".to_owned()],
+        added: Vec::new(),
+        changed: Vec::new(),
+    }];
+    let output = made_output(&made_feed(vec![made.clone()]));
+    let said = text_within(&output, Some(limit));
+    assert!(said.len() <= limit);
+    assert_eq!(said.matches(&"b".repeat(400)).count(), 60);
+    let seen = said.matches(&"s".repeat(400)).count();
+    assert!(seen > 0);
+    assert_eq!(
+        left_out(&said),
+        [
+            (400 - seen, "behaviour lines".to_owned()),
+            (1, "API line".to_owned())
+        ]
+    );
+
+    // The breaks alone pass it.
+    made.breaking = vec![line("2011", &"b".repeat(400)); 300];
+    let output = made_output(&made_feed(vec![made]));
+    let said = text_within(&output, Some(limit));
+    assert!(said.len() <= limit);
+    let kept = said.matches(&"b".repeat(400)).count();
+    assert!(kept > 100, "{kept}");
+    assert_eq!(
+        left_out(&said)[0],
+        (300 - kept, "breaking lines".to_owned())
+    );
+}
+
+#[test]
+fn the_command_lines_limit_holds_for_all_it_prints() {
+    let dir = game("max-bytes", Some(&git(&sha("b2"))));
+    let mut feed = read_feed(FIXTURE, "fixture").unwrap();
+    feed.entries[0].behavior = vec![line("2004", &"s".repeat(200)); 50];
+    fs::write(dir.join("feed.json"), serde_json::to_string(&feed).unwrap()).unwrap();
+    let nowhere = Err((crate::contract::codes::NO_PROJECT, String::new()));
+    let at = crate::contract::cli::At {
+        cwd: &dir,
+        project: &nowhere,
+        game: None,
+    };
+    let args = ["--feed", "feed.json", "--max-bytes", "4000"].map(str::to_owned);
+    let Ok(said) = crate::contract::cli::answer(Op::Changes, false, &args, at) else {
+        panic!("changes has no step of its own");
+    };
+    let said = said.text;
+    assert!(said.len() <= 4_000 && said.len() > 3_500, "{}", said.len());
+    assert!(said.contains("Left out to fit the limit: "), "{said}");
+    assert!(said.contains("limits:\n  - the feed ends at"), "{said}");
     fs::remove_dir_all(&dir).unwrap();
 }

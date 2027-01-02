@@ -32,8 +32,9 @@ game one part at a time.
   hold the words, best first, each with its file and section.
   `--read <file>#<section>` (MCP: `read`) opens one.
 - Moving the engine's pin: run `cargo shuyi changes` (or the MCP tool
-  `changes`) first. It lists what changed since the pin, and every place
-  the game's code holds what a migration renames: that is the plan.
+  `changes`) first. It lists what changed since the pin, breaks first and
+  API lines last, and every place the game's code holds what a migration
+  renames: that is the plan. `--max-bytes` keeps the first that fit.
   It also names each `Cargo.toml` line that turns default features off
   without a feature they gained: add it, or leave it off on purpose.
   `SH3022` says the feed ends before the pin: nothing newer is known

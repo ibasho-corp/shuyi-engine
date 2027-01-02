@@ -32,6 +32,11 @@ pub(crate) const CLI_ONLY: &[(Option<Op>, &str, &str)] = &[
         "`voice setup`'s, which MCP never runs",
     ),
     (
+        Some(Op::Changes),
+        "--max-bytes",
+        "how long the text may be: MCP answers JSON, which is never cut",
+    ),
+    (
         None,
         "--json",
         "output only: an MCP tool always answers JSON",

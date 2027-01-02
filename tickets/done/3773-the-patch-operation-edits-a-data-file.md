@@ -309,7 +309,9 @@ the review's fixes guard its one write, and 932 of the lines are tests.
 
 Behaviour: shuyi-cli: `shuyi mcp`'s `tools/list` lists each tool's input
 and output schema without its top's `$schema` and `title` (the schema
-files and `shuyi schema` keep them). Searched the game for `$schema` and
+files and `shuyi schema` keep them).
+
+Searched the game for `$schema` and
 `inputSchema` (`gh search code --repo ibasho-corp/visions-of-shuyi`): no
 hit.
 

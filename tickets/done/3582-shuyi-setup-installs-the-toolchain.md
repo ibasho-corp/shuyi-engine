@@ -206,6 +206,7 @@ and the contract stays at 62.
 Behaviour: shuyi-cli: `shuyi doctor` on macOS has a new check, `xcode-tools` (`xcode-select -p`), which fails on a Mac without Apple's Command Line Tools.
 Behaviour: shuyi-cli: each failed check of `shuyi doctor` that isn't optional names the command that installs it (`install`).
 Behaviour: shuyi-cli: the install scripts' last line says `shuyi setup --yes` instead of `shuyi doctor`.
+
 Searched the game (`gh search code --repo ibasho-corp/visions-of-shuyi
 doctor`): its copy of `shuyi-new-game` comes from the engine's skill
 pack and follows it at its next skill-pack update; no game code reads

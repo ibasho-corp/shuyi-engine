@@ -97,6 +97,7 @@ Behaviour: shuyi-assets, shuyi-cli: on Windows, `sfx::to_text`, the
 contract's `sfx` `text` and the file `shuyi sfx --out` writes end every
 line in `\n`, where they ended all but a preset's first line in `\r\n`.
 Elsewhere nothing changes. RON reads both, so the sound is the same.
+
 Searched the game (`gh search code --repo Zafnok/visions-of-shuyi
 'sfx.ron'`, `'to_text sfx'`): it names no `.sfx.ron` and doesn't call
 `to_text`.

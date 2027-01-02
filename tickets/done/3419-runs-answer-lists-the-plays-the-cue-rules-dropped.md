@@ -135,7 +135,9 @@ method with a default body.
 
 Behaviour: shuyi-cli: `run`'s (and `step`'s) answer has a `dropped` list
 when the cue rules dropped a play, and its text a `dropped:` line;
-contract version 55. Searched the game for `RunOutput`
+contract version 55.
+
+Searched the game for `RunOutput`
 (`gh search code --repo Zafnok/visions-of-shuyi RunOutput`): it builds
 none; `dropped_sounds`: no hit.
 

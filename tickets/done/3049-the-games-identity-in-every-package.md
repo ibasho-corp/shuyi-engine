@@ -417,7 +417,7 @@ find: ["cx.build(triple, true)"]
 ```
 
 Behaviour: shuyi-cli: `export macos` of a game with an `app` part names
-its `.app` after `app.name` (`Visions of Shuyi.app`), not after the
+its `.app` after `app.name` (`<name>.app`), not after the
 program, so a `disclosure` list or a script that names `<bin>.app/`
 changes
 

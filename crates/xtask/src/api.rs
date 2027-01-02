@@ -1343,10 +1343,8 @@ pub fn rule(crates: &[CrateApi], pr: &Pr, done_ticket: &dyn Fn(&str) -> Option<S
             "ticket {id} is not in tickets/done/, so it has no `Breaking:` line.\n{breaks}"
         ));
     };
-    let named: HashSet<&str> = breaking_lines(&body)
-        .into_iter()
-        .flat_map(named_crates)
-        .collect();
+    let lines = breaking_lines(&body);
+    let named: HashSet<&str> = lines.iter().flat_map(|line| named_crates(line)).collect();
     let unnamed: Vec<&str> = breaking
         .iter()
         .map(|c| c.name.as_str())
@@ -1572,8 +1570,9 @@ pub fn defaults_rule(
         Err(why) => return Some(Verdict::Fail(why)),
     };
     let body = done_ticket(&id).unwrap_or_default();
-    let said: Vec<(Vec<&str>, bool, &str)> = behaviour_lines(&body)
-        .into_iter()
+    let lines = behaviour_lines(&body);
+    let said: Vec<(Vec<&str>, bool, &str)> = lines
+        .iter()
         .filter_map(|line| {
             let (gain, feature) = default_form(line)?;
             let crates = line.strip_prefix("Behaviour:")?;

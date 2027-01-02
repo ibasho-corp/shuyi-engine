@@ -691,6 +691,66 @@ fn the_previous_entries_follow_the_new_one_unchanged() {
 }
 
 #[test]
+fn a_line_published_cut_is_made_whole_once_from_its_ticket() {
+    let game = ["Visions", "of", "Shuyi"].join(" ");
+    let ticket = format!(
+        "## Completion notes\n\nBreaking: shuyi-ui: `f`: call\n`g`, as {game} does.\n\n\
+         Behaviour: shuyi-ui: one\n\nBehaviour: shuyi-ui,\nshuyi-app: two\nlines.\n"
+    );
+    let done = [("2000-start.md".to_owned(), ticket)];
+    let line = |crates: &[&str], text: &str| Line {
+        ticket: "2000".to_owned(),
+        crates: lines(crates),
+        text: text.to_owned(),
+    };
+    let mut cut = entry();
+    cut.breaking = vec![line(&["shuyi-ui"], "`f`: call")];
+    cut.behaviour = vec![
+        line(&["shuyi-ui"], "one"),
+        line(&[], "shuyi-ui,"),
+        // Reworded in the ticket since: kept as published.
+        line(&["shuyi-ui"], "two lin"),
+    ];
+    let mut entries = [quiet(1), cut.clone()];
+    assert_eq!(mend_lines(&mut entries, &done), [1]);
+    cut.breaking = vec![line(&["shuyi-ui"], "`f`: call `g`, as the game does.")];
+    cut.behaviour[1] = line(&["shuyi-ui", "shuyi-app"], "two lines.");
+    assert_eq!(entries, [quiet(1), cut]);
+    assert_eq!(mend_lines(&mut entries, &done), [0_usize; 0]);
+}
+
+#[test]
+fn the_command_writes_the_lines_it_made_whole() {
+    let fixture = Fixture::new("mended");
+    fs::write(
+        fixture.root.join("tickets/done/2000-start.md"),
+        "## Completion notes\n\nBehaviour: shuyi-ui: the first line\nand its end.\n",
+    )
+    .unwrap();
+    fixture.previous("listing.json", &previous_listing());
+    let cut =
+        r#""behaviour": [{"ticket": "2000", "crates": ["shuyi-ui"], "text": "the first line"}]"#;
+    fixture.previous(
+        "changes.json",
+        &PREVIOUS_FEED.replace(r#""behaviour": []"#, cut),
+    );
+    let written = run(
+        &fixture.root,
+        &fixture.options(),
+        &range_git(&sha('0'), &sha('d'), history()),
+    )
+    .unwrap();
+    let feed: serde_json::Value = serde_json::from_str(&written.files[0].1).unwrap();
+    let text = &feed["entries"][1]["behaviour"][0]["text"];
+    assert_eq!(text, "the first line and its end.");
+    assert!(
+        written
+            .note
+            .ends_with("; entries whose lines were made whole: 1")
+    );
+}
+
+#[test]
 fn a_game_not_out_yet_is_taken_out_of_new_and_earlier_entries() {
     let game = ["Visions", "of", "Shuyi"].join(" ");
     let fixture = Fixture::new("unnamed");

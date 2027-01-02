@@ -354,17 +354,13 @@ pub struct Outcome {
 /// something said after it.
 fn names_break(body: &str, command: &str, version: u32) -> Option<String> {
     let named = format!("{command} v{version}");
-    tickets::notes_lines(body, MARK)
-        .into_iter()
-        .find(|line| {
-            line[MARK.len()..]
-                .split_once(':')
-                .is_some_and(|(header, why)| {
-                    !why.trim().is_empty()
-                        && header.split([',', ';']).any(|part| part.trim() == named)
-                })
-        })
-        .map(str::to_owned)
+    tickets::notes_lines(body, MARK).into_iter().find(|line| {
+        line[MARK.len()..]
+            .split_once(':')
+            .is_some_and(|(header, why)| {
+                !why.trim().is_empty() && header.split([',', ';']).any(|part| part.trim() == named)
+            })
+    })
 }
 
 /// Every command's verdict from `base` to `head`, for a PR of `kind`;

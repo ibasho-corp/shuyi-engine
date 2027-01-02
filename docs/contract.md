@@ -1620,7 +1620,7 @@ Refuses:
 ### `changes`
 
 ```text
-shuyi changes [--from <sha | X.Y.Z>] [--to <sha | X.Y.Z>] [--feed <file | URL>]
+shuyi changes [--from <sha | X.Y.Z>] [--to <sha | X.Y.Z>] [--feed <file | URL>] [--max-bytes <n>]
 ```
 
 What changed in the engine since the game's pin, from the
@@ -1643,13 +1643,17 @@ Flags:
   fetched with `curl -fsSL --compressed`, given up on after 30 seconds
   under 1 kB a second (or to connect). A `curl` that can't decompress is
   asked again without `--compressed`.
+- `--max-bytes <n>`, 2000 or more: the most bytes the text may have,
+  the limits after it included (below). The JSON, and MCP's answer, are
+  always whole.
 
 Answers: `from` (the pin's full sha), `to`, `quiet` (the entries of the
 range with nothing a game sees, counted and not listed) and `entries`,
 oldest first: each entry after the one holding the pin up to the one
 holding `to`, and the pin's own when the pin isn't its last commit
 (`partial: true`). Each has its `from`, `to`, `version`, `prs` (of its
-commits in the range), `api`, `breaking`, `behaviour`, `migrations` and
+commits in the range), `subjects` (the commit's subject, `[2001] …
+(#10)`, of each ticket its lines and migrations name), `api`, `breaking`, `behaviour`, `migrations` and
 `defaults`,
 each migration with `found`: every place one of its `find` strings occurs
 at word boundaries (an end of the string that is `_`, a letter or a digit
@@ -1676,7 +1680,14 @@ listed entry has a `breaking` or `behaviour` line, an API line or a call
 site; a limit says the API's lines carry no call sites, and an answer
 without `to` has a limit naming the feed's end (`the feed ends at
 d67df23f5df3, 2026-12-05`). The text is Markdown: a first line `the engine: <from> to <to>, N
-entries (M quiet)`, then each entry.
+entries (M quiet)`, then, over every entry, what the game must act on
+first ([ADR-0338](adr/0338-changes-says-breaks-first-in-a-limit.md)): the
+`Breaking:` lines, the `defaults`, the migrations with a call site, the
+`Behaviour:` lines and the other migrations, each pull request's lines
+under its number and subject; then `## API`, where derived and automatic
+impls and repeated lines are one count per crate. With `--max-bytes`, the
+first lines and migrations that fit are kept, each whole, and the end says
+how many of each kind were left out and the command that prints them.
 
 Refuses:
 
