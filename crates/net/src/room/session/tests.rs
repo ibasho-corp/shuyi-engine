@@ -340,3 +340,63 @@ fn a_steps_events_are_read_once() {
     idle(&mut session, &mut wire);
     assert_eq!(session.events(), []);
 }
+
+#[test]
+fn an_update_that_ends_the_session_leaves_no_events_to_play_again() {
+    let (mut session, mut wire) = placed(Joined::Seat(0));
+    wire.frame(&Frame::Step {
+        step: 1,
+        inputs: shuyi_core::tick::TickInput::one(SeatInput::new(vec![OUT], vec![], vec![])),
+        hash: None,
+    });
+    wire.frame(&step(2, None));
+    idle(&mut session, &mut wire);
+    assert_eq!(session.events().len(), 1);
+    wire.frame(&Frame::Closing);
+    idle(&mut session, &mut wire);
+    assert_eq!(*session.state(), SessionState::Lost(Lost::Closing));
+    assert_eq!(session.events(), []);
+}
+
+#[test]
+fn a_second_welcome_asks_for_no_second_room() {
+    let (mut session, mut wire) = placed(Joined::Seat(4));
+    wire.frame(&Frame::Welcome);
+    idle(&mut session, &mut wire);
+    assert_eq!(*session.state(), SessionState::Riding { seat: 4 });
+    assert_eq!(wire.sent(), []);
+}
+
+#[test]
+fn the_seats_the_wins_and_the_last_winner_are_the_rooms() {
+    let (mut session, mut wire) = finding();
+    let mut roster = Roster {
+        seats: vec![SeatKind::Bot; Dots::SEATS],
+    };
+    roster.seats[3] = SeatKind::Human;
+    let mut wins = vec![0; Dots::SEATS];
+    wins[1] = 2;
+    wire.frame(&Frame::Joined {
+        place: Joined::Seat(3),
+        roster: roster.clone(),
+        round_start: RoundStart {
+            round: 6,
+            seed: 5,
+            wins: wins.clone(),
+        },
+        steps: Vec::new(),
+    });
+    idle(&mut session, &mut wire);
+    assert_eq!(session.roster(), &roster);
+    assert_eq!(session.wins(), wins);
+    assert_eq!(session.round(), 6);
+    assert_eq!(session.last_winner(), None);
+    wins[3] = 1;
+    wire.frame(&Frame::RoundOver {
+        winner: Some(3),
+        wins: wins.clone(),
+    });
+    idle(&mut session, &mut wire);
+    assert_eq!(session.wins(), wins);
+    assert_eq!(session.last_winner(), Some(RoundEnd::Won(3)));
+}

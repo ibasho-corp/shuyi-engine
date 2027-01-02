@@ -1,11 +1,12 @@
 use std::collections::VecDeque;
 
 use shuyi_core::tick::{SeatInput, TickInput, TickSim};
+use shuyi_core::{Made, SimRng};
 
-use super::{Advance, Hold, RoomClient};
+use super::{Advance, Hold, RoomClient, ended};
 use crate::PeerId;
-use crate::room::testing::{DotEvent, Dots, OUT, RIGHT, UP};
-use crate::room::wire::{ClientMsg, Frame, RoundStart};
+use crate::room::testing::{DotEvent, Dots, DotsSim, OUT, RIGHT, UP};
+use crate::room::wire::{ClientMsg, Frame, Roster, RoundStart};
 use crate::room::{
     CATCH_UPS, FAR_BEHIND, HASH_EVERY, Joined, Outbox, Room, RoomGame, RoundEnd, SeatKind,
 };
@@ -593,4 +594,69 @@ fn a_catch_up_in_the_pause_names_the_winner_and_one_past_the_end_none() {
     assert_eq!(client.last_winner(), Some(RoundEnd::Won(7)));
     assert_eq!(client.on_frame(&past), Ok(()));
     assert_eq!(client.last_winner(), None);
+}
+
+#[test]
+fn a_catch_up_of_the_longest_round_ended_in_a_draw_and_one_step_less_goes_on() {
+    let steps = usize::try_from(Dots::MAX_ROUND_STEPS).unwrap();
+    for (steps, end) in [(steps - 1, None), (steps, Some(RoundEnd::Draw))] {
+        let frame = Frame::Joined {
+            place: Joined::Seat(0),
+            roster: Roster::default(),
+            round_start: RoundStart {
+                round: 1,
+                seed: 1,
+                wins: vec![0; Dots::SEATS],
+            },
+            steps: vec![TickInput::new(Vec::new()); steps],
+        };
+        let mut client = RoomClient::new(Dots);
+        assert_eq!(client.on_frame(&frame.encode()), Ok(()));
+        assert_eq!(client.last_winner(), end, "{steps} steps");
+    }
+}
+
+/// Dots whose winner is the seat numbered as the steps run, a seat of the
+/// game or not.
+struct AnySeat;
+
+impl RoomGame for AnySeat {
+    type Sim = DotsSim;
+    const SEATS: usize = Dots::SEATS;
+    const STEPS_PER_SECOND: u32 = Dots::STEPS_PER_SECOND;
+    const MAX_ROUND_STEPS: u32 = Dots::MAX_ROUND_STEPS;
+    const PAUSE_STEPS: u32 = Dots::PAUSE_STEPS;
+
+    fn made(&self) -> Made {
+        Dots.made()
+    }
+
+    fn new_round(&self, seed: u64, round: u32) -> DotsSim {
+        Dots.new_round(seed, round)
+    }
+
+    fn round_winner(sim: &DotsSim) -> RoundEnd {
+        RoundEnd::Won(usize::try_from(sim.steps).unwrap())
+    }
+
+    fn seat_alive(sim: &DotsSim, seat: usize) -> bool {
+        Dots::seat_alive(sim, seat)
+    }
+
+    fn bot_input(sim: &DotsSim, seat: usize, rng: &mut SimRng) -> SeatInput {
+        Dots::bot_input(sim, seat, rng)
+    }
+}
+
+#[test]
+fn a_round_won_by_a_seat_the_game_hasnt_is_a_draw() {
+    let won = |seat: usize| {
+        let mut sim = AnySeat.new_round(1, 1);
+        sim.steps = u32::try_from(seat).unwrap();
+        ended::<AnySeat>(&sim, seat)
+    };
+    let seats = AnySeat::SEATS;
+    assert_eq!(won(seats - 1), Some(RoundEnd::Won(seats - 1)));
+    assert_eq!(won(seats), Some(RoundEnd::Draw));
+    assert_eq!(won(seats + 1), Some(RoundEnd::Draw));
 }
