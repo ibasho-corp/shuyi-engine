@@ -27,7 +27,7 @@ use super::session::{
     SessionPlayed, Sound, from_record, measured_start,
 };
 use super::{Answer, Op, codes};
-use crate::frame_png::{self, Script, Step};
+use crate::frame_png::{self, STEPS_HELP, Script, Step};
 use crate::game::{GameArg, GameOption, GameTools, check_start, code_of, game_arg};
 
 /// The most frames `frames` may ask for: about 28 simulated minutes.
@@ -247,6 +247,10 @@ fn played<T>(
         (Some(file), Some(played)) => (Some(SessionPlayed::of(&file.file, &played)), played.limits),
         _ => (None, Vec::new()),
     };
+    let limits = frame_png::held_limit(&input.script)
+        .into_iter()
+        .chain(limits)
+        .collect();
     Ok(Ran {
         session,
         first,
@@ -270,8 +274,10 @@ pub fn stopped_on(frame: u32) -> String {
 pub fn check_actions(session: &dyn Session, script: &Script) -> Result<(), String> {
     let mut actions = None;
     for (i, step) in script.steps.iter().enumerate() {
-        let Step::Act(name) = step else {
-            continue;
+        let name = match step {
+            Step::Act(name) | Step::ActDown(name) | Step::ActUp(name) => name,
+            Step::Hold { act, .. } if !act.is_empty() => act,
+            _ => continue,
         };
         let actions = actions.get_or_insert_with(|| session.actions());
         if !actions.contains(name) {
@@ -563,7 +569,8 @@ pub fn usage(command: &str, op: Op, options: &[GameOption]) -> String {
          --pad \"South\"        press and release each controller button in turn\n  \
          --act Confirm        press the game's action by its key, or else its button\n  \
          --wait 0.5           let that many seconds pass (60 frames a second, rounded up)\n  \
-         --drop a.txt         drop that file, from the game's folder, on the window\n\n\
+         --drop a.txt         drop that file, from the game's folder, on the window\n\
+         {STEPS_HELP}\n\n\
          --frames N           then run N frames (1/60 s each) with no input\n\n\
          --session <file>     start from a session record, from the project's folder,\n                     \
          played to its end or the first frame that differs; no start options\n\
@@ -621,6 +628,9 @@ pub fn parse_args(args: &[String], options: &[GameOption]) -> Result<RunInput, S
             if let Some(step) = frame_png::parse_step(arg, &text) {
                 input.script.steps.push(step?);
             }
+            continue;
+        }
+        if frame_png::more_step(&mut input.script.steps, arg, &mut value)? {
             continue;
         }
         if arg == "--session" {

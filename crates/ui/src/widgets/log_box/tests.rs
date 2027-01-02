@@ -128,3 +128,18 @@ fn the_marks_are_on_the_top_and_bottom_rows_only_where_there_is_more() {
     press(&mut ctx, &mut messages, Action::CursorDown);
     assert_eq!(marks(&ctx, &messages, 0), "......", "no rows, no marks");
 }
+
+/// The game's empty rows go between the rows of one wrapped line, not
+/// between lines.
+#[test]
+fn the_rows_of_one_wrapped_line_are_spaced() {
+    let mut ctx = toy::ctx();
+    ctx.change_settings(|s| s.game.spacing = 1).unwrap();
+    let mut messages = LogBox::new(MessageLog::new(), Size { w: 8, h: 6 });
+    for n in 1..=2 {
+        messages.push(LogLine::new("toy.log.turn").with_arg("n", n));
+    }
+    let (rows, above, _) = shown(&ctx, &messages);
+    assert_eq!(rows, ["Turn 1", "", "passes.", "Turn 2", "", "passes."]);
+    assert!(!above);
+}

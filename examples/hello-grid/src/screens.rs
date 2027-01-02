@@ -236,13 +236,16 @@ impl Talk {
 
     fn text_of(player: &DialoguePlayer<Plain>, ctx: &HelloCtx) -> TextBox {
         let text = player.current().text.unwrap_or_default();
-        TextBox::new(&text, Self::WIDTH, Self::LINES, ctx.widths())
+        let mut text = TextBox::new(&text, Self::WIDTH, Self::LINES, ctx.widths());
+        text.set_line_spacing(ctx.line_spacing());
+        text
     }
 
     /// What its text box shows.
     pub fn view(&self, ctx: &HelloCtx) -> TextView {
         let mut view = TextView::new(self.text.page_lines().to_vec(), self.text.shown());
         view.narration = self.player.current().narration;
+        view.spacing = self.text.line_spacing();
         view.waiting = self
             .text
             .is_revealed()
@@ -290,6 +293,8 @@ impl Screen<Hello> for Talk {
         if self.player.is_finished() {
             return Transition::Pop;
         }
+        // The player may change the spacing while the box is open.
+        self.text.set_line_spacing(ctx.line_spacing());
         self.text.hold(input.is_held(Action::Confirm), input.dt());
         self.text
             .type_on(input.dt(), ctx.settings().text_speed.chars_per_s());

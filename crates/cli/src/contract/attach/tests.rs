@@ -617,3 +617,27 @@ fn a_full_read_is_read_again_at_once_and_snapshots_end_the_trace() {
     );
     assert!(summary.heap_growth.is_some());
 }
+
+#[test]
+fn the_link_is_waited_for_as_long_as_its_held_and_click_steps_take() {
+    let click = |double| Step::Click {
+        x: 0,
+        y: 0,
+        right: false,
+        double,
+    };
+    let hold = Step::Hold {
+        keys: "Right".to_owned(),
+        pad: String::new(),
+        act: String::new(),
+        seconds: 1.0,
+    };
+    // Each step's frames, and one to let go of what is left down.
+    assert_eq!(link_frames(&[]), 1);
+    assert_eq!(link_frames(&[hold]), 62);
+    assert_eq!(link_frames(&[click(false), click(true)]), 9);
+    assert_eq!(
+        link_frames(&[Step::Wait(0.5), Step::Down("Right".to_owned())]),
+        33
+    );
+}

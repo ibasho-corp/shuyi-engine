@@ -239,6 +239,9 @@
                 // field its whole meaning (4123).
                 "shuyi_ui::screens::levels::LevelWon",
 
+                // A column's first cell and its cells, and nothing else (4652).
+                "shuyi_ui::widgets::ColumnPlace", "shuyi_ui::widgets::text_columns::ColumnPlace",
+
                 // A width and a height, and nothing else (3230).
                 "shuyi_ui::widgets::Size", "shuyi_ui::widgets::contract::Size",
 
@@ -291,6 +294,9 @@
                 // Its fields are private, set by `PanelPen::open` and `open_in`:
                 // no game builds one by literal (4651).
                 "shuyi_ui::widgets::PanelPen", "shuyi_ui::widgets::pen::PanelPen",
+                // Its one field is private: a game builds one only by
+                // `LineSpacing::new` (4638).
+                "shuyi_ui::text::LineSpacing",
                 // The log, its box and its history screen: every field is
                 // private, so they are made only by `MessageLog::new` and
                 // `with_cap`, `LogBox::new` and `LogHistory::new` (2766).

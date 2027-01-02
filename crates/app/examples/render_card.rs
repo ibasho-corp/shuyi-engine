@@ -3,7 +3,9 @@
 //! drawn by the renderer, captured and compared with the raster's picture
 //! of it, as a plan's capture is; then the half card (`card::build_half`,
 //! the card at half size in a window of another frame) and the large card
-//! (`card::build_large`, text at twice the font's size) the same way. No
+//! (`card::build_large`, text at twice the font's size) the same way, and
+//! `card-order`: what the renderer draws out of the frame's order to share
+//! draw calls (ADR-0301), which the raster draws in it. No
 //! game is behind it. Last, the card at a fraction of a pixel (ticket
 //! 3291): the window drawn with `ScaleMode::Fit`, which stretches the
 //! frame from a whole scale, and each console pixel away from an edge
@@ -23,7 +25,7 @@
 //! scale is 3 (on a display that isn't scaled), and 3.5 when it fits the
 //! window at a fraction. It writes `card.window.png`,
 //! `card.raster.png`, `card.diff.png` when they differ (and the same for
-//! `card-half`, `card-large` and `card-fraction`), and `capture.txt`
+//! `card-half`, `card-large`, `card-order` and `card-fraction`), and `capture.txt`
 //! under `SHUYI_CAPTURE_OUT` (`target/capture` unless set), and exits as a
 //! plan's run does: 0 when the window matches the raster, 1 when it
 //! doesn't, 2 when it can't run.
@@ -48,6 +50,9 @@ use shuyi_app::{Window, open_window};
 use shuyi_ui::frame::console::{Layout, Placement, ScaleMode, place};
 use shuyi_ui::frame::raster::card::{self, RenderCard};
 use shuyi_ui::frame::raster::{self, Tolerance};
+use shuyi_ui::frame::{
+    Blend, Cell, GlyphBuffer, Layer, MaskId, Masking, Overlay, Paint, Rect, Rgb, Sprite,
+};
 
 /// The window's size in console pixels, `SCALE_TWICE` halves: the whole
 /// scale 3 is odd, so no pixel's centre falls on the edge of a picture's
@@ -118,10 +123,12 @@ async fn draw_and_capture(
     )?);
     // The others have the card's atlas and pictures, and its size.
     let (half, large) = (card::build_half(), card::build_large());
+    let order = order_frame(card)?;
     for (name, buffer) in [
         ("card", &card.buffer),
         ("card-half", &half.buffer),
         ("card-large", &large.buffer),
+        ("card-order", &order),
     ] {
         capture_whole((name, buffer), card, renderer, &mut report).await?;
     }
@@ -131,6 +138,87 @@ async fn draw_and_capture(
     capture_fraction(card, renderer, &mut report).await?;
     log::info!(target: "platform", "{}render card: {}", capture::PREFIX, report.summary());
     Ok(report.exit_code())
+}
+
+/// A frame of the card's size and pictures that a draw call an item would
+/// take over 200 of. On its left, 24 entries painted one by one, side by
+/// side: a back, a picture, a recoloured one and a letter of the font's
+/// picture. On its right, 120 pictures and rectangles of several textures,
+/// scattered over each other, some added, multiplied or see-through, and
+/// among them a mask that two of them mark, with others inside it. A
+/// scattered picture is 16 or 32 pixels a side, cut by its `clip` to any
+/// size: at other sizes a pixel's centre can fall on the edge of a
+/// picture's pixel, where a GPU and the raster may each pick a side.
+fn order_frame(card: &RenderCard) -> Result<GlyphBuffer, String> {
+    let id = |path| card.table.id(path).ok_or("the card lacks a picture");
+    let (picture, font) = (id(card::TEST_CARD_PATH)?, id(card::FONT_ATLAS_PATH)?);
+    let mask = MaskId::new(0).ok_or("no mask")?;
+    let ground = Cell::new(' ', card.clear, card.clear);
+    let mut buf = GlyphBuffer::new(card::COLUMNS, card::ROWS, ground);
+    let whole = Rect::new(0, 0, 16, 16);
+    let letter = Rect::new(8, 0, 8, 16);
+    let color = |n: i32| {
+        let level = |by: i32| u8::try_from(40 + n * by % 200).unwrap_or(u8::MAX);
+        Rgb::new(level(37), level(59), level(83))
+    };
+    for i in 0..24 {
+        let (x, y) = (2 + i % 4 * 30, 3 + i / 4 * 36);
+        let back = Rect::new(x, y, 30, 36);
+        buf.add_overlay(Overlay::new(back, color(i), Layer::Over));
+        let sprite = |image, src, (dx, dy, w, h)| {
+            Sprite::new(image, src, Rect::new(x + dx, y + dy, w, h), Layer::Over)
+        };
+        buf.add_sprite(sprite(picture, whole, (4, 4, 16, 16)));
+        let solid = Paint::Solid(color(i + 9));
+        buf.add_sprite(sprite(picture, whole, (12, 14, 14, 8)).painted(solid));
+        buf.add_sprite(sprite(font, letter, (18, 18, 8, 14)));
+    }
+    for i in 0..120 {
+        // 97 and 100, and 59 and 190, share no factor: scattered.
+        let dest = Rect::new(126 + i * 97 % 100, 4 + i * 59 % 190, 9 + i % 17, 8 + i % 13);
+        let blend = match i % 5 {
+            0 => Blend::Add,
+            1 => Blend::Multiply,
+            _ => Blend::Alpha,
+        };
+        let opacity = if i % 4 == 0 { 128 } else { 255 };
+        if i % 3 == 0 {
+            let rect = Overlay::new(dest, color(i), Layer::Over);
+            buf.add_overlay(rect.with_opacity(opacity).blended(blend));
+            continue;
+        }
+        let (image, src) = if i % 3 == 1 {
+            (picture, whole)
+        } else {
+            (font, letter)
+        };
+        let paint = if i % 7 == 0 {
+            Paint::Dimmed
+        } else {
+            Paint::Image
+        };
+        let side = if i % 2 == 0 { 16 } else { 32 };
+        let shown = Rect::new(dest.x, dest.y, side, side);
+        let mut sprite = Sprite::new(image, src, shown, Layer::Over)
+            .painted(paint)
+            .blended(blend);
+        sprite.clip = dest;
+        sprite.opacity = opacity;
+        sprite.flip_x = i % 4 < 2;
+        // Two mark, then two read.
+        sprite.masking = match i {
+            40 | 41 => Masking::Marks(mask),
+            61 | 80 => Masking::Inside(mask),
+            _ => Masking::Free,
+        };
+        if matches!(i, 40 | 41 | 61 | 80) {
+            sprite.dest = Rect::new(150 + i % 3 * 20, 60, 48, 64);
+            sprite.clip = sprite.dest;
+        }
+        buf.add_sprite(sprite);
+    }
+    buf.seal();
+    Ok(buf)
 }
 
 /// The card at a fraction of a pixel, `ScaleMode::Fit`: the renderer draws

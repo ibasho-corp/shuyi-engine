@@ -80,6 +80,16 @@ const SOUNDS_A_FRAME: usize = 8;
 /// frame at 60 a second, so the update and the drawing still fit.
 const WORK_SLICE_US: u64 = 8_000;
 
+/// Whether the game is asked to quit: its window is closed, or the system
+/// ends the session. Asked once a frame.
+pub(crate) fn quit_asked() -> bool {
+    #[cfg(not(target_arch = "wasm32"))]
+    let ended = crate::session_end::hear();
+    #[cfg(target_arch = "wasm32")]
+    let ended = false;
+    is_quit_requested() || ended
+}
+
 /// The macroquad backend.
 pub(crate) struct Macroquad {
     /// Where the storage is.
@@ -175,12 +185,14 @@ impl Macroquad {
         if !cfg!(target_arch = "wasm32") {
             prevent_quit();
         }
+        #[cfg(unix)]
+        crate::session_end::listen();
         // Before macroquad shows its first frame.
         #[cfg(windows)]
         let mut composed = Composed::default();
         #[cfg(windows)]
         {
-            drops::install();
+            crate::subclass::install();
             composed.keep();
         }
         Self {
@@ -745,7 +757,7 @@ impl Platform for Macroquad {
         out.extend(drops::poll());
         #[cfg(target_arch = "wasm32")]
         out.extend(self.player_files.poll());
-        if is_quit_requested() {
+        if quit_asked() {
             out.push(SystemEvent::QuitRequested);
         }
         if cfg!(debug_assertions) {

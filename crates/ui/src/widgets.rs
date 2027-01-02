@@ -13,7 +13,8 @@
 //! plain data (a view) and a skin paints it (`menu::glyph` and `ask::glyph`
 //! for glyphs, and so on) in a [`WidgetLook`], one for a screen with colours and one for
 //! a black and white one, and a [`PanelPen`] paints a game's own panel in
-//! either. The menus, the questions, the name boxes and the
+//! either; its [`columns`](PanelPen::columns) lines up a list's rows
+//! ([`TextColumns`]). The menus, the questions, the name boxes and the
 //! label, and a game's own widgets, implement one contract, [`Widget`]
 //! ([`contract`]). A [layout](crate::layout) places them in rows and columns.
 
@@ -33,6 +34,7 @@ mod picture;
 pub mod popup;
 mod press;
 pub mod scroll_bar;
+pub mod text_columns;
 pub mod text_label;
 
 pub use ask::{AnswerView, Ask, AskView};
@@ -55,5 +57,9 @@ pub use press::Press;
 pub use scroll_bar::{ScrollBar, ScrollBarView, ScrollPart};
 pub use shuyi_assets::text::{
     clip_cells, column_width, pad_cells, pad_cells_left, word_wrap, wrap_hanging,
+};
+pub use text_columns::{
+    ColumnCell, ColumnPlace, ColumnRow, ColumnSide, ColumnWidth, TextColumn, TextColumns,
+    TextColumnsView,
 };
 pub use text_label::TextLabel;

@@ -589,3 +589,54 @@ fn a_play_ron_linked_to_nothing_is_broken_not_missing() {
     assert_eq!(error.code, Some(PARSE));
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn each_held_and_pointer_step_has_its_words() {
+    let at = |right, double| Step::Click {
+        x: 8,
+        y: 16,
+        right,
+        double,
+    };
+    let name = || "Right".to_owned();
+    let hold = Step::Hold {
+        keys: name(),
+        pad: String::new(),
+        act: String::new(),
+        seconds: 1.0,
+    };
+    for (step, words) in [
+        (Step::Down(name()), "hold down Right"),
+        (Step::Up(name()), "let go of Right"),
+        (Step::PadDown(name()), "hold down pad Right"),
+        (Step::PadUp(name()), "let go of pad Right"),
+        (at(false, false), "click 8,16"),
+        (at(true, false), "right-click 8,16"),
+        (
+            Step::ClickText {
+                text: "Play".to_owned(),
+                right: false,
+                double: true,
+            },
+            "double-click \"Play\"",
+        ),
+        (
+            Step::ClickHit {
+                widget: 0,
+                item: 2,
+                right: true,
+                double: true,
+            },
+            "double right-click item 0:2",
+        ),
+        (Step::Wheel(-1), "wheel -1"),
+        (Step::LeavePointer, "the pointer leaves"),
+        (Step::PointerDown, "press the pointer"),
+        (Step::PointerUp, "let the pointer go"),
+    ] {
+        assert_eq!(step_words(&step), words);
+    }
+    for step in [Step::ActDown(name()), Step::ActUp(name()), hold] {
+        assert!(step_words(&step).contains("Right"), "{step:?}");
+    }
+}

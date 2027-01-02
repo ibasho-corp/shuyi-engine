@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-31
 ---
 
 # 2579 — `lint` checks the screen split
@@ -98,16 +98,16 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A screen whose draw is `glyph::paint(ctx, &self.view(ctx), buf);`,
+- [x] A screen whose draw is `glyph::paint(ctx, &self.view(ctx), buf);`,
       `SKINS.paint(…)`, `paint(…)` or `(self.paint)(…)` passes; one that
       also prints a line, or paints `&self.other(ctx)`, is an `SH2105`
       finding at its `fn draw(` line.
-- [ ] A logic file naming `Rect` is a finding; `RectSomething` and a
+- [x] A logic file naming `Rect` is a finding; `RectSomething` and a
       comment naming `Rect` are not.
-- [ ] Two screens in one file are each checked.
-- [ ] This engine's screens pass, and the old ui test is gone.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] Two screens in one file are each checked.
+- [x] This engine's screens pass, and the old ui test is gone.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -118,5 +118,29 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+`lint` has the screen split, `SH2105`: `crates/cli/src/screen_skin.rs` on
+`rust_lines::lex` (the lexer `check_keys` uses), the `screen_skin` part,
+`errors/SH2105.md`, and a test that runs it on this engine's screens. The
+old ui test is gone.
+
+Deviations, each a choice made so the lint is quiet on right code:
+
+- A `draw` may also be `self.<held>.draw(ctx, buf);`: a screen that shows
+  one it holds (the template's flow stage).
+- The view may be `&Self::view(ctx)`, a view function with no `self`.
+- A `Cell` that is the standard library's (imported from `cell::`, or
+  written `cell::Cell`) names nothing about how things look.
+- `names`, when given, replaces the default list; it doesn't add to it.
+- The engine's test skips `screens/pages.rs`: `PageHost` came with 4132,
+  after this ticket. It has no view, since what it draws is the screens it
+  holds. No ticket: a game's own host is left out the same way, by `skip`.
+
+The `shuyi.ron` part is off in every template and example. Run on them it
+finds screens that paint in `draw`; 4654 lists them and splits them.
+
+Follow-ups: 4654
+Behaviour: shuyi-cli: `lint` answers one more limit, "screen-skin wasn't run", for a project whose `shuyi.ron` has no `screen_skin`
+Game: game#1225
+Book: none, the check is off until a game's `shuyi.ron` has the part, and `explain SH2105`'s page says what it asks
+Coordinated: no messages sent (the conductor's instruction); read 4071's diff of the shared files
+

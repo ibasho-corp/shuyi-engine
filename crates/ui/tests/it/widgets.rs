@@ -5,7 +5,7 @@
 
 use shuyi_platform::harness::Harness;
 use shuyi_ui::frame::glyph_buffer::Rect;
-use shuyi_ui::frame::hit::{Hit, WidgetKey};
+use shuyi_ui::frame::hit::WidgetKey;
 use shuyi_ui::frame::{EngineColor, GlyphBuffer};
 use shuyi_ui::input::FrameInput;
 use shuyi_ui::toy::{self, Action, Toy, ToyCtx};
@@ -143,15 +143,7 @@ fn told(h: &Harness<Toy>) -> Vec<(&'static str, WidgetEvent)> {
 
 /// A click in the middle of `item` of the widget keyed `key`.
 fn click(h: &mut Harness<Toy>, key: u16, item: u32) {
-    let hits = h.game().buffer().hits();
-    let hit = hits
-        .iter()
-        .rev()
-        .find(|hit| hit.widget == WidgetKey(key) && hit.item == item);
-    let Some(&Hit { rect, .. }) = hit else {
-        panic!("no item {item} of widget {key}: {hits:?}");
-    };
-    h.click(rect.x + rect.w / 2, rect.y + rect.h / 2);
+    h.click_hit(WidgetKey(key), item);
 }
 
 #[test]

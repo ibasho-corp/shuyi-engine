@@ -521,6 +521,9 @@ and `.count()` counts them.
 before and this one's, it is true once, so the screen plays its sound or moves on
 without keeping a flag.
 
+On a grid, `shuyi::prelude::grid::MovePlayback` plays a computer side's move: the camera
+pans, the marked piece walks, and a held key hurries it.
+
 ## Seeing what the game sees
 
 A debug build can draw what your logic works with over the running game: where the map's
@@ -618,7 +621,8 @@ paints it. You say what each text is (`PenRole::Text`, `Highlight`, `Hint`, `War
 In black and white the box has double lines, and a seed you have run out of a `×`.
 `PenRole::Game(color)`, a color of your own, is plain text there: say what it means in a
 word too. For a picture, `pen.rect(x, y, w, h)` gives its cells and `pen.buffer()` the
-frame.
+frame. A list of rows under headings is one call, `pen.columns(y, rows, &view)`: a
+`TextColumnsView` of each column's width and side, its focus a `Menu`'s.
 
 ## Check yourself
 

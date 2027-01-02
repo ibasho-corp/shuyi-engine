@@ -214,9 +214,14 @@ impl Plan {
     /// Whether a step presses an action by name, so its frames need the
     /// game's keymap: the one it has once loaded.
     pub fn presses_actions(&self) -> bool {
-        self.steps
-            .iter()
-            .any(|step| matches!(step, PlanStep::Input(Step::Act(_))))
+        self.steps.iter().any(|step| {
+            matches!(
+                step,
+                PlanStep::Input(
+                    Step::Act(_) | Step::ActDown(_) | Step::ActUp(_) | Step::Hold { .. }
+                )
+            )
+        })
     }
 
     /// How far a capture may be from the raster's picture and pass.
@@ -231,6 +236,7 @@ impl Plan {
     /// can't press.
     pub fn frames<A: ActionSet>(&self, keymap: &Keymap<A>) -> Result<Vec<PlannedFrame>, String> {
         let mut out: Vec<PlannedFrame> = Vec::new();
+        let mut so_far = script::plan::Planner::new(None, None);
         for (i, step) in self.steps.iter().enumerate() {
             let input = match step {
                 PlanStep::Input(input) => input,
@@ -241,30 +247,42 @@ impl Plan {
                     continue;
                 }
             };
-            let planned = script::frames(core::slice::from_ref(input), keymap, PadKind::default())
-                .map_err(|e| format!("step {} ({step}): {}", i + 1, unnumbered(&e)))?;
-            for frames in planned {
-                match frames {
-                    Planned::Events(events) => out.push(PlannedFrame {
-                        events,
-                        capture: None,
-                    }),
-                    Planned::Idle(n) => out.extend((0..n).map(|_| PlannedFrame::default())),
-                }
-            }
+            let at = |e: String| format!("step {} ({step}): {e}", i + 1);
+            let planned = so_far
+                .step(input, PadKind::default(), &mut |name| {
+                    script::press_for(keymap, name)
+                })
+                .map_err(at)?;
+            add(&mut out, planned).map_err(at)?;
         }
+        add(&mut out, so_far.finish())?;
         Ok(out)
     }
 }
 
-/// `error`, the plan of one step's, without its `step 1: `.
-fn unnumbered(error: &str) -> &str {
-    error.strip_prefix("step 1: ").unwrap_or(error)
+/// `planned` put at the end of `out`, a capture's run.
+fn add(out: &mut Vec<PlannedFrame>, planned: Vec<Planned>) -> Result<(), String> {
+    for frames in planned {
+        match frames {
+            Planned::Events(events) => out.push(PlannedFrame {
+                events,
+                capture: None,
+            }),
+            Planned::Idle(n) => out.extend((0..n).map(|_| PlannedFrame::default())),
+            Planned::Click(_) => {
+                return Err("a click by its words or item: not in a capture plan yet".to_owned());
+            }
+        }
+    }
+    Ok(())
 }
 
 /// How many frames the input step `step` takes: two for each key chord or
-/// pad token, two for an action, a wait's [`wait_frames`]. An error for a
-/// wait of more than [`MAX_WAIT`] seconds, and for a crank.
+/// pad token, two for an action, a wait's [`wait_frames`], a hold's and
+/// its release, a click's three (the pointer moved, pressed, let go; five
+/// for a double), none for a step that joins the next frame. An error for a
+/// wait or a hold of more than [`MAX_WAIT`] seconds, and for a step a
+/// capture plan doesn't play.
 fn input_frames(step: &Step) -> Result<u32, String> {
     let tokens =
         |script: &str| u32::try_from(script.split_whitespace().count()).unwrap_or(u32::MAX);
@@ -278,6 +296,35 @@ fn input_frames(step: &Step) -> Result<u32, String> {
                 ));
             }
             wait_frames(*seconds)
+        }
+        Step::Hold { seconds, .. } => {
+            if *seconds > MAX_WAIT {
+                return Err(format!(
+                    "hold: at most {MAX_WAIT} seconds in one step, not {seconds}"
+                ));
+            }
+            wait_frames(*seconds).max(1).saturating_add(1)
+        }
+        Step::Down(_)
+        | Step::Up(_)
+        | Step::PadDown(_)
+        | Step::PadUp(_)
+        | Step::ActDown(_)
+        | Step::ActUp(_) => 0,
+        Step::Point { .. }
+        | Step::Wheel(_)
+        | Step::LeavePointer
+        | Step::PointerDown
+        | Step::PointerUp => 1,
+        Step::Click { double, .. } => {
+            if *double {
+                5
+            } else {
+                3
+            }
+        }
+        Step::ClickText { .. } | Step::ClickHit { .. } => {
+            return Err("click_text, click_hit: not in a capture plan yet".to_owned());
         }
         Step::Crank(_) => return Err("crank: not in a capture plan yet".to_owned()),
         Step::Debug(_) => return Err("debug: not in a capture plan yet".to_owned()),

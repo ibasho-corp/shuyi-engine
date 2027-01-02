@@ -12,14 +12,11 @@ use shuyi_ui::input::{CursorShape, FrameInput};
 use shuyi_ui::toy::{self, Action, Toy, ToyCtx};
 use shuyi_ui::{Game, GameHooks, RawInputEvent, Screen, Transition};
 
-/// The centre pixel of the first hit area of `item` in the frame shown.
+/// The centre pixel of the hit area of `item` of the menu (widget 0) or the
+/// panel in the frame shown.
 fn centre(h: &Harness<Toy>, item: u32) -> (i32, i32) {
-    let hits = h.game().buffer().hits();
-    let hit = hits
-        .iter()
-        .find(|hit| hit.item == item)
-        .unwrap_or_else(|| panic!("no hit area of item {item}"));
-    (hit.rect.x + hit.rect.w / 2, hit.rect.y + hit.rect.h / 2)
+    let buffer = h.game().buffer();
+    (buffer.hit_center(WidgetKey(0), item)).unwrap_or_else(|| panic!("no hit area of item {item}"))
 }
 
 /// A pixel of the frame shown that no hit area holds.

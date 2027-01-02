@@ -1,0 +1,26 @@
+---
+source: crates/ui/src/widgets/text_columns/tests.rs
+expression: buf.to_snapshot(&c.palette)
+---
+╔══════════════════════════╗
+║ # Driver       Time  Gap ║
+║ 1 Ada          61.2      ║
+║ 2 王明         62.0 +0.8 ║
+║ 3 Bartholome…  64.5 +3.3 ║
+║×- Cleo          DNF      ║
+║ Empty lane               ║
+╚══════════════════════════╝
+--- colours ---
+aaaaaaaaaaaaaaaaaaaaaaaaaaaa
+abbbbbbbbbbbbbbbbbbbbbbbbbba
+abbbbbbbbbbbbbbbbbbbbbbbbbba
+acccccccccccccccccccccccccca
+abbbbbbbbbbbbbbbbbbbbbbbbbba
+addbddddbbbbbbbbbbdddbbbbbba
+abbbbbbbbbbbbbbbbbbbbbbbbbba
+aaaaaaaaaaaaaaaaaaaaaaaaaaaa
+--- legend ---
+a = fg:border bg:panel
+b = fg:text bg:panel
+c = fg:panel bg:focus
+d = fg:text_dim bg:panel

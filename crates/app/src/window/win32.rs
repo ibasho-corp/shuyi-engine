@@ -128,7 +128,7 @@ fn read(hwnd: HWND, read: unsafe extern "system" fn(HWND, *mut RECT) -> i32) -> 
 /// window exists and the system answers: its client area, or the screen's
 /// size when it fills the screen.
 pub(crate) fn client_size() -> Option<(i32, i32)> {
-    let hwnd = crate::drops::miniquad_window()?;
+    let hwnd = crate::subclass::miniquad_window()?;
     let client = read(hwnd, GetClientRect)?;
     let client = (client.w, client.h);
     Some(picture(style_of(hwnd), client, screen()).unwrap_or(client))
@@ -137,7 +137,7 @@ pub(crate) fn client_size() -> Option<(i32, i32)> {
 /// The screen's size in device pixels while the window fills it, `None`
 /// for a window that doesn't.
 pub(crate) fn filled() -> Option<(i32, i32)> {
-    let hwnd = crate::drops::miniquad_window()?;
+    let hwnd = crate::subclass::miniquad_window()?;
     let client = read(hwnd, GetClientRect)?;
     picture(style_of(hwnd), (client.w, client.h), screen())
 }
@@ -250,7 +250,7 @@ impl Composed {
     /// Asked before each frame is drawn, since miniquad carries a change of
     /// mode out later than it is asked, just before the next frame.
     pub(crate) fn keep(&mut self) {
-        if let Some(hwnd) = crate::drops::miniquad_window() {
+        if let Some(hwnd) = crate::subclass::miniquad_window() {
             self.keep_window(hwnd);
         }
     }

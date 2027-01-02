@@ -37,6 +37,7 @@ pub mod layout;
 pub mod motion;
 pub mod path;
 pub mod picture;
+pub mod playback;
 pub mod ranges;
 pub mod scene;
 pub mod skin;
@@ -54,6 +55,7 @@ pub use glyph::{GlyphSkin, GlyphStyle};
 pub use layout::{CELL_PX, Grid, Projection, px_rect};
 pub use motion::{TileMotion, TilePhase};
 pub use picture::MapPicture;
+pub use playback::{MovePacing, MovePlayback};
 pub use scene::{
     CursorStyle, CursorView, Ends, MapEdges, MapScene, MapUnit, RangeLayer, RangeName, ThreatView,
     TileView, Tints,

@@ -11,7 +11,7 @@ use insta::assert_snapshot;
 use shuyi_core::StateHash;
 use shuyi_platform::harness::Harness;
 use shuyi_ui::frame::{
-    Cell, ConsoleSpec, EngineColor, GlyphBuffer, Hit, Layer, Overlay, Rect, WidgetKey, grid_item,
+    Cell, ConsoleSpec, EngineColor, GlyphBuffer, Layer, Overlay, Rect, WidgetKey, grid_item,
 };
 use shuyi_ui::screens::BACK_WIDGET;
 use shuyi_ui::screens::options::{LeaveChoice, OptionsScreen};
@@ -124,13 +124,9 @@ fn row(h: &Harness<Toy>, y: i32) -> String {
 
 /// The centre pixel of the last hit area of `widget`'s `item`.
 fn centre_of(h: &Harness<Toy>, widget: WidgetKey, item: u32) -> (i32, i32) {
-    let hits = h.game().buffer().hits();
-    let hit: &Hit = hits
-        .iter()
-        .rev()
-        .find(|hit| hit.widget == widget && hit.item == item)
-        .unwrap_or_else(|| panic!("no hit {widget:?} {item}: {hits:?}"));
-    (hit.rect.x + hit.rect.w / 2, hit.rect.y + hit.rect.h / 2)
+    let buffer = h.game().buffer();
+    (buffer.hit_center(widget, item))
+        .unwrap_or_else(|| panic!("no hit {widget:?} {item}: {:?}", buffer.hits()))
 }
 
 fn click(h: &mut Harness<Toy>, widget: WidgetKey, item: u32) {

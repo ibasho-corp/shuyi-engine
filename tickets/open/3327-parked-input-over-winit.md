@@ -70,6 +70,13 @@ None.
   `set_cursor_visible`.
 - **Dropped files** (3307): `WindowEvent::DroppedFile` gives the game a
   `DroppedFile`, as `drops.rs` does, on every desktop system.
+- **The system's end of a session** (ADR-0324). **From 4633 (done):** the
+  macroquad path hears `WM_ENDSESSION` in a subclass of miniquad's window
+  and runs the last frames before it answers, and `SIGTERM` and `SIGHUP`
+  through `session_end`. The winit path asks `session_end` the same way:
+  the signals need nothing new, and its window on Windows needs the
+  message and the frames before the answer, with a test like
+  `a_session_that_ends_runs_the_games_last_frames_before_the_answer`.
 - **The cursor grab** (ADR-0136 §12):
   - a game's request, carried on `Frame`, held with
     `CursorGrabMode::Locked`, else `Confined`;

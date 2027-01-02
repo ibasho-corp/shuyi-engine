@@ -33,6 +33,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # A pull request's base too (HEAD^1), for the private pins' check.
+          fetch-depth: 2
       - name: Cargo.lock is committed
         run: |
           if [ ! -f Cargo.lock ]; then
@@ -83,6 +85,19 @@ jobs:
       # their files, never the game's, so it needs no scripts/gate.sh.
       - name: The skills are this engine's
         run: cargo shuyi skills --check
+      # A game with private files: private.rev only moves forward, on the
+      # private repository's main, and a pin file names a commit of its own
+      # branch. A pull request that moved it back would lose files. It names
+      # only pin files, branches and commits, never a file's text, so it needs
+      # no scripts/gate.sh, which would withhold what is wrong.
+      - name: The private pins keep their rules
+        if: github.event_name == 'pull_request' && hashFiles('.github/actions/private-files/action.yml') != ''
+        run: |
+          if [ ! -d private/.git ]; then
+            echo "This run couldn't check out the private repository, so its pins aren't checked."
+            exit 0
+          fi
+          cargo shuyi private-assets --check --base HEAD^1
       - name: The game fits every target it ships on
         run: bash scripts/gate.sh cargo shuyi check --target all
       - name: No key hard-coded in code or text
