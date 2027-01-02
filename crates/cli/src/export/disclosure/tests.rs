@@ -542,7 +542,7 @@ fn a_web_export_keeps_its_shell_declares_its_music_and_empties_dist_when_refused
     let rules = Web {
         package: "hello-grid".to_owned(),
         bin: "hello-grid".to_owned(),
-        title: "A game".to_owned(),
+        title: Some("A game".to_owned()),
         music: Some("music".to_owned()),
         dist: "dist/web".to_owned(),
         ..Web::default()
@@ -553,6 +553,7 @@ fn a_web_export_keeps_its_shell_declares_its_music_and_empties_dist_when_refused
     fs::write(root.join("Cargo.toml"), "").unwrap();
     for file in crate::web::current_files(
         &rules,
+        cx.app.as_ref(),
         &root,
         &crate::export::web_folders::Folders::default(),
     )

@@ -5,7 +5,7 @@ type: feature
 milestone: After MVP
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: ["3049"]
 nick_input: none
 completed:
@@ -115,6 +115,10 @@ None.
   escaping (`&`, `<`, `>`, `"`); the failure with neither.
 - Integration: `package` on a project with an icon (both files, both
   links); CI's `web` leg on Lune Café.
+
+## Progress
+
+- Steps 1-4: title, escaping, icons, docs, hello-grid, CI check, follow-up 4827. Next: tests, gates, notes, PR.
 
 ## Completion notes
 

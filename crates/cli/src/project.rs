@@ -757,8 +757,8 @@ pub struct Web {
     pub package: String,
     /// Its binary, whose `.wasm` the page loads.
     pub bin: String,
-    /// The page's title.
-    pub title: String,
+    /// The page's title; without it, `app.name`.
+    pub title: Option<String>,
     /// The folder of music tracks copied beside the page (`.ogg` only),
     /// if the game has one.
     pub music: Option<String>,

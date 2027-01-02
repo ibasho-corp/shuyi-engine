@@ -14,7 +14,9 @@
 #   passes on it;
 # - macos: the `.app` is named after the game, its Info.plist passes
 #   `plutil -lint` and has the id, `iconutil` reads its `.icns`, and the
-#   signature covers both.
+#   signature covers both;
+# - web: both icons are beside the page, which links them and takes the
+#   game's name as its title (ticket 3354).
 #
 # Usage: bash tools/export-check/identity.sh <target>, from the repository's
 # root.
@@ -26,7 +28,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 game="$here/lune-cafe"
 case "$target" in
-  windows|linux|macos) ;;
+  windows|linux|macos|web) ;;
   *) echo "identity: no identity to check in a $target package"; exit 0 ;;
 esac
 
@@ -102,6 +104,18 @@ case "$target" in
     ls "$iconset"
     codesign --verify --strict "$app"
     echo "identity: Info.plist and AppIcon.icns read back, under the signature"
+    ;;
+  web)
+    page="$out/$folder/index.html"
+    for file in favicon.ico apple-touch-icon.png; do
+      [ -s "$out/$folder/$file" ] || { echo "identity: no $file beside the page"; exit 1; }
+    done
+    for link in '<link rel="icon" href="favicon.ico">' \
+      '<link rel="apple-touch-icon" href="apple-touch-icon.png">' \
+      '<title>Lune Café</title>'; do
+      grep -qF "$link" "$page" || { echo "identity: the page lacks $link"; exit 1; }
+    done
+    echo "identity: the page has the game's title and links its icons"
     ;;
 esac
 echo "identity: $target OK"

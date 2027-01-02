@@ -126,14 +126,14 @@ Ship only what `check --target` passes.
 
 3. **The web build.** A new game has the three things it needs (keep
    them, or add them to a game that lacks them):
-   - a `web` entry in `shuyi.ron`: the game's package and binary (its
-     crate's name), the page's title and the folder it goes in:
+   - a `web` entry in `shuyi.ron`: the package, the binary (its crate's
+     name) and the folder. `app` gives the page its title (`title:` says
+     another) and its icons, from `icon`:
 
      ```ron
      web: (
          package: "moon-garden",
          bin: "moon-garden",
-         title: "Moon Garden",
          dist: "dist/web",
      ),
      ```

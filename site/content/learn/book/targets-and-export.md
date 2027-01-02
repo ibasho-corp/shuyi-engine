@@ -165,6 +165,10 @@ made with `shuyi new` is ready: its `rust-toolchain.toml` lists that target, and
 
 {{ snippet(file="project/shuyi.ron", anchor="web", language="ron") }}
 
+The page says who the game is, from the `app` part. Its title is `app.name` (`web.title` says
+another one), and the build fails when it has neither. With `app.icon`, it writes `favicon.ico`
+for the browser's tab and `apple-touch-icon.png` for a phone's home screen beside the page.
+
 Its binary links with `--allow-undefined` on the web, so the page's own scripts (the player's
 storage, controllers) are found when it loads. A link argument reaches a binary only from its own
 **build script**, a small Rust program Cargo runs before compiling, and the new game has one,

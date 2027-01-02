@@ -230,6 +230,7 @@ fn exported(
     crate::web::package(
         &crate::wasm_opt::RealWasmOpt,
         &rules,
+        cx.app.as_ref(),
         &cx.root,
         &cx.root.join("target"),
         &options,

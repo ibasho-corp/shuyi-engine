@@ -1251,7 +1251,8 @@ fn web(project: &Project, args: &[String]) -> Outcome {
     let folders = export::web_folders::Folders::of(&project.root, rules, beside);
     let result = game.and_then(|game| {
         options.folders = folders.map_err(|e| e.message().clone())?;
-        web::run(rules, &project.root, &options, &game)
+        let app = project.config.app.as_ref();
+        web::run(rules, app, &project.root, &options, &game)
     });
     Ok(match result {
         Ok(summary) => {

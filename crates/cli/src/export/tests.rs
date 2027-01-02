@@ -30,7 +30,7 @@ pub(super) fn cx(name: &str, target: &str) -> ExportCx {
         web: Some(Web {
             package: "hello-grid".to_owned(),
             bin: "hello-grid".to_owned(),
-            title: "Hello, Grid".to_owned(),
+            title: Some("Hello, Grid".to_owned()),
             features: vec!["link".to_owned(), "capture".to_owned()],
             music: None,
             voice: None,
@@ -708,6 +708,7 @@ fn build_web(cx: &ExportCx, rules: &Web) {
     crate::web::package(
         &crate::wasm_opt::RealWasmOpt,
         rules,
+        cx.app.as_ref(),
         &cx.root,
         &target,
         &options,

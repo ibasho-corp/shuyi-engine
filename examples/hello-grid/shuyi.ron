@@ -127,7 +127,6 @@
     web: (
         package: "hello-grid",
         bin: "hello-grid",
-        title: "Hello, Grid",
         dist: "dist/web",
         features: ["capture", "link"],
     ),
