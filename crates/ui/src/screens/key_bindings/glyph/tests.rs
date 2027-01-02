@@ -957,3 +957,77 @@ fn on_forty_columns_the_slots_go_under_the_labels() {
     let focus = c.palette.engine(EngineColor::Focus);
     assert_eq!(buf.get(at.slots_x, end + 1).unwrap().bg, focus);
 }
+
+/// The cells everything is on, on 40 × 20 with the switch on two rows:
+/// slots 12 apart from column 3, their names nine cells long.
+#[test]
+fn on_forty_columns_everything_is_in_these_cells() {
+    let c = ctx();
+    let mut v = view(Side::Keyboard);
+    let at = Layout::new(&v, 40, 20, &CellWidths::NARROW);
+    assert_eq!(at.panel, Rect::new(0, 1, 40, 16));
+    assert_eq!((at.slots_x, at.pitch, at.name_w, at.down), (3, 12, 9, 1));
+    let long = "Ctrl+Backspace".to_owned();
+    let up = row_mut(&mut v, Action::CursorUp);
+    up.slots[0] = SlotView::Bound(long.clone());
+    up.slots[1] = SlotView::Bound(long);
+    up.focus = Some(0);
+    let blank = *painted_on(&c, &v, SMALL).get(0, 0).unwrap();
+    let paint_watched = |v: &KeyBindingsView| {
+        let mut buf = GlyphBuffer::with_spec(LARGE_TEXT, blank);
+        buf.watch_lost_text(true);
+        paint(&c, v, &mut buf);
+        buf
+    };
+    let lost = |buf: &GlyphBuffer| -> Vec<(i32, i32)> {
+        buf.lost_text().iter().map(|l| (l.x, l.y)).collect()
+    };
+    let buf = paint_watched(&v);
+    assert!(
+        buf.row_text(4)
+            .starts_with("│   Key 1       Key 2       Key 3 ")
+    );
+    assert!(buf.row_text(6).starts_with("│   Cursor up "));
+    let slots = "│   Ctrl+Bac…   Ctrl+Bac…   ·";
+    assert!(buf.row_text(7).starts_with(slots), "{}", buf.row_text(7));
+    // The focused slot's name, then the one beside it.
+    assert_eq!(lost(&buf), [(4, 7), (16, 7)]);
+    // A slot is clicked on its bar: the cell before its name, and the name.
+    let spec = LARGE_TEXT;
+    let (w, h) = (i32::from(spec.cell_w), i32::from(spec.cell_h));
+    for (j, x) in [(0, 3), (1, 15), (2, 27)] {
+        let item = grid_item(0, j);
+        let hit = buf.hits().iter().find(|hit| hit.item == item).unwrap();
+        assert_eq!(hit.rect, Rect::new(x * w, 7 * h, 10 * w, h), "slot {j}");
+    }
+
+    // Scrolled to the end, `▲` is beside the list's first row, under the
+    // headings; at the top, `▼` beside its last.
+    let mark = |buf: &GlyphBuffer, y| buf.get(39, y).map(|cell| cell.glyph);
+    assert_eq!((mark(&buf, 5), mark(&buf, 15)), (Some('│'), Some('▼')));
+    let mut end = v.clone();
+    row_mut(&mut end, Action::CursorUp).focus = None;
+    end.restore.focused = true;
+    let buf = paint_watched(&end);
+    assert_eq!((mark(&buf, 4), mark(&buf, 5)), (Some('│'), Some('▲')));
+    assert!(buf.row_text(15).contains("Restore defaults"));
+
+    // Waiting for a key: the bar from the slot, moved left to end before
+    // the border, and its text cut a cell before that.
+    let focus = c.palette.engine(EngineColor::Focus);
+    let waiting = |slot: usize, prompt: &str| {
+        let mut v = v.clone();
+        let up = row_mut(&mut v, Action::CursorUp);
+        up.focus = Some(slot);
+        up.slots[slot] = SlotView::Capturing(prompt.to_owned());
+        let buf = paint_watched(&v);
+        let bar = (0..40).filter(|&x| buf.get(x, 7).is_some_and(|cell| cell.bg == focus));
+        let bar: Vec<i32> = bar.collect();
+        (bar, lost(&buf))
+    };
+    let cells = |from: i32, to: i32| (from..to).collect::<Vec<_>>();
+    assert_eq!(waiting(0, "Press a key…"), (cells(3, 17), vec![]));
+    assert_eq!(waiting(2, "Press a key…"), (cells(25, 39), vec![]));
+    assert_eq!(waiting(0, &"p".repeat(34)), (cells(3, 39), vec![]));
+    assert_eq!(waiting(0, &"p".repeat(35)), (cells(3, 39), vec![(4, 7)]));
+}
