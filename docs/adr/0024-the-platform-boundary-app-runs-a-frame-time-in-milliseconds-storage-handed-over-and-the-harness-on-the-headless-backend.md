@@ -33,6 +33,7 @@
 - **Extended by [ADR-0290](0290-a-turn-games-time-and-the-work-time-of-a-frame.md):** (a provided `Platform` method for the time a frame has for long work)
 - **Amended by [ADR-0295](0295-screens-save-as-the-game-stops.md):** §5 (the screens save before the game's hook)
 - **Extended by [ADR-0308](0308-the-time-a-running-game-missed.md):** §4 (a provided `Platform` method for the time slept)
+- **Extended by [ADR-0324](0324-the-systems-end-of-a-session-is-a-quit.md):** §5 (what sends `QuitRequested` on a desktop)
 <!-- /changed-by -->
 
 ## Context

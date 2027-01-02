@@ -709,7 +709,7 @@ How the engine is developed: tickets, pull requests, CI, reviews.
 - [`D-2026-12-22.1`](decisions.md#2026-12-22-the-sound-speed-checks-stay-on-every-pull-request-that-changes-sound): Speed is checked on every change to sound.
 - [`D-2026-12-22.2`](decisions.md#2026-12-22-the-sound-speed-checks-stay-on-every-pull-request-that-changes-sound): Only a change that can affect sound runs the gate.
 - [`D-2026-12-23.4`](decisions.md#2026-12-23-finished-tickets-run-their-ci-side-by-side): Finished tickets of a course run their CI side by side, one pull request each.
-- [`D-2026-12-28.1`](decisions.md#2026-12-28-every-pull-request-is-watched-by-shuyi-crew): Every pull request of the engine's is watched by Shuyi Crew's watcher: `shuyi-crew.ron` names `pr_state` and `pr_wait`, by which it hears each change, and…
+- [`D-2027-01-01.1`](decisions.md#2027-01-01-shuyi-crews-own-reading-watches-every-pull-request): Every pull request of the engine's stays watched, by Shuyi Crew's own reading of GitHub, which needs no command of the engine's.
 
 ## crew
 
@@ -762,7 +762,7 @@ Shuyi Crew and Shuyi Studio.
 - [`D-2026-12-20.2`](decisions.md#2026-12-20-shuyi-crew-and-shuyi-studio-are-a-sidecar-install-the-engine-recommends-never-one-it-hands-on): Visions of Shuyi pins its own Shuyi Crew.
 - [`D-2026-12-20.3`](decisions.md#2026-12-20-shuyi-crew-and-shuyi-studio-are-a-sidecar-install-the-engine-recommends-never-one-it-hands-on): The engine recommends them where a developer starts.
 - [`D-2026-12-23.4`](decisions.md#2026-12-23-finished-tickets-run-their-ci-side-by-side): Finished tickets of a course run their CI side by side, one pull request each.
-- [`D-2026-12-28.1`](decisions.md#2026-12-28-every-pull-request-is-watched-by-shuyi-crew): Every pull request of the engine's is watched by Shuyi Crew's watcher: `shuyi-crew.ron` names `pr_state` and `pr_wait`, by which it hears each change, and…
+- [`D-2027-01-01.1`](decisions.md#2027-01-01-shuyi-crews-own-reading-watches-every-pull-request): Every pull request of the engine's stays watched, by Shuyi Crew's own reading of GitHub, which needs no command of the engine's.
 
 ## money
 

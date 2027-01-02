@@ -134,26 +134,14 @@ cargo xtask charter [--check]
     tickets job) fails when the answer is over 10,240 bytes, or when a
     topic of tools/charter.ron has no comment saying why.
 
-== tickets pr-state | you
-cargo xtask tickets pr-state <branch>
-    Print where <branch>'s pull request on origin stands, one word: open,
-    merged, closed or none. The open one, else the newest, never a fork's.
-    Shuyi Crew's watcher reads it (shuyi-crew.ron's land.pr_state).
-
-== tickets pr-wait | you
-cargo xtask tickets pr-wait <branch>
-    Block until <branch>'s open pull request changes (its state, a push, a
-    conflict, a finished check suite, a review or a comment) or 15 minutes
-    pass, over `gh event listen` (gh 2.108 or newer). Fails with no open pull
-    request, or a gh that can't listen (land.pr_wait).
-
 == tickets pr-ready | you
 cargo xtask tickets pr-ready <branch>
     Print whether <branch>'s pull request can be merged now: ready, pending
     or not-ready, and why. ready needs ci-result passed on the head commit,
     every other check passed or skipped (CodeRabbit's never counts), no
-    conflict with main and no review thread open. A second line, settling,
-    says only GitHub's answer on the merge is behind (land.pr_ready).
+    conflict with main and no review thread open. Where GitHub's answer on
+    the merge is for an older main, git's own clean merge counts. A second
+    line, settling, says only that answer is missing (land.pr_ready).
 
 == tickets docs | you
 cargo xtask tickets docs <NNNN> [--limit N]
@@ -445,8 +433,9 @@ cargo xtask crew-pin --check
     has a row with a decision (`fixed: …`, `adopt → NNNN` naming a
     ticket, `nothing for the engine: …`).
     It also fails unless shuyi-crew.ron's land is to: PullRequest with
-    host_checks: true and names pr_ready, pr_state and pr_wait, each a
-    command the light build has.
+    host_checks: true and names pr_ready, a command the light build has,
+    and when land names pr_state or pr_wait, which would put a command in
+    place of Shuyi Crew's own watching.
 
 == check-targets | you
 cargo xtask check-targets

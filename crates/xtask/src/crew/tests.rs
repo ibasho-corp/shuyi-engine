@@ -571,7 +571,7 @@ fn the_ledger_of_this_repository_holds() {
     assert_eq!(check_ledger(&root), Vec::<String>::new());
 }
 
-// -- the profile's land (ticket 4740) --
+// -- the profile's land (tickets 4740 and 4746) --
 
 /// A profile with `land`'s fields, among others the check ignores.
 fn profile(land: &str) -> String {
@@ -581,12 +581,10 @@ fn profile(land: &str) -> String {
     )
 }
 
-const LAND: [&str; 5] = [
+const LAND: [&str; 3] = [
     "to: PullRequest",
     "host_checks: true",
     "pr_ready: Some(\"cargo xtask-process tickets pr-ready {branch}\")",
-    "pr_state: Some(\"cargo xtask-process tickets pr-state {branch}\")",
-    "pr_wait: Some(\"cargo xtask-process tickets pr-wait {branch}\")",
 ];
 
 /// The problems of [`LAND`] with its `index`th field `replaced`.
@@ -617,17 +615,26 @@ fn the_engines_own_profile_is_watched() {
 
 #[test]
 fn each_missing_field_of_land_is_named() {
-    for (index, field) in [
-        (1, "host_checks"),
-        (2, "pr_ready"),
-        (3, "pr_state"),
-        (4, "pr_wait"),
-    ] {
+    for (index, field) in [(1, "host_checks"), (2, "pr_ready")] {
         let said = broken(index, "");
         assert!(said.contains(&format!("`land.{field}`")), "{field}: {said}");
     }
     assert!(broken(1, "host_checks: false").contains("`land.host_checks`"));
     assert!(broken(0, "to: LocalMain").contains("`land.to`"));
+}
+
+/// A command in place of Shuyi Crew's own reading stops its listeners.
+#[test]
+fn a_command_that_replaces_the_own_watching_is_refused() {
+    for field in ["pr_state", "pr_wait"] {
+        let land = format!("{}, {field}: Some(\"x {{branch}}\")", LAND.join(", "));
+        let problems = profile_problems(&profile(&land));
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(
+            problems[0].contains(&format!("`land.{field}` turns off")),
+            "{problems:?}"
+        );
+    }
 }
 
 #[test]
@@ -640,9 +647,9 @@ fn a_command_xtask_lacks_or_only_the_engine_build_has_is_named() {
         ("cargo xtask-process trim-targets {branch}", "engine build"),
         ("gh pr view {branch}", "not `cargo xtask-process"),
     ] {
-        let said = broken(4, &format!("pr_wait: Some(\"{command}\")"));
+        let said = broken(2, &format!("pr_ready: Some(\"{command}\")"));
         assert!(
-            said.contains("`land.pr_wait`") && said.contains(why),
+            said.contains("`land.pr_ready`") && said.contains(why),
             "{said}"
         );
     }

@@ -4741,6 +4741,7 @@ is watched by Shuyi Crew's watcher: `shuyi-crew.ron` names `pr_state` and
 calls one ready (ticket 4740). `cargo xtask crew-pin --check` fails without
 any of them. Shuyi Crew turning its watcher on by default is planned for its
 0.4.0, which isn't released; the engine's profile doesn't wait for it.
+**Revised by:** D-2027-01-01.1.
 
 ## 2026-12-30: the Playdate ships after the releases lined up so far
 
@@ -4919,3 +4920,19 @@ visual novel alone (2721 to 2726, 3874 and 4335). The third lifts it for the
 side-view direction (3618 and 1127), and unparks touch controls (2407), whose
 question on phones' browsers Nick still has to answer; the demo is 3619 to
 3627.
+
+## 2027-01-01: Shuyi Crew's own reading watches every pull request
+
+Source: Nick, as ticket 4746 records it, not in his words: on 2026-12-31, to
+keep the profile's two commands that watched the pull requests until Shuyi
+Crew 0.4.1 was out; on 2027-01-01, that it is.
+
+**Rule:** `D-2027-01-01.1` (process, crew) Every pull request of the engine's
+stays watched, by Shuyi Crew's own reading of GitHub, which needs no command
+of the engine's. `cargo xtask crew-pin --check` fails a `shuyi-crew.ron` that
+doesn't land by pull request, or that puts a command in place of that reading.
+
+What follows is the session's reading, not Nick's words. Whether a pull
+request can be merged is still the engine's `land.pr_ready` to say: Shuyi
+Crew 0.4.1's own verdict reads no review thread, needs no `ci-result`, and
+waits without end where GitHub keeps a test merge on an older `main`.
