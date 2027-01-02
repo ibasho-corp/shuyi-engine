@@ -397,6 +397,10 @@ after: |
 Behaviour: shuyi-cli: `BasicTools`' `Debug` text also lists its check and its autobalance; `harness_seeded`'s error names `BasicTools::with_seed`
 Behaviour: shuyi-cli: a new grid game's `scene` with no stage open says "no run is open", and its `--seed` has the engine's help text
 
+`cargo xtask eval-reference tic-tac-toe` passes 15 of its 16 checks on
+Windows; the other, the Linux package, is built only on Linux (`SH1003`)
+and wasn't run here.
+
 A game with its own `GameTools` changes nothing: `replay::replay` is
 called as before.
 
