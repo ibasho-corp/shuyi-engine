@@ -629,13 +629,18 @@ mod tests {
             max: 100,
         };
         let v = view(vec![row("Music", volume, true)]);
-        let spec = ConsoleSpec::text(40, 24);
-        let mut buf = GlyphBuffer::with_spec(spec, Cell::new(' ', black, black));
-        paint(&c, &v, &mut buf);
-        let line: String = (0..40)
-            .map(|x| buf.get(x, PANEL.y + 2).map_or(' ', |cell| cell.glyph))
-            .collect();
-        assert!(line.ends_with("◄ 100 ►    │"), "{line}");
+        let line = |cols| -> String {
+            let spec = ConsoleSpec::text(cols, 24);
+            let mut buf = GlyphBuffer::with_spec(spec, Cell::new(' ', black, black));
+            paint(&c, &v, &mut buf);
+            (0..i32::from(cols))
+                .map(|x| buf.get(x, PANEL.y + 2).map_or(' ', |cell| cell.glyph))
+                .collect()
+        };
+        assert!(line(40).ends_with("◄ 100 ►    │"), "{}", line(40));
+        // The bar stays where it just fits, and goes a column under that.
+        assert!(line(47).ends_with("◄ ██████████ 100 ►│"), "{}", line(47));
+        assert!(line(46).ends_with("◄ 100 ►          │"), "{}", line(46));
     }
 
     #[test]
