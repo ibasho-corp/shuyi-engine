@@ -4,7 +4,7 @@
 
 use shuyi::core::prelude::{Pos, StateHash, TickSim};
 use shuyi::prelude::grid::MapUnit;
-use shuyi::prelude::{EngineColor, PauseMenu, RunChoice, RunOver, UiAction};
+use shuyi::prelude::{EngineColor, PauseMenu, RunChoice, RunOver, SystemEvent, UiAction};
 use snake::screens::{Part, Piece, Stage};
 
 use crate::{at_title, playthrough, stage};
@@ -136,4 +136,26 @@ fn a_turn_pressed_before_a_step_ran_is_dropped_by_the_pause() {
     let game = h.app_mut().game_mut().unwrap_or_else(|| panic!("no game"));
     let found = game.screen_mut::<Stage>().map(|stage| stage.seed);
     assert_eq!(found, Some(1));
+}
+
+#[test]
+fn the_pause_has_options_whether_cancel_or_a_lost_focus_opened_it() {
+    let options = |h: &mut shuyi::prelude::test::Harness<snake::Data>| {
+        assert_eq!(h.screens(), ["title", "stage", "pause"]);
+        h.act(UiAction::Down).act(UiAction::Confirm);
+        assert_eq!(h.screens(), ["title", "stage", "pause", "options"]);
+        h.act(UiAction::Cancel);
+        assert_eq!(h.screens(), ["title", "stage", "pause"]);
+        let row = h.screen::<PauseMenu>().and_then(PauseMenu::focused_row);
+        assert_eq!(row, Some("pause.options"));
+    };
+    let mut h = at_title(1);
+    h.act(UiAction::Confirm).act(UiAction::Cancel);
+    options(&mut h);
+
+    let mut h = at_title(1);
+    h.act(UiAction::Confirm);
+    h.system(SystemEvent::FocusLost);
+    h.system(SystemEvent::FocusGained);
+    options(&mut h);
 }

@@ -5,6 +5,7 @@
 //! records the rows' hit areas for the pointer) and the help line at its
 //! bottom. Everything about the look lives here; nothing here decides what
 //! the screens show. Another look is another `paint` of the same view.
+//! What is below is darkened first ([`darken`]), so the box stands out.
 
 use super::view::{PauseMenuView, RunOverView};
 use crate::ctx::{Ctx, GameData};
@@ -29,6 +30,13 @@ struct Dialog<'a> {
     lines: &'a [String],
     menu: &'a MenuView,
     help: &'a StyledText,
+}
+
+/// Darkens all that `buf` holds, the screens below, by `percent`
+/// hundredths ([`GlyphBuffer::fade`]): 0 leaves it as it is, 100 and more
+/// make it black. Each overlay does this before it paints its box.
+pub fn darken(buf: &mut GlyphBuffer, percent: u8) {
+    buf.fade(1.0 - f32::from(percent.min(100)) / 100.0);
 }
 
 /// Paints the pause menu's `view` over `buf`.

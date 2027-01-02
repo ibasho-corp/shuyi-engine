@@ -26,6 +26,7 @@ use shuyi_ui::dialogue::preview::{DialogueFolder, DialoguePreview, PreviewGame};
 use shuyi_ui::frame::ConsoleSpec;
 use shuyi_ui::frame::console::ScaleMode;
 use shuyi_ui::module::{Module, ModuleError};
+use shuyi_ui::screens::run::PauseMenu;
 use shuyi_ui::settings::{Background, GameSettings};
 use shuyi_ui::{Ctx, Game, GameData, GameHooks, Screen};
 
@@ -154,6 +155,8 @@ pub struct BasicGame<A: ActionSet, T: Debug + 'static = (), P: GameSettings<Them
     /// The screen over which a lost focus opens the pause menu, if it
     /// names one.
     pause_over: Option<&'static str>,
+    /// What makes the pause menu a lost focus opens, if it says.
+    pause_menu: Option<fn() -> PauseMenu>,
     /// Whether it takes a controller.
     controller: bool,
     /// The language it is written in.
@@ -219,6 +222,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
             scale: None,
             on_system: None,
             pause_over: None,
+            pause_menu: None,
             controller: true,
             written_in: SourceLang::default,
             pointer: true,
@@ -356,6 +360,19 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
     #[must_use]
     pub fn pause_on_focus_lost(mut self, screen: &'static str) -> Self {
         self.pause_over = Some(screen);
+        self
+    }
+
+    /// The same game, where the pause menu a lost focus opens
+    /// ([`pause_on_focus_lost`](Self::pause_on_focus_lost)) is the one
+    /// `menu` makes, with the game's rows ([`PauseMenu::with_row`]); a
+    /// stage that opens the menu itself calls the same function
+    /// ([`Start::pause_menu`]).
+    ///
+    /// [`PauseMenu::with_row`]: shuyi_ui::screens::run::PauseMenu::with_row
+    #[must_use]
+    pub fn pause_menu(mut self, menu: fn() -> PauseMenu) -> Self {
+        self.pause_menu = Some(menu);
         self
     }
 
@@ -665,6 +682,7 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
         start.scale = scale;
         start.on_system = on_system;
         start.pause_over = pause_over;
+        start.pause_menu = self.pause_menu;
         start
     }
 
@@ -786,6 +804,9 @@ impl<A: ActionSet, T: Debug + 'static, P: GameSettings<Theme = ()>> BasicGame<A,
         }
         if let Some(screen) = self.pause_over {
             harness = harness.with_pause_on_focus_lost(screen);
+        }
+        if let Some(menu) = self.pause_menu {
+            harness = harness.with_pause_menu(menu);
         }
         harness
     }

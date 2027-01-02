@@ -34,7 +34,7 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 --- legend ---
-a = fg:text bg:background
+a = fg:#640000 bg:#640404
 b = fg:border bg:panel
 c = fg:text bg:panel
 d = fg:highlight bg:panel

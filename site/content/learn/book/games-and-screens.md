@@ -349,7 +349,27 @@ one when the run ends: `RunOver::new(Label::key("over.died")).with_line(score)`,
 
 Each pops with a `RunChoice` (`Resume`, `Again` or `Title`), which the stage reads as
 [asking the screen below](#asking-the-screen-below) does:
-`result.and_then(ScreenResult::take::<RunChoice>)`. Their text keys:
+`result.and_then(ScreenResult::take::<RunChoice>)`.
+
+The pause menu takes rows of your own between Resume and back to the title, such as
+Options. A row is a text key and a function that makes the screen it opens over the menu;
+Cancel there comes back to the menu, the row still in focus. Write the menu once, in a
+function your stage calls, and name it to the game too, so that a lost focus opens the
+same one:
+
+```rust
+fn pause_menu() -> PauseMenu {
+    PauseMenu::new().with_row::<Data>("pause.options", |_| {
+        Box::new(OptionsScreen::new(option_rows))
+    })
+}
+// In the game: .pause_on_focus_lost("stage").pause_menu(pause_menu)
+```
+
+Both overlays darken the screen under them by half, so the box stands out.
+`.with_darkening(percent)` on either sets how much, and 0 turns it off.
+
+Their text keys:
 `pause.title`, `pause.resume`, `pause.quit`, `pause.help`, `over.again`,
 `over.title` and `over.help`, whose help lines name keys as `{confirm}` and `{cancel}`.
 `examples/snake` uses both.
