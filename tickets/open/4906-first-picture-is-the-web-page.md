@@ -47,7 +47,7 @@ the first and only compile.
 ## Implementation steps
 
 1. `templates/shuyi-default/base/README.md`: the first command becomes `shuyi web --serve --open`. `cargo run` moves under a heading *In a window*.
-2. `templates/shuyi-default/base/AGENTS.md`: one line before the checks: "See the game: run `shuyi web --serve --json` in the background, wait for its `page` line, edit, look."
+2. `templates/shuyi-default/base/AGENTS.md`: one line before the checks: "Start `shuyi web --serve --json` in the background before you write the first line, and write while it compiles. Give the developer its address in your first answer, and open the page for them once. After that open no window and no tab: end each answer with the address, the build's number, and the one thing to try." (On the streams behind [`docs/research/first-hour.md`](../../docs/research/first-hour.md), a compile began only when the developer asked to play, and two finished games stood unplayed for 18 and 32 minutes.)
 3. `crates/cli/src/contract/new.rs`: the closing text of `shuyi new` starts with the same command. Its test follows.
 4. `templates/shuyi-default/base/.cargo/config.toml`: drop `-q` from the alias. In 3383, strike the part that plans the same.
 5. `site/content/learn/book/quick-start.md`, *Run it*: the page first, the window second. The `shuyi-new-game` skill the same.
@@ -66,7 +66,8 @@ the first and only compile.
 
 ## Tests required
 
-- Integration: the CI step above; `shuyi new`'s closing text.
+- Integration: the CI step above; `shuyi new`'s closing text; a made game's `AGENTS.md` holds the line of step 2.
+- The release smoke run (`release-smoke-test`) marks a run in which the page is served only after the first edit of a game file.
 
 ## Completion notes
 

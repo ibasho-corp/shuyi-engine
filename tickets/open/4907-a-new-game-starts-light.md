@@ -26,8 +26,8 @@ it wrote were not the game. In the trial, clippy gave 158 warnings on a
 working game: 98 on number casts and 39 on one-letter names. None was a bug.
 
 The rules pay from about the fifth change on, when old things start to
-break: the video's bombs were still there after he had them removed [50:07],
-and he asked again [56:13]. So they arrive later, by one command.
+break: in our own trial of the same prompt in three.js, six changes left
+three faults nobody had seen. So the rules arrive later, by one command.
 
 ## Nick input
 
@@ -40,8 +40,7 @@ starts as today.
 
 **In:**
 - A question `ship` in the template, `no` by default, and a part `ship`
-  holding what moves: `.github/`, `.devcontainer/`, `work/`, `decisions/`,
-  the strict lints, and the sections of `AGENTS.md` about gates, saves, the
+  holding what moves: `.github/`, `work/`, `decisions/`, the strict lints, and the sections of `AGENTS.md` about gates, saves, the
   backlog and tags.
 - `shuyi add ship`, which adds that part to a game made without it.
 - A light `AGENTS.md` that says to play first.
@@ -57,17 +56,23 @@ starts as today.
 ## Implementation steps
 
 1. `templates/shuyi-default/template.ron`: the question `ship` (`yes`, `no`, default `no`) and the part `ship` (`files: "ship"`, `requires: ["base"]`, when `ship` or `private-files` is `yes`, since private files need the workflows).
-2. `git mv` `.devcontainer/`, `.github/`, `work/` and `decisions/` from `base/` to `ship/`. The grid stage's own workflow stays with the stage.
+2. `git mv` `.github/`, `work/` and `decisions/` from `base/` to `ship/`. `.devcontainer/` stays: a cloud machine sets itself up from it. The grid stage's own workflow stays with the stage.
 3. `base/Cargo.toml.tmpl`: take out `missing_docs`, `pedantic`, `unwrap_used` and `expect_used`, and put them in `ship/Cargo.toml.tmpl`. There, allow `cast_precision_loss`, `cast_possible_truncation`, `cast_sign_loss`, `cast_possible_wrap`, `cast_lossless` and `many_single_char_names`. The grid stage's rules crate turns the cast lints on again in its `lib.rs`.
 4. `base/AGENTS.md`: replace *The gates* with *Play first*:
-   > Get something moving, look at it, change it. Commit each version the developer plays. Before you hand one over, `cargo shuyi check` and `cargo clippy` pass. No scenario, test or doc comment is owed before the first play. From the second request on, add one scenario to `play.ron` for each thing asked for, also for a thing taken out. When the developer wants to keep, share widely or release the game, run `cargo shuyi add ship`.
+   > Get something moving, look at it, change it. One thing to do and one way to lose, before a second mechanic. The first play waits for nothing: no account, key, payment or server, and no scenario, test or doc comment. It has music, a sound for each event, a score and a way to start over, asked for or not. While the developer plays it, play it once to its goal yourself (`--pilot`), and say so if the goal can't be reached.
+   >
+   > When a request can be read two ways, say in one line how you read it, and build that. End each answer with what can be played now and what is still being made. A number the developer set is theirs: change it only when asked.
+   >
+   > Commit each version the developer plays. From the second request on, add one scenario to `play.ron` for each thing asked for, also for a thing taken out. Before you hand a version over, `cargo shuyi check`, `cargo clippy` and `cargo shuyi verify` pass; if one fails, say which. When the developer wants to keep, share widely or release the game, run `cargo shuyi add ship`.
 
    Move *The gates*, *Saves*, *The backlog and the decisions* and the tag rules to `ship/AGENTS.md`.
 5. `base/crates/game/tests/it/main.rs`: delete the two tests that pin the title's rows, which break when the title is redrawn.
 6. `crates/cli/src/contract/add/ship.rs`, modelled on `add/rules.rs`: write the missing files, merge the lints with `toml_edit`, append the sections, record the answer, and never overwrite. A second run says nothing changed. Document it in `docs/contract.md`.
 7. `crates/cli/src/template/tests.rs`: `AGENTS_WORDS` becomes 650 for a light game and stays 1,200 with `ship=yes`.
 8. `.github/workflows/ci.yml`, job `templates`: today's legs pass `--set ship=yes`. A new light leg runs `check` and clippy, then `add ship`, then every gate.
-9. Bless `plans.golden`, and update the `shuyi-new-game` and `shuyi-gates` skills.
+9. `crates/cli/src/contract/new.rs`: the text says to commit, and nothing makes a repository (only `crates/cli/src/repos.rs` runs `git init`). Run `git init -b main` when the new folder is in none; without git, warn and go on. Test both.
+10. The light `check` warns on a tracked file over 50 MB, with a planted file as its test.
+11. Bless `plans.golden`, and update the `shuyi-new-game` and `shuyi-gates` skills.
 
 ## Acceptance criteria
 
