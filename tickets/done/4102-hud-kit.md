@@ -100,7 +100,7 @@ changed at which step; `view` gives plain data, which serializes and is a
   looks. The first ones showed a cooldown's shade as a small patch inside
   its slot; it now reaches the box's line.
 
-Size: 2,060 counted lines, a third of them tests; the elements share one
+Size: 2,025 counted lines, a third of them tests; the elements share one
 painter and one set of pictures, `EdgeMarker` was split off already, and
 finished, tested work lands here.
 

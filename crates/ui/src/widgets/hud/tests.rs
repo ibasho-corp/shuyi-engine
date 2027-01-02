@@ -302,7 +302,9 @@ proptest! {
             prop_assert!(ids.len() <= most && ids.is_sorted(), "{ids:?}");
             // Nothing waits while there is room.
             prop_assert!(view.waiting == 0 || ids.len() == most);
-            ids.iter().for_each(|&i| shown[i] += 1);
+            for i in ids {
+                shown[i] += 1;
+            }
         }
         prop_assert!(toasts.is_empty());
         let lasts: Vec<u32> = pushes.iter().map(|push| push.1).collect();
