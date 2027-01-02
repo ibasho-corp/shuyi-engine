@@ -427,7 +427,7 @@ a file's arguments:
 
 ## Rows and columns
 
-`paint_row` adds up where each widget goes. A **layout** does it, by boxes:
+`paint_row` adds up where widgets go. A **layout** does it, by boxes:
 
 {{ snippet(file="src/frame.rs", anchor="layout") }}
 
@@ -436,7 +436,7 @@ A `Node` is a box. Its `Style` says how it places its children (a row or a colum
 
 - `Length::Fit`, the default: as big as its content, a widget by its `measure`;
 - `Length::Fixed(12)`: 12 units, cells for menus or pixels for `TextLabel`s;
-- `Length::Percent(50)`: half of its parent;
+- `Length::Percent(50)`: half its parent;
 - `Length::Fill`: a share of what is left, two with `with_grow(2)`.
 
 The skin paints in `places.rect(GOODS)`. A box too big is cut at its parent's edge;

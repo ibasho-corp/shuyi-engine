@@ -156,7 +156,7 @@ impl Stall {
         let tree = Node::new(Style::column(), keys.map(row).to_vec());
         let places = layout(&tree, Size { w: 20, h: 9 });
         let nodes = keys.map(|key| FocusNode::new(key).keeps(keeps(key)));
-        let map = FocusMap::new(&places, nodes.to_vec()).expect("a good map");
+        let map = FocusMap::new(&places, nodes.to_vec()).unwrap_or_else(|e| panic!("{e}"));
         let screen = Box::new(Self(Focus::new(map)));
         Harness::new(Game::new(toy::ctx(), screen, GameHooks::default()))
     }

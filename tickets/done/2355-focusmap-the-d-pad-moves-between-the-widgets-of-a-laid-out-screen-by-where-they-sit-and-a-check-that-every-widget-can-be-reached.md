@@ -356,7 +356,7 @@ The skill's paragraph on a big picture changed in place moved to its
 
 2330, 2322 and 3233 now say what they take from this.
 
-Size: 1,664 counted lines, all of it was finished and tested before the count passed 1,500, and nearly half of it is tests
+Size: 1,747 counted lines, all of it was finished and tested before the count passed 1,500, and nearly half of it is tests
 
 Coordinated: no peers told (the conductor's instruction)
 
