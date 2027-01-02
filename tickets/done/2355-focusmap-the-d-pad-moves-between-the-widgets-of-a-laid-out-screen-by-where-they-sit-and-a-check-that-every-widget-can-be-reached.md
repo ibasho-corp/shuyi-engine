@@ -351,9 +351,12 @@ so its way back to the goods is a neighbour set by hand.
 The `thumbv7em-none-eabihf` build and the full gates are CI's (ADR-0166):
 that target isn't installed here.
 
+The skill's paragraph on a big picture changed in place moved to its
+`references/pictures.md`, to keep the skill under its cap.
+
 2330, 2322 and 3233 now say what they take from this.
 
-Size: SIZE counted lines, all of it was finished and tested before the count passed 1,500, and nearly half of it is tests
+Size: 1,664 counted lines, all of it was finished and tested before the count passed 1,500, and nearly half of it is tests
 
 Coordinated: no peers told (the conductor's instruction)
 
