@@ -91,6 +91,12 @@ None.
 - One shared hit-to-row function for the widgets: the screens' own ones
   stay.
 
+**From 4643 (done):** the layout picker shows only the panels that fit,
+with `▲` and `▼` on their right border, and keeps no window either
+(`Places` in `crates/ui/src/screens/layout_picker/glyph.rs`): on a small
+console the mouse alone can't reach a hidden layout. Give it the wheel as
+the other lists.
+
 **Estimated size:** about 700 lines (code 260, tests 390, docs 50).
 
 ## Implementation steps

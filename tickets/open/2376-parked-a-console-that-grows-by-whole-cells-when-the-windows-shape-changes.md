@@ -50,7 +50,8 @@ What it builds on (all are needed first):
   `Game::sync_text_size`), the base console its text sizes divide
   (`Game`'s `own_console`), and the guide's rule to lay screens out from
   the buffer's size (`docs/accessibility.md`, *Text size*).
-- **4643:** `harness::check_text_sizes`, split from 2323.
+- **4643 (done):** `harness::check_text_sizes`, split from 2323; a stop's
+  `skip` is given the console.
 
 **Why `check --target` needs no change.** The console grows only at the
 scale its smallest size gets (the property test below proves it). So

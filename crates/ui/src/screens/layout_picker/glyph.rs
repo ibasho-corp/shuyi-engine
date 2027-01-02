@@ -546,7 +546,7 @@ mod tests {
         let mut buf = GlyphBuffer::with_spec(spec, Cell::new(' ', black, black));
         buf.watch_lost_text(true);
         paint(&c, &v, &mut buf);
-        assert!(!buf.lost_text().is_empty());
+        assert_ne!(buf.lost_text(), []);
         let bottom = buf.row_text(10);
         assert!(
             bottom.starts_with('╚') || bottom.starts_with('└'),
