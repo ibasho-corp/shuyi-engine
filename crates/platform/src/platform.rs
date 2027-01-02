@@ -219,6 +219,10 @@ pub enum Show<'a> {
 /// ```
 #[derive(Debug, Clone, Copy)]
 #[non_exhaustive]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a fact of the frame by itself: no state they make up together"
+)]
 pub struct Frame<'a> {
     /// What it shows.
     pub show: Show<'a>,
