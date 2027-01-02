@@ -10,7 +10,9 @@
 //! and a joiner catches up from the round's first step. Rounds follow one
 //! another without end, a short pause between them. A client's side is
 //! [`RoomClient`]: it follows the frames behind a jitter buffer, checks
-//! the hash, and asks for a catch-up when its sim differs.
+//! the hash, and asks for a catch-up when its sim differs. A game's screen
+//! holds a [`RoomSession`] around it, which greets the server, asks for a
+//! room, waits when all are full and sends the player's input.
 //!
 //! A catch-up holds the whole round so far, so the room bounds them per
 //! peer: at most one per [`HASH_EVERY`] steps (a resync sooner waits),
@@ -56,6 +58,7 @@ use shuyi_core::{Made, SimRng};
 
 mod client;
 mod host;
+mod session;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 pub mod wire;
@@ -63,6 +66,7 @@ pub mod wire;
 pub use client::{Advance, RoomClient};
 pub(crate) use host::draw_seed;
 pub use host::{Outbox, Room, RoomStats, RoundFailed};
+pub use session::{Lost, RoomSession, SessionState, SessionWarning};
 
 /// Every this many steps of a round, a step's frame carries the sim's
 /// hash, which each client checks against its own. A room sends a peer

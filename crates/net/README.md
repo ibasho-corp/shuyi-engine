@@ -22,7 +22,9 @@ the game's bot, steps the real sim and writes each step's inputs for
 every player, and `room::wire` is their bytes. `RoomClient` is the
 client's side: it steps its own copy of the sim with those inputs behind a
 jitter buffer, checks the room's hash and asks for a catch-up when its copy
-differs. Its `director` module is quick play: a `Director` greets each
+differs. `RoomSession` is the player's whole side around it, the one type a
+game's online screen holds: it greets the server, asks for a room, waits
+when all are full, and sends the player's input. Its `director` module is quick play: a `Director` greets each
 client, checks its build, seats each that asks to play in the room with
 the most players that has a free seat, and opens rooms up to a cap, with
 no lobby, account or name. The server around it is `shuyi-server`
@@ -220,30 +222,47 @@ A peer the room lets go, silent for five seconds of steps, is in
 `out.drop`, for the host to close. A round whose sim couldn't be hashed
 ends as a draw and is in `out.failed`, for the host to log.
 
-A game follows the room with a `RoomClient`: it hands it each frame's
-bytes as they arrive, calls `advance` once a step of its own tick, and
-sends what the client gives it, on the `Reliable` channel too:
+A game's screen plays in a server's room with a `RoomSession`. It hands it
+the transport and the seat's input at the room's rate, `STEPS_PER_SECOND`
+times a second, which isn't the screen's 60 ticks: `InputSteps`
+(`shuyi::ui::tick`) gives one input for each step due. Then it draws the
+state:
 
 ```rust
-// `client`: a `RoomClient<G>`; `send`: the game's send to the server.
-match client.advance() {
-    Advance::Stepped(_) => {} // draw `client.sim()`, play `client.events()`
-    Advance::Resync(bytes) => send(&bytes), // a catch-up follows
-    Advance::Failed(error) => log::error!("{error}"), // no hash to check
-    _ => {} // the buffer fills, or the server closes
+// Kept by the screen: `transport` from `shuyi::net::connect(url)`,
+// `steps` an `InputSteps::new(Game::STEPS_PER_SECOND)`, and
+// `session` a `RoomSession::new(game)`.
+for seat_input in steps.update(input) {
+    session.update(&mut *transport, &seat_input);
+    play_sounds(session.events()); // this step's, each once
 }
-// An `Input` when the player's actions changed, else an `Alive` once a
-// second.
-if let Some(bytes) = client.input(&seat_input).or_else(|| client.alive()) {
-    send(&bytes);
+match session.state() {
+    SessionState::Connecting | SessionState::Finding => {} // "Finding a room"
+    SessionState::Riding { seat, .. } => {} // draw `session.sim()`, this seat "you"
+    SessionState::Watching => {} // the same, until the next round
+    SessionState::Busy { steps_left, .. } => {} // full: it asks again by itself
+    SessionState::Refused(why) => {} // another build: playing needs an update
+    SessionState::Lost(why) => {} // the last `session.sim()` is still there
+    _ => {}
 }
 ```
 
-It starts stepping once 2 steps wait, and steps two at a time while more
-than 2 wait. A hash that differs from the room's, or a step missing, is
-`Advance::Resync`, and the catch-up the room sends back makes it equal
-again. `events()` holds what the last `advance`'s steps did, so a sound
-plays once.
+`roster()`, `wins()` and `last_winner()` are the room's seats, each one's
+rounds won and how the last round ended. `warning()` is a sim that differs
+from the server's too often, or has no hash, to show or log. `leave()`
+gives the seat back to the bot. A session refused, lost or left is over: to
+play again, open a new link and a new session. The screen calls
+`steps.clear()` from its `covered`.
+
+Inside it is a `RoomClient`, for a game that handles the messages itself:
+it takes each frame's bytes as they arrive, its `advance` is called at the
+room's rate too, never once a tick of the screen (the buffer would run
+dry between steps), and the game sends what it gives, on the `Reliable`
+channel. It starts stepping once 2 steps wait, and steps two at a time
+while more than 2 wait. A hash that differs from the room's, or a step
+missing, is `Advance::Resync`, and the catch-up the room sends back makes
+it equal again. `events()` holds what the last `advance`'s steps did, so a
+sound plays once.
 
 A server runs quick play with a `Director` instead of one room: it hands
 it every event its transport saw, steps it at the game's rate, sends each
@@ -276,9 +295,8 @@ A client greets it first, with `ClientMsg::hello(made)`, its build's
 stamp. It is sent `Frame::Welcome`, or `Frame::Refused` with why (another
 build, another protocol, or busy: every room is full). After the welcome,
 `ClientMsg::Play` seats it, and the room's catch-up follows; `Leave` gives
-the seat back to the bot, and `Play` again seats it anew. `RoomClient`
-passes over the handshake's frames: the game reads them with
-`Frame::decode`.
+the seat back to the bot, and `Play` again seats it anew. `RoomSession`
+does all of it; `RoomClient` passes over the handshake's frames.
 
 A turn game plays in lockstep with a `LockstepSession` on each peer: the
 same rules from the same seed, a `Setup` naming the build's stamp, the

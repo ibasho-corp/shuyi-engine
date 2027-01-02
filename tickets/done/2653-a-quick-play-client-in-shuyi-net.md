@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-02
 touches: ["crates/net/src", "crates/ui/src"]
 ---
 
@@ -116,32 +116,33 @@ None.
 
 ## Acceptance criteria
 
-- [ ] However the ticks fall into frames, N ticks at rate R give
+- [x] However the ticks fall into frames, N ticks at rate R give
       `N * R / 60` inputs, rounded down, and each press and release of an
       action, given ticks enough after it, reaches one input, in order
       (property test, rates 7, 15 and 60 among them).
-- [ ] After `clear`, or in a resumed frame, a press no step had never
+- [x] After `clear`, or in a resumed frame, a press no step had never
       comes out (unit test).
-- [ ] Stepped at the room's rate over a `MemoryNetwork` with no faults,
+- [x] Stepped at the room's rate over a `MemoryNetwork` with no faults,
       the client applies one step on every call after its buffer fills.
-- [ ] A `Director<Dots>` and three of these clients over a
+- [x] A `Director<Dots>` and three of these clients over a
       `MemoryNetwork` with seeded loss and delay play in one room, and
       each client's hash equals the server's at every checked step.
-- [ ] With every room full, the client says how long it waits, stays
+- [x] With every room full, the client says how long it waits, stays
       welcome while it waits, and is seated once a room frees up.
-- [ ] A client of another build is refused with that reason and sends
+- [x] A client of another build is refused with that reason and sends
       nothing more.
-- [ ] When the transport closes, the state is lost and the last sim is
+- [x] When the transport closes, the state is lost and the last sim is
       still there to draw.
 - [ ] When 2656 is done: when the server's way stalls and the transport
       never closes, the state is lost within `PAUSE_STEPS` plus 5 seconds
       of steps.
-- [ ] `last_winner` is right for a win, a draw and a round that ran out of
+      (not done: 2656 is open, and adds it to this type)
+- [x] `last_winner` is right for a win, a draw and a round that ran out of
       steps.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -152,4 +153,52 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+**What was done.**
+
+- `shuyi_ui::tick::InputSteps`: a seat's input at any whole rate, counted
+  in integers over `TickDriver`'s own `Latch` (both call its new `frame`
+  and `seat`). A property test holds its count and the order of each
+  action's presses and releases, at 7, 15, 60 and any rate between.
+- `shuyi_net::room::RoomSession<G>`, the one client type, with
+  `SessionState`, `Lost` and `SessionWarning`. It takes a `Transport` and a
+  `SeatInput` once a step of the room, and sends every message itself.
+- `RoomClient::last_winner()`, which the session hands on: a `RoundEnd`,
+  `Won(seat)` or `Draw` (out of steps included). None when a catch-up
+  skipped the round's end, as the client can't know.
+- `RoomClient`'s doc and the README say `advance` is called at the room's
+  rate. The README's *How to start* shows the session.
+
+**Deviations.**
+
+- A state more than the Scope lists, `Left`, after `leave()`: a screen
+  tells it from a lost link. A session over stays over; playing again is a
+  new link and a new session.
+- `Lost` has two reasons besides the closed link: the server said it is
+  closing, and it sent bytes that are no message.
+- `warning()` gives what `Advance::Desynced` and `Advance::Failed` say, as
+  the session hides `advance`.
+- A watcher's input isn't sent: the room drops it, and a set held since
+  then would never have reached the seat the next round gives.
+- A message refused with `SendError::Full` waits and goes later, in order.
+- The criterion on 2656 isn't ticked: 2656 is open, and adds the silence
+  to this type. Its text, 1145's, 2790's and 2855's now name the type.
+
+Found, not changed: in a pause after a one-step round, `RoomClient` holds
+that step and the round's end until the next round's first step. That is
+its buffer's rule (2 steps before it starts), and 2658 is about the steps
+a late client holds.
+
+Size: 1,577 counted lines, 973 of them tests: finished and tested at
+1,447, and the rest are the tests CI's mutation run on this pull request
+asked for, which can't land apart from the code they hold.
+
+Follow-ups: none
+
+Coordinated: no peers told (the conductor's instruction)
+
+Book: none, 2854 writes the book's chapter on online play once trails
+plays online; no chapter teaches rooms today.
+
+Skills: none, 2855 rewrites the `shuyi-net` skill for rooms and quick
+play, and waits for this ticket; no schema, template, format or problem
+code changed.

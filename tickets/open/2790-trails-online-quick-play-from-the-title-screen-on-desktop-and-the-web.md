@@ -75,6 +75,14 @@ What it builds on:
   gives a screen its state, the sim, the events and the last round's
   winner. The two bullets above say what it does inside, so this ticket
   reads none of those messages itself.
+  - **From 2653 (done):** it is `shuyi_net::room::RoomSession<Trails>`.
+    `update(&mut transport, &seat_input)` once for each input of an
+    `InputSteps::new(Trails::STEPS_PER_SECOND)`; `state()` is a
+    `SessionState` (`Connecting`, `Finding`, `Riding { seat }`, `Watching`,
+    `Busy { steps_left }`, `Refused(why)`, `Lost(why)`, `Left`); `sim()`,
+    `events()`, `roster()`, `wins()`, `round()`, `last_winner()` and
+    `warning()` are what else a screen reads; `leave(&mut transport)` ends
+    it. `crates/net/README.md`'s *How to start* has the loop.
 - **Transports:** native, 2617's WebSocket client in `shuyi-app` behind
   its `net` feature; web, 1142's binary messages over our own miniquad
   JS plugin (`net.js`, from 2522), since the web build has no

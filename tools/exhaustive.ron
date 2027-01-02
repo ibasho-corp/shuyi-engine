@@ -388,6 +388,8 @@
                 // `ActionBits::of` and `ActionBits::EMPTY`: no game builds it by
                 // literal (ADR-0213).
                 "shuyi_ui::input::ActionBits", "shuyi_ui::input::pointer::ActionBits",
+                // Its latch and its count are private: built by `new` alone.
+                "shuyi_ui::tick::InputSteps",
                 // Every field is private: `TimedTurns::new` and its builders
                 // make one, and `WorkTime::none` or `WorkSlice::start` the
                 // other, so no game builds either by literal.
@@ -576,6 +578,7 @@
                 "shuyi_net::lockstep::Exchange", "shuyi_net::lockstep::LockstepSession",
                 "shuyi_net::lockstep::reveal::Commitment", "shuyi_net::lockstep::reveal::Roll",
                 "shuyi_net::lockstep::reveal::Secret", "shuyi_net::lockstep::testing::TicTacToe",
+                "shuyi_net::room::RoomSession",
             ],
             open: [
                 "shuyi_net::room::testing::DotsSim", "shuyi_net::room::wire::Roster",

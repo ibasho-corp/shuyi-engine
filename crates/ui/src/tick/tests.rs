@@ -282,3 +282,105 @@ fn a_recording_keeps_what_each_step_saw_and_forgets_the_steps_after_a_rewind() {
     assert_eq!(driver.take_record().map(|r| r.seed()), Some(3));
     assert!(driver.record().is_none());
 }
+
+/// Runs `frames` through a new [`InputSteps`] of `rate` steps a second.
+fn paced(rate: u32, frames: &[FrameInput<Action>]) -> Vec<SeatInput> {
+    let mut steps = InputSteps::new(rate);
+    frames.iter().flat_map(|f| steps.update(f)).collect()
+}
+
+#[test]
+fn at_60_a_second_the_input_steps_are_the_drivers() {
+    let frames = [
+        frame(0, &[CursorRight], &[CursorRight], &[]),
+        frame(2, &[CursorUp], &[], &[CursorUp]),
+        frame(0, &[CursorUp], &[CursorUp, CursorUp], &[]),
+        frame(4, &[], &[], &[]),
+    ];
+    assert_eq!(paced(60, &frames), run(&frames));
+}
+
+#[test]
+fn a_rate_over_60_gives_several_steps_a_tick_and_a_rate_of_0_none() {
+    assert_eq!(paced(150, &[frame(2, &[], &[], &[])]).len(), 5);
+    assert_eq!(paced(0, &[frame(4, &[], &[], &[])]).len(), 0);
+}
+
+#[test]
+fn cleared_or_resumed_input_steps_forget_a_press_no_step_had() {
+    let press = frame(1, &[CursorRight], &[], &[CursorRight]);
+    let still = frame(4, &[], &[], &[]);
+
+    let mut covered = InputSteps::new(15);
+    assert_eq!(covered.update(&press), [] as [SeatInput; 0]);
+    covered.clear();
+    assert_eq!(covered.update(&still), [seat(&[], &[], &[])]);
+
+    let mut suspended = InputSteps::new(15);
+    assert_eq!(suspended.update(&press), [] as [SeatInput; 0]);
+    let back = still.clone().with_resumed(true);
+    assert_eq!(suspended.update(&back), [seat(&[], &[], &[])]);
+
+    // Neither: the press comes.
+    let mut kept = InputSteps::new(15);
+    assert_eq!(kept.update(&press), [] as [SeatInput; 0]);
+    let given = kept.update(&still);
+    assert_eq!(given.len(), 1);
+    assert!(given[0].is_pressed(CursorRight.id()));
+}
+
+proptest::proptest! {
+    /// Each frame is its ticks and the actions whose key went the other
+    /// way in it.
+    #[test]
+    fn input_steps_keep_their_pace_and_every_press_and_release_in_order(
+        rate in proptest::prop_oneof![
+            proptest::strategy::Just(7_u32),
+            proptest::strategy::Just(15),
+            proptest::strategy::Just(60),
+            1_u32..=60,
+        ],
+        frames in proptest::collection::vec((0_u32..=4, 0_usize..8), 0..60),
+    ) {
+        let keys = [CursorLeft, CursorRight, CursorUp];
+        let mut held: Vec<Action> = Vec::new();
+        // Each key's moves, true a press.
+        let mut moves: [Vec<bool>; 3] = Default::default();
+        let mut steps = InputSteps::new(rate);
+        let mut given = Vec::new();
+        let mut ticks = 0;
+        for (due, turned) in frames {
+            let (mut presses, mut releases) = (Vec::new(), Vec::new());
+            for (key, &action) in keys.iter().enumerate() {
+                if turned & (1 << key) == 0 {
+                    continue;
+                }
+                let down = !held.contains(&action);
+                moves[key].push(down);
+                if down {
+                    held.push(action);
+                    presses.push(action);
+                } else {
+                    held.retain(|&a| a != action);
+                    releases.push(action);
+                }
+            }
+            given.extend(steps.update(&frame(due, &presses, &releases, &held)));
+            ticks += due;
+            proptest::prop_assert_eq!(given.len(), usize::try_from(ticks * rate / 60).unwrap());
+        }
+        // Ticks enough for whatever still waits.
+        for _ in 0..600 {
+            given.extend(steps.update(&frame(4, &[], &[], &held)));
+        }
+        for (key, &action) in keys.iter().enumerate() {
+            let mut seen = Vec::new();
+            for step in &given {
+                // In a step, a release is of an earlier step's press.
+                seen.extend(step.released.contains(&action.id()).then_some(false));
+                seen.extend(step.pressed.contains(&action.id()).then_some(true));
+            }
+            proptest::prop_assert_eq!(&seen, &moves[key]);
+        }
+    }
+}
