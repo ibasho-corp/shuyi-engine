@@ -84,6 +84,8 @@ Ship only what `check --target` passes.
      feature, a `GameTools::bake`, and opens
      `shuyi::app::pack_beside_program(env!("CARGO_PKG_NAME"), stamp)` under
      it (Hello, Grid's `layer` does).
+   - `export.targets.<id>.beside` replaces `export.beside` for one target,
+     and an edition's `beside` replaces both.
    - `export-report.json` beside it gives the version, the sizes, the
      check's warnings and the signing; `--run` runs the package, on its
      own system.

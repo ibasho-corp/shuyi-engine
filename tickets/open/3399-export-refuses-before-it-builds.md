@@ -111,9 +111,9 @@ None.
 (`needs_wasm_opt`, `crates/cli/src/export/web.rs`). Move that into its
 `ready`, so its failure is listed with the others.
 
-**Either order with 4595** (`beside` by target): if 4595 is done, the
-clash of names is looked for in the list that applies to the target; if
-not, nothing to do (4595 changes which list the check reads).
+**From 4595 (done):** `beside` can be by target, so the clash of names is
+looked for in the list that applies (`listed_beside`,
+`crates/cli/src/export.rs`).
 
 **Either order with 4086:** if 4086 is done, `ready` also asks
 `contract::paths::emptiable` of each folder the export will replace, so

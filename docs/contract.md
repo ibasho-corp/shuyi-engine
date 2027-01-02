@@ -1133,12 +1133,13 @@ the target's Rust triple and `shuyi.ron`'s `export.features`, and writes
 its package into `--out`: `windows` a zip, `linux` a `tar.gz`, `macos` a
 folder with one universal `.app` signed ad hoc, `web` the web build's
 folder and its zip with `index.html` at the root. `export.targets.<target>`
-replaces the package and the features for one target, and is all the
-`playdate` target reads of the part.
+replaces the package, the features and `beside` for one target, and is all the
+`playdate` target reads of the part; a `beside` there is refused, as a `.pdx`
+ships nothing beside. An edition's `beside` wins over a target's.
 
 Every package carries `NOTICES.txt`, the `windows` and `macos` ones
 `HOW-TO-OPEN.txt` for players, and each but `playdate`'s what
-`export.beside` names. A folder it ships under `web.music`'s or
+`export.beside` or its own target's `beside` names. A folder it ships under `web.music`'s or
 `web.voice`'s path is where `web` copies those files from, once. The
 desktop packages say who the game is, from
 `shuyi.ron`'s `app` part: `windows` links the icon and a version resource

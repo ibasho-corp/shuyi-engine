@@ -791,8 +791,8 @@ pub struct ExportPart {
     pub features: Vec<String>,
     /// The files and folders copied into the package.
     pub beside: Vec<Beside>,
-    /// What one target builds instead, by its id (`playdate`): a game whose
-    /// Playdate library is a package of its own, say.
+    /// What one target builds or ships instead, by its id (`playdate`): a
+    /// game whose Playdate library is a package of its own, say.
     pub targets: BTreeMap<String, TargetExport>,
     /// Whether a release web export needs `wasm-opt` (`required` until
     /// said).
@@ -830,7 +830,7 @@ pub enum WasmOptRule {
     Optional,
 }
 
-/// What one target's export builds, in place of the `export` part's.
+/// What one target's export builds and ships, in place of the `export` part's.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 #[non_exhaustive]
@@ -840,13 +840,29 @@ pub struct TargetExport {
     /// The features of that package it turns on, in place of
     /// `export.features`.
     pub features: Option<Vec<String>>,
+    /// What its package ships beside the program, in place of
+    /// `export.beside`; an edition's `beside`, being the narrower choice,
+    /// wins over it. Refused on a target that ships nothing beside
+    /// (`playdate`).
+    pub beside: Option<Vec<Beside>>,
 }
 
 impl TargetExport {
     /// A target's export that builds `package` with `features`, each `None`
     /// to keep what the target would build.
     pub fn new(package: Option<String>, features: Option<Vec<String>>) -> Self {
-        Self { package, features }
+        Self {
+            package,
+            features,
+            beside: None,
+        }
+    }
+
+    /// The same, shipping `beside` in place of `export.beside`.
+    #[must_use]
+    pub fn with_beside(mut self, beside: Vec<Beside>) -> Self {
+        self.beside = Some(beside);
+        self
     }
 }
 
@@ -924,7 +940,7 @@ pub struct Edition {
     #[serde(default)]
     pub content: Option<String>,
     /// What its packages ship beside the program, in place of
-    /// `export.beside`.
+    /// `export.beside` and of a target's own list.
     #[serde(default)]
     pub beside: Option<Vec<Beside>>,
     /// What its packages may hold, in place of the project's `disclosure`
@@ -1228,7 +1244,17 @@ mod tests {
             TargetExport::new(None, Some(Vec::new()))
         );
         assert_eq!(part.targets["linux"], TargetExport::default());
-        assert!(Config::parse(r#"(export: (targets: {"playdate": (beside: [])}))"#).is_err());
+
+        let text = r#"(export: (targets: {"windows": (beside: [(path: "tools")])}))"#;
+        let part = Config::parse(text).unwrap().export.unwrap();
+        let tools = Beside {
+            path: "tools".to_owned(),
+            ..Beside::default()
+        };
+        assert_eq!(
+            part.targets["windows"],
+            TargetExport::new(None, None).with_beside(vec![tools])
+        );
     }
 
     #[test]
