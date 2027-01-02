@@ -552,6 +552,7 @@ fn the_controls_list_each_screens_actions_with_the_keymaps_keys_and_buttons() {
     let controls: &dyn Controls = &game;
     assert_eq!(controls.listed(), listed);
     assert_eq!(Silent.listed(), []);
+    assert!(!Silent.is_pointer_only());
 }
 
 /// A set whose fixed key, `F3`, stops: a layout may still bind `F3` to `Go`.
