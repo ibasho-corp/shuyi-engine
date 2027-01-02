@@ -1103,6 +1103,25 @@ fn the_backends_report_of_its_pacing_confirms_a_request_for_a_cap() {
     assert_eq!(running(&app).ctx().pacing(), Some(report));
 }
 
+/// A game's frame asks for the graphics chip's time while the player has
+/// the frame rate line on.
+#[test]
+fn a_frame_asks_for_the_graphics_chips_time_while_the_line_is_on() {
+    let mut app = App::running(toy::game());
+    let mut p = HeadlessPlatform::new();
+    let asked = Rc::new(RefCell::new(Vec::new()));
+    let kept = Rc::clone(&asked);
+    p.set_present_hook(Some(Box::new(move |frame| {
+        kept.borrow_mut().push(frame.time_gpu);
+    })));
+    for (at, on) in [(0, false), (17, true), (34, true), (51, false)] {
+        let ctx = app.game_mut().unwrap().ctx_mut();
+        ctx.preview_settings(|s| s.show_frame_rate = on);
+        let _ = app.frame(&mut p, Millis(at));
+    }
+    assert_eq!(*asked.borrow(), [false, true, true, false]);
+}
+
 /// Presenting again shows the last frame without running one: no input is
 /// read, nothing steps.
 #[test]

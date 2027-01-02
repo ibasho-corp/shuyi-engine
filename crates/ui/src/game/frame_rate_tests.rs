@@ -24,8 +24,14 @@ fn game(on: bool) -> Game<Toy> {
 
 /// A frame of `dt` seconds after a report of `fps`.
 fn frame(game: &mut Game<Toy>, fps: u16, dt: f32) {
+    gpu_frame(game, fps, None, dt);
+}
+
+/// [`frame`], the report with the graphics chip's time.
+fn gpu_frame(game: &mut Game<Toy>, fps: u16, gpu_us: Option<u32>, dt: f32) {
     let mut report = Pacing::new(FrameCap::Fps(60), 0);
     report.fps = fps;
+    report.gpu_us = gpu_us;
     game.set_pacing(report);
     game.frame(&[], dt);
 }
@@ -57,6 +63,49 @@ fn a_console_too_narrow_for_the_line_shows_none() {
         frame(&mut off, 60, 0.1);
         assert_eq!(on.buffer(), off.buffer(), "{cols}");
     }
+}
+
+#[test]
+fn the_graphics_chips_time_follows_the_rate_to_a_tenth_of_a_millisecond() {
+    for (us, shown) in [
+        (2_300, "gpu 2.3 ms"),
+        (2_349, "gpu 2.3 ms"),
+        (2_350, "gpu 2.4 ms"),
+        (960, "gpu 1.0 ms"),
+        (12, "gpu 0.0 ms"),
+        (u32::MAX, "gpu 4294967.2 ms"),
+    ] {
+        let mut game = game(true);
+        gpu_frame(&mut game, 60, Some(us), 0.1);
+        let want = format!("60 fps  {shown}");
+        assert!(top(&game).ends_with(&want), "{us}: {:?}", top(&game));
+    }
+    let mut game = game(true);
+    gpu_frame(&mut game, 60, None, 0.1);
+    assert!(top(&game).ends_with("60 fps"), "{:?}", top(&game));
+}
+
+#[test]
+fn a_console_too_narrow_for_both_shows_the_rate_alone() {
+    for (cols, both) in [(18, true), (17, false), (6, false)] {
+        let mut game = game_of(cols, 3, true, false);
+        gpu_frame(&mut game, 60, Some(2_300), 0.1);
+        let want = if both { "60 fps  gpu 2.3 ms" } else { "60 fps" };
+        assert!(top(&game).ends_with(want), "{cols}: {:?}", top(&game));
+        assert_eq!(top(&game).contains("gpu"), both, "{cols}");
+    }
+}
+
+#[test]
+fn the_graphics_chips_time_is_taken_once_a_second_with_the_rate() {
+    let mut game = game(true);
+    gpu_frame(&mut game, 60, None, 0.125);
+    gpu_frame(&mut game, 60, Some(2_300), 0.5);
+    assert!(top(&game).ends_with("60 fps"), "{:?}", top(&game));
+    gpu_frame(&mut game, 60, Some(2_300), 0.5);
+    assert!(top(&game).ends_with("gpu 2.3 ms"), "{:?}", top(&game));
+    gpu_frame(&mut game, 60, Some(9_900), 0.5);
+    assert!(top(&game).ends_with("gpu 2.3 ms"), "{:?}", top(&game));
 }
 
 #[test]

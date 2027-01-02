@@ -219,6 +219,10 @@ pub enum Show<'a> {
 /// ```
 #[derive(Debug, Clone, Copy)]
 #[non_exhaustive]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a fact of the frame by itself: no state they make up together"
+)]
 pub struct Frame<'a> {
     /// What it shows.
     pub show: Show<'a>,
@@ -299,6 +303,15 @@ pub struct Frame<'a> {
     /// draws each frame ignores it. `false` in doubt, and on a card's frame
     /// and the errors'.
     pub repeats: bool,
+    /// Whether to time how long the graphics chip takes to draw: while the
+    /// player has the frame rate line on
+    /// ([`Settings::show_frame_rate`](shuyi_ui::settings::Settings::show_frame_rate)),
+    /// on a game's frame. A backend that can reports the mean of each
+    /// second in
+    /// [`Pacing::gpu_us`](shuyi_ui::frame_cap::Pacing::gpu_us), and asks
+    /// the chip for nothing while this is `false`; one that can't ignores
+    /// it.
+    pub time_gpu: bool,
 }
 
 impl<'a> Frame<'a> {
@@ -320,6 +333,7 @@ impl<'a> Frame<'a> {
             typing: false,
             cursor: CursorShape::Arrow,
             repeats: false,
+            time_gpu: false,
         }
     }
 

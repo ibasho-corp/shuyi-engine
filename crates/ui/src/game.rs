@@ -344,8 +344,9 @@ pub struct Game<G: GameData> {
     /// [`Ctx::flash`]).
     effects: Effects,
     /// The frame rate line's number while the player has it on: when it
-    /// was taken ([`Ctx::clock_ms`]) and the frames a second.
-    frame_rate: Option<(u64, u16)>,
+    /// was taken ([`Ctx::clock_ms`]), the frames a second, and the graphics
+    /// chip's time in microseconds.
+    frame_rate: Option<(u64, u16, Option<u32>)>,
     /// The characters no font could draw in a text run, each with the
     /// run's font: those a debug build has logged
     /// ([`log_missing`](Self::log_missing)).
@@ -1542,9 +1543,11 @@ impl<G: GameData> Game<G> {
     /// While the player has it on
     /// ([`Settings::show_frame_rate`](crate::settings::Settings)), prints
     /// the measured frames a second (`60 fps`, [`Pacing::fps`]) in the
-    /// top-right corner. The number is taken once a second of the clock. There is no
-    /// line before anything was measured, or where the console is too
-    /// narrow for it.
+    /// top-right corner, with the graphics chip's time where the platform
+    /// measured it (`60 fps  gpu 2.3 ms`, [`Pacing::gpu_us`]) and the
+    /// console has room for both. The numbers are taken once a second of
+    /// the clock. There is no line before anything was measured, or where
+    /// the console is too narrow for it.
     fn draw_frame_rate(&mut self, now_ms: u64) {
         if !self.ctx.settings().show_frame_rate {
             self.frame_rate = None;
@@ -1552,18 +1555,28 @@ impl<G: GameData> Game<G> {
         }
         let kept = self
             .frame_rate
-            .filter(|&(at, _)| now_ms >= at && now_ms - at < FRAME_RATE_MS);
+            .filter(|&(at, ..)| now_ms >= at && now_ms - at < FRAME_RATE_MS);
         self.frame_rate = kept.or_else(|| {
-            let fps = self.ctx.pacing()?.fps;
-            (fps > 0).then_some((now_ms, fps))
+            let pacing = self.ctx.pacing()?;
+            (pacing.fps > 0).then_some((now_ms, pacing.fps, pacing.gpu_us))
         });
-        let Some((_, fps)) = self.frame_rate else {
+        let Some((_, fps, gpu_us)) = self.frame_rate else {
             return;
         };
+        let width = i32::from(self.buffer.width());
         // check-text: a number and its unit, the same in every language
-        let line = format!("{fps} fps");
+        let rate = format!("{fps} fps");
+        let line = gpu_us
+            .map(|us| {
+                // To a tenth of a millisecond.
+                let tenths = us.saturating_add(50) / 100;
+                // check-text: a number and its unit, the same in every language
+                format!("{rate}  gpu {}.{} ms", tenths / 10, tenths % 10)
+            })
+            .filter(|both| self.buffer.text_cells(both) <= width)
+            .unwrap_or(rate);
         let len = self.buffer.text_cells(&line);
-        let x = i32::from(self.buffer.width()) - len;
+        let x = width - len;
         if x < 0 {
             return;
         }

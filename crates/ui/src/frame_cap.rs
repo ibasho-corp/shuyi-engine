@@ -288,7 +288,8 @@ pub enum CapStatus {
 /// What the platform reports of its pacing, before each frame
 /// ([`Game::set_pacing`](crate::Game::set_pacing)): the cap it applied and
 /// its serial, whether it asked for vsync, the frames a second it
-/// measured, and whether the cap is the background's. Built with [`Pacing::new`]; the rest is assigned.
+/// measured, whether the cap is the background's, and how long the graphics
+/// chip took. Built with [`Pacing::new`]; the rest is assigned.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 #[non_exhaustive]
@@ -313,6 +314,15 @@ pub struct Pacing {
     /// in place of the player's higher one, as the window has no focus.
     #[serde(default)]
     pub background: bool,
+    /// How long the graphics chip took to draw a frame, in microseconds:
+    /// the mean of the last second's, changed once a second, without the
+    /// wait for the display. `None` until one is measured, where the
+    /// platform can't (the web), and while the player has the frame rate
+    /// line off
+    /// ([`Settings::show_frame_rate`](crate::settings::Settings::show_frame_rate)).
+    /// It differs from run to run, as [`fps`](Self::fps) does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gpu_us: Option<u32>,
 }
 
 impl Pacing {
@@ -326,6 +336,7 @@ impl Pacing {
             fps: 0,
             resting: false,
             background: false,
+            gpu_us: None,
         }
     }
 }
@@ -391,6 +402,21 @@ mod tests {
         assert_eq!(ron::from_str::<Pacing>(&new), Ok(want));
     }
 
+    /// So does one written before it had the graphics chip's time, and a
+    /// report without one is written as it was.
+    #[test]
+    fn a_report_written_before_the_gpus_time_reads() {
+        let old = "(cap:Fps(30),serial:2,vsync:true,fps:29,resting:false,background:false)";
+        let mut want = Pacing::new(FrameCap::Fps(30), 2);
+        want.vsync = true;
+        want.fps = 29;
+        assert_eq!(ron::from_str::<Pacing>(old), Ok(want));
+        assert_eq!(ron::to_string(&want).unwrap(), old);
+        want.gpu_us = Some(2_300);
+        let new = ron::to_string(&want).unwrap();
+        assert_eq!(ron::from_str::<Pacing>(&new), Ok(want));
+    }
+
     #[test]
     fn a_report_starts_unmeasured() {
         let pacing = Pacing::new(FrameCap::Off, 3);
@@ -399,6 +425,7 @@ mod tests {
         assert_eq!(pacing.fps, 0);
         assert!(!pacing.resting);
         assert!(!pacing.background);
+        assert_eq!(pacing.gpu_us, None);
         assert_eq!(CapRequest::new(4).serial(), 4);
     }
 

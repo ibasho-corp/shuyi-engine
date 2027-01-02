@@ -333,11 +333,11 @@ and `settings.flashing`. `OptionRow::motion()`, `OptionRow::shake_strength()` an
 `OptionRow::scale()` picks how the picture fills the window, "Sharp pixels" or "Fill the
 screen" (`settings.scale`). Until the player picks, the game's `DEFAULT_SCALE` holds, or
 `.scale(ScaleMode::Fit)` on a `BasicGame`.
-`OptionRow::show_frame_rate()` shows `60 fps` in a corner, in any build (20 at
-rest).
+`OptionRow::show_frame_rate()` shows `60 fps` (20 at rest), on a desktop with
+the graphics chip's time, `gpu 2.3 ms`.
 `OptionRow::text_size()` offers the game's `text_sizes()`. Bigger text leaves fewer
-cells: size screens from `buf.width()`.
-`OptionRow::choice` is the row for your own few-valued setting.
+cells: size from `buf.width()`.
+`OptionRow::choice` is for your own few-valued setting.
 
 While its window has no focus a game runs on, with sound, unless its
 `impl GameSettings` says to pause or go quiet:

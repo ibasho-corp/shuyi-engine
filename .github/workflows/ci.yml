@@ -572,6 +572,11 @@ jobs:
           cargo build -p shuyi-app --example stop_save --locked
           xvfb-run -a -s "-screen 0 1280x1024x24" \
             cargo test -p shuyi-app --test session_end --locked -- --ignored
+      # Ticket 4631: a time above 0 or none, and no error of OpenGL's.
+      - name: The graphics chip's time on the frame rate line
+        run: |
+          cargo build -p shuyi-app --example gpu_time --locked
+          xvfb-run -a -s "-screen 0 1280x1024x24" target/debug/examples/gpu_time 4
       - name: Build Hello, Grid with the capture mode
         run: cargo build -p hello-grid --features capture --locked
       - name: Hello, Grid's plan, twice, the same pictures both times

@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: todo
+status: done
 blocked_by: ["4630"]
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 4631 — The frame-rate line shows how long the graphics chip took, in any desktop build
@@ -95,22 +95,22 @@ timer gives it, and 2382 puts its own in its place.
 
 ## Acceptance criteria
 
-- [ ] With a fake timer giving 2,300 µs, the line reads
+- [x] With a fake timer giving 2,300 µs, the line reads
       `60 fps  gpu 2.3 ms`; with none, `60 fps`.
-- [ ] With the setting off, no query is made (a test counts the fake's
+- [x] With the setting off, no query is made (a test counts the fake's
       calls).
-- [ ] A result that comes 3 frames late, and one that never comes, stop
+- [x] A result that comes 3 frames late, and one that never comes, stop
       nothing.
-- [ ] On a context older than 3.3 without the extension, no GL query
+- [x] On a context older than 3.3 without the extension, no GL query
       function is called.
-- [ ] In CI's `render` job a run of its own with the timer on (not one whose
+- [x] In CI's `render` job a run of its own with the timer on (not one whose
       pictures are compared, since the time varies) reports either a time
       above 0 or none, and no error of GL.
-- [ ] A session record holds at most one report a second for it.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A session record holds at most one report a second for it.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -120,10 +120,39 @@ timer gives it, and 2382 puts its own in its place.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+- **What shipped.** While the player has the frame rate line on, a desktop
+  build of any kind adds the graphics chip's time: `60 fps  gpu 2.3 ms`.
+  The timer is `crates/app/src/gpu_time.rs` (which query is free, the
+  second's mean, the version text; tested over a fake chip) and
+  `gpu_time/gl.rs` (OpenGL's calls). `Frame::time_gpu` turns it on, and
+  `Pacing::gpu_us` brings the number back.
+- **By hand** (step 4), on Nick's Windows PC with other builds running, so
+  the frame rates wobble: the new example `gpu_time` in a release build,
+  no frame cap, vsync on, four seconds with the line off and four with it
+  on. The number grows with the load:
+
+  | See-through layers over the frame | Line off | Line on | The chip's time |
+  |---|---|---|---|
+  | 0 | 60 fps | 68 fps | 0.2 ms |
+  | 400 | 73 fps | 87 fps | 12.2 ms |
+  | 4,000 | 10 fps | 11 fps | 90.1 ms |
+
+  No error of OpenGL's in any. The timer costs nothing that shows above
+  the machine's noise.
+- **Deviations.** OpenGL ES counts as having no timer: its extension has
+  calls of other names, which miniquad doesn't load. A time of 0 is taken
+  as none. The first time shows a second or two after the line is turned
+  on, as both the mean and the line change once a second. A `Pacing`
+  without a time is written as before, so records don't change.
+- macroquad's own query stays off: only its `telemetry` turns it on, and
+  nothing here calls that.
+- Not seen: the line on macOS and on Linux with a real driver. CI's
+  `render` job runs the example on Mesa's software OpenGL.
+- 2382's clause on this ticket now says what holds.
+- Skills: the `shuyi-screen` skill's line on the row names the time.
+- Guides: none, this adds no direction, module or move.
+- Coordinated: no peers told (the conductor's instruction)
+
+Follow-ups: none
+
+Behaviour: shuyi-app, shuyi-ui: on a desktop the player's frame rate line adds the graphics chip's time (`60 fps  gpu 2.3 ms`) where the console has room for it and the driver can tell.

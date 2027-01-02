@@ -32,8 +32,9 @@ targets = ["x86_64-unknown-linux-gnu"]
 # `crates/cli/web/net.js`, `src/lifecycle/web.rs` with
 # `crates/cli/web/lifecycle.js`, and the other web plugins', the only
 # `#[allow(unsafe_code)]` with the Windows calls; game ADR-0034, and
-# game ADR-0004 rule 5: no `unsafe` outside the platform), and the page can
-# ask whether a frame is due (`src/pacing/web.rs` exports it). `cargo xtask lint-copy`
+# game ADR-0004 rule 5: no `unsafe` outside the platform), the page can
+# ask whether a frame is due (`src/pacing/web.rs` exports it), and the
+# graphics chip can be timed (`src/gpu_time/gl.rs`, OpenGL's calls). `cargo xtask lint-copy`
 # keeps the rest equal to the workspace's (ticket 3261).
 [lints.rust]
 unsafe_code = "deny"
@@ -239,3 +240,9 @@ required-features = ["capture"]
 # A game that saves only as it stops (ticket 4633): `tests/session_end.rs`
 # ends it as the system does, in CI's `render` job, and finds its save.
 name = "stop_save"
+
+[[example]]
+# The graphics chip's time on the frame rate line (ticket 4631), under as
+# much work as asked for. CI's `render` job runs it: a time or none, and no
+# error of OpenGL's.
+name = "gpu_time"
