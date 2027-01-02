@@ -912,10 +912,7 @@ fn pace<G: GameData>(pacer: &mut Pacer, platform: &Macroquad, app: &mut App<G>) 
     pacing::sleep(wait, pacing::seconds);
     pacer.waited(pacing::seconds());
     let mut pacing = pacer.pacing();
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        pacing.gpu_us = platform.gpu_us();
-    }
+    pacing.gpu_us = platform.gpu_us();
     app.set_pacing(pacing);
 }
 

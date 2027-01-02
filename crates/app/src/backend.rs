@@ -279,10 +279,14 @@ impl Macroquad {
 
     /// How long the graphics chip took to draw a frame, the last second's
     /// mean in microseconds: `None` unless the frames ask
-    /// ([`Frame::time_gpu`]) and it can tell.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// ([`Frame::time_gpu`]) and it can tell, which it can't on the web.
+    #[cfg_attr(target_arch = "wasm32", allow(clippy::unused_self))]
     pub(crate) fn gpu_us(&self) -> Option<u32> {
-        self.gpu_timer.mean_us()
+        #[cfg(not(target_arch = "wasm32"))]
+        let mean = self.gpu_timer.mean_us();
+        #[cfg(target_arch = "wasm32")]
+        let mean = None;
+        mean
     }
 
     /// Readies what plays the loaded `game`, and starts watching for controllers with
