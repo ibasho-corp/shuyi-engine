@@ -4,7 +4,7 @@
 //! an `i64` holds with no float.
 //!
 //! Time is a command of steps ([`Command::Advance`]), and the fire moves
-//! once each whole second of them ([`Hearth::second`]). One advance of `a +
+//! once each whole second of them. One advance of `a +
 //! b` steps therefore does just what one of `a`, then one of `b` do, to the
 //! last digit, which `TimedTurns` asks of a game whose record it keeps.
 //! Working an hour out in one product would be quicker, and would cut its
