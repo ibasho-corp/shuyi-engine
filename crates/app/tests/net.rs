@@ -27,6 +27,10 @@ enum Server {
     Echo,
     /// Closes right after the handshake.
     Close,
+    /// Closes right after the handshake and drops, reading nothing: the
+    /// client's sends then fail.
+    #[cfg(not(windows))]
+    Drop,
     /// Sends 12 messages of 512 KiB right after the handshake, 6 MiB.
     Flood,
     /// Reads nothing after the handshake, and keeps the link open.
@@ -43,7 +47,15 @@ fn serve<S: Read + Write>(stream: S, kind: Server) {
     };
     match kind {
         Server::Close => {
+            // It reads on until the client's close, as a server should.
             let _ = socket.close(None);
+            while socket.read().is_ok() {}
+            return;
+        }
+        #[cfg(not(windows))]
+        Server::Drop => {
+            let _ = socket.close(None);
+            return;
         }
         Server::Flood => {
             for i in 0..12 {
@@ -185,6 +197,23 @@ fn a_close_from_the_server_is_closed() {
     let events = poll_until(&mut client, Duration::from_secs(5), closed);
     assert_eq!(events, [WsEvent::Open, WsEvent::Closed(WsClose::Normal)]);
     assert_eq!(client.send(b"late"), Err(WsError::Closed));
+}
+
+// Not on Windows, where the reset such a server sends can throw the close
+// frame away before it is read.
+#[cfg(not(windows))]
+#[test]
+fn a_close_from_a_server_that_drops_with_sends_waiting_is_closed() {
+    let address = server(Server::Drop);
+    let mut client = WsClient::connect(&format!("ws://{address}"), WsOptions::new())
+        .unwrap_or_else(|e| panic!("{e}"));
+    for i in 0..100 {
+        if client.send(&message(i)) == Err(WsError::Closed) {
+            break;
+        }
+    }
+    let events = poll_until(&mut client, Duration::from_secs(5), closed);
+    assert_eq!(events, [WsEvent::Open, WsEvent::Closed(WsClose::Normal)]);
 }
 
 #[test]

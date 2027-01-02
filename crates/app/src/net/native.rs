@@ -11,6 +11,9 @@
 //! [`WsOptions::ping_every`] it pings, numbered, and times the server's
 //! pong of the last. A link that owes a pong, or takes no send, and gives
 //! no byte for [`WsOptions::silent_timeout`] is closed.
+//!
+//! A write that fails on an open link doesn't end it: [`Wire`] keeps the
+//! error, and the loop reads on for the server's close frame.
 
 use std::io::{self, Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpStream, ToSocketAddrs};
@@ -271,22 +274,84 @@ fn run(
     let _ = events.send(WsEvent::Closed(close));
 }
 
+/// The connection under TLS and the WebSocket. A server that closes and
+/// drops makes the writes fail while its close frame still waits to be read,
+/// so from [`Wire::keep_failures`] on, a write's error is kept and no write
+/// returns one: nothing above it stops reading, TLS and tungstenite's own
+/// replies included.
+struct Wire<T> {
+    inner: T,
+    /// The handshakes are over.
+    keeps: bool,
+    /// The first write that failed. Nothing is written after it.
+    failed: Option<io::Error>,
+}
+
+impl<T> Wire<T> {
+    fn new(inner: T) -> Self {
+        Self {
+            inner,
+            keeps: false,
+            failed: None,
+        }
+    }
+
+    fn keep_failures(&mut self) {
+        self.keeps = true;
+    }
+
+    /// `result`, or `done` when it is a failure to keep.
+    fn kept<R>(&mut self, result: io::Result<R>, done: R) -> io::Result<R> {
+        match result {
+            Err(error) if self.keeps && !is_would_block(&error) => {
+                self.failed = Some(error);
+                Ok(done)
+            }
+            result => result,
+        }
+    }
+}
+
+impl<T: Read> Read for Wire<T> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.inner.read(buf)
+    }
+}
+
+impl<T: Write> Write for Wire<T> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        if self.failed.is_some() {
+            return Ok(buf.len());
+        }
+        let result = self.inner.write(buf);
+        self.kept(result, buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        if self.failed.is_some() {
+            return Ok(());
+        }
+        let result = self.inner.flush();
+        self.kept(result, ())
+    }
+}
+
 /// The socket under the WebSocket: plain, or TLS over it.
-enum Socket {
-    Plain(TcpStream),
-    Tls(Box<StreamOwned<ClientConnection, TcpStream>>),
+enum Socket<T: Read + Write> {
+    Plain(Wire<T>),
+    Tls(Box<StreamOwned<ClientConnection, Wire<T>>>),
 }
 
 /// The socket, and whether it gave anything: a part of a long message is no
 /// message yet, and still says the server is there.
-struct Stream {
-    socket: Socket,
+struct Stream<T: Read + Write> {
+    socket: Socket<T>,
     /// Bytes were read since [`Stream::take_heard`].
     heard: bool,
 }
 
-impl Stream {
-    fn new(socket: Socket) -> Self {
+impl<T: Read + Write> Stream<T> {
+    fn new(socket: Socket<T>) -> Self {
         Self {
             socket,
             heard: false,
@@ -297,9 +362,16 @@ impl Stream {
     fn take_heard(&mut self) -> bool {
         core::mem::take(&mut self.heard)
     }
+
+    fn wire(&mut self) -> &mut Wire<T> {
+        match &mut self.socket {
+            Socket::Plain(wire) => wire,
+            Socket::Tls(stream) => &mut stream.sock,
+        }
+    }
 }
 
-impl Read for Stream {
+impl<T: Read + Write> Read for Stream<T> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let read = match &mut self.socket {
             Socket::Plain(stream) => stream.read(buf),
@@ -310,7 +382,7 @@ impl Read for Stream {
     }
 }
 
-impl Write for Stream {
+impl<T: Read + Write> Write for Stream<T> {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         match &mut self.socket {
             Socket::Plain(stream) => stream.write(buf),
@@ -333,7 +405,7 @@ fn open(
     options: &WsOptions,
     deadline: Instant,
     shared: &Shared,
-) -> Result<WebSocket<Stream>, WsClose> {
+) -> Result<WebSocket<Stream<TcpStream>>, WsClose> {
     let tls = if target.tls {
         Some(tls_config(options)?)
     } else {
@@ -354,11 +426,11 @@ fn open(
         Some(config) => Socket::Tls(Box::new(tls_handshake(
             config,
             &target.host,
-            tcp,
+            Wire::new(tcp),
             deadline,
             shared,
         )?)),
-        None => Socket::Plain(tcp),
+        None => Socket::Plain(Wire::new(tcp)),
     };
     let mut attempt = tungstenite::client(target.request.clone(), Stream::new(socket));
     loop {
@@ -446,10 +518,10 @@ fn lookup(host: &str, port: u16, deadline: Instant) -> Result<Vec<SocketAddr>, W
 fn tls_handshake(
     config: Arc<ClientConfig>,
     host: &str,
-    mut tcp: TcpStream,
+    mut tcp: Wire<TcpStream>,
     deadline: Instant,
     shared: &Shared,
-) -> Result<StreamOwned<ClientConnection, TcpStream>, WsClose> {
+) -> Result<StreamOwned<ClientConnection, Wire<TcpStream>>, WsClose> {
     let name = ServerName::try_from(host.to_owned())
         .map_err(|e| WsClose::Error(format!("{host}: {e}")))?;
     let mut connection =
@@ -478,8 +550,8 @@ fn wait(deadline: Instant, shared: &Shared) -> Result<(), WsClose> {
 }
 
 /// The open link's loop, until it closes.
-fn serve(
-    mut socket: WebSocket<Stream>,
+fn serve<T: Read + Write>(
+    mut socket: WebSocket<Stream<T>>,
     options: &WsOptions,
     shared: &Shared,
     commands: &Receiver<Command>,
@@ -488,9 +560,13 @@ fn serve(
     // The bytes of the message tungstenite holds and hasn't written yet.
     let mut unflushed: Option<usize> = None;
     let mut closing: Option<Instant> = None;
+    // The server's close frame was read: the link ends as that close,
+    // whatever fails around it.
+    let mut heard_close = false;
     let mut asked: Option<Instant> = None;
     let mut pings = Pings::new(options.ping_every());
     let mut silence = Silence::new(options.silent_timeout());
+    socket.get_mut().wire().keep_failures();
     loop {
         if shared.close_asked.load(Ordering::Acquire) {
             // The close command waits behind an unflushed send; this
@@ -513,16 +589,11 @@ fn serve(
                 }
             }
             Err(error) if is_ws_would_block(&error) => {}
-            Err(error) => return ws_close(error),
+            Err(error) => return ended(error, heard_close, socket.get_mut(), shared),
         }
         let mut idle = true;
-        // Past the inbound cap, nothing is read until the game polls.
-        let reading = shared.inbound.load(Ordering::Acquire) < INBOUND_CAP;
-        let read = if reading {
-            socket.read()
-        } else {
-            Err(tungstenite::Error::Io(io::ErrorKind::WouldBlock.into()))
-        };
+        let reading = takes_more(shared, socket.get_mut());
+        let read = read_if(reading, &mut socket);
         match read {
             Ok(Message::Binary(bytes)) => {
                 idle = false;
@@ -536,6 +607,7 @@ fn serve(
             // flush, and the link ends at a read after it.
             Ok(Message::Close(_)) => {
                 idle = false;
+                heard_close = true;
                 closing.get_or_insert_with(|| Instant::now() + CLOSE_WAIT);
             }
             Ok(Message::Pong(payload)) => {
@@ -545,11 +617,18 @@ fn serve(
             // A ping is answered at the next flush.
             Ok(_) => idle = false,
             Err(error) if is_ws_would_block(&error) => {}
-            Err(error) => return ws_close(error),
+            Err(error) => return ended(error, heard_close, socket.get_mut(), shared),
+        }
+        if socket.get_mut().wire().failed.is_some() {
+            if heard_close {
+                return WsClose::Normal;
+            }
+            // Read on for the close frame, writing nothing, for a while.
+            closing.get_or_insert_with(|| Instant::now() + CLOSE_WAIT);
         }
         if let Some(until) = closing {
             if Instant::now() >= until {
-                return WsClose::Normal;
+                return end(socket.get_mut(), shared).unwrap_or(WsClose::Normal);
             }
             if idle {
                 thread::sleep(IDLE);
@@ -577,24 +656,69 @@ fn serve(
         match next_command(commands, idle) {
             Ok(Command::Send(bytes)) => {
                 let len = bytes.len();
-                if let Err(close) = written(socket.write(Message::Binary(bytes.into()))) {
-                    return close;
+                match written(socket.write(Message::Binary(bytes.into()))) {
+                    Ok(()) => unflushed = Some(len),
+                    Err(close) => return close,
                 }
-                unflushed = Some(len);
             }
-            Ok(Command::Close) => {
-                if let Err(close) = written(socket.close(None)) {
-                    return close;
-                }
-                closing = Some(Instant::now() + CLOSE_WAIT);
-            }
+            Ok(Command::Close) => match written(socket.close(None)) {
+                Ok(()) => closing = Some(Instant::now() + CLOSE_WAIT),
+                Err(close) => return close,
+            },
             Err(RecvTimeoutError::Timeout) => {}
             // The client is gone; `cancelled` is set too.
-            Err(RecvTimeoutError::Disconnected) => {
-                shared.cancelled.store(true, Ordering::Release);
-            }
+            Err(RecvTimeoutError::Disconnected) => shared.cancelled.store(true, Ordering::Release),
         }
     }
+}
+
+/// Whether the turn reads. Past the inbound cap, nothing is read until the
+/// game polls; after a write failed, the close frame is looked for behind one
+/// cap more.
+fn takes_more<T: Read + Write>(shared: &Shared, stream: &mut Stream<T>) -> bool {
+    let cap = if stream.wire().failed.is_some() {
+        2 * INBOUND_CAP
+    } else {
+        INBOUND_CAP
+    };
+    shared.inbound.load(Ordering::Acquire) < cap
+}
+
+/// The next message, or nothing when `reading` is off.
+fn read_if<T: Read + Write>(
+    reading: bool,
+    socket: &mut WebSocket<Stream<T>>,
+) -> tungstenite::Result<Message> {
+    if reading {
+        socket.read()
+    } else {
+        Err(tungstenite::Error::Io(io::ErrorKind::WouldBlock.into()))
+    }
+}
+
+/// How a link with a failed write and no close frame ends: [`None`] when no
+/// write failed. A close the game asked for makes it a normal one.
+fn end<T: Read + Write>(stream: &mut Stream<T>, shared: &Shared) -> Option<WsClose> {
+    let error = stream.wire().failed.as_ref()?;
+    Some(if shared.close_asked.load(Ordering::Acquire) {
+        WsClose::Normal
+    } else {
+        io_close(error)
+    })
+}
+
+/// How the link ends when tungstenite gives `error`: as the close frame
+/// read, else by the write that failed first, else by `error`.
+fn ended<T: Read + Write>(
+    error: tungstenite::Error,
+    heard_close: bool,
+    stream: &mut Stream<T>,
+    shared: &Shared,
+) -> WsClose {
+    if heard_close {
+        return WsClose::Normal;
+    }
+    end(stream, shared).unwrap_or_else(|| ws_close(error))
 }
 
 /// Gives the game a message's `bytes`, counted as waiting for its `poll`.
@@ -694,7 +818,10 @@ impl Pings {
     }
 
     /// Sends the next ping on `socket`, when one is due.
-    fn send_due(&mut self, socket: &mut WebSocket<Stream>) -> Result<(), WsClose> {
+    fn send_due<T: Read + Write>(
+        &mut self,
+        socket: &mut WebSocket<Stream<T>>,
+    ) -> Result<(), WsClose> {
         let Some(payload) = self.due() else {
             return Ok(());
         };
@@ -758,3 +885,6 @@ fn ws_close(error: tungstenite::Error) -> WsClose {
         error => WsClose::Error(error.to_string()),
     }
 }
+
+#[cfg(test)]
+mod tests;
