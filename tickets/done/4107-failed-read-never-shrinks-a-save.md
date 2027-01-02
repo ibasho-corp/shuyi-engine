@@ -285,11 +285,6 @@ Behaviour: shuyi-platform: a launch that can't read which crash was offered offe
 Book: *Saves and settings*, *When reading fails*, says what the engine does with its own stores.
 Skills: none, no schema, template, format or problem code changes.
 
-Searched the game (`gh search code --repo ibasho-corp/visions-of-shuyi`)
-for `profiles::load`, `keys_before_profiles`, `change_settings`,
-`add_profile`, `TipsSeen` and `FaultyStorage`: it uses them all, none in a
-way that stops compiling.
-
 Coordinated: no peers told (the conductor's instruction)
 
 Follow-ups: 4663
