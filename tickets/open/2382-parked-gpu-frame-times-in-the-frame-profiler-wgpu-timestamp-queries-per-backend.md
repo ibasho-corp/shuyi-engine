@@ -188,11 +188,12 @@ None.
   `Wants::timestamps`, in any build, for a game with a 3D view whose
   `render_scale` is `Dynamic`, and hands the time to 3141's controller
   only; if not, nothing to do (3141 adds it).
-- **Either order with 4631** (the GPU's time on the player's frame-rate
-  line, in any build): if 4631 is done, the backend also sets
-  `Wants::timestamps` while that line is on, and `Pacing`'s number comes
-  from `gpu_time` in place of 4631's OpenGL timer; if not, nothing to do
-  (4631 reads this timer).
+- **From 4631 (done)** (the GPU's time on the player's frame-rate line,
+  in any build): the backend also sets `Wants::timestamps` while a frame
+  has `Frame::time_gpu`, and `Pacing::gpu_us`, the mean of a second,
+  comes from `gpu_time` in place of 4631's OpenGL timer
+  (`crates/app/src/gpu_time/gl.rs`), which goes, with its row in
+  `crates/app/WORKAROUNDS.md`.
 - **The backend** that runs the renderer sets `FrameTimes::gpu` from
   `gpu_time` where it fills the rest of `FrameTimes`. If that backend
   doesn't fill `FrameTimes` yet (2325 measured only in `shuyi-app`),

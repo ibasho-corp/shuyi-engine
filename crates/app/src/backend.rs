@@ -50,6 +50,8 @@ use crate::audio;
 use crate::audio::in_house::InHouse;
 use crate::drops;
 use crate::focus::WindowFocus;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::gpu_time::{Gl, GpuTimer};
 use crate::ime::{Ime, ImeCall, caret_px};
 use crate::keys::InputStream;
 use crate::languages;
@@ -149,6 +151,9 @@ pub(crate) struct Macroquad {
     rest: Option<u16>,
     /// Its cap for a window without focus, if it had none.
     background_cap: Option<FrameCap>,
+    /// How long the graphics chip takes, while a frame asks.
+    #[cfg(not(target_arch = "wasm32"))]
+    gpu_timer: GpuTimer<Gl>,
     /// What tells that the computer slept.
     #[cfg(not(target_arch = "wasm32"))]
     asleep: Asleep,
@@ -230,6 +235,8 @@ impl Macroquad {
             rest: None,
             background_cap: None,
             #[cfg(not(target_arch = "wasm32"))]
+            gpu_timer: GpuTimer::default(),
+            #[cfg(not(target_arch = "wasm32"))]
             asleep: Asleep::default(),
             #[cfg(feature = "link")]
             link_input: Vec::new(),
@@ -268,6 +275,14 @@ impl Macroquad {
     /// with the focus, or with no such cap.
     pub(crate) fn background_cap(&self) -> Option<FrameCap> {
         self.background_cap
+    }
+
+    /// How long the graphics chip took to draw a frame, the last second's
+    /// mean in microseconds: `None` unless the frames ask
+    /// ([`Frame::time_gpu`]) and it can tell.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn gpu_us(&self) -> Option<u32> {
+        self.gpu_timer.mean_us()
     }
 
     /// Readies what plays the loaded `game`, and starts watching for controllers with
@@ -710,6 +725,9 @@ impl Platform for Macroquad {
         }
         #[cfg(windows)]
         self.composed.keep();
+        #[cfg(not(target_arch = "wasm32"))]
+        self.gpu_timer
+            .begin(frame.time_gpu, crate::pacing::seconds());
         view::set_window_camera();
         match frame.show {
             Show::Card(card) => self.draw_card(card, frame.loading, frame.scale),
@@ -730,6 +748,9 @@ impl Platform for Macroquad {
         } else if !frame.reload_errors.is_empty() {
             Self::draw_reload_errors(frame.reload_errors);
         }
+        // macroquad keeps what was drawn last until the camera is set.
+        #[cfg(not(target_arch = "wasm32"))]
+        self.gpu_timer.end(view::set_window_camera);
     }
 
     fn poll_input(&mut self, out: &mut Vec<RawInputEvent>) {

@@ -164,6 +164,25 @@ A device that runs at a fixed rate (the Playdate's 30) reports that rate
 as the cap applied, with the latest serial, so a request there is
 confirmed, and ignores `frame.rest`. A backend that never reports leaves every request pending.
 
+**The graphics chip's time.** While the player has the frame rate line on
+(`Settings::show_frame_rate`), a game's frame has `frame.time_gpu`. A
+backend that can then times how long the chip takes to draw, and assigns
+`Pacing::gpu_us` the mean of the last second's frames in microseconds,
+changed once a second; the line adds it (`60 fps  gpu 2.3 ms`). It is the
+drawing's time alone, without the wait for the display: near a frame's
+16.7 ms at 60 frames a second, the chip holds the game back. While the
+field is `false` it asks the chip for nothing. One that can't leaves `None`, and the
+line is `60 fps`.
+
+`shuyi-app` times it on a desktop in any build (`crates/app/src/gpu_time.rs`),
+with OpenGL's `GL_TIME_ELAPSED`, where the context is OpenGL 3.3 or has
+`GL_ARB_timer_query`. The query runs from the start of `present` to its
+end, so macroquad's clear before the frame is left out. Four queries take
+turns, each read when its answer is there and never waited for; with none
+free, a frame isn't timed. The web has no time: browsers round it or
+refuse it. To see it under a load:
+`cargo run --release -p shuyi-app --example gpu_time -- 400`.
+
 ## What one frame does
 
 `App` calls the platform in this order:
@@ -324,7 +343,8 @@ on winit). The headless backend keeps it (`Presented::Game`'s `typing`),
 and `Harness::typing()` reads it.
 `frame.frame_cap` and `frame.frame_cap_serial` are the frame cap the
 backend paces the next frames to, and `frame.rest` the lower rate of a
-game at rest (*The frame cap*, above).
+game at rest (*The frame cap*, above), and `frame.time_gpu` whether to time
+the graphics chip (there too).
 `Show`, `Frame` and `DisplayInfo` are `#[non_exhaustive]`: match with a
 `_` arm, since later tickets add to them (more than one screen, 3023).
 So are the input types a backend reads or builds (`RawInputEvent`,

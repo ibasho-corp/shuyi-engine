@@ -160,6 +160,11 @@
 //! the newest ten kept. On the web that entry offers a download. `shuyi run
 //! --session <file>` plays one.
 //!
+//! While the player has the frame rate line on, a desktop build of any kind
+//! times the graphics chip's drawing with OpenGL's own timer queries (the
+//! private module `gpu_time`, whose `gl` has their `unsafe` calls), and
+//! reports it in `shuyi_ui::frame_cap::Pacing::gpu_us`.
+//!
 //! Every debug build counts the heap: this crate turns on
 //! `shuyi_alloc_count`'s `global` feature, whose `#[global_allocator]`
 //! counts the bytes the whole program asks for, every thread's, and each
@@ -206,6 +211,8 @@ mod facts;
 mod focus;
 #[cfg(not(target_arch = "wasm32"))]
 mod folder;
+#[cfg(not(target_arch = "wasm32"))]
+mod gpu_time;
 mod image_textures;
 mod ime;
 pub mod keys;
@@ -904,7 +911,12 @@ fn pace<G: GameData>(pacer: &mut Pacer, platform: &Macroquad, app: &mut App<G>) 
     let wait = pacer.wait(pacing::seconds());
     pacing::sleep(wait, pacing::seconds);
     pacer.waited(pacing::seconds());
-    app.set_pacing(pacer.pacing());
+    let mut pacing = pacer.pacing();
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        pacing.gpu_us = platform.gpu_us();
+    }
+    app.set_pacing(pacing);
 }
 
 /// The build's end of the live link, which the loop drives around each

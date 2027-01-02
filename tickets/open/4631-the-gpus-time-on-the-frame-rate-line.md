@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: todo
+status: in-progress
 blocked_by: ["4630"]
 nick_input: none
 completed:
@@ -117,6 +117,12 @@ timer gives it, and 2382 puts its own in its place.
 - Unit: the turn of the queries, late and missing results, the mean, the
   version text read.
 - Integration: the `render` job's run.
+
+## Progress
+
+- Steps 1 to 3: the timer (`crates/app/src/gpu_time.rs`), `Pacing::gpu_us`,
+  `Frame::time_gpu`, the line, the docs, the example `gpu_time` and its CI
+  step are written. Next: run the tests, then step 4 by hand.
 
 ## Completion notes
 

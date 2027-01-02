@@ -2279,6 +2279,7 @@ fn present_game<G: GameData>(
     frame.typing = ctx.is_taking_text();
     frame.cursor = game.cursor();
     frame.repeats = pace.repeats;
+    frame.time_gpu = ctx.settings().show_frame_rate;
     platform.present(&frame);
 }
 

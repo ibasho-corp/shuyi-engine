@@ -314,8 +314,8 @@ Before writing one, look for it here:
   `Serialize`, `Deserialize` and `#[serde(default)]`): the engine saves
   its own beside them, so never write its fields by hand.
   `OptionRow::show_frame_rate()` (text key `options.row.show_frame_rate`)
-  puts `60 fps` in the top-right corner in any build: draw no frame rate of
-  your own. `OptionRow::text_size()` (text key `options.row.text_size`)
+  puts `60 fps` (on a desktop `60 fps  gpu 2.3 ms`) in the top-right corner
+  in any build: draw none of your own. `OptionRow::text_size()` (text key `options.row.text_size`)
   lets the player pick bigger text once `GameData::text_sizes` offers two
   `TextSize`s: a bigger one leaves fewer cells, so lay every screen out
   from `buf.width()` and `buf.height()`, never from a constant.

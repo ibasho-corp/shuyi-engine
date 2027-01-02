@@ -334,7 +334,7 @@ and `settings.flashing`. `OptionRow::motion()`, `OptionRow::shake_strength()` an
 screen" (`settings.scale`). Until the player picks, the game's `DEFAULT_SCALE` holds, or
 `.scale(ScaleMode::Fit)` on a `BasicGame`.
 `OptionRow::show_frame_rate()` shows `60 fps` in a corner, in any build (20 at
-rest).
+rest). On a desktop it adds the graphics chip's time, `60 fps  gpu 2.3 ms`.
 `OptionRow::text_size()` offers the game's `text_sizes()`. Bigger text leaves fewer
 cells: size screens from `buf.width()`.
 `OptionRow::choice` is the row for your own few-valued setting.
