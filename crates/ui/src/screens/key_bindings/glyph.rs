@@ -16,6 +16,11 @@
 //! cells, each action takes two rows, its slots under its label, and the
 //! help line may take two as well.
 //!
+//! A look whose title plate reaches past the panel's top row moves the
+//! panel down until the plate is on the screen
+//! ([`TitlePlate::rows_above`](crate::frame::draw::TitlePlate::rows_above)),
+//! its bottom where it was, unless no row of the list would be left.
+//!
 //! Rows that don't fit the panel scroll: the list moves up
 //! just enough to keep the focused row (or Restore defaults) on the panel,
 //! and a `▲` or `▼` on the panel's right border says rows are hidden above
@@ -40,7 +45,8 @@ use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
 use crate::frame::hit::{Hit, WidgetKey, grid_item};
 use crate::prelude::*;
 use crate::screens::{
-    help_rows, paint_back_mark, paint_scroll_marks, print_centered, print_centered_styled,
+    clear_of_plate, help_rows, paint_back_mark, paint_scroll_marks, print_centered,
+    print_centered_styled,
 };
 use crate::widgets::ask;
 use crate::widgets::list::{Scroll, window_for};
@@ -106,6 +112,8 @@ struct Layout {
     /// Rows everything under the switch is further down: 1 where the
     /// switch's second name has a row of its own.
     down: i32,
+    /// Rows the panel is under [`PANEL`]'s top, for its title's plate.
+    lower: i32,
 }
 
 impl Layout {
@@ -134,6 +142,7 @@ impl Layout {
                 name_w: SLOT_W,
                 row_h: 1,
                 down: 0,
+                lower: 0,
             };
         }
         let narrow = |with_fixed| {
@@ -148,6 +157,7 @@ impl Layout {
                 name_w: to_usize(pitch - SLOT_PITCH + to_i32(SLOT_W)),
                 row_h: 1,
                 down: 0,
+                lower: 0,
             }
         };
         let with_fixed = narrow(true);
@@ -177,7 +187,19 @@ impl Layout {
             name_w: to_usize(pitch - SLOT_PITCH + to_i32(SLOT_W)),
             row_h: 2,
             down: i32::from(label_x + switch >= right(panel)),
+            lower: 0,
         }
+    }
+
+    /// This layout with its panel's top on row `top` or lower, as far as
+    /// it leaves the switch, the columns' headings and one action on it.
+    fn lowered(mut self, top: i32) -> Self {
+        let least = 4 + self.down + self.row_h;
+        let lower = (top - self.panel.y).min(self.panel.h - least).max(0);
+        self.lower += lower;
+        self.panel.y += lower;
+        self.panel.h -= lower;
+        self
     }
 
     /// Cells for a label and its keys that can't change: up to a cell
@@ -355,12 +377,18 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &KeyBindingsView<G::Action>, buf: 
     let (black, bg) = (c(EngineColor::Background), c(EngineColor::Panel));
     let (text, dim) = (c(EngineColor::Text), c(EngineColor::TextDim));
     let bar = c(EngineColor::Focus);
-    let at = Layout::new(view, buf.width(), buf.height(), buf.widths());
     buf.fill_rect(buf.bounds(), Cell::new(' ', text, black));
     let look = PanelLook::new(BoxStyle::Single, text, bg)
         .with_border(c(EngineColor::Border))
         .with_title(c(EngineColor::Highlight));
     let look = ctx.panel_look(PanelKind::KeyBindings, look);
+    let at = Layout::new(view, buf.width(), buf.height(), buf.widths());
+    let at = at.lowered(clear_of_plate(
+        PANEL.y,
+        look.plate.as_ref(),
+        buf.spec(),
+        i32::MAX,
+    ));
     buf.panel(at.panel, &look, Some(&view.title));
     // What the box shows prints on the background the game gave it.
     let bg = look.bg;
@@ -371,14 +399,16 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &KeyBindingsView<G::Action>, buf: 
 
     for (j, heading) in view.columns.iter().enumerate() {
         // Over the gap after the slot too, a cell short of the next one.
-        let (x, y) = (at.slot_x(j) + 1, COLUMNS_Y + at.down);
+        let (x, y) = (at.slot_x(j) + 1, COLUMNS_Y + at.lower + at.down);
         let heading = buf.cut_text((x, y), heading, to_usize(at.pitch - 2));
         buf.print(x, y, &heading, dim, bg);
     }
     let placed = place(view, at.row_h);
-    let last = at.panel.y + at.panel.h - 2 - at.down;
+    // `place`'s rows are the panel's at [`PANEL`]'s top: `by` moves them.
+    let by = at.down + at.lower;
+    let last = at.panel.y + at.panel.h - 2 - by;
     let window = window(view, &placed, last);
-    let (headings, actions, restore) = shown(&placed, &window, last, at.down);
+    let (headings, actions, restore) = shown(&placed, &window, last, by);
     let mut rows = view.rows().zip(&actions).enumerate();
     for (group, heading_y) in view.groups.iter().zip(&headings) {
         if let Some(y) = *heading_y {
@@ -415,7 +445,7 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &KeyBindingsView<G::Action>, buf: 
         paint_back_mark(ctx, back, buf, (at.panel.x, 0), on, &ctx.widget_look());
     }
     let colors = (c(EngineColor::Border), bg);
-    let rows = (FIRST_ROW + at.down, last + at.down);
+    let rows = (FIRST_ROW + by, last + by);
     paint_scroll_marks(buf, at.right(), rows, &window, lines(&placed), colors);
 
     if let Some(message) = &view.message {
@@ -468,7 +498,7 @@ fn paint_switch<G: GameData>(
     .into_iter()
     .enumerate()
     {
-        let y = SWITCH_Y + to_i32(col) * at.down;
+        let y = SWITCH_Y + at.lower + to_i32(col) * at.down;
         let w = buf.text_cells(name) + 2;
         let side_rect = Rect::new(x - 1, y, w, 1);
         buf.hit_cells(side_rect, WidgetKey::default(), grid_item(row, col));

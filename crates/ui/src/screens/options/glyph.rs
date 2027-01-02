@@ -25,7 +25,9 @@ use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
 use crate::frame::hit::{Hit, WidgetKey, grid_item};
 use crate::layout::{Align, Edges, Layout, Length, Node, NodeKey, Style, layout};
 use crate::prelude::*;
-use crate::screens::{line_node, paint_back_mark, paint_scroll_marks, print_in, print_in_styled};
+use crate::screens::{
+    clear_of_plate, line_node, paint_back_mark, paint_scroll_marks, print_in, print_in_styled,
+};
 use crate::widgets::list::{Scroll, window_for};
 use crate::widgets::look::WidgetLook;
 use crate::widgets::{Size, ask};
@@ -151,21 +153,12 @@ fn places(view: &OptionsView, buf: &GlyphBuffer, plate: Option<&TitlePlate>) -> 
 
 /// The highest row the panel's top border, where its title sits, rises
 /// to on `buf`: [`TOP_MIN`], or with a `plate` behind the title the first
-/// row whose plate lies whole on the screen. The plate's top is its
-/// `text_top` picture pixels, at its zoom, above the title's row
-/// ([`GlyphBuffer::title_plate`]); a plate at the screen's edge isn't
-/// pulled in, as its rim would cross the title. Never so low that the
-/// smallest panel (a line) and the rows under it leave the screen: on a
-/// console too short for both, the plate is cut instead.
+/// row whose plate lies whole on the screen ([`clear_of_plate`]). Never so
+/// low that the smallest panel (a line) and the rows under it leave the
+/// screen: on a console too short for both, the plate is cut instead.
 fn top_min(plate: Option<&TitlePlate>, buf: &GlyphBuffer) -> i32 {
-    let Some(plate) = plate else {
-        return TOP_MIN;
-    };
-    let reach = u64::from(plate.text_top) * u64::from(plate.slice.scale());
-    let cell = u64::from(buf.spec().cell_h).max(1);
-    let rows = i32::try_from(reach.div_ceil(cell)).unwrap_or(i32::MAX);
     let lowest = i32::from(buf.height()) - BELOW_PANEL - (PANEL_FRAME_H + 1);
-    TOP_MIN.max(rows.min(lowest))
+    clear_of_plate(TOP_MIN, plate, buf.spec(), lowest)
 }
 
 /// The panel's lines, top to bottom: a row and its place in

@@ -94,7 +94,10 @@ impl<'a, G: GameData> PanelPen<'a, G> {
     /// top border, and gives the pen that paints its inside. The box is in
     /// the screen's look ([`Ctx::widget_look`]), as the game gives back a
     /// [`PanelKind::Game`] ([`GameData::panel_look`]): in the frame it names,
-    /// on a screen with colors.
+    /// on a screen with colors. Where that look puts a
+    /// [`TitlePlate`](crate::frame::draw::TitlePlate) behind the title, keep
+    /// `rect.y` at [`rows_above`](crate::frame::draw::TitlePlate::rows_above)
+    /// or lower, or the screen's top cuts the plate.
     pub fn open(
         ctx: &'a Ctx<G>,
         buf: &'a mut GlyphBuffer,

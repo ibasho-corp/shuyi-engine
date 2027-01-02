@@ -39,6 +39,8 @@ pub use crate::frame::draw::cut;
 
 use crate::ctx::{Ctx, GameData};
 use crate::frame::color::Rgb;
+use crate::frame::console::ConsoleSpec;
+use crate::frame::draw::TitlePlate;
 use crate::frame::glyph_buffer::{GlyphBuffer, Rect};
 use crate::input::fixed;
 use crate::input::help_keys::SEPARATOR;
@@ -172,6 +174,23 @@ pub(crate) fn paint_scroll_marks(
         buf.print(x, bottom, "▼", fg, bg);
     }
 }
+
+/// Row `y`, where a screen's titled box would start, or lower where the
+/// screen's top would cut the `plate` behind its title
+/// ([`TitlePlate::rows_above`]), but not below `lowest`: on a console too
+/// short for both, the box's text wins and the plate is cut.
+pub(crate) fn clear_of_plate(
+    y: i32,
+    plate: Option<&TitlePlate>,
+    spec: ConsoleSpec,
+    lowest: i32,
+) -> i32 {
+    let rows = plate.map_or(0, |plate| i32::from(plate.rows_above(spec)));
+    y.max(rows.min(lowest))
+}
+
+#[cfg(test)]
+mod plate_tests;
 
 #[cfg(test)]
 mod tests;

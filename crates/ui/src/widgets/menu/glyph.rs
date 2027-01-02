@@ -61,7 +61,10 @@ impl MenuFrame {
         }
     }
 
-    /// With `title` in the top border.
+    /// With `title` in the top border. Where the game's look puts a
+    /// [`TitlePlate`](crate::frame::draw::TitlePlate) behind it, paint the
+    /// menu at [`rows_above`](crate::frame::draw::TitlePlate::rows_above)
+    /// or lower, or the screen's top cuts the plate.
     #[must_use]
     pub fn with_title(mut self, title: impl Into<String>) -> Self {
         self.title = Some(title.into());

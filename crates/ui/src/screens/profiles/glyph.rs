@@ -24,16 +24,19 @@ use crate::frame::draw::{FocusRow, PanelKind, PanelLook};
 use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
 use crate::frame::hit::{Hit, WidgetKey};
 use crate::prelude::*;
-use crate::screens::{help_rows, paint_back_mark, print_centered, print_centered_styled};
+use crate::screens::{
+    clear_of_plate, help_rows, paint_back_mark, print_centered, print_centered_styled,
+};
 use crate::widgets::ask;
 use crate::widgets::name_entry::glyph::{
-    TYPING_HEIGHT, grid_height, paint_grid_in, paint_typing_in,
+    TYPING_HEIGHT, grid_height, look as name_entry_look, paint_grid_in, paint_typing_in,
 };
 use shuyi_assets::font::CellWidths;
 use shuyi_assets::lang::text_width;
 
 /// The panel's top and width, in cells; it is centred on the buffer's
-/// width (and no wider than it) and as tall as its rows ([`panel`]).
+/// width (and no wider than it) and as tall as its rows ([`panel`]). Its
+/// top is lower under a title plate that reaches past it ([`paint`]).
 const PANEL_Y: i32 = 5;
 /// Width of the panel.
 const PANEL_W: i32 = 40;
@@ -79,11 +82,15 @@ fn panel(rows: usize, buf: &GlyphBuffer) -> Rect {
     Rect::new((width - w) / 2, PANEL_Y, w, rows + 5)
 }
 
-/// A rect `w` wide (no wider than `buf`) and `h` tall in the middle of
-/// `buf`, its top no higher than the buffer's.
-fn middle(buf: &GlyphBuffer, w: i32, h: i32) -> Rect {
+/// A box `w` wide (no wider than `buf`) and `h` tall in the middle of
+/// `buf`, its top no higher than the buffer's, and lower where the plate
+/// behind its title in `look` would be cut ([`clear_of_plate`]), as long
+/// as the box stays over row `help_y`, the help line's.
+fn middle(buf: &GlyphBuffer, (w, h): (i32, i32), look: &PanelLook, help_y: i32) -> Rect {
     let rect = Rect::centered_in(buf.bounds(), w.min(i32::from(buf.width())), h);
-    Rect::new(rect.x, rect.y.max(0), rect.w, rect.h)
+    let (plate, lowest) = (look.plate.as_ref(), help_y - h);
+    let y = clear_of_plate(rect.y.max(0), plate, buf.spec(), lowest);
+    Rect::new(rect.x, y, rect.w, rect.h)
 }
 
 /// The look of the profiles' panel, in `style` with its border in
@@ -100,10 +107,17 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &ProfilesView, buf: &mut GlyphBuff
     let c = |e| ctx.palette.engine(e);
     let black = c(EngineColor::Background);
     let (text, dim) = (c(EngineColor::Text), c(EngineColor::TextDim));
-    let panel = panel(view.rows.len(), buf);
     buf.fill_rect(buf.bounds(), Cell::new(' ', text, black));
     let look = look(ctx, BoxStyle::Single, EngineColor::Border);
     let look = ctx.panel_look(PanelKind::Profiles, look);
+    let help = help_rows(&view.help, usize::from(buf.width()), buf.widths());
+    let help_y = i32::from(buf.height()) - i32::try_from(help.len()).unwrap_or(1);
+    // Under a plate the panel moves down, but keeps the message's rows and
+    // the place line's over the help line.
+    let mut panel = panel(view.rows.len(), buf);
+    let below = if view.place.is_some() { 4 } else { 2 };
+    let lowest = help_y - panel.h - below;
+    panel.y = clear_of_plate(panel.y, look.plate.as_ref(), buf.spec(), lowest);
     buf.panel(panel, &look, Some(&view.title));
     // What the box shows prints on the background the game gave it.
     let bg = look.bg;
@@ -132,8 +146,6 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &ProfilesView, buf: &mut GlyphBuff
         );
     }
 
-    let help = help_rows(&view.help, usize::from(buf.width()), buf.widths());
-    let help_y = i32::from(buf.height()) - i32::try_from(help.len()).unwrap_or(1);
     if let Some(place) = &view.place {
         // Two rows over the help line, under any box that is open.
         let width = usize::from(buf.width()).saturating_sub(PLACE_SIDES);
@@ -147,15 +159,20 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &ProfilesView, buf: &mut GlyphBuff
         print_centered(buf, y, message, c(EngineColor::Highlight), black);
     }
     if let Some(actions) = &view.actions {
-        paint_actions(ctx, buf, actions);
+        paint_actions(ctx, buf, actions, help_y);
     }
     if let Some(grid) = &view.grid {
-        let rect = middle(buf, NAME_BOX_W, grid_height(grid));
+        let rect = middle(
+            buf,
+            (NAME_BOX_W, grid_height(grid)),
+            &name_look(ctx),
+            help_y,
+        );
         hit_box(buf, rect, NAME_WIDGET);
         paint_grid_in(ctx, buf, rect, grid);
     }
     if let Some(typing) = &view.typing {
-        let rect = middle(buf, NAME_BOX_W, TYPING_HEIGHT);
+        let rect = middle(buf, (NAME_BOX_W, TYPING_HEIGHT), &name_look(ctx), help_y);
         hit_box(buf, rect, NAME_WIDGET);
         paint_typing_in(ctx, buf, rect, typing);
     }
@@ -169,6 +186,11 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &ProfilesView, buf: &mut GlyphBuff
     for (y, row) in (help_y..).zip(&help) {
         print_centered_styled(buf, y, row, &colors);
     }
+}
+
+/// The look the name boxes are painted in ([`paint_typing_in`]).
+fn name_look<G: GameData>(ctx: &Ctx<G>) -> PanelLook {
+    ctx.panel_look(PanelKind::NameEntry, name_entry_look(&ctx.palette))
 }
 
 /// Records an open box at `rect` under `widget`, over all under it: the
@@ -213,7 +235,12 @@ fn paint_row<G: GameData>(
 /// the middle with the profile's name in its top border and the items
 /// under each other in the player's language, the focused one as a
 /// highlight bar.
-fn paint_actions<G: GameData>(ctx: &Ctx<G>, buf: &mut GlyphBuffer, actions: &ActionsView) {
+fn paint_actions<G: GameData>(
+    ctx: &Ctx<G>,
+    buf: &mut GlyphBuffer,
+    actions: &ActionsView,
+    help_y: i32,
+) {
     let c = |e| ctx.palette.engine(e);
     let text = c(EngineColor::Text);
     let items = &actions.menu.items;
@@ -221,9 +248,9 @@ fn paint_actions<G: GameData>(ctx: &Ctx<G>, buf: &mut GlyphBuffer, actions: &Act
     let widest = labels.iter().map(|l| buf.text_cells(l)).max();
     let w = widest.unwrap_or(0).max(buf.text_cells(&actions.title) + 2) + 6;
     let h = i32::try_from(items.len()).unwrap_or(0) + 4;
-    let rect = middle(buf, w, h);
     let look = look(ctx, BoxStyle::Double, EngineColor::Focus);
     let look = ctx.panel_look(PanelKind::Profiles, look);
+    let rect = middle(buf, (w, h), &look, help_y);
     buf.panel(rect, &look, Some(&actions.title));
     // What the box shows prints on the background the game gave it.
     let bg = look.bg;
