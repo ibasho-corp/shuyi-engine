@@ -110,37 +110,37 @@ impl Module<Toy> for Painter {
 /// A window's textures: a picture is uploaded again when its revision or
 /// its size moved, and dropped once a frame doesn't draw it.
 #[derive(Default)]
-struct Window(Vec<(PaintedId, u32, (u16, u16), Vec<u8>)>);
+struct Window(Vec<(PaintedId, Painted)>);
 
 impl Window {
     /// Draws `frame`; fails if a texture shows other pixels than its
     /// picture.
     fn draw(&mut self, frame: &GlyphBuffer) {
-        let mut next = Vec::new();
-        for id in IDS {
-            let shown = |item: &Item| matches!(item, Item::Painted(p) if p.picture == id);
-            let Some(picture) = frame.pictures().get(id) else {
-                continue;
-            };
-            if !frame.items().iter().any(shown) {
-                continue;
+        let shown = |id| {
+            let of = |item: &Item| matches!(item, Item::Painted(p) if p.picture == id);
+            frame.items().iter().any(of)
+        };
+        let next: Vec<_> = frame
+            .pictures()
+            .iter()
+            .filter(|&(id, _)| shown(id))
+            .collect();
+        for &(id, picture) in &next {
+            let key = |p: &Painted| (p.revision(), p.size());
+            let held = self.0.iter().find(|(held, _)| *held == id);
+            if let Some((_, held)) = held.filter(|(_, held)| key(held) == key(picture)) {
+                assert_eq!(held.pixels(), picture.pixels(), "{id} {picture:?}");
             }
-            let (revision, size) = (picture.revision(), picture.size());
-            let held = self
-                .0
-                .iter()
-                .find(|t| (t.0, t.1, t.2) == (id, revision, size));
-            if let Some((.., pixels)) = held {
-                assert_eq!(pixels, picture.pixels(), "{id} r{revision}");
-            }
-            next.push((id, revision, size, picture.pixels().to_vec()));
         }
-        self.0 = next;
+        self.0 = next.into_iter().map(|(id, p)| (id, p.clone())).collect();
     }
 }
 
+/// A picture's id, size, pixels and tag: all but its revision.
+type Looks = (PaintedId, (u16, u16), Vec<u8>, Vec<u8>);
+
 /// The pictures of a frame, all but their revisions.
-fn pictures(game: &Game<Toy>) -> Vec<(PaintedId, (u16, u16), Vec<u8>, Vec<u8>)> {
+fn pictures(game: &Game<Toy>) -> Vec<Looks> {
     let all = game.buffer().pictures().iter();
     all.map(|(id, p)| (id, p.size(), p.pixels().to_vec(), p.tag().to_vec()))
         .collect()

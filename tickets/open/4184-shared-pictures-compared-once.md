@@ -93,9 +93,13 @@ None.
 - How often and how much of a picture is uploaded (4620).
 - The size of an `Item` (4122).
 
-**Either order with 4183:** if 4183 is done, keep what it holds back for
-the new screen: `show_frame_of` still finds each picture that differs. If
-not, nothing to do (4183 builds on the pass over pictures made here).
+**From 4183 (done):** `show_frame_of` no longer calls `absorb_pictures`.
+For each painted item of the old frame, and of its backdrop's scene, it
+calls `HeldPictures::show` (`crates/ui/src/frame/painted/held.rs`), which
+compares the pictures, swaps the old one in only where it differs, and
+clones it once a look. Keep that, and call it once a picture. `keep_old`
+(`frame/transition.rs`) notes the pictures a wipe brings once each
+already.
 
 ## Implementation steps
 

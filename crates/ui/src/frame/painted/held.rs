@@ -32,9 +32,10 @@ impl HeldPictures {
     /// Shows `old` as `table`'s picture `id` and holds the table's own,
     /// unless it looks the same: then it stays, its tag too.
     pub(crate) fn show(&mut self, table: &mut PaintedTable, id: PaintedId, old: &Painted) {
-        let own = match table.pictures.remove(&id) {
+        let pictures = table.pictures_mut();
+        let own = match pictures.by_id.remove(&id) {
             Some(own) if own.same_look(old) => {
-                table.pictures.insert(id, own);
+                pictures.by_id.insert(id, own);
                 self.old.remove(&id);
                 return;
             }
@@ -44,12 +45,12 @@ impl HeldPictures {
             let mut picture = old.clone();
             picture.revision = match &own {
                 Some(own) => own.revision.wrapping_add(1),
-                None => picture.revision.max(table.floor),
+                None => picture.revision.max(pictures.floor),
             };
             picture
         });
         let shown = picture.revision;
-        table.pictures.insert(id, picture);
+        pictures.by_id.insert(id, picture);
         self.own.insert(
             id,
             Own {
@@ -62,7 +63,7 @@ impl HeldPictures {
     /// Notes that `table`, which had no picture `id`, was given the old
     /// frame's, if it was: it goes when the pictures are given back.
     pub(crate) fn added(&mut self, table: &mut PaintedTable, id: PaintedId) {
-        let Some(picture) = table.pictures.get_mut(&id) else {
+        let Some(picture) = table.get_mut(id) else {
             return;
         };
         if let Some(old) = self.old.remove(&id) {

@@ -80,7 +80,8 @@ impl Screen<Toy> for Hud {
         atlas::show(&hud, buf.pictures_mut());
         if self.drawn.replace_with(|n| *n + 1) == self.join {
             let avatar = Image::filled(4, 4, BLUE);
-            atlas::insert(&mut hud, buf.pictures_mut(), "avatar", &avatar).unwrap();
+            let placed = atlas::insert(&mut hud, buf.pictures_mut(), "avatar", &avatar);
+            assert!(placed.is_ok(), "{placed:?}");
         }
         for (x, name) in [(0, "coin"), (16, "avatar")] {
             let dest = PxRect::new(x, 0, 16, 16);
@@ -97,8 +98,8 @@ fn avatar(h: &Harness<Toy>) -> Option<[u8; 4]> {
     let buf = h.game().buffer();
     let sprite = buf.painted_sprites().into_iter().find(|s| s.dest.x == 16)?;
     let page = buf.pictures().get(PaintedId::new("hud#0"))?;
-    let side = |px: i32| u16::try_from(px).unwrap();
-    Some(page.rgba_at(side(sprite.src.x), side(sprite.src.y)))
+    let (x, y) = (sprite.src.x.try_into().ok()?, sprite.src.y.try_into().ok()?);
+    Some(page.rgba_at(x, y))
 }
 
 #[test]
