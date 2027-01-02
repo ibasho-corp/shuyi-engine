@@ -244,7 +244,8 @@ pub fn paint_in_look<G: GameData>(
                 open_box = Some(place);
             }
             buf.hit_cells(width, WidgetKey::default(), grid_item(*i, 0));
-            let arrows = paint_row(ctx, buf, (row, bg, look), (panel.x + LABEL_DX, value_x), y);
+            let at = (panel.x + LABEL_DX, value_x, width.x + width.w);
+            let arrows = paint_row(ctx, buf, (row, bg, look), at, y);
             if let Some((left, right)) = arrows {
                 buf.hit_cells(
                     Rect::new(left, y, 1, 1),
@@ -349,13 +350,15 @@ impl BoxPlace {
 /// Paints `row` on console row `y`, its label and value at the columns
 /// `(label_x, value_x)`: the focused row's label is a highlight bar; a
 /// value the cursor changes sits between two arrows; the number box is a
-/// highlight bar where the value was. Returns the columns of the arrows,
+/// highlight bar where the value was. A value and its `►` stay left of
+/// column `end`, the panel's right border: a longer text is cut with `…`, and
+/// a volume shows its number alone. Returns the columns of the arrows,
 /// when they are shown. It prints on `bg`, the panel's, in `look`.
 fn paint_row<G: GameData>(
     ctx: &Ctx<G>,
     buf: &mut GlyphBuffer,
     (row, bg, look): (&RowView, Rgb, &WidgetLook),
-    (label_x, value_x): (i32, i32),
+    (label_x, value_x, end): (i32, i32, i32),
     y: i32,
 ) -> Option<(i32, i32)> {
     let c = |e| ctx.palette.engine(e);
@@ -378,6 +381,18 @@ fn paint_row<G: GameData>(
         ValueView::Text { text, adjustable } => (text.clone(), *adjustable),
         ValueView::Volume { level, max } => (volume_text(*level, *max), true),
     };
+    // A value the cursor changes keeps two cells for its `►` whether or
+    // not it is focused, so it reads the same either way.
+    let arrow = if adjustable { 2 } else { 0 };
+    let room = (end - value_x - arrow).max(0);
+    let value = match row.value {
+        ValueView::Volume { level, max } if buf.text_cells(&value) > room => {
+            level.min(max).to_string()
+        }
+        _ => value,
+    };
+    let room = usize::try_from(room).unwrap_or(0);
+    let value = buf.cut_text((value_x, y), &value, room);
     let value_fg = if row.focused { c(look.highlight) } else { text };
     buf.print(value_x, y, &value, value_fg, bg);
     if !(row.focused && adjustable) {
@@ -397,6 +412,7 @@ mod tests {
     use crate::toy::{ToyCtx, ctx};
     use crate::widgets::AskView;
     use alloc::collections::BTreeSet;
+    use shuyi_assets::font::CellWidths;
 
     /// The panel's box.
     fn panel(view: &OptionsView, buf: &GlyphBuffer, plate: Option<&TitlePlate>) -> Rect {
@@ -563,6 +579,63 @@ mod tests {
             true,
         )]);
         assert!(painted_row(&c, &v, PANEL.y + 2).contains("◄ ████████░░  80 ►"));
+    }
+
+    /// Values of 1 to 60 cells, narrow and wide: whatever the width, the
+    /// value and its `►` stop before the panel's right border, and only a
+    /// value too wide for its column is cut.
+    #[test]
+    fn a_value_of_any_width_stays_inside_the_panel() {
+        let c = ctx();
+        let black = c.palette.engine(EngineColor::Background);
+        for spec in [PC, ConsoleSpec::text(40, 24)] {
+            for (glyph, wide) in [('x', 1), ('あ', 2)] {
+                for (count, focused, adjustable) in (1..=60)
+                    .flat_map(|n| [(n, true, true), (n, false, true), (n, true, false)])
+                {
+                    let text = glyph.to_string().repeat(count);
+                    let v = view(vec![row("Language", words(&text, adjustable), focused)]);
+                    let mut buf = GlyphBuffer::with_spec(spec, Cell::new(' ', black, black))
+                        .with_widths(CellWidths::wide(['あ']));
+                    paint(&c, &v, &mut buf);
+                    let at = panel(&v, &buf, None);
+                    let (border, y) = (at.x + at.w - 1, at.y + 2);
+                    let of = format!("{count} x {glyph}, {focused} {adjustable}, {border}");
+                    let glyph_at = |x| buf.get(x, y).map_or(' ', |cell| cell.glyph);
+                    assert_eq!(glyph_at(border), '│', "{of}");
+                    assert!((border + 1..i32::from(spec.cols)).all(|x| glyph_at(x) == ' '));
+                    let value_x = at.x + value_dx(&v, &buf);
+                    let room = border - value_x - if adjustable { 2 } else { 0 };
+                    let width = i32::try_from(count).unwrap() * wide;
+                    let cut = (value_x..border).any(|x| glyph_at(x) == '…');
+                    assert_eq!(cut, width > room, "{of}");
+                    let arrow = (value_x..border).find(|&x| glyph_at(x) == '►');
+                    assert_eq!(arrow.is_some(), focused && adjustable, "{of}");
+                    if width <= room && arrow.is_some() {
+                        assert_eq!(arrow, Some(value_x + width + 1), "{of}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// A volume with no room for its bar shows its number.
+    #[test]
+    fn a_volume_too_wide_for_its_column_is_its_number_alone() {
+        let c = ctx();
+        let black = c.palette.engine(EngineColor::Background);
+        let volume = ValueView::Volume {
+            level: 100,
+            max: 100,
+        };
+        let v = view(vec![row("Music", volume, true)]);
+        let spec = ConsoleSpec::text(40, 24);
+        let mut buf = GlyphBuffer::with_spec(spec, Cell::new(' ', black, black));
+        paint(&c, &v, &mut buf);
+        let line: String = (0..40)
+            .map(|x| buf.get(x, PANEL.y + 2).map_or(' ', |cell| cell.glyph))
+            .collect();
+        assert!(line.ends_with("◄ 100 ►    │"), "{line}");
     }
 
     #[test]

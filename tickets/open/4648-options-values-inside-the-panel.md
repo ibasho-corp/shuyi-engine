@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -62,3 +62,7 @@ None.
 ## Completion notes
 
 *(Filled in by the session that completes the ticket.)*
+
+## Progress
+
+- The skin cuts values to the border, tests and snapshots done (`cargo test -p shuyi-ui` green). Next: notes, gates, PR.
