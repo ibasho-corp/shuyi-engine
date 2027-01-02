@@ -31,8 +31,8 @@ diff --git 09-test/crates/game/src/stages.rs 10-ship/crates/game/src/stages.rs
 -// ANCHOR: tools
  /// The game's tools: the engine's, and its scene, bot and replay on top.
  #[cfg(feature = "tools")]
- pub fn tools() -> crate::tools::Tools {
-     crate::tools::Tools::new(crate::game())
+ pub fn tools() -> shuyi_cli::BasicTools<crate::action::Action, Own> {
+     crate::tools::tools(crate::game())
  }
 -// ANCHOR_END: tools
 diff --git 09-test/shuyi.ron 10-ship/shuyi.ron

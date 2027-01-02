@@ -139,7 +139,9 @@ pub mod prelude {
     };
     pub use crate::contract::import::{ImportInput, Importers, import};
     pub use crate::contract::patch::{PatchInput, PatchOp, PatchOutput, patch};
-    pub use crate::contract::playtest::{PlaytestInput, PlaytestOutput, Summary, playtest};
+    pub use crate::contract::playtest::{
+        DEFAULT_TRIES, PlaytestInput, PlaytestOutput, Summary, playtest,
+    };
     pub use crate::contract::replay::{
         Record, ReplayInput, ReplayRun, replay, replay_text, ticks, turns,
     };

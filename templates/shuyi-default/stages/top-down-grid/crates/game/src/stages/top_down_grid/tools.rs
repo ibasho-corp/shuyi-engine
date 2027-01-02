@@ -15,8 +15,7 @@ use shuyi::core::prelude::{Bot, Limits, Pos, RandomBot, Solve, TerrainId, play, 
 use shuyi::prelude::grid::GridMap;
 use shuyi::prelude::test::{Measures, PlayedTry, Tried, bot_seed};
 use shuyi::prelude::*;
-use shuyi_cli::contract::playtest::DEFAULT_TRIES;
-use shuyi_cli::prelude::{BasicTools, PlaytestPlan};
+use shuyi_cli::prelude::{BasicTools, DEFAULT_TRIES, PlaytestPlan};
 
 use super::{MAP, StageRecord, StageScreen, TERRAINS};
 use crate::stages::{Action, Own};
