@@ -29,6 +29,8 @@
 //! ([`play_to`](Harness::play_to)).
 //!
 //! A game that wraps the `Harness` keeps its scripts through [`Scripts`].
+//! [`check_text_sizes`] checks that each screen fits each text size the
+//! game offers.
 
 use crate::alloc_prelude::*;
 use alloc::{format, vec};
@@ -67,9 +69,11 @@ mod kept;
 mod pointer;
 mod readers;
 mod scripts;
+mod text_sizes;
 #[cfg(feature = "std")]
 pub use kept::assert_session;
 pub use scripts::Scripts;
+pub use text_sizes::{Stop, TextSizeProblem, check_text_sizes};
 
 /// Simulated length of one frame, in seconds (60 fps): a script's frame.
 pub use crate::script::FRAME_DT;

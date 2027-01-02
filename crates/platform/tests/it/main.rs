@@ -21,6 +21,7 @@ mod session;
 mod sounds;
 mod steps;
 mod stopping;
+mod text_sizes;
 mod timed_turns;
 mod waits;
 

@@ -6,7 +6,6 @@
 use super::view::{PreviewView, Tab};
 use crate::ctx::{Ctx, GameData};
 use crate::frame::color::EngineColor;
-use crate::frame::draw::cut;
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
 use crate::prelude::*;
 use crate::text::LineSpacing;
@@ -52,7 +51,7 @@ fn paint_strip<G: GameData>(ctx: &Ctx<G>, view: &PreviewView, buf: &mut GlyphBuf
     if let Some(direction) = &strip.direction {
         x += 2;
         let room = usize::try_from(help_x - x - 1).unwrap_or(0);
-        let shown = cut(&format!("({direction})"), room, buf.widths());
+        let shown = buf.cut_text((x, 0), &format!("({direction})"), room);
         buf.print(x, 0, &shown, c(EngineColor::Text), bg);
     }
     if help_x > x {
@@ -80,7 +79,7 @@ fn paint_tabs<G: GameData>(ctx: &Ctx<G>, view: &PreviewView, buf: &mut GlyphBuff
     }
     if let Some(playing) = &view.playing {
         let at = format!("{} · {}", playing.file, playing.scene);
-        let shown = cut(&at, usize::from(buf.width()) - 2, buf.widths());
+        let shown = buf.cut_text((1, 1), &at, usize::from(buf.width()) - 2);
         buf.print(1, 1, &shown, dim, black);
     }
     let room = usize::try_from(bottom - LIST_Y).unwrap_or(0);
@@ -105,7 +104,7 @@ fn paint_tabs<G: GameData>(ctx: &Ctx<G>, view: &PreviewView, buf: &mut GlyphBuff
             } else {
                 (text, black)
             };
-            let shown = cut(line, usize::from(buf.width()) - 2, buf.widths());
+            let shown = buf.cut_text((1, y), line, usize::from(buf.width()) - 2);
             buf.print(1, y, &shown, fg, under);
             if let Some(value) = &item.value {
                 let (fg, under) = if focused { (fg, under) } else { (text, black) };
@@ -114,7 +113,7 @@ fn paint_tabs<G: GameData>(ctx: &Ctx<G>, view: &PreviewView, buf: &mut GlyphBuff
             y += 1;
         }
     }
-    let help = cut(&view.help, usize::from(buf.width()), buf.widths());
+    let help = buf.cut_text((0, bottom), &view.help, usize::from(buf.width()));
     let help_x = (width - i32::try_from(text_width(&help, buf.widths())).unwrap_or(0)) / 2;
     buf.print(help_x, bottom, &help, dim, black);
 }

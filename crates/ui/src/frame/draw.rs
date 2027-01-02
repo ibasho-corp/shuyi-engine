@@ -356,10 +356,11 @@ impl GlyphBuffer {
             return;
         };
         let room = usize::try_from(rect.w.saturating_sub(TITLE_FRAME)).unwrap_or(0);
+        let x = rect.x.saturating_add(TITLE_DX);
+        // With no room at all, nothing is printed and the title is lost.
+        let text = self.cut_text((x.saturating_add(1), rect.y), title, room);
         if room > 0 {
-            let text = cut(title, room, self.widths());
             let shown = format!(" {text} ");
-            let x = rect.x.saturating_add(TITLE_DX);
             self.print(x, rect.y, &shown, look.title, look.bg);
             if let Some(plate) = look.plate {
                 let cells = self.text_cells(&text);
@@ -516,12 +517,14 @@ impl GlyphBuffer {
     /// ```
     pub fn print_centered(&mut self, rect: Rect, text: &str, fg: Rgb) -> u16 {
         if rect.is_empty() {
+            self.cut_text((rect.x, rect.y), text, 0);
             return 0;
         }
-        let shown = cut(text, usize::try_from(rect.w).unwrap_or(0), self.widths());
+        let y = rect.y.saturating_add((rect.h - 1) / 2);
+        let width = usize::try_from(rect.w).unwrap_or(0);
+        let shown = self.cut_text((rect.x, y), text, width);
         let len = self.text_cells(&shown).min(rect.w);
         let x = rect.x.saturating_add((rect.w - len) / 2);
-        let y = rect.y.saturating_add((rect.h - 1) / 2);
         self.print_fg(x, y, &shown, fg)
     }
 
@@ -539,7 +542,7 @@ impl GlyphBuffer {
     /// assert_eq!(row, "Back…...");
     /// ```
     pub fn print_cut(&mut self, x: i32, y: i32, width: usize, text: &str, fg: Rgb) -> u16 {
-        let shown = cut(text, width, self.widths());
+        let shown = self.cut_text((x, y), text, width);
         self.print_fg(x, y, &shown, fg)
     }
 }

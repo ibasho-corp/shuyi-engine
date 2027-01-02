@@ -62,6 +62,8 @@ const MESSAGE: NodeKey = NodeKey(2);
 const HELP: NodeKey = NodeKey(3);
 /// Cells in a volume's bar.
 const VOLUME_BAR: u8 = 10;
+/// Cells of a volume's number, with the space before it.
+const VOLUME_NUMBER_W: i32 = 4;
 /// Cells of the number box, inside its highlight.
 const BOX_W: usize = 4;
 /// Cells of the number box with its highlight's edges.
@@ -193,16 +195,41 @@ fn shown(lines: &[Option<(usize, &RowView)>], room: usize, scroll: Scroll) -> Ra
 /// The values' column, from the panel's left edge: [`VALUE_DX`], or
 /// further right when the longest of `view`'s labels needs it, so a
 /// focused value's `◄` (two cells left of it) comes after the label and
-/// never covers it. All rows, not only those shown, so
+/// never covers it. On a panel `panel_w` cells wide where a value would not
+/// fit from there to the border, it is as far left as the labels allow.
+/// All rows, not only those shown, so
 /// the column doesn't move as the list scrolls.
-fn value_dx(view: &OptionsView, buf: &GlyphBuffer) -> i32 {
+fn value_dx(view: &OptionsView, buf: &GlyphBuffer, panel_w: i32) -> i32 {
     let longest = view
         .rows
         .iter()
         .map(|row| buf.text_cells(&row.label))
         .max()
         .unwrap_or(0);
-    VALUE_DX.max(LABEL_DX.saturating_add(longest).saturating_add(2))
+    let least = LABEL_DX.saturating_add(longest).saturating_add(2);
+    let widest = view.rows.iter().map(|row| value_cells(&row.value, buf));
+    let widest = widest.max().unwrap_or(0);
+    if VALUE_DX.saturating_add(widest) < panel_w {
+        VALUE_DX.max(least)
+    } else {
+        least
+    }
+}
+
+/// The cells `value` takes from the values' column: its text, and two for
+/// the `►` of one the cursor changes. The number box counts as the volume
+/// it is open over, so opening it doesn't move the column.
+fn value_cells(value: &ValueView, buf: &GlyphBuffer) -> i32 {
+    match value {
+        ValueView::None => 0,
+        ValueView::Text { text, adjustable } => {
+            let arrow = if *adjustable { 2 } else { 0 };
+            buf.text_cells(text).saturating_add(arrow)
+        }
+        ValueView::Volume { .. } | ValueView::NumberBox { .. } => {
+            i32::from(VOLUME_BAR) + VOLUME_NUMBER_W + 2
+        }
+    }
 }
 
 /// Paints `view` over the whole of `buf`, in the look of the screen the
@@ -232,7 +259,7 @@ pub fn paint_in_look<G: GameData>(
     let room = usize::try_from(inner.h).unwrap_or(0).max(1);
     let shown = shown(&lines, room, look.scroll);
     let top = inner.y;
-    let value_x = panel.x + value_dx(view, buf);
+    let value_x = panel.x + value_dx(view, buf, panel.w);
     let mut open_box = None;
     for (y, line) in (top..).zip(&lines[shown.clone()]) {
         if let Some((i, row)) = line {
@@ -559,7 +586,7 @@ mod tests {
         let v = view(vec![row("Text speed", words("Normal", true), true)]);
         let black = c.palette.engine(EngineColor::Background);
         let buf = GlyphBuffer::with_spec(PC, Cell::new(' ', black, black));
-        assert_eq!(value_dx(&v, &buf), VALUE_DX);
+        assert_eq!(value_dx(&v, &buf, PANEL.w), VALUE_DX);
     }
 
     #[test]
@@ -604,7 +631,7 @@ mod tests {
                     let glyph_at = |x| buf.get(x, y).map_or(' ', |cell| cell.glyph);
                     assert_eq!(glyph_at(border), '│', "{of}");
                     assert!((border + 1..i32::from(spec.cols)).all(|x| glyph_at(x) == ' '));
-                    let value_x = at.x + value_dx(&v, &buf);
+                    let value_x = at.x + value_dx(&v, &buf, at.w);
                     let room = border - value_x - if adjustable { 2 } else { 0 };
                     let width = i32::try_from(count).unwrap() * wide;
                     let cut = (value_x..border).any(|x| glyph_at(x) == '…');

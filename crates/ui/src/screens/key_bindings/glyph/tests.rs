@@ -6,6 +6,7 @@ use shuyi_assets::keymap::{Button, Chord, Key, SLOTS};
 
 use super::*;
 use crate::frame::console::ConsoleSpec;
+use crate::frame::draw::cut;
 use crate::input::help_keys::NOT_MAPPED;
 use crate::input::pad::PadKind;
 use crate::screens::key_bindings::view::RestoreView;

@@ -89,7 +89,8 @@ fn paint_row<G: GameData>(ctx: &Ctx<G>, buf: &mut GlyphBuffer, row: &SlotRowView
     let inner = Rect::new(at.x + 1, at.y, at.w - 2, 1);
     if row.focused {
         let colors = (bg, c(EngineColor::Focus));
-        let text = crate::screens::cut(&name, usize::try_from(inner.w).unwrap_or(0), buf.widths());
+        let room = usize::try_from(inner.w).unwrap_or(0);
+        let text = buf.cut_text((inner.x, at.y), &name, room);
         ctx.focus_bar(buf, (PanelKind::Menu, bg), (at.x, at.y), &text, colors);
     } else {
         print_in(buf, inner, &name, fg, bg);

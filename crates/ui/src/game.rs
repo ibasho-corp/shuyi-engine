@@ -1606,6 +1606,14 @@ impl<G: GameData> Game<G> {
         &self.buffer
     }
 
+    /// Notes the text the frame has no room for from the next drawing on,
+    /// for [`buffer`](Self::buffer) to list
+    /// ([`GlyphBuffer::lost_text`]), or no longer does: for a test that
+    /// each screen fits. Each call forgets what was noted before.
+    pub fn watch_lost_text(&mut self, on: bool) {
+        self.buffer.watch_lost_text(on);
+    }
+
     /// Whether the game has asked to quit.
     pub fn quit_requested(&self) -> bool {
         self.quit

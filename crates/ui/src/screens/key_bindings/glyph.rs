@@ -38,7 +38,7 @@ use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
 use crate::frame::hit::{Hit, WidgetKey, grid_item};
 use crate::prelude::*;
 use crate::screens::{
-    cut, paint_back_mark, paint_scroll_marks, print_centered, print_centered_styled,
+    paint_back_mark, paint_scroll_marks, print_centered, print_centered_styled,
 };
 use crate::widgets::ask;
 use crate::widgets::list::{Scroll, window_for};
@@ -304,8 +304,9 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &KeyBindingsView<G::Action>, buf: 
 
     for (j, heading) in view.columns.iter().enumerate() {
         // Over the gap after the slot too, a cell short of the next one.
-        let heading = cut(heading, to_usize(at.pitch - 2), buf.widths());
-        buf.print(at.slot_x(j) + 1, COLUMNS_Y, &heading, dim, bg);
+        let x = at.slot_x(j) + 1;
+        let heading = buf.cut_text((x, COLUMNS_Y), heading, to_usize(at.pitch - 2));
+        buf.print(x, COLUMNS_Y, &heading, dim, bg);
     }
     let placed = place(view);
     let last = at.panel.y + at.panel.h - 2;
@@ -430,17 +431,13 @@ fn paint_row<G: GameData>(
     };
     // The label and the fixed keys end a cell before the first slot.
     let room = to_usize(at.slots_x - at.label_x - 1);
-    let label_w = buf.print(
-        at.label_x,
-        y,
-        &cut(&row.label, room, buf.widths()),
-        label_fg,
-        bg,
-    );
+    let label = buf.cut_text((at.label_x, y), &row.label, room);
+    let label_w = buf.print(at.label_x, y, &label, label_fg, bg);
     if !row.fixed.is_empty() {
         let used = usize::from(label_w) + 2;
-        let fixed = cut(&fixed_text(row), room.saturating_sub(used), buf.widths());
-        buf.print(at.label_x + i32::from(label_w) + 2, y, &fixed, dim, bg);
+        let x = at.label_x + i32::from(label_w) + 2;
+        let fixed = buf.cut_text((x, y), &fixed_text(row), room.saturating_sub(used));
+        buf.print(x, y, &fixed, dim, bg);
     }
     let note_x = row.unmapped.then(|| note_x(view, row, at, buf.widths()));
     for (j, slot) in row.slots.iter().enumerate() {
@@ -452,14 +449,15 @@ fn paint_row<G: GameData>(
                 SlotView::Empty => "",
             };
             let w = at.name_w;
-            let shown = cut(shown, w, buf.widths());
+            let shown = buf.cut_text((x + 1, y), shown, w);
             let pad = w.saturating_sub(text_width(&shown, buf.widths()));
             let bar = format!(" {shown}{}", " ".repeat(pad));
             buf.print(x, y, &bar, bg, c(EngineColor::Focus));
             let cells = Rect::new(x, y, buf.text_cells(&bar), 1);
             ctx.focus_row(buf, &FocusRow::new(PanelKind::KeyBindings, cells, bg));
         } else if let SlotView::Bound(name) = slot {
-            buf.print(x + 1, y, &cut(name, at.name_w, buf.widths()), text, bg);
+            let name = buf.cut_text((x + 1, y), name, at.name_w);
+            buf.print(x + 1, y, &name, text, bg);
         } else if note_x.is_none_or(|n| n == after_slots(row, at)) {
             buf.print(x + 1, y, EMPTY_SLOT, dim, bg);
         }
@@ -470,7 +468,7 @@ fn paint_row<G: GameData>(
         } else {
             dim
         };
-        let note = cut(&view.not_mapped, to_usize(at.right() - x), buf.widths());
+        let note = buf.cut_text((x, y), &view.not_mapped, to_usize(at.right() - x));
         buf.print(x, y, &note, fg, bg);
     }
 }
