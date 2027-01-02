@@ -141,6 +141,7 @@ None.
   `paint::<`.
 - 3221's clause on this ticket now says what holds.
 
+Size: 1,541 counted lines, the ground step and the scene's data change the same traits, skins and ADR, and the last 400 are the review's fixes and the join with 3286's lights, finished and tested
 Follow-ups: none
 Game: game#1287 (small adoptions land in the PR that moves the pin): that PR drops the two workarounds of game#1316 and game#1356
 Breaking: shuyi-ui: `MapPicture::paint` takes two generic types: a call that spells the first out adds the second, `MapPicture::paint::<Piece>(..)` becomes `MapPicture::paint::<Piece, _>(..)`; a call that leaves them out stays as it is
