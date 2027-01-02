@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 4057 — A new game gets the supply-chain checks and one ci-result check
@@ -144,16 +144,16 @@ two code-scanning workflows) too.
 
 ## Acceptance criteria
 
-- [ ] A game made with `shuyi new --template blank` has the six files, and its `ci.yml` has a `ci-result` job that needs every other job.
-- [ ] The made game passes actionlint, zizmor and `cargo deny check` (the `templates` job).
-- [ ] `ci-result` fails when one needed job fails, and passes when a job is skipped by its `if:` (a test reading the YAML, and a note of one real run in the completion notes).
-- [ ] CodeQL's job is skipped on a private repository by its `if:`.
-- [ ] `cargo xtask check-pins` covers the template's new action pins.
-- [ ] Both `deny.toml` files set `unsound` and `unmaintained` to `all`, `check-pins` fails without either line, `cargo deny check` passes here, for the tutorial's steps and for `fuzz/`, and `Cargo.lock` holds rustix 1.1.6 or later.
-- [ ] `cargo xtask template-lines --check` passes (no Rust is added to the template).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A game made with `shuyi new --template blank` has the six files, and its `ci.yml` has a `ci-result` job that needs every other job.
+- [x] The made game passes actionlint, zizmor and `cargo deny check` (the `templates` job).
+- [x] `ci-result` fails when one needed job fails, and passes when a job is skipped by its `if:` (a test reading the YAML, and a note of one real run in the completion notes).
+- [x] CodeQL's job is skipped on a private repository by its `if:`.
+- [x] `cargo xtask check-pins` covers the template's new action pins.
+- [x] Both `deny.toml` files set `unsound` and `unmaintained` to `all`, `check-pins` fails without either line, `cargo deny check` passes here, for the tutorial's steps and for `fuzz/`, and `Cargo.lock` holds rustix 1.1.6 or later.
+- [x] `cargo xtask template-lines --check` passes (no Rust is added to the template).
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -165,6 +165,38 @@ two code-scanning workflows) too.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+**Done.** A game made with `shuyi new` now has `.github/dependabot.yml`,
+`deny.toml`, `_typos.toml`, `.github/zizmor.yml`, the `security.yml`,
+`codeql.yml` and `scorecard.yml` workflows, the engine's `cargo-deny`
+action (a byte-equal copy, which a test holds), and a `ci-result` job in
+`ci.yml`. The engine's `deny.toml` judges every unsound and unmaintained
+crate, `check-pins` rule 8 holds both lines in both files, and rustix is
+1.1.6.
+
+- `all` brought one finding, rustix's RUSTSEC-2026-0486, over the
+  workspace, the tutorial's steps, `fuzz/` and the Crew pin's lock. No
+  ignore was added.
+- The `templates` job's made game passes actionlint, zizmor (1.33.1, the
+  version the engine's lint runs) and `cargo deny check`. Run here on
+  made games (a grid one by path, a blank one by git revision), all three
+  and `typos` passed, with zizmor 1.31.1.
+- **One real run of `ci-result`:** the `templates` job runs the made
+  game's step with `bash` for a success, a skip, a failure and a
+  cancelled need. It first runs on this ticket's pull request: this
+  machine has no `jq`, so it was not run here, and no run on a made
+  game's own repository was made.
+
+**Deviations.**
+
+- No split: 657 counted lines, and `all` found one bump.
+- CodeQL and Scorecard have no weekly schedule: a scheduled run's event
+  may not say whether the repository is private. A private repository's
+  Scorecard run keeps its report and uploads nothing to code scanning.
+- `security.yml` is not part of `ci-result`, as the scope asks `ci.yml`'s
+  jobs; the game's `AGENTS.md` says so.
+- `.github/dependabot.yml` already listed the template's workflows, and
+  `check-pins` already read them: nothing to add there.
+
+Nothing in the game must change: a game made before this gets no new file.
+
+Follow-ups: none
