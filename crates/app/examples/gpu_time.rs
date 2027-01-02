@@ -5,7 +5,7 @@
 //!
 //! ```text
 //! cargo run --release -p shuyi-app --example gpu_time -- 400
-//! 400 layers: 144 fps with the line off, 144 fps with it on, gpu 2310 µs, 0 errors of OpenGL
+//! 400 layers: 73 fps with the line off, 87 fps with it on, gpu 12227 µs, 0 errors of OpenGL
 //! ```
 //!
 //! It exits 1 at an error of OpenGL's while the line is on, or a time of 0.
@@ -56,6 +56,8 @@ impl Screen<Data> for Load {
 
     fn update(&mut self, ctx: &mut Ctx<Data>, _: &FrameInput<UiAction>) -> Transition<Data> {
         self.frames += 1;
+        // At rest it would show 20 frames a second.
+        ctx.keep_awake();
         let now = ctx.clock_ms();
         let errors = gl_errors();
         let (fps, gpu_us) = ctx.pacing().map_or((0, None), |p| (p.fps, p.gpu_us));
@@ -121,13 +123,17 @@ fn gl_errors() -> u32 {
     0
 }
 
+/// How many layers the first argument asks for.
+fn layers() -> u32 {
+    let asked = std::env::args().nth(1);
+    asked.and_then(|n| n.parse().ok()).unwrap_or(0)
+}
+
 fn main() -> ExitCode {
-    let layers = std::env::args().nth(1);
-    let layers = layers.and_then(|n| n.parse().ok()).unwrap_or(0);
     let app = AppInfo::new("The graphics chip's time", "com.example.gpu-time", "0.1.0");
-    let game = BasicGame::new(app, Files::table("files", GOOD), move |_| {
+    let game = BasicGame::new(app, Files::table("files", GOOD), |_| {
         Box::new(Load {
-            layers,
+            layers: layers(),
             frames: 0,
             began: None,
             on: None,
