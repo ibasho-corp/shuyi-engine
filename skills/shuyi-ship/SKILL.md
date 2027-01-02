@@ -84,7 +84,8 @@ Ship only what `check --target` passes.
      `cargo run` keeps the embedded files. A game of its own shape adds the
      feature, a `GameTools::bake`, and opens
      `shuyi::app::pack_beside_program(env!("CARGO_PKG_NAME"), stamp)` under
-     it (Hello, Grid's `layer` does).
+     it.
+   - A target may have its own `beside` (`export.targets.<id>`).
    - `export-report.json` beside it gives the version, the sizes, the
      check's warnings and the signing; `--run` runs the package, on its
      own system.
@@ -169,9 +170,7 @@ Ship only what `check --target` passes.
    size. With `wasm-opt` on `PATH` (Binaryen's) a release
    build is smaller; without it the build warns, and a release
    `export web` fails unless `shuyi.ron`'s `export` part says
-   `wasm_opt: optional`. `cargo shuyi doctor` tries it: on Windows one that
-   `cargo install` built can load the wrong `libstdc++-6.dll`, which the
-   tools handle. Serve the folder over HTTP to play it: opened as a
+   `wasm_opt: optional`. `cargo shuyi doctor` tries it. Serve the folder over HTTP to play it: opened as a
    file it doesn't load. The ship bar builds this with
    `ship.web_release: true`.
 

@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-01
 ---
 
 # 4595 — What differs by target is said by target: the files an export ships beside the game, and the targets a bench scenario plays on
@@ -78,15 +78,15 @@ None.
 
 ## Acceptance criteria
 
-- [ ] With `targets: {"windows": (beside: [(path: "tools")])}` the Windows package holds `tools` and the web package holds what `export.beside` says.
-- [ ] An edition with a `beside` of its own ships that on every target.
-- [ ] A scenario with `targets: ["desktop"]` plays once, and its report has no run on the one-bit target.
-- [ ] A scenario naming an unknown target fails before anything is built, naming the file.
-- [ ] Projects and scenarios of today read and behave as before.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] With `targets: {"windows": (beside: [(path: "tools")])}` the Windows package holds `tools` and the web package holds what `export.beside` says.
+- [x] An edition with a `beside` of its own ships that on every target.
+- [x] A scenario with `targets: ["desktop"]` plays once, and its report has no run on the one-bit target.
+- [x] A scenario naming an unknown target fails before anything is built, naming the file.
+- [x] Projects and scenarios of today read and behave as before.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -95,6 +95,27 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+`TargetExport::beside` (with `with_beside`) and `Scenario::targets` are in.
+One function, `listed_beside`, answers which list applies: the edition's,
+else the target's, else `export.beside`. `export` and `web` both use it.
+
+Deviations, all technical:
+
+- The bench's text is in the `shuyi-perf` skill, where bench is described;
+  `shuyi-test` has none of it.
+- "The targets the bench plays" is read as `shuyi.ron`'s `targets` and the
+  `--target` one, so a scenario for another listed target doesn't fail a
+  one-target run: its runs are counted as not played.
+- A `beside` under `targets.playdate` is refused, as a `.pdx` ships nothing
+  beside and the setting would do nothing.
+- 3399 isn't done: nothing to change there.
+
+Behaviour: shuyi-cli: the error for a `beside` path that isn't there names the list it is in (`editions.<name>.beside`, `export.targets.<id>.beside`).
+
+Game: game#1016 and game#1622.
+
+No break in the game: both settings are new and default to today's behaviour.
+
+Coordinated: no peers told (the conductor's instruction)
+
+Follow-ups: none
