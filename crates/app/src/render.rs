@@ -318,7 +318,12 @@ impl Renderer {
             }
             (Step::Keep, true) if self.kept.shows_as_is() => self.keep_whole(buf, placed, window),
             (Step::Shown, true) if self.kept.shows_as_is() => {}
-            _ => return self.paint(buf, placed, window, dpi),
+            _ => {
+                // Also a frame to keep, where the driver refused the
+                // material that shows it.
+                self.repeats.not_kept();
+                return self.paint(buf, placed, window, dpi);
+            }
         }
         #[allow(clippy::cast_precision_loss)] // whole pixels of a window
         let size = vec2(window.0 as f32 / dpi, window.1 as f32 / dpi);

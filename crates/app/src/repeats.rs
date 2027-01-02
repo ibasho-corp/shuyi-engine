@@ -53,6 +53,12 @@ impl<K: PartialEq> Repeats<K> {
         self.kept
     }
 
+    /// The last frame was painted straight into the window, whatever its
+    /// step said: the texture doesn't hold it.
+    pub(crate) fn not_kept(&mut self) {
+        self.kept = false;
+    }
+
     /// The next frame is a change, whatever it shows: a texture it draws
     /// was made again, or the last one lacked a picture.
     pub(crate) fn forget(&mut self) {
@@ -92,6 +98,20 @@ mod tests {
         repeats.forget();
         assert_eq!(repeats.next(true, 2), Step::Direct, "forgotten");
         assert_eq!(repeats.next(true, 2), Step::Keep);
+    }
+
+    /// Where no texture can be shown, each repeat is painted, and none
+    /// says it was shown from one.
+    #[test]
+    fn a_repeat_painted_straight_is_not_kept() {
+        let mut repeats = Repeats::default();
+        repeats.next(false, ());
+        for _ in 0..3 {
+            assert_eq!(repeats.next(true, ()), Step::Keep);
+            assert!(repeats.is_kept());
+            repeats.not_kept();
+            assert!(!repeats.is_kept());
+        }
     }
 
     proptest! {
