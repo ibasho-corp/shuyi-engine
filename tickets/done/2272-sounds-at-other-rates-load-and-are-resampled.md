@@ -190,7 +190,8 @@ None.
       44,100 frames, and from 22,050 to 44,100 Hz exactly 88,200 frames.
 - [ ] A new game (`shuyi new`) plays a 48 kHz WAV and a 22.05 kHz OGG with
       no re-export, on the desktop and on the web (how it was tried is in
-      the notes).
+      the notes). (not done: no window or browser was run and nothing was heard;
+      the in-house backend's test loads and plays both kinds of file)
 - [x] The completion notes say the voice model's rate and where it was
       read. `voice make` with a test program that writes an 11,025 Hz clip
       answers with a limit naming the clip and the rate, and keeps it.
