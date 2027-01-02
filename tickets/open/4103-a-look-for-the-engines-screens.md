@@ -7,12 +7,34 @@ tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
 status: todo
-blocked_by: ["2338", "2339"]
-nick_input: none
+blocked_by: []
+nick_input: decision
 completed:
 ---
 
 # 4103 — A look for the engine's screens
+
+## For 0.3.0: what changes here (2027-01-01)
+
+Nick, 2027-01-01 (`docs/decisions.md`, D-2027-01-01.2). Times in brackets are the video's of [`docs/research/first-hour.md`](../../docs/research/first-hour.md). **Where this section and the text below differ, this section holds.**
+
+Answers [12:42] and [35:05]. In the new game's title today, 99 % of the picture is one colour; in the video's first play it is 24 %.
+
+**Nick input, decision:** is "bright" the look every new game starts in, in place of the dark terminal, with a dark one a word away? Recommended: yes. Two small files change it. Two of the five live games we measured are dark, the most polished among them, so dark isn't the fault: a picture of one colour is.
+
+- "Three built-in looks: clean, retro and dark sci-fi" becomes "Three built-in looks: **bright** (the template's), **dark neon** and clean." Retro comes later.
+- A look also names a display font for titles and big numbers, drawn with an outline and a shadow.
+- A look names one `accent` colour that means "go" and is used for nothing else: the title's Play, a question's Yes, the goal card.
+- The template's console becomes 80 by 22 cells, 640 by 352 pixels, which fills a wide screen at a whole scale.
+
+Steps to add:
+
+a. Bake one display font from an OFL-1.1 file (a heavy face at about 40 px: capitals are at least 28 pixels high, 8 % of the picture; Jersey 25 at its own size gives half of that) into `templates/shuyi-default/base/crates/game/files/fonts/`, with its line in `THIRD_PARTY_ASSETS.md`. The TTF isn't shipped.
+b. `cargo shuyi text-font --outline <1..4>` (`crates/cli/src/text_font.rs`, `dilated` grows the outline by one pixel today). The title uses 3, with a shadow 3 pixels down and a second one of 2 in the accent colour. Check: a picture test at 1 and at 3.
+c. `crates/ui/src/look.rs`: `paint_title` draws the backdrop, the name and the play line. A name with a letter the font lacks falls back to cells.
+d. The template: `files/game.look.ron`, a backdrop of slowly moving diagonal bands in four colours (still under reduced motion; check: at least 1 % of the pixels change in 0.1 s), a new `files/palette.ron`, and the wide frame in `shuyi.ron`. The grid stage's `AREA`, its tests and the book's cell counts follow.
+
+**Done when**, besides the criteria below: in a new game's first `frame-png`, the largest colour covers at most 55 %, at least 12 colours cover 0.1 % each, and at least 3 % of the pixels are colourful (largest minus smallest channel over 51 of 255). Count every second pixel, in 16 steps a channel. The live games pass this, and the template of today fails it with 99 % in one colour. No limit on brightness. **Guard:** that picture test, in CI's `templates` job.
 
 ## Context
 

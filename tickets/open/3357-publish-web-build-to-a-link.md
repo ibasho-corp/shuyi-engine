@@ -8,11 +8,33 @@ model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: []
-nick_input: none
+nick_input: decision
 completed:
 ---
 
 # 3357 — A web build at a link
+
+## For 0.3.0: what changes here (2027-01-01)
+
+Nick, 2027-01-01 (`docs/decisions.md`, D-2027-01-01.2). Times in brackets are the video's of [`docs/research/first-hour.md`](../../docs/research/first-hour.md). **Where this section and the text below differ, this section holds.**
+
+Answers [21:43] and [37:46]: one link, a new version on it about every ten minutes, and a way back.
+
+**Nick input, decision:** which home comes first? Recommended: Cloudflare's static hosting (free, and no bill by traffic for static files), with itch.io beside it. The developer makes the account and signs in; we never read a key.
+
+- "runs `check` and `check --target web` first, and refuses … on any error" becomes "runs both and prints what they find as warnings; only a failed build stops a publish". What keeps secrets in still stops one: `crates/cli/src/export/paths.rs` (a path of the developer's PC in the web build) and `no_debug_features`. Tests: a planted home path and `debug-tools` are each refused.
+- Strike `--to pages` and the template's `pages.yml`, for a later ticket.
+
+Steps to add:
+
+a. `--to cloudflare --name <name>`: a release build, then the developer's own `wrangler deploy` on `web.dist`. A missing `wasm-opt` is a warning here.
+b. The answer is `{place, url, version, previous, bytes, warnings}`. `--back <version>` puts an older one back.
+c. Nothing uploads until `shuyi.ron` names the place, and the MCP tool is marked open-world, so a client asks the person. While it waits for the yes, the answer also names 4910's free link.
+d. `--off` takes the page down and keeps its name; the next publish puts it back at the same `url`. He needed that the same evening, when his game cost more than he liked.
+e. `--like <other game's folder>` copies the place from its `shuyi.ron`, never a key, and asks only for the new name: the second game should cost one sentence.
+f. `--status` fetches the page and answers up or not, and which version.
+
+**Done when**, besides the criteria below: two publishes of a changed game give the same `url` (test with a fake `wrangler`), and one real run is timed in the notes. Aim: from upload to live within 45 s, with the release build's seconds reported beside it (about 4 minutes in our trial, on a busy PC). **Guard:** the same-`url` test, and one that a warning never blocks.
 
 ## Context
 

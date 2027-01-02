@@ -13,6 +13,35 @@ completed:
 
 # 2528 — `shuyi web --serve`
 
+## For 0.3.0: what changes here (2027-01-01)
+
+Nick, 2027-01-01 (`docs/decisions.md`, D-2027-01-01.2). Times in brackets are the video's of [`docs/research/first-hour.md`](../../docs/research/first-hour.md). **Where this section and the text below differ, this section holds.**
+
+Answers [10:31], [12:50], [19:26] and [40:40]. In the trial, 18.5 of 21 minutes after the code was written went to waiting for the compiler, and each change took 4 minutes in the browser as a shipping build against 20–25 seconds as a plain one. This is the first tool ticket of 0.3.0.
+
+What changes in the text below:
+
+- `--lan`, 3004's run step, 2522's bridge and book-pad's move go to 4911. `--open` stays.
+- **The loop never makes a shipping build.** It builds without `--release`, never runs `wasm-opt`, and doesn't build the game's tool program. `--release` with `--serve` is a usage error.
+- **Watching:** the game's own workspace every 100 ms, and path dependencies outside it once a second, in place of everything once a second.
+- **Reload:** the page asks `GET /__shuyi/build?after=N`, which the server holds until the number changes, 20 s at most, in place of asking every 500 ms. The same request also answers when a build starts or fails.
+- **Several games at once:** with no `--port`, take the first free port from 4000 to 4019 and print it; a given `--port` that is taken still fails. A second `--serve` of the same project prints the running address and exits 0. (On the evening behind [`docs/research/first-hour.md`](../../docs/research/first-hour.md) seven games ran side by side.)
+- **Text files show without a build.** *Out*'s "assets reloaded in a running page" is struck.
+
+Steps, in place of 2 to 6 below:
+
+1. `crates/cli/src/web.rs`: parse `--serve`, `--port`, `--open` and `--json`. `shuyi web --release` prints first: "a shipping build, several times slower; to look at a change, leave out `--release`". Later development builds reuse the first one's notices. Check: flag tests, and a count of calls to the notice list.
+2. The same file: set `CARGO_PROFILE_DEV_STRIP=true` for a development web build, beside the release one. Check: the `.wasm` has no `name` section.
+3. Move `crates/cli/src/preview/http.rs` to `crates/cli/src/http.rs` with its limits as an argument. Check: the preview's tests pass.
+4. `crates/cli/src/web/serve.rs`: the server, the watcher and the builder trait. Gzip `.wasm`, `.js`, `.html` and `.ron` once a build, when the browser takes it, with `flate2`, already a dependency. The command prints `{"event":"building","build":1,"done":143,"of":212,"seconds":38}` at a build's start and every 5 s, `done` counted from cargo's `compiler-artifact` messages. Cargo runs below normal priority, and with two cores fewer on the first build unless `CARGO_BUILD_JOBS` is set, so the PC stays usable. Checks: a fake builder is called once a change, with no `--release`; `done` never falls; two projects started together print two addresses; two starts of one project give one server.
+5. `crates/cli/web/dev.js`: the held request, the reload and the log. The tab's title and a small label in a corner say which build this is: "build 7, 21:04", "building 8", "build 8 failed, this is 7"; a build that loads in a hidden tab puts `● ` before the title until the tab is shown. (A failed build left him unable to tell old from new, in Unreal and in the browser.) Checks: each state shows within 1 s with the fake builder; no exported folder holds any of it.
+6. A changed file under `shuyi.ron`'s `assets` that is UTF-8 and within `PageLimits` is sent to the page at once. `dev.js` puts it in `sessionStorage` under `shuyi-page-file:files/<path>` and reloads; `run_game` already reads those keys (`crates/app/src/lib.rs`). `crates/cli/web/page-files.js` sets `data-shuyi-files` to `loaded` or the problems. The build goes on behind it, and the page doesn't reload again if it said `loaded` and only those files changed. Check: a test for each case.
+7. `templates/shuyi-default/base/Cargo.toml.tmpl`: `[profile.dev.package.{{crate_name}}]` with `opt-level = 2`, so that a game that paints its own picture is smooth in a development build. Keep it only if `compile-times` stays within its budget.
+8. `tools/web-check/check.py serve <game>`: start the command, change a line of `en.ron`, then one of `lib.rs`, and time each until the page runs again.
+9. `skills/shuyi-ship/SKILL.md` and the book's *ship* chapter: `shuyi web --serve` to look, `--release` only to hand out. The Python server lines go.
+
+**Done when:** on CI's Linux runner, the median of 5: a text change shows in at most 1.0 s and a code change in at most 3.5 s, with no command typed; a development build of Hello, Grid is under 2.5 MB as sent. **Guard:** step 8 in CI's `templates (grid)` job, and the tests of steps 2 and 4.
+
 ## Context
 
 Found by the 2026-10-20 comparison with Bevy 0.20, Godot 4.7, Unity 6

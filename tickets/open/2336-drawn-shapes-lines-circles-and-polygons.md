@@ -244,6 +244,9 @@ not parked.
   has no `_` arm, so they don't compile until the card shows them.
 - **Public types (ADR-0039):** `Shape`, `ShapeKind` and `Fill` follow
   it (`#[non_exhaustive]` where they may grow, constructors).
+- **Either order with 4658** (the painter for soft and turned shapes): if
+  4658 is done, its `Canvas` takes this ticket's filled shapes by the one
+  rule here, and its own polygon fill goes.
 - **Either order with 2122:** if 2122 is done, the module docs of
   `shuyi_core::curve` say a skin draws a curve as lines over
   `pieces()`: name `Shape::line` there. If not, nothing to do (2122

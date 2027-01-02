@@ -4810,6 +4810,7 @@ the renderer first and phones tested once. Nick:
 
 - **The new renderer, Vulkan and DX12 through wgpu, is in 0.3.0.**
   `D-2026-12-30.8` (platform, releases) Phones stay in 0.3.0.
+  **Revised by:** D-2027-01-02.1.
 
 What follows is the session's reading of Nick's reason, not their words: the
 renderer comes before the phone work, so that phones are tested once. 4817
@@ -4907,7 +4908,7 @@ the side-view exploration game, with 2D lights and particles moved up from
 - **By 0.4.0 a first 3D demo game is on the website's Examples page.**
   `D-2026-12-31.6` (examples, features, parking, releases)
 - **The visual novel is in 0.3.0.** `D-2026-12-31.7` (features, parking,
-  releases)
+  releases) **Revised by:** D-2027-01-02.1.
 - **0.3.0's demo is a small side-view exploration game, and 2D lights and
   particles are in 0.3.0 for it.** `D-2026-12-31.8` (examples, features,
   parking, releases)
@@ -4936,3 +4937,52 @@ What follows is the session's reading, not Nick's words. Whether a pull
 request can be merged is still the engine's `land.pr_ready` to say: Shuyi
 Crew 0.4.1's own verdict reads no review thread, needs no `ci-result`, and
 waits without end where GitHub keeps a test merge on an older `main`.
+
+## 2027-01-01: 0.3.0 gives an agent an environment that helps it build a game
+
+Source: Nick, in chat, after watching a one-prompt three.js game being made
+([`research/first-hour.md`](research/first-hour.md)): "3D and massive online
+can wait to 0.4.0 as planned the main thing I want to capture is what I said
+at start, to ensure we're providing an environment actually conducive to
+building games and not slowing down".
+
+**Rule:** `D-2027-01-01.2` (releases, scope, tools) 0.3.0 makes the engine an
+environment that helps an agent build a game and doesn't slow it down against
+one prompt for a bare web page. 3D and online play for crowds stay in 0.4.0.
+
+What follows is the session's reading, not Nick's words. The tickets, their
+order and their numbers to reach are in [`ROADMAP.md`](ROADMAP.md), *What
+0.3.0 and 0.4.0 hold*, and 2935 measures whether it worked. Five of them ask
+Nick something first, each in its own *Nick input* or in its first section.
+
+## 2027-01-02: what 0.3.0 holds, feature by feature
+
+Source: Nick, in chat, going through a list of 33 features with a proposed
+release for each: of the renderer, "I really want renderer to be a 0.3.0
+thing"; of the phone apps, the visual novel, three held kinds of game, most
+tool tickets and three small ones, "all ok" to 0.4.0. Nick agreed to the rows
+not named.
+
+**Rule:** `D-2027-01-02.1` (releases, scope) 0.3.0 holds the first hour of a
+game made with an agent, the renderer, moving games with the mouse, online
+rooms for up to eight in a new game, touch controls in phones' browsers and
+the side-view demo. Phone apps, the visual novel, 3D, rooms for more than
+eight and most tool tickets come in 0.4.0. Physics, rollback, lobbies,
+leaderboards and matchmaking come after 0.4.0.
+
+What follows is the session's reading, not Nick's words. This revises
+D-2026-12-30.8 for the phone apps and D-2026-12-31.7 for the visual novel. Publishing and links run on the developer's own computer and accounts,
+so they cost Nick nothing. The order is in [`ROADMAP.md`](ROADMAP.md).
+
+## 2027-01-02: Steam in 0.3.0, and phones' browsers
+
+Source: Nick, in chat, on the same list: "steam probably joins 0.3.0"; and no
+objection to touch controls in phones' browsers in 0.3.0.
+
+**Rule:** `D-2027-01-02.2` (releases, targets) Steam's achievements, stats
+and cloud saves (3036, 3037) and a release that publishes to Steam (3321) are
+planned for 0.3.0. A phone's browser is a way to play a web build (2407).
+
+What follows is the session's reading, not Nick's words. These answer
+questions 2 and 3 of 3527. Nick said "probably": if 0.3.0 grows too long,
+Steam is the first part to ask about again.

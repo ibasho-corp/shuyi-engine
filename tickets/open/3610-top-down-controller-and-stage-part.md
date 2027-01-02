@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["1122", "2184", "2787"]
+blocked_by: ["1122"]
 nick_input: none
 completed:
 ---
@@ -15,6 +15,18 @@ completed:
 # 3610 — The top-down controller and stage part
 
 > **Unparked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.3): real-time work starts once 0.1.0 is out. It no longer waits for Shuyi Crew and Shuyi Studio. It waits for the release through the tickets in `blocked_by`.
+
+## For 0.3.0: what changes here (2027-01-01)
+
+Nick, 2027-01-01 (`docs/decisions.md`, D-2027-01-01.2). Times in brackets are the video's of [`docs/research/first-hour.md`](../../docs/research/first-hour.md). **Where this section and the text below differ, this section holds.**
+
+Answers [12:50] and [19:26]. 3628 is the start for open ground and comes first. This one is for games with rooms and walls.
+
+- **2787 is no longer a blocker.** A start that moves freely needs no question on time.
+- "a mover in a tile room" becomes "a mover that walks or drives through a field of rooms at least two screens wide, with walls". The fallback that cuts to the next room at the screen's edge is struck: without 1120 the camera is 2899's offset.
+- `files/tuning.ron` holds speed, friction, turn rate and grip, as 3628's does, and one controller walks or drives.
+- The skill's worked example stays 2899's. This ticket moves it onto the controller.
+- Aim with the mouse comes from 4912. Aim with the right stick is struck: 1121 adds it.
 
 ## Context
 

@@ -1,19 +1,19 @@
 ---
 id: "3037"
-title: "Parked: Steam achievements, stats and cloud saves behind the steam feature: Steamworks under the achievements service, and saves synced by Steam Cloud"
+title: "Steam achievements, stats and cloud saves behind the steam feature: Steamworks under the achievements service, and saves synced by Steam Cloud"
 type: feature
 milestone: "Engine: store services"
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: blocked
-blocked_by: ["3036", "2349", "3527"]
+blocked_by: ["3036", "2349"]
 nick_input: setup
 completed:
 ---
 
 # 3037 — Steam achievements, stats and cloud saves
 
-> **Parked** (Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets for networking, styles for later"; and 2026-10-20: "make sure steam achievements and cloud saves are covered by some ticket so it's not lost"): after the MVP in `docs/ROADMAP.md` and after 3036. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title. Decision ticket 3527 asks Nick whether to unpark it (question 2). A yes there includes the Steam Deck's on-screen keyboard (*Scope*).
+> **Unparked, for 0.3.0** (Nick, 2027-01-02, `docs/decisions.md`, D-2027-01-02.2): Steam "probably joins 0.3.0". This answers question 2 of decision ticket 3527.
 
 ## Context
 
@@ -229,6 +229,8 @@ numbers.
   feature, fake and fallback), and invites into a lobby (1144): both
   take the `steam` module's handle;
 - Steam Input action sets (3012's Out list).
+
+**Estimated size:** about 1,000 lines. **Split:** past that, `SteamStorage` goes to a new ticket.
 
 ## Implementation steps
 

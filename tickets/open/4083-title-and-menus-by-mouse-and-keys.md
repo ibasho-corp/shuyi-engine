@@ -14,6 +14,8 @@ completed:
 
 # 4083 — A new game's title and menus work by mouse and keys
 
+> **For 0.3.0** (Nick, 2027-01-02, `docs/decisions.md`, D-2027-01-02.1). A new game's title works by mouse, pad and keys, and holds one thing to do first. Nothing else changes.
+
 ## Context
 
 Found by the audit of 2026-12-21. Two gaps in the same files:

@@ -15,6 +15,8 @@ touches: ["crates/cli/src/contract/check.rs", "crates/cli/src/export/playdate/au
 
 # 3870 — shuyi check --sounds measures every cue of a game
 
+> **For 0.3.0** (Nick, 2027-01-02, `docs/decisions.md`, D-2027-01-02.1). After 4580. Strike "whether two cues sound alike" from *Out*, and add a warning `alike`: two cues whose length, zero crossings a second and level are each within 10 %.
+
 ## Context
 
 Found by the audit of 2026-12-22, by reading the code. An agent can look

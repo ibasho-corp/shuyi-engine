@@ -7,12 +7,28 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2338"]
+blocked_by: ["2338", "4103"]
 nick_input: none
 completed:
 ---
 
 # 4102 — A HUD kit
+
+## For 0.3.0: what changes here (2027-01-01)
+
+Nick, 2027-01-01 (`docs/decisions.md`, D-2027-01-01.2). Times in brackets are the video's of [`docs/research/first-hour.md`](../../docs/research/first-hour.md). **Where this section and the text below differ, this section holds.**
+
+Answers [12:42], [23:45] and [43:45]: one huge number, a key on a cap, a list of who ate whom.
+
+- In: `HudBar`, `Counter`, `Prompt`, `Toast`, `Feed`, `GoalCard`, `Stats`, `EdgeMarker` without its distance, and the anchors. `BossBar` and the slot strip go to a new, later ticket, written when this one starts.
+- `Feed`: three lines, such as who beat whom, each gone after 5 s, names in their colours.
+- `GoalCard`: "2 of 6", a title, one line with its key from the keymap, and the reward. It reads `QuestLog` and hides when all are done; a finished goal uses `Toast`.
+- `Stats`: 3 to 5 numbers with labels, painted as boxes from `RunOverView.lines` (`crates/ui/src/screens/run/view.rs`). Three of the five games we measured end on such a panel.
+- `Toast`: a big line in the display font and a small one under it. Two in one step are shown one after the other, 1.8 s each, and never overlap (test).
+- `Counter` draws its number in the look's display font and grows for 150 ms on a change, counting up to its new value. Its digits are at least 8 % of the picture's height (test).
+- The grid start's "Turn n" line becomes a `Counter`, and its help line a `Prompt` that takes its key from the keymap.
+
+**Done when**, besides the criteria below for the parts that are in: a counter costs one line of game code. **Guard:** rebinding a key changes the cap, and one golden of all of them in each skin.
 
 ## Context
 

@@ -7,12 +7,27 @@ tier: 2
 model: sonnet-5.6 / gpt-6.1-terra
 effort: high
 status: todo
-blocked_by: ["2225"]
+blocked_by: []
 nick_input: none
 completed:
 ---
 
 # 2384 — Music on the short path
+
+## For 0.3.0: what changes here (2027-01-01)
+
+Nick, 2027-01-01 (`docs/decisions.md`, D-2027-01-01.2). Times in brackets are the video's of [`docs/research/first-hour.md`](../../docs/research/first-hour.md). **Where this section and the text below differ, this section holds.**
+
+Answers [8:20], [41:08] and [41:37–41:55]. In the trial a made `.wav` was refused, then an `.ogg` passed every check and was a 404 on the web. It was the run's only reading of our source.
+
+Steps to add:
+
+a. `crates/assets/src/audio.rs`: `wav` joins `TRACK_EXTENSIONS` and its message. `verify --complete` warns of a `.wav` track over 1 MB.
+b. `crates/app/src/lib.rs`, `basic_config`: `Files::music` reads `music/<file>` from the installed bundle, and both `load_music` of `audio/in_house.rs` take the bundle's bytes first.
+c. `crates/cli/src/web.rs`, `package`: when `audio.ron` names a track that is neither embedded nor in the built page, fail, naming the cue and both paths.
+d. The Sounds section of `skills/shuyi-new-game/SKILL.md`: three lines on music, and one that a generated or recorded file beats a preset, with the cue line to write. No `web.music` line is needed in a new game.
+
+**Done when**, besides the criteria below: in a new blank game, one file and one line of `audio.ron` play on the desktop and on the web, with no request answered 404. **Guard:** CI's export job checks that the built page holds the track.
 
 ## Context
 

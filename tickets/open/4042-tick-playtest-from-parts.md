@@ -14,6 +14,17 @@ completed:
 
 # 4042 — A tick game's playtest from parts
 
+## For 0.3.0: what changes here (2027-01-01)
+
+Nick, 2027-01-01 (`docs/decisions.md`, D-2027-01-01.2). Times in brackets are the video's of [`docs/research/first-hour.md`](../../docs/research/first-hour.md). **Where this section and the text below differ, this section holds.**
+
+Answers [30:34]: is it too hard at the start? It stays where 0.2.0's list has it; only this part is for 0.3.0's 4347.
+
+- `Measured` also gets `.steps(name)`, which counts the steps it observed. A unit test on an exact number.
+- Snake doesn't use it, so its JSON stays equal.
+- `skills/shuyi-balance-bots/SKILL.md`: "How long does a life last? Measure it with `.steps("life")`, and check its median with a `Quantile`."
+- A criterion: a `Quantile` over `.steps` fails on both sides of its band (a test).
+
 ## Context
 
 The end goal asks for snake "in few lines" (`docs/decisions.md`,

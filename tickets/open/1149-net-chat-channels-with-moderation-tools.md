@@ -15,6 +15,8 @@ completed:
 
 > **Parked** (Nick, 2026-10-14: "document the parked (i.e. after MVP/parity) tickets for networking, styles for later"): after the engine reaches parity with the game (the MVP in `docs/ROADMAP.md`). Unparked early only if the game's ticket 0053 picks an online mode. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
 
+> **For a later release** (Nick, 2027-01-02, `docs/decisions.md`, D-2027-01-02.1). 4920 writes the check of names (`NameRules`): chat uses the same one.
+
 ## Context
 
 ADR-0006 §8. The engine gives chat as channels over sessions and

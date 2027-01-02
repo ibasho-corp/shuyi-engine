@@ -7,13 +7,23 @@ tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: []
+blocked_by: ["4906", "4752"]
 nick_input: none
 completed:
 touches: ["templates/shuyi-default/base", "crates/cli/src/watch.rs", "crates/cli/src/export.rs", "crates/xtask/src/compile_times.rs", "crates/xtask/src/tools_reuse.rs"]
 ---
 
 # 4266 — A new game's tools and tests build without the window backend
+
+## For 0.3.0: what changes here (2027-01-01)
+
+Nick, 2027-01-01 (`docs/decisions.md`, D-2027-01-01.2). Times in brackets are the video's of [`docs/research/first-hour.md`](../../docs/research/first-hour.md). **Where this section and the text below differ, this section holds.**
+
+Answers [12:30] for an agent, which looks through the tools. Moved into 0.3.0.
+
+- "the README and the book's quick start use it" becomes "the README's *In a window* uses it": 4906 put the page first.
+- Step 1 takes its numbers from 4752's rows.
+- Its stop rule stays: under 10 % gained on the clean tools build, close it and say so.
 
 ## Context
 

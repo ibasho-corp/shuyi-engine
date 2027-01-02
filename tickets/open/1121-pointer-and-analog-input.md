@@ -14,6 +14,8 @@ completed:
 
 # 1121 — Pointer and analog input
 
+> **For 0.4.0** (Nick, 2027-01-02, `docs/decisions.md`, D-2027-01-02.1). The pointer's angle in a seat's input moved to 4912: leave it out here, and let the right stick fill the same field. Sticks, dead zones and the pointer in world pixels stay.
+
 > **For 0.4.0** (Nick, 2026-12-31, `docs/decisions.md`, D-2026-12-31.6): 3D up to a first small 3D game on the website's Examples page (3169) is in this release.
 
 > **Unparked** (Nick, 2026-12-21, `docs/decisions.md`, D-2026-12-21.3): real-time work starts once 0.1.0 is out. It no longer waits for Shuyi Crew and Shuyi Studio. It waits for the release through the tickets in `blocked_by`.

@@ -13,6 +13,8 @@ completed:
 
 # 3321 — A game's tag release can publish to Steam, when the developer turns it on
 
+> **For 0.3.0** (Nick, 2027-01-02, `docs/decisions.md`, D-2027-01-02.1). It follows 3036 and 3037. Nick sets up Steam's side once, when it is their turn.
+
 ## Context
 
 Nick decided on 2026-11-18 ([decisions](../../docs/decisions.md), *a

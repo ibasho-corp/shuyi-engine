@@ -14,6 +14,14 @@ completed:
 
 # 4515 — A game's new worktree is seeded
 
+## For 0.3.0: what changes here (2027-01-01)
+
+Nick, 2027-01-01 (`docs/decisions.md`, D-2027-01-01.2). Times in brackets are the video's of [`docs/research/first-hour.md`](../../docs/research/first-hour.md). **Where this section and the text below differ, this section holds.**
+
+Answers [38:45–40:40]: five agents start at once. Moved into 0.3.0, with nothing else changed but its bar.
+
+**Done when**, besides the criteria below: the first `cargo shuyi` in a new worktree is at least 20 % faster than in one that isn't seeded, and `git worktree add` at most 10 s slower.
+
 ## Context
 
 Found by the audit of 2026-12-22.

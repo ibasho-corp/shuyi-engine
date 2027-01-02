@@ -14,6 +14,8 @@ completed:
 
 # 3488 — The request in play.ron, a finish line, and a bounded repair loop
 
+> **For 0.3.0** (Nick, 2027-01-02, `docs/decisions.md`, D-2027-01-02.1). It stands beside 4907, whose *Play first* says when a scenario is owed; this ticket writes no second version of that. Name each scenario in the developer's words, and hand back the list that `verify` prints, with what failed. What changes the feel goes first, in a version of its own. Either order with 3492: if its skill is there first, add the list to its reviewer step.
+
 ## Context
 
 Nick's measure (`docs/decisions.md`, 2026-11-25) has three numbers: the minutes to a working
@@ -126,9 +128,6 @@ None.
   both, in the same words, on the line right after the list's last item (`check-readme` reads
   the block to the first blank line after the list).
 
-- **Either order with 3492** (Several agents on one game): if 3492 is done, its skill's reviewer
-  step also reads the request, the assumptions and the looks from `cargo shuyi verify --guide`:
-  add that; if not, nothing to do (3492 writes that step).
 - **Either order with 4004** (the unattended skill): if 4004 is done, move the brief, the
   assumptions and the looks from its `DESIGN.md` step into `play.ron`, and leave `DESIGN.md`
   the prose; if not, nothing to do (4004 writes that step).

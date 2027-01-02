@@ -13,6 +13,8 @@ completed:
 
 # 3527 — Nick decides platform and service scope
 
+> **For 0.4.0** (Nick, 2027-01-02, `docs/decisions.md`, D-2027-01-02.1). Nick answered questions 2 (Steam services) and 3 (phones' browsers) on 2027-01-02, D-2027-01-02.2, with yes: ask the other seven.
+
 ## Context
 
 A blind-spot audit of the engine (2026-11-23) found eight places where

@@ -15,6 +15,23 @@ touches: ["crates/cli/src/contract/sfx.rs", "crates/cli/src/contract/dispatch.rs
 
 # 4580 — shuyi sfx --cue puts a sound into the game in one call
 
+## For 0.3.0: what changes here (2027-01-01)
+
+Nick, 2027-01-01 (`docs/decisions.md`, D-2027-01-01.2). Times in brackets are the video's of [`docs/research/first-hour.md`](../../docs/research/first-hour.md). **Where this section and the text below differ, this section holds.**
+
+Answers [8:43] (a noise for everything he touches) and [22:00], [58:38] (the sound blasts him, twice).
+
+- Strike `cue`, `variants` and "Volume 80". `SfxInput` gains `cues: Vec<String>`, each `preset:id` or `preset:id:variants`: `cargo shuyi sfx coin:eat hit:bump:3 explosion:burst`.
+- All or nothing: make every text, check the new `audio.ron`, then write every file or none.
+- **One loudness:** each cue's `volume` is set so its loudest 50 ms, times the volume, is its preset's level of 32,767: 4,000 for `tick` and `blip`, 10,000 for `explosion`, 8,000 for the rest (first values). One level for all would make a tick as loud as a blast, and `tick`, `laser` and `blip` can't reach 8,000 as they are (measured 3,954, 5,690 and 7,177). When 100 isn't enough, raise the `.sfx.ron`'s own `volume` first.
+- **No two games with the same coin:** with `cues` and no seed, the seed comes from the game's id and the cue's id, and is written in the file. Today every game gets seed 0.
+- The answer gives each cue's line of code.
+- `skills/shuyi-new-game/SKILL.md`, *Sounds*: this one call in place of the two commands.
+
+- The skill says: variants keep a repeated sound from grating; to choose between sounds, take different presets.
+
+**Done when**, besides the criteria below: eight sounds take 1 call, not about 24; every preset lands within 5 % of its level; `coin:eat` differs between two games and is equal twice in one. **Guard:** a test that runs that line on a new game and then `check`.
+
 ## Context
 
 Found twice by the audit of 2026-12-22, by reading the contract and the
