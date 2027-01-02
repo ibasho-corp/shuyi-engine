@@ -27,7 +27,7 @@ cargo shuyi web --release            # from this folder: the page in dist/web/
 cargo test -p trails                 # the tests
 ```
 
-Its own code is 1,212 lines without its tests and data (`cargo xtask
+Its own code is 1,871 lines without its tests and data (`cargo xtask
 template-lines examples/trails`).
 
 ## Two speeds, one set of rules
@@ -96,7 +96,7 @@ URL (`online::address`):
 1. the launch's own: `--server <url>` on a desktop, `?server=<url>` in
    the page's address;
 2. a `server.ron` read at run time and never packed into the game,
-   `(server: "wss://…/play")`: beside the executable, or, for a page, the
+   `(server: "wss://â€¦/play")`: beside the executable, or, for a page, the
    site's `../../trails/server.ron`;
 3. `files/online.ron`, which names the server of *Run a server* on this
    machine.

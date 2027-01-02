@@ -90,6 +90,7 @@ fn main() -> ExitCode {
         Command::Version => {
             // The stamp alone: `Made`'s own words, from the game's files.
             let made = Trails::load().map(|t| t.made())?;
+            // check-text: not player text, the build's stamp
             say(&format!("trails-server {made}"));
             Ok(())
         }

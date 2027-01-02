@@ -73,6 +73,7 @@ impl Default for Host {
 
 impl fmt::Debug for Host {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // check-text: not player text, a type's name
         f.debug_struct("Host")
             .field("launch", &self.launch)
             .field("secure_page", &self.secure_page)
@@ -146,6 +147,7 @@ enum Step {
 
 impl fmt::Debug for Link {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // check-text: not player text, a type's name
         f.debug_struct("Link").field("at", &self.at()).finish()
     }
 }
@@ -203,7 +205,8 @@ impl Link {
             Err(Insecure) => Step::Insecure,
             Ok(url) => match (host.connect)(&url) {
                 Ok(transport) => {
-                    self.log.push((LogLevel::Info, format!("the server is {url}")));
+                    self.log
+                        .push((LogLevel::Info, format!("the server is {url}")));
                     let session = RoomSession::new((**trails).clone());
                     Step::Open(transport, Box::new(session))
                 }

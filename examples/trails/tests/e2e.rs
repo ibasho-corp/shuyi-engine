@@ -33,12 +33,12 @@ fn a_player_rides_60_steps_over_a_real_socket_until_the_server_stops() {
     let mut session = RoomSession::new(trails());
     let mut rng = SimRng::new(5);
     let deadline = Instant::now() + Duration::from_secs(60);
-    let mut rode = 0;
-    while rode < STEPS {
-        assert!(Instant::now() < deadline, "{rode}: {:?}", session.state());
+    let mut steps = 0;
+    while steps < STEPS {
+        assert!(Instant::now() < deadline, "{steps}: {:?}", session.state());
         let ride = match (session.sim(), session.state()) {
             (Some(sim), SessionState::Riding { seat, .. }) => {
-                rode += 1;
+                steps += 1;
                 Trails::bot_input(sim, *seat, &mut rng)
             }
             _ => SeatInput::default(),

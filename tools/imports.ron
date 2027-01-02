@@ -98,7 +98,7 @@
         ),
         (
             path: "shuyi::assets::ron",
-            in: ["examples/hello-grid/src/lib.rs", "examples/snake/src/lib.rs", "examples/trails/src/lib.rs", "examples/trails/src/online/address.rs", "site/snippets/src/assets.rs", "site/snippets/src/saves.rs", "skills/shuyi-test"],
+            in: ["examples/hello-grid/src/lib.rs", "examples/snake/src/lib.rs", "examples/trails/src/lib.rs", "examples/trails/src/online.rs", "examples/trails/src/online/address.rs", "site/snippets/src/assets.rs", "site/snippets/src/saves.rs", "skills/shuyi-test"],
             why: "the RON format a game's own file kind is read with, where it registers that kind, and a save's text read, written and checked in a test, as the saves chapter and the test skill show",
         ),
         (
