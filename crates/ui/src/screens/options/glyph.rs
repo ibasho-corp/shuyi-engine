@@ -590,8 +590,8 @@ mod tests {
         let black = c.palette.engine(EngineColor::Background);
         for spec in [PC, ConsoleSpec::text(40, 24)] {
             for (glyph, wide) in [('x', 1), ('あ', 2)] {
-                for (count, focused, adjustable) in (1..=60)
-                    .flat_map(|n| [(n, true, true), (n, false, true), (n, true, false)])
+                for (count, focused, adjustable) in
+                    (1..=60).flat_map(|n| [(n, true, true), (n, false, true), (n, true, false)])
                 {
                     let text = glyph.to_string().repeat(count);
                     let v = view(vec![row("Language", words(&text, adjustable), focused)]);
