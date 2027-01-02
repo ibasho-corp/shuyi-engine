@@ -32,13 +32,16 @@ use shuyi_assets::image::Picture;
 use shuyi_assets::tileset::TerrainTiles;
 
 use super::glyph::{self, GlyphSkin};
+use super::laid::Laid;
 use super::layout::{Grid, px_rect};
 use super::motion::TileMotion;
 use super::path;
 use super::scene::{CursorStyle, MapScene};
 use super::skin::{GridSkin, Looks, UnitPainter, WalkSpeeds};
 use super::threat;
-use crate::frame::glyph_buffer::{GlyphBuffer, Layer, Overlay, PxRect, Rect, SortKey, Sprite};
+use crate::frame::glyph_buffer::{
+    GlyphBuffer, Layer, Overlay, Paint, PxRect, Rect, SortKey, Sprite,
+};
 
 /// A grid map's ground painted from terrain tiles.
 #[derive(Debug, Clone, PartialEq)]
@@ -170,7 +173,7 @@ impl SpriteSkin {
     /// Where `scene`'s tiles go in `area`: as many as fit, the pixels left
     /// over split evenly around them; without terrain tiles, where the
     /// glyph skin puts them.
-    pub fn grid<U>(&self, scene: &MapScene<U>, area: Rect) -> Grid {
+    pub fn grid<U>(&self, scene: &MapScene<U, impl Sized>, area: Rect) -> Grid {
         if self.terrain.is_none() {
             return glyph::Layout::new(scene, area).grid();
         }
@@ -193,7 +196,7 @@ impl SpriteSkin {
     fn paint_own_cursor<U>(
         &self,
         looks: &Looks,
-        scene: &MapScene<U>,
+        scene: &MapScene<U, impl Sized>,
         grid: &Grid,
         buf: &mut GlyphBuffer,
     ) {
@@ -244,7 +247,7 @@ impl CursorMarks {
     }
 }
 
-impl<U> GridSkin<U> for SpriteSkin {
+impl<U, M> GridSkin<U, M> for SpriteSkin {
     /// `"sprite"` when the tiles paint the ground, `"sprite_units"` on the
     /// glyph skin's ground.
     fn name(&self) -> &'static str {
@@ -262,7 +265,7 @@ impl<U> GridSkin<U> for SpriteSkin {
         SpriteSkin::view_tiles(self, area)
     }
 
-    fn grid(&self, scene: &MapScene<U>, area: Rect) -> Grid {
+    fn grid(&self, scene: &MapScene<U, M>, area: Rect) -> Grid {
         SpriteSkin::grid(self, scene, area)
     }
 
@@ -280,35 +283,39 @@ impl<U> GridSkin<U> for SpriteSkin {
         (!self.levels().is_empty()).then_some(self.zoom)
     }
 
-    fn at_zoom(&self, zoom: i32) -> Option<Rc<dyn GridSkin<U>>> {
+    fn at_zoom(&self, zoom: i32) -> Option<Rc<dyn GridSkin<U, M>>> {
         if !self.levels().contains(&zoom) {
             return None;
         }
         Some(Rc::new(self.clone().zoomed(zoom)))
     }
 
-    /// The ground (terrain tinted by flashes and ranges), what lies under
-    /// the units ([`UnitPainter::paint_under`]), the path's line, the
+    /// The ground: terrain and what stands on it
+    /// ([`UnitPainter::paint_ground`]), tinted by flashes and ranges; what
+    /// lies under the units ([`UnitPainter::paint_under`]), the path's line, the
     /// units, the path's arrowhead, what lies over them
     /// ([`UnitPainter::paint_over`]), then the cursor; over them all, the
     /// threat arrows and marks.
     fn paint(
         &self,
         looks: &Looks,
-        scene: &MapScene<U>,
+        scene: &MapScene<U, M>,
         area: Rect,
-        units: &dyn UnitPainter<U>,
+        units: &dyn UnitPainter<U, M>,
         buf: &mut GlyphBuffer,
     ) {
         let grid = SpriteSkin::grid(self, scene, area);
         let layout = glyph::Layout::new(scene, area);
         if let Some(terrain) = &self.terrain {
             let show = self.glyph.range_show;
-            ground::paint(looks, terrain, &self.motion, scene, &grid, show, buf);
+            let motion = &self.motion;
+            ground::paint(looks, terrain, motion, scene, &grid, show, units, buf);
         } else {
             let (show, colors) = (self.glyph.range_show, &self.glyph.colors);
             let plain = glyph::GlyphStyle::PLAIN;
-            plain.draw_tiles_shown(show, looks, colors, buf, scene, &layout);
+            let lay =
+                |buf: &mut GlyphBuffer| Laid::paint(looks, units, scene, &grid, Paint::Image, buf);
+            plain.draw_tiles_laying(show, looks, colors, buf, scene, &layout, lay);
         }
         units.paint_under(scene, &grid, buf);
         let color = looks.path(&self.glyph.colors);

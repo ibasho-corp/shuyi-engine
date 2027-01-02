@@ -13,13 +13,14 @@ use super::{
     CELL_PX, Layout, OVERLAY_BLEND, TERRAINS_KEPT, TILE_W_CELLS, TerrainColors, tile_to_cell,
 };
 use crate::frame::color::{EngineColor, Rgb};
-use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Layer, Overlay, PxRect, Rect, SortKey};
+use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Layer, Overlay, Paint, PxRect, Rect, SortKey};
+use crate::grid::laid::{Laid, wash};
 use crate::grid::layout::px_rect;
 use crate::grid::ranges::RangeShow;
-use crate::grid::scene::{CursorStyle, CursorView, MapScene, RangeName};
+use crate::grid::scene::{CursorStyle, CursorView, MapScene, RangeName, TileView};
 use crate::grid::skin::{Looks, MapColors};
 use crate::grid::threat;
-use shuyi_core::Pos;
+use shuyi_core::{Pos, TerrainId};
 
 /// How far a range's outline and a raised tile's lit edges go from its
 /// color toward white on the glyph skin's dark ground.
@@ -191,7 +192,7 @@ impl GlyphStyle {
 
     /// Where `scene`'s tiles go in `area`: as many as fit, centred across
     /// it, from its top.
-    pub fn layout<U>(&self, scene: &MapScene<U>, area: Rect) -> Layout {
+    pub fn layout<U>(&self, scene: &MapScene<U, impl Sized>, area: Rect) -> Layout {
         let fit = self.view_tiles(area);
         let margin = (area.w.max(0) - TILE_W_CELLS * fit.0) / 2;
         Layout::fitted(scene, (area.x + margin, area.y), fit)
@@ -200,14 +201,17 @@ impl GlyphStyle {
     /// Draws every tile of `layout`: its terrain (tiles off the map are
     /// left as they are, blank); a tile whose terrain just changed flashes
     /// (inverted, in `colors`' [flash](Looks::flash));
-    /// its ranges show on it; and a tile that would change is drawn as the
-    /// terrain it would become instead.
+    /// its ranges show on it; a tile that would change is drawn as the
+    /// terrain it would become instead; and the cells of a tile of the map
+    /// with a light of its own ([`TileView::light`](crate::grid::TileView::light))
+    /// are shaded by it, ranges and all. The map's light shades none: it is a
+    /// look of pictures.
     pub fn draw_tiles<U>(
         &self,
         looks: &Looks,
         colors: &MapColors,
         buf: &mut GlyphBuffer,
-        scene: &MapScene<U>,
+        scene: &MapScene<U, impl Sized>,
         layout: &Layout,
     ) {
         self.draw_tiles_shown(RangeShow::TINT, looks, colors, buf, scene, layout);
@@ -224,24 +228,58 @@ impl GlyphStyle {
         looks: &Looks,
         colors: &MapColors,
         buf: &mut GlyphBuffer,
-        scene: &MapScene<U>,
+        scene: &MapScene<U, impl Sized>,
         layout: &Layout,
     ) {
-        self.tiles_keeping::<TERRAINS_KEPT, U>(show, looks, colors, buf, scene, layout);
+        self.draw_tiles_laying(show, looks, colors, buf, scene, layout, |_| Laid::default());
     }
 
-    /// [`draw_tiles_shown`](Self::draw_tiles_shown), keeping the colors of
+    /// [`draw_tiles_shown`](Self::draw_tiles_shown), with `lay` painting
+    /// what stands on the ground between the terrain and what shows on it.
+    #[allow(clippy::too_many_arguments)]
+    pub(in crate::grid) fn draw_tiles_laying<U>(
+        &self,
+        show: RangeShow,
+        looks: &Looks,
+        colors: &MapColors,
+        buf: &mut GlyphBuffer,
+        scene: &MapScene<U, impl Sized>,
+        layout: &Layout,
+        lay: impl FnOnce(&mut GlyphBuffer) -> Laid,
+    ) {
+        self.tiles_keeping::<TERRAINS_KEPT, U>(show, looks, colors, buf, scene, layout, lay);
+    }
+
+    /// [`draw_tiles_laying`](Self::draw_tiles_laying), keeping the colors of
     /// `N` kinds of terrain for this paint.
+    #[allow(clippy::too_many_arguments)]
     fn tiles_keeping<const N: usize, U>(
         &self,
         show: RangeShow,
         looks: &Looks,
         colors: &MapColors,
         buf: &mut GlyphBuffer,
-        scene: &MapScene<U>,
+        scene: &MapScene<U, impl Sized>,
         layout: &Layout,
+        lay: impl FnOnce(&mut GlyphBuffer) -> Laid,
     ) {
         let mut terrains = TerrainColors::<N>::new();
+        // What the tile would become, if that has glyphs: drawn from the
+        // start, so what `lay` puts there stands on it.
+        let replaced = |tile: &TileView| {
+            let drawn = |&id: &TerrainId| looks.terrains.glyphs(id).is_some();
+            tile.becomes.filter(drawn)
+        };
+        for dy in 0..layout.tiles.1 {
+            for dx in 0..layout.tiles.0 {
+                let shown = |tile: &TileView| replaced(tile).or(tile.terrain);
+                if let Some(id) = scene.tile_at(dx, dy).and_then(shown) {
+                    let at = (layout.cell.0 + TILE_W_CELLS * dx, layout.cell.1 + dy);
+                    terrains.draw(looks, buf, id, at);
+                }
+            }
+        }
+        let laid = lay(buf);
         let tints = scene.tints();
         let grid = layout.grid();
         let clip = grid.bounds();
@@ -252,14 +290,31 @@ impl GlyphStyle {
                 };
                 let (x, y) = (layout.cell.0 + TILE_W_CELLS * dx, layout.cell.1 + dy);
                 let cells = Rect::new(x, y, TILE_W_CELLS, 1);
-                if let Some(id) = tile.terrain {
-                    terrains.draw(looks, buf, id, (x, y));
-                }
+                // Under something laid there, the cells' background is
+                // tinted with it, in one wash over both.
+                let laid_on = laid.on(grid.rect_at(dx, dy));
+                let mut washed = Vec::new();
+                // A tile drawn as what it would become shows no tint.
+                let steady = replaced(tile).is_none();
+                let own_light = tile.terrain.and_then(|_| looks.own_light(tile));
+                let mut tint = |buf: &mut GlyphBuffer, color: Rgb, strength: f32| {
+                    if !steady {
+                        return;
+                    }
+                    if laid_on {
+                        // The cells and what is laid there are shaded, so
+                        // what tints them is.
+                        let color = own_light.map_or(color, |light| light.apply(color));
+                        washed.push((color, strength));
+                    } else {
+                        buf.blend_bg(cells, color, strength);
+                    }
+                };
                 match self.flash {
                     FlashLook::Blend => {
                         for &strength in &tile.flashes {
                             if let Some(fg) = buf.get(x, y).map(|c| c.fg) {
-                                buf.blend_bg(cells, fg, OVERLAY_BLEND * strength);
+                                tint(buf, fg, OVERLAY_BLEND * strength);
                             }
                         }
                     }
@@ -276,9 +331,10 @@ impl GlyphStyle {
                     RangeLook::Tint => {
                         let strength = show.strength(scene, (dx, dy));
                         for &kind in ranges {
-                            buf.blend_bg(cells, looks.range(kind), strength);
+                            tint(buf, looks.range(kind), strength);
                         }
                         let rect = grid.rect_at(dx, dy);
+                        wash(buf, rect, &washed);
                         let color = |kind| looks.range(kind);
                         for o in show.overlays(scene, &tints, (dx, dy), rect, 1, LIT, color, clip) {
                             buf.add_overlay(o);
@@ -288,14 +344,16 @@ impl GlyphStyle {
                         let pos = Pos::new(scene.origin.x + dx, scene.origin.y + dy);
                         let reached = show.spread_at(pos, scene.ranges_shown, scene.clock_ms) > 0.0;
                         let last = ranges.iter().rev().find(|kind| !skip.contains(kind));
-                        if let Some(&kind) = last.filter(|_| reached) {
+                        if let Some(&kind) = last.filter(|_| reached && steady) {
                             let fg = looks.named(glyphs, EngineColor::Text);
                             fill(buf, cells, fg, looks.range(kind));
+                        } else {
+                            wash(buf, grid.rect_at(dx, dy), &washed);
                         }
                     }
                 }
-                if let Some(id) = tile.becomes {
-                    terrains.draw(looks, buf, id, (x, y));
+                if let Some(light) = own_light {
+                    shade(buf, cells, light);
                 }
             }
         }
@@ -310,7 +368,7 @@ impl GlyphStyle {
         &self,
         ink: cursor::CursorInk,
         buf: &mut GlyphBuffer,
-        scene: &MapScene<U>,
+        scene: &MapScene<U, impl Sized>,
         layout: &Layout,
         area: Rect,
     ) {
@@ -353,6 +411,17 @@ impl Default for GlyphStyle {
 fn fill(buf: &mut GlyphBuffer, cells: Rect, fg: Rgb, bg: Rgb) {
     for x in cells.x..cells.x + cells.w {
         if let Some(&cell) = buf.get(x, cells.y) {
+            buf.set(x, cells.y, Cell::new(cell.glyph, fg, bg));
+        }
+    }
+}
+
+/// Colors the drawn cells of `cells`, glyphs and backgrounds, as `light`
+/// does a picture.
+fn shade(buf: &mut GlyphBuffer, cells: Rect, light: Paint) {
+    for x in cells.x..cells.x + cells.w {
+        if let Some(&cell) = buf.get(x, cells.y) {
+            let (fg, bg) = (light.apply(cell.fg), light.apply(cell.bg));
             buf.set(x, cells.y, Cell::new(cell.glyph, fg, bg));
         }
     }

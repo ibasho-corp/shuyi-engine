@@ -83,10 +83,10 @@ use shuyi_assets::lighting::Lighting;
 use shuyi_core::{Pos, TerrainId, TerrainNames};
 
 use super::layout::{CELL_PX, Grid};
-use super::scene::{MapScene, RangeName};
+use super::scene::{MapScene, RangeName, TileView};
 use super::threat;
 use crate::frame::color::{EngineColor, Palette, Rgb};
-use crate::frame::glyph_buffer::{GlyphBuffer, PxRect, Rect};
+use crate::frame::glyph_buffer::{GlyphBuffer, Paint, PxRect, Rect};
 
 /// How the glyph skin draws one terrain: its two glyphs, in the palette's
 /// colors of these names. Build it with [`TerrainGlyphs::new`]: a struct
@@ -253,7 +253,8 @@ pub struct Looks<'a> {
     /// The game's terrains.
     pub terrains: &'a dyn Terrains,
     /// The lights, by the name a map's look gives
-    /// ([`MapLook::light`](shuyi_assets::grid_map::MapLook::light)).
+    /// ([`MapLook::light`](shuyi_assets::grid_map::MapLook::light)), or a
+    /// tile of its own ([`TileView::light`]).
     pub lights: &'a Lighting,
 }
 
@@ -280,6 +281,23 @@ impl<'a> Looks<'a> {
             terrains,
             lights,
         }
+    }
+
+    /// How colors are painted in the light called `name`; `None` if there
+    /// is no such light.
+    pub(in crate::grid) fn light(&self, name: &str) -> Option<Paint> {
+        let light = self.lights.get(name)?;
+        Some(if light.is_plain() {
+            Paint::Image
+        } else {
+            Paint::Shaded(light)
+        })
+    }
+
+    /// How `tile`'s colors are painted in the light it has of its own;
+    /// `None` if it is in the map's.
+    pub(in crate::grid) fn own_light(&self, tile: &TileView) -> Option<Paint> {
+        self.light(tile.light.as_deref()?)
     }
 
     /// The palette's color called `name`, or the engine's `fallback`
@@ -371,38 +389,61 @@ impl WalkSpeeds {
 }
 
 /// Paints a game's units on a grid skin's tiles: its letters, bars,
-/// marks or pictures. A skin calls it between its own
-/// layers.
+/// marks or pictures, and what it shows over the whole map. A skin calls
+/// its four steps between its own layers, in the order they are here.
+///
+/// `M` is the game's own data in the scene ([`MapScene::map`]), `()` for a
+/// game with none. A painter that doesn't read it paints any scene:
+/// `impl<M> UnitPainter<Piece, M> for Letters`.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` doesn't paint units `{U}`: it doesn't implement `UnitPainter`",
     label = "write `impl UnitPainter<{U}> for {Self}`, or use the engine's `NoUnits`",
     note = "a unit painter writes `paint`; the engine's `NoUnits` paints none",
     note = "the book's chapter: https://shuyi.dev/learn/book/frame-and-skins/"
 )]
-pub trait UnitPainter<U> {
+pub trait UnitPainter<U, M = ()> {
+    /// What stands on the ground and belongs to it (a tall tree, a field's
+    /// crops): painted after the ground's own pictures or glyphs, before
+    /// what tints them, so it is tinted, by a range or a flash, on the
+    /// tiles where that is, and lies under all the rest: the path, the
+    /// units, the cursor. Nothing unless the painter says.
+    ///
+    /// Everything painted here is laid on the ground: under the glyphs, in
+    /// the order it would have been drawn in (what is in
+    /// [`Layer::Under`](crate::frame::glyph_buffer::Layer::Under) first,
+    /// then by sort key), and it then loses its layer and key. So
+    /// [`pieces::paint`](super::pieces::paint) stands tall pictures here,
+    /// row by row. An image in its own colours is lit as the ground is:
+    /// inside a tile with a light of its own
+    /// ([`TileView::light`](super::scene::TileView::light)) by that one,
+    /// cut at the tile's edges, and elsewhere, on terrain tiles, by the
+    /// map's. Where a range [fills](super::glyph::RangeLook::Fill)
+    /// its tiles (one bit), a picture is over the fill.
+    fn paint_ground(&self, _scene: &MapScene<U, M>, _grid: &Grid, _buf: &mut GlyphBuffer) {}
+
     /// What lies on the ground under the units (a light square under a
     /// unit picked out): painted after the ground and the ranges, before
     /// the path's line. Nothing unless the painter says.
-    fn paint_under(&self, _scene: &MapScene<U>, _grid: &Grid, _buf: &mut GlyphBuffer) {}
+    fn paint_under(&self, _scene: &MapScene<U, M>, _grid: &Grid, _buf: &mut GlyphBuffer) {}
 
     /// The units of `scene` on `grid`'s tiles: after the path's line (on
     /// the glyph skin, after the ground), before its arrowhead and the
     /// cursor.
-    fn paint(&self, scene: &MapScene<U>, grid: &Grid, buf: &mut GlyphBuffer);
+    fn paint(&self, scene: &MapScene<U, M>, grid: &Grid, buf: &mut GlyphBuffer);
 
     /// What lies over the units and under the cursor (marks at the edges
     /// the map goes on past, [`MapScene::more`]): painted after the units
     /// and the path, before the cursor and the threat arrows. Nothing
     /// unless the painter says.
-    fn paint_over(&self, _scene: &MapScene<U>, _grid: &Grid, _buf: &mut GlyphBuffer) {}
+    fn paint_over(&self, _scene: &MapScene<U, M>, _grid: &Grid, _buf: &mut GlyphBuffer) {}
 }
 
 /// Paints no units: a map shown with nobody on it, or the ground alone.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct NoUnits;
 
-impl<U> UnitPainter<U> for NoUnits {
-    fn paint(&self, _: &MapScene<U>, _: &Grid, _: &mut GlyphBuffer) {}
+impl<U, M> UnitPainter<U, M> for NoUnits {
+    fn paint(&self, _: &MapScene<U, M>, _: &Grid, _: &mut GlyphBuffer) {}
 }
 
 /// Paints grid maps of units `U`. The tile size is the skin's: screens ask
@@ -415,7 +456,7 @@ impl<U> UnitPainter<U> for NoUnits {
     note = "a grid skin paints a map's scene; the engine's `GlyphSkin` and `SpriteSkin` are two",
     note = "the book's chapter: https://shuyi.dev/learn/book/frame-and-skins/"
 )]
-pub trait GridSkin<U>: core::fmt::Debug {
+pub trait GridSkin<U, M = ()>: core::fmt::Debug {
     /// A stable `snake_case` name for the kind of skin, e.g. `"glyph"`.
     fn name(&self) -> &'static str;
 
@@ -426,7 +467,7 @@ pub trait GridSkin<U>: core::fmt::Debug {
     fn view_tiles(&self, area: Rect) -> (i32, i32);
 
     /// Where `scene`'s tiles go when it is painted into `area`.
-    fn grid(&self, scene: &MapScene<U>, area: Rect) -> Grid;
+    fn grid(&self, scene: &MapScene<U, M>, area: Rect) -> Grid;
 
     /// How fast a unit's walk is shown under this skin.
     fn walk(&self) -> WalkSpeeds;
@@ -445,7 +486,7 @@ pub trait GridSkin<U>: core::fmt::Debug {
 
     /// The same skin drawing at `zoom`, or `None` if `zoom` isn't one of
     /// its [`zoom_levels`](Self::zoom_levels).
-    fn at_zoom(&self, _zoom: i32) -> Option<Rc<dyn GridSkin<U>>> {
+    fn at_zoom(&self, _zoom: i32) -> Option<Rc<dyn GridSkin<U, M>>> {
         None
     }
 
@@ -455,15 +496,15 @@ pub trait GridSkin<U>: core::fmt::Debug {
     fn paint(
         &self,
         looks: &Looks,
-        scene: &MapScene<U>,
+        scene: &MapScene<U, M>,
         area: Rect,
-        units: &dyn UnitPainter<U>,
+        units: &dyn UnitPainter<U, M>,
         buf: &mut GlyphBuffer,
     );
 
     /// The console pixels of `tile` when `scene` is painted into `area`, or
     /// `None` if it isn't visible. Menus and popups go beside it.
-    fn tile_px(&self, scene: &MapScene<U>, area: Rect, tile: Pos) -> Option<PxRect> {
+    fn tile_px(&self, scene: &MapScene<U, M>, area: Rect, tile: Pos) -> Option<PxRect> {
         self.grid(scene, area).rect(tile)
     }
 
@@ -471,12 +512,12 @@ pub trait GridSkin<U>: core::fmt::Debug {
     /// `area` (what the pointer is over), or `None` off the drawn tiles:
     /// the inverse of [`tile_px`](Self::tile_px). A skin that lays its
     /// tiles its own way overrides both.
-    fn tile_at(&self, scene: &MapScene<U>, area: Rect, px: (i32, i32)) -> Option<Pos> {
+    fn tile_at(&self, scene: &MapScene<U, M>, area: Rect, px: (i32, i32)) -> Option<Pos> {
         self.grid(scene, area).tile_at_px(px)
     }
 
     /// The cells [`tile_px`](Self::tile_px) touches.
-    fn tile_cells(&self, scene: &MapScene<U>, area: Rect, tile: Pos) -> Option<Rect> {
+    fn tile_cells(&self, scene: &MapScene<U, M>, area: Rect, tile: Pos) -> Option<Rect> {
         let px = self.tile_px(scene, area, tile)?;
         Some(cells_of(px))
     }

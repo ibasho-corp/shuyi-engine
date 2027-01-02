@@ -199,12 +199,12 @@ of how it looks, changing the look changes one line of the skin:
 
 {{ try_it(name="book-skin-glyph") }}
 
-Nothing else in the game knows. And a color doesn't need code at all:
+Nothing else in the game knows. A color needs no code at all:
 
 {{ try_it(name="book-sprout-blue") }}
 
-A second skin of the same view (sprites, or a one-bit look for a handheld) is a second
-function, picked by a setting. The grid kit's map (`shuyi::prelude::grid`) works this
+A second skin of the same view (sprites, or a one-bit look) is a second function,
+picked by a setting. The grid kit's map (`shuyi::prelude::grid`) works this
 way: a **scene** of the visible tiles, painted by a glyph skin or a sprite skin, with
 the game's units by its own painter. Hello, Grid has both, switched in its options:
 
@@ -216,29 +216,33 @@ the game's units by its own painter. Hello, Grid has both, switched in its optio
 
 </div>
 
-The kit's skins also mark what a map says without a painter of yours. When the map is
-bigger than the view, set the scene's `more` (`MapEdges::of_view`): a `GlyphStyle`
-with `with_edges` puts an arrow on the middle tile of each such side, steady, fading or
-blinking, and a sprite skin's `with_edge_marks` paints your own pictures there. A style
-with `with_outline` draws a line round the ranges you name, so what stands on them stays
-readable; give the style `RangeLook::Fill` and list them in its `skip` to drop the fill.
+When the map is bigger than the view, set the scene's `more` (`MapEdges::of_view`): a
+`GlyphStyle` with `with_edges` puts an arrow on the middle tile of each such side, and
+a sprite skin's `with_edge_marks` paints your pictures there.
+`with_outline` draws a line round the ranges you name; give the style `RangeLook::Fill`
+and list them in its `skip` to drop the fill.
 
-Pictures taller than a tile are painted by `grid::pieces`: your `UnitPainter` makes a
+`grid::pieces` paints pictures taller than a tile: your `UnitPainter` makes a
 `PieceLook` of each unit (its tile, picture, walk offset, outline, fall and flash) and
-calls `pieces::paint`. Each stands on its tile, its head over the tile above but not over
-a unit there. They are keyed in `UNITS`.
+calls `pieces::paint`. Each stands on its tile, its head over the tile above but not a
+unit there.
+
+Trees and crops go in the painter's `paint_ground`: lit as the ground is, tinted by
+ranges (a `RangeLook::Fill` stays under pictures) and covered by all else. What drifts
+over the map is your own data, `scene.with_map(sky)`, which an
+`impl UnitPainter<Piece, Sky>` reads as `scene.map`.
 
 The sprite skin paints the ground from a tileset's terrain tiles: a picture for each
 terrain, and layers over them (a shore round a pond, a bridge that turns to cross the
 water) picked from the tiles around, so a map names only its terrain. A game writes them
 in a `terrain-tiles` file, reads it with `TerrainTilesRon`, and makes the skin's tiles
-with `TerrainTilesDef::resolve` once its pictures and terrains are known. The formats
+with `TerrainTilesDef::resolve`. The formats
 page lists [what the file is checked
 for](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#the-built-in-formats).
 
 A shore is 15 pictures, one for each way the four tiles round a point can be water or not.
-A game may draw them, or make them from the water's one tile with a tool it opts into:
-`shuyi-cli`'s `corners` feature, on in the game's tools. A recipe beside the tile,
+Draw them, or make them from the water's one tile with `shuyi-cli`'s `corners` feature,
+on in the game's tools. A recipe beside the tile,
 `water.corners.ron`, says which tile and where the sheet goes, with an optional wobble
 (a wavy edge from a seed) and rim (foam along it):
 
@@ -254,20 +258,20 @@ A game may draw them, or make them from the water's one tile with a tool it opts
 ```
 
 `cargo shuyi corners files-src/water.corners.ron` writes the sheet, a PNG of 8 × 2
-pictures. The corners sit round the point, so their edges come out rounded and meet
-without a seam. The tileset's corner layer names the sheet as its own image, `image:
+pictures whose rounded edges meet without a seam.
+The tileset's corner layer names the sheet as its own image, `image:
 "tiles/water-corners.png"`, its 15 pictures the sheet's cells
 (`shuyi::assets::corners::sheet_layer` in code). A test keeps the sheet equal to its
 recipe: `shuyi_cli::corners::check` fails naming the file and the command that remakes it.
 
-A shore drawn by hand needs only 5 of the 15: one corner of water, two side by side, two
-across, three, and all four. The other 10 are their quarter turns. A recipe of
+A shore drawn by hand needs only 5 of the 15 (one corner of water, two side by side, two
+across, three, all four): the others are their quarter turns. A recipe of
 `make: Rotated(image: "tiles/shore.png", size: (16, 16), pieces: [(0, 0), (16, 0), (32, 0),
-(48, 0), (64, 0)])` names the 5 square pieces in that order, and the same command turns
-them into the sheet (`shuyi::assets::corners::rotated` in code).
+(48, 0), (64, 0)])` names the 5 square pieces in that order
+(`shuyi::assets::corners::rotated` in code).
 
-A bought kit has the 15 pictures already, laid out its own way, and a recipe cuts them into
-the same sheet. A Tiled tileset whose terrains, or a Wang set of corners, tag each tile's
+A recipe cuts a bought kit's 15 pictures, laid out its own way, into the same sheet.
+A Tiled tileset whose terrains, or a Wang set of corners, tag each tile's
 corners: `make: Tiled(tsx: "tiles/farm.tsx", terrain: "soil", outside: Some("grass"))`
 takes each mix's tile of soil on grass (`pick: 1` the second, where a mix has more than one),
 from older Tiled's `terrain` tags or newer Tiled's Wang tiles alike. `shuyi::assets::tiled_tileset::parse` reads their animations. A patch of 3 × 3 tiles,
@@ -287,12 +291,18 @@ skin stands it on its tile, a taller one reaching up. The rules never see it, an
 glyph skin draws none. `grid_map::check_looks` reports an unknown light or prop name at
 its place in the map's header.
 
+A map's `light` shades all of the sprite skin's ground. `scene.light_tile(pos, "dark")`
+puts one tile in another of your lights, under both skins.
+Your own marks (footprints, eyes in the dark) are
+`scene.mark(tiles, RangeName("eyes"))`: no skin paints them, and your `UnitPainter` reads
+`scene.marks`.
+
 A person's faces in a talk, or a card's front and back, are a **picture set**: a file for
 each id that names its pictures, `( id: "ana", pictures: { "happy": "ana/smile.png" } )`,
 read with `PictureSetRon`. The game gives the format the names every set must have and the
 largest a picture may be (`PictureRules`), and makes the set it draws from with
-`PictureSetDef::resolve` once its images are known. Whether an id has a picture of a name,
-which a dialogue check asks of each expression a script shows, is `name_problem`.
+`PictureSetDef::resolve` once its images are known. `name_problem` says
+whether an id has a picture of a name, as a dialogue check asks.
 
 ## A picture the skin paints
 

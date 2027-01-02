@@ -3,8 +3,10 @@
 //! it would turn into), ranges, units, the cursor, the path and those that
 //! threaten a tile. No colors, glyphs, cells or pixels: a
 //! [`GridSkin`](super::GridSkin) turns a scene into those. The units are
-//! the game's own view of them (`U`), which only the game's
-//! [`UnitPainter`](super::UnitPainter) paints.
+//! the game's own view of them (`U`), and what is over the whole map and
+//! no unit's (drifting leaves, trees) is a value of a type of the game's
+//! (`M`, none unless given: [`MapScene::with_map`]). Only the game's
+//! [`UnitPainter`](super::UnitPainter) paints those two.
 
 use crate::prelude::*;
 use core::fmt::Write as _;
@@ -15,13 +17,15 @@ use shuyi_core::{Dir, Pos, TerrainId};
 
 use super::skin::Terrains;
 
-/// The visible part of a grid map, with units of the game's kind `U`.
+/// The visible part of a grid map, with units of the game's kind `U` and,
+/// for a game that gives it ([`with_map`](MapScene::with_map)), its own data
+/// over the whole map, `M`.
 /// Build it with [`MapScene::new`] and assign the rest: a struct literal
 /// doesn't compile outside this crate, so a new field never breaks a game
 /// (ADR-0039).
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
-pub struct MapScene<U> {
+pub struct MapScene<U, M = ()> {
     /// The map tile at the view's top-left (negative, or past the map, when
     /// the map is smaller than the view).
     pub origin: Pos,
@@ -35,6 +39,11 @@ pub struct MapScene<U> {
     /// The ranges shown, in the order laid on: on a tile in two, the
     /// second is laid over the first.
     pub ranges: Vec<RangeLayer>,
+    /// The game's own marks on tiles, by name (footprints, eyes in the
+    /// dark), in the order laid on. No skin of the engine paints them: the
+    /// game's [`UnitPainter`](super::UnitPainter) does, from here. Add one
+    /// with [`mark`](Self::mark).
+    pub marks: Vec<RangeLayer>,
     /// The terrain of the ring of tiles just outside the view (the row
     /// above it, then the two ends of each of its rows, then the row
     /// below), for a skin whose picture of a tile depends on its
@@ -75,6 +84,11 @@ pub struct MapScene<U> {
     /// ([`RangeShow`](super::ranges::RangeShow)); `None` =
     /// they show at once.
     pub ranges_shown: Option<RangesShown>,
+    /// What the game shows over the whole map and on no unit, as plain data
+    /// of its own type: its [`UnitPainter`](super::UnitPainter) reads it in
+    /// every step. `()`, nothing, unless given
+    /// ([`with_map`](MapScene::with_map)).
+    pub map: M,
 }
 
 /// Where and when a scene's ranges were opened: a skin whose ranges spread
@@ -208,16 +222,26 @@ pub struct TileView {
     /// The terrain it would turn into (a spell being aimed at it): shown
     /// in place of its own, so the tile reads as terrain, not as a target.
     pub becomes: Option<TerrainId>,
+    /// The light this tile is in, in place of the map's
+    /// ([`MapLook::light`]): a name of [`Looks::lights`](super::Looks::lights)
+    /// (one it lacks counts as none). The sprite skin shades every picture
+    /// of the ground inside the tile by it, the glyph skin the tile's cells,
+    /// ranges and all; both, a picture a painter lays on the ground there
+    /// ([`UnitPainter::paint_ground`](super::UnitPainter::paint_ground)). `None` = the map's. Set it with
+    /// [`MapScene::light_tile`].
+    pub light: Option<String>,
 }
 
 impl TileView {
-    /// A tile of `terrain` (`None` = off the map), not flashing and not
-    /// becoming another: assign the rest (ADR-0039, kind 3).
+    /// A tile of `terrain` (`None` = off the map), not flashing, not
+    /// becoming another and in the map's light: assign the rest (ADR-0039,
+    /// kind 3).
     pub fn new(terrain: Option<TerrainId>) -> Self {
         Self {
             terrain,
             flashes: Vec::new(),
             becomes: None,
+            light: None,
         }
     }
 }
@@ -237,8 +261,8 @@ impl RangeName {
     }
 }
 
-/// A range shown on the map: its kind, and the visible tiles in it in the
-/// order given.
+/// A range shown on the map, or a game's own [mark](MapScene::marks): its
+/// kind, and the visible tiles in it in the order given.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct RangeLayer {
@@ -385,6 +409,7 @@ impl<U> MapScene<U> {
             more: MapEdges::NONE,
             tiles: vec![TileView::default(); count],
             ranges: Vec::new(),
+            marks: Vec::new(),
             rim: vec![None; rim_len(size)],
             look: MapLook::default(),
             units: Vec::new(),
@@ -393,6 +418,48 @@ impl<U> MapScene<U> {
             threat: None,
             clock_ms: 0,
             ranges_shown: None,
+            map: (),
+        }
+    }
+}
+
+impl<U, M> MapScene<U, M> {
+    /// The same scene, with `map` as the game's own data over the whole
+    /// map. The skin and the painter it is painted with are then those of
+    /// that type, `dyn GridSkin<U, N>` and `UnitPainter<U, N>`; the
+    /// engine's skins are of every type.
+    ///
+    /// ```
+    /// use shuyi_core::Pos;
+    /// use shuyi_ui::grid::MapScene;
+    /// use shuyi_ui::toy::grid::Piece;
+    ///
+    /// /// Where each cloud's shadow is, in tiles.
+    /// #[derive(Debug, Clone, PartialEq)]
+    /// struct Shadows(Vec<Pos>);
+    ///
+    /// let scene = MapScene::<Piece>::new(Pos::new(0, 0), (4, 4));
+    /// let cloudy = scene.with_map(Shadows(vec![Pos::new(1, 2)]));
+    /// assert_eq!(cloudy.map.0, [Pos::new(1, 2)]);
+    /// ```
+    #[must_use]
+    pub fn with_map<N>(self, map: N) -> MapScene<U, N> {
+        MapScene {
+            origin: self.origin,
+            size: self.size,
+            more: self.more,
+            tiles: self.tiles,
+            ranges: self.ranges,
+            marks: self.marks,
+            rim: self.rim,
+            look: self.look,
+            units: self.units,
+            cursor: self.cursor,
+            path: self.path,
+            threat: self.threat,
+            clock_ms: self.clock_ms,
+            ranges_shown: self.ranges_shown,
+            map,
         }
     }
 
@@ -412,7 +479,7 @@ impl<U> MapScene<U> {
 
     /// Index in [`tiles`](Self::tiles) of the tile `dx` right of and `dy`
     /// below the origin.
-    fn index(&self, dx: i32, dy: i32) -> Option<usize> {
+    pub(in crate::grid) fn index(&self, dx: i32, dy: i32) -> Option<usize> {
         if !(0..self.size.0).contains(&dx) || !(0..self.size.1).contains(&dy) {
             return None;
         }
@@ -507,13 +574,32 @@ impl<U> MapScene<U> {
     /// Lays the range `kind` on each of `tiles` that is visible: a new
     /// layer over those laid before, if any of them is.
     pub fn tint(&mut self, tiles: impl IntoIterator<Item = Pos>, kind: impl Into<RangeName>) {
+        let layer = self.layer(tiles, kind.into());
+        self.ranges.extend(layer);
+    }
+
+    /// Lays the game's own mark `kind` on each of `tiles` that is visible,
+    /// as [`tint`](Self::tint) lays a range: a new layer of
+    /// [`marks`](Self::marks), which only the game's painter paints.
+    pub fn mark(&mut self, tiles: impl IntoIterator<Item = Pos>, kind: impl Into<RangeName>) {
+        let layer = self.layer(tiles, kind.into());
+        self.marks.extend(layer);
+    }
+
+    /// The layer `kind` over those of `tiles` that are visible, if any is.
+    fn layer(&self, tiles: impl IntoIterator<Item = Pos>, kind: RangeName) -> Option<RangeLayer> {
         let tiles: Vec<Pos> = tiles
             .into_iter()
             .filter(|&pos| self.tile(pos).is_some())
             .collect();
-        if !tiles.is_empty() {
-            let kind = kind.into();
-            self.ranges.push(RangeLayer { kind, tiles });
+        (!tiles.is_empty()).then_some(RangeLayer { kind, tiles })
+    }
+
+    /// Puts the tile `pos` in the light called `light`, in place of the
+    /// map's ([`TileView::light`]); nothing if it isn't visible.
+    pub fn light_tile(&mut self, pos: Pos, light: impl Into<String>) {
+        if let Some(tile) = self.tile_mut(pos) {
+            tile.light = Some(light.into());
         }
     }
 
@@ -588,7 +674,7 @@ impl<U> MapScene<U> {
     }
 }
 
-impl<U: MapUnit> MapScene<U> {
+impl<U: MapUnit, M> MapScene<U, M> {
     /// Adds `unit` if it is on a visible tile.
     pub fn push_unit(&mut self, unit: U) {
         if self.contains(unit.pos()) {
@@ -633,6 +719,9 @@ impl<U: MapUnit> MapScene<U> {
     /// marks a tile flashing after its terrain changed, and `>` is
     /// followed by the terrain it would turn into. Each unit's line is its
     /// own ([`MapUnit::text`]). The cursor's number is its brightness. A
+    /// tile in a light of its own has `@` and the light's name after its
+    /// ranges (`grass+m@dark`), and each layer of the game's marks a line
+    /// under the rows (`mark eyes (3,4) (5,4)`). A
     /// last line, `threat (5,3) from (6,3) (9,1)`, is there only when a
     /// tile is threatened: the tile, then where each threat stands.
     // check-text: not player text (the scene as text, for tests)
@@ -657,6 +746,13 @@ impl<U: MapUnit> MapScene<U> {
         for dy in 0..h {
             let row = self.row_text(terrains, &tints, dy);
             let _ = writeln!(out, "{:>4}: {row}", i64::from(y) + i64::from(dy));
+        }
+        for layer in &self.marks {
+            let _ = write!(out, "mark {}", layer.kind.0);
+            for p in &layer.tiles {
+                let _ = write!(out, " ({},{})", p.x, p.y);
+            }
+            out.push('\n');
         }
         let _ = writeln!(out, "units {}", self.units.len());
         for u in &self.units {
@@ -698,7 +794,8 @@ fn rim_len(size: (i32, i32)) -> usize {
 
 /// A tile in [`MapScene::to_text`]: its terrain's name (`-` off the map,
 /// `?n` for an id the game lacks), `!` if it flashes, `+` and its ranges'
-/// letters, then `>` and the terrain it would become.
+/// letters, `@` and its own light's name, then `>` and the terrain it would
+/// become.
 fn tile_text(terrains: &dyn Terrains, tile: &TileView, ranges: &[RangeName]) -> String {
     let name = |id: TerrainId| match terrains.name(id) {
         Some(name) => name.to_owned(),
@@ -711,6 +808,10 @@ fn tile_text(terrains: &dyn Terrains, tile: &TileView, ranges: &[RangeName]) -> 
     if !ranges.is_empty() {
         text.push('+');
         text.extend(ranges.iter().map(|k| k.mark()));
+    }
+    if let Some(light) = &tile.light {
+        text.push('@');
+        text.push_str(light);
     }
     if let Some(id) = tile.becomes {
         text.push('>');
@@ -745,6 +846,7 @@ mod tests {
         assert_eq!(s.tiles[0].terrain, None);
         assert!(s.units.is_empty() && s.path.is_empty() && s.cursor.is_none());
         assert!(s.ranges.is_empty(), "{:?}", s.ranges);
+        assert!(s.marks.is_empty(), "{:?}", s.marks);
         assert_eq!(s.threat, None);
         assert_eq!(s.clock_ms, 0);
         // The ring round a 4 × 2 view: 6 above, 6 below, 2 at each side.
@@ -1128,6 +1230,44 @@ mod tests {
     }
 
     #[test]
+    fn a_tiles_light_and_the_games_marks_are_kept_for_visible_tiles_only() {
+        const EYES: RangeName = RangeName("eyes");
+        let mut s = MapScene::<Piece>::new(p(0, 0), (3, 2));
+        s.set_terrain(|_| Some(GRASS));
+        let before = s.clone();
+        s.light_tile(p(3, 0), "dark");
+        s.mark([p(-1, 0), p(0, 2)], EYES);
+        assert_eq!(s, before);
+        s.light_tile(p(1, 0), "dark");
+        s.light_tile(p(2, 0), "dark");
+        s.tint([p(2, 0)], MOVE);
+        s.tile_mut(p(2, 0)).unwrap().becomes = Some(WATER);
+        s.mark([p(2, 1), p(9, 9), p(0, 0)], EYES);
+        s.mark([p(1, 1)], HEAL);
+        assert_eq!(s.tile(p(1, 0)).unwrap().light.as_deref(), Some("dark"));
+        assert_eq!(s.tile(p(0, 0)).unwrap().light, None);
+        assert_eq!(
+            s.marks,
+            [
+                RangeLayer::new(EYES, vec![p(2, 1), p(0, 0)]),
+                RangeLayer::new(HEAL, vec![p(1, 1)]),
+            ]
+        );
+        // A mark is no range.
+        assert_eq!(s.ranges, [RangeLayer::new(MOVE, vec![p(2, 0)])]);
+        assert!(s.tints_at(p(0, 0)).is_empty(), "{:?}", s.ranges);
+        assert_eq!(
+            s.to_text(&Terrain),
+            "origin (0,0) size 3x2\n\
+             \x20  0: grass grass@dark grass+m@dark>water\n\
+             \x20  1: grass*3\n\
+             mark eyes (2,1) (0,0)\n\
+             mark heal (1,1)\n\
+             units 0\ncursor -\npath -\n"
+        );
+    }
+
+    #[test]
     fn to_text_of_an_empty_scene_and_every_cursor_style() {
         let mut s = MapScene::<Piece>::new(p(0, -1), (2, 1));
         assert_eq!(
@@ -1176,6 +1316,7 @@ mod tests {
                 terrain: Some(GRASS),
                 flashes: Vec::new(),
                 becomes: None,
+                light: None,
             }
         );
         let range = RangeName("move");

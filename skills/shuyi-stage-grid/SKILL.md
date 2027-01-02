@@ -231,6 +231,16 @@ What it shows is plain data, and a skin paints it:
   unit, then `pieces::paint(grid, &looks, buf, PieceOptions::new())`. It
   does the row order, the walk's offset, the outline and the cut under
   the unit above. A bar over them takes `SortKey::EFFECTS`.
+- What stands on the ground and is no unit (a tall tree, crops): the
+  painter's `paint_ground`, by `pieces::paint` or as cells. A range or a
+  flash tints it, and everything else is painted over it. A style that
+  fills its ranges (`RangeLook::Fill`) keeps the fill under its pictures.
+  Its pictures take each tile's light (`light_tile`), cut at its edge.
+- What is over the whole map (birds, a cloud's shadow) is a value of
+  your own type in the scene: `scene.with_map(sky)`. The painter reads
+  `scene.map` in each step: `impl UnitPainter<Piece, Sky> for Painter`,
+  under a `dyn GridSkin<Piece, Sky>` if you keep the skin in one. A test
+  reads `scene.map` too.
 - With `scene.more` set (`MapEdges::of_view`), `GlyphStyle::with_edges`
   marks each side the map goes on past with an arrow (`SpriteSkin`'s
   pictures: `with_edge_marks`). `with_outline` draws a line round the
@@ -239,6 +249,15 @@ What it shows is plain data, and a skin paints it:
   the rules' `TERRAIN_NAMES` and, by `TerrainId`, each terrain's
   `TerrainGlyphs::new(glyphs, fg, bg)`, one for each name. The template's
   is `TERRAINS`; a game writes no `impl Terrains` of its own.
+- Dark or lit tiles: `scene.light_tile(pos, "dark")` puts one tile in a
+  light of the game's `Lighting`, in place of the map's. The sprite skin
+  shades its ground pictures by it, the glyph skin its two cells, ranges
+  and all; units are the painter's to shade. The rules say which tiles;
+  an unknown name counts as the map's light.
+- A game's own marks on tiles (footprints, eyes in the dark):
+  `scene.mark(tiles, RangeName("eyes"))`. No skin paints them: the
+  `UnitPainter` reads `scene.marks`. Ranges (`scene.tint`) the skin
+  paints itself.
 - The lines round the map are a view of their own (`StageView`), their
   text asked for by key from `files/en.ron`.
 

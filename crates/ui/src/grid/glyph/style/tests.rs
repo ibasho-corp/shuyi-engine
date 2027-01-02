@@ -655,13 +655,13 @@ proptest! {
         for style in [GlyphStyle::PLAIN, ONE] {
             let layout = style.layout(&scene, area);
             let mut each = console();
-            style.tiles_keeping::<0, _>(RangeShow::TINT, &looks, &COLORS, &mut each, &scene, &layout);
+            style.tiles_keeping::<0, _>(RangeShow::TINT, &looks, &COLORS, &mut each, &scene, &layout, |_| Laid::default());
             let mut kept = console();
             style.draw_tiles(&looks, &COLORS, &mut kept, &scene, &layout);
             prop_assert_eq!(&kept, &each);
             // A table too small for the map's kinds paints the same too.
             let mut one = console();
-            style.tiles_keeping::<1, _>(RangeShow::TINT, &looks, &COLORS, &mut one, &scene, &layout);
+            style.tiles_keeping::<1, _>(RangeShow::TINT, &looks, &COLORS, &mut one, &scene, &layout, |_| Laid::default());
             prop_assert_eq!(&one, &each);
         }
     }

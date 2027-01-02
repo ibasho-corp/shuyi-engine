@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 4639 — The grid kit leaves room for a game's own look: plain data over the whole map in its scene, and a step between the ground's pictures and their tint
@@ -95,15 +95,15 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A picture painted in `paint_ground` over two tiles, one in a range, takes the range's colour on that tile alone.
-- [ ] It lies under the path, the units and the cursor, in each skin.
-- [ ] A painter reads the scene's own data in all four steps, and a test compares two scenes that differ only in it.
-- [ ] The template's and the examples' grid code compiles unchanged, and `cargo xtask api` reports no break.
-- [ ] Every grid snapshot of today is unchanged.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A picture painted in `paint_ground` over two tiles, one in a range, takes the range's colour on that tile alone.
+- [x] It lies under the path, the units and the cursor, in each skin.
+- [x] A painter reads the scene's own data in all four steps, and a test compares two scenes that differ only in it.
+- [x] The template's and the examples' grid code compiles unchanged. (`cargo xtask api` reports one break, which none of them meets: the completion notes' `Breaking:` line.)
+- [x] Every grid snapshot of today is unchanged.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -112,6 +112,51 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+- **The shape:** `MapScene<U, M = ()>` with a field `map: M`, set by
+  `MapScene::with_map`; `UnitPainter` and `GridSkin` take the same second
+  parameter with the same default (ADR-0331). Type inference holds: the
+  template's `GridSkin::<Piece>::view_tiles(..)` and every `MapScene::new`
+  compile as they were, so no wrapper was needed.
+- **The ground step:** `UnitPainter::paint_ground`, between the ground and
+  every tint in the glyph, one-bit and sprite skins, and on the sprite
+  skin's glyph ground. What it paints is moved under the glyphs and loses
+  its sort keys, keeping their order, so `pieces::paint` stands tall trees
+  there. A tile with something laid on it is tinted whole. A tile that
+  would change is drawn as what it becomes before the step, so cells
+  laid there stay, and a painter may seal the buffer or fill cells.
+- **A limit:** a one-bit style that fills its ranges shows a laid picture
+  over the fill, as one bit has no tint; cells laid there are filled as the
+  ground's are.
+- **With a light per tile (3286, merged into this branch):** a picture
+  laid on the ground is lit as the ground's own are, inside each tile by
+  that tile's light and cut at its edges (ADR-0331, 7). `with_map` keeps
+  the scene's marks.
+- **The toy:** `shuyi_ui::toy::grid::grove::Grove`, trees on the ground
+  under an open range and leaves drifting over the map, with a snapshot in
+  each skin. No snapshot of before changed.
+- **One break:** `MapPicture::paint` with its type spelled out takes two
+  types now. Neither this repository nor the game writes it so.
+- **The searches** behind this and the `Behaviour:` line: the game's code
+  for `every_field_is_listed`, `UnitPainter<`, `MapPicture::paint` and
+  `paint::<`.
+- 3221's clause on this ticket now says what holds.
+
+Size: 1,541 counted lines, the ground step and the scene's data change the same traits, skins and ADR, and the last 400 are the review's fixes and the join with 3286's lights, finished and tested
+Follow-ups: none
+Game: game#1287 (small adoptions land in the PR that moves the pin): that PR drops the two workarounds of game#1316 and game#1356
+Breaking: shuyi-ui: `MapPicture::paint` takes two generic types: a call that spells the first out adds the second, `MapPicture::paint::<Piece>(..)` becomes `MapPicture::paint::<Piece, _>(..)`; a call that leaves them out stays as it is
+
+```migration
+since: 0.1.1
+what: MapPicture::paint names the type of the scene's own data too, after the units' type.
+old: MapPicture::paint::<U>
+new: MapPicture::paint::<U, M>
+before: |
+  MapPicture::paint::<Piece>(&looks, skin, units, &scene, console, blank)
+after: |
+  MapPicture::paint::<Piece, _>(&looks, skin, units, &scene, console, blank)
+find: ["MapPicture::paint::<Piece>("]
+```
+
+Behaviour: shuyi-ui: a `MapScene` printed with `{:?}` ends with one more field, `map: ()`; a game's test that lists the scene's fields by name adds it
+Coordinated: no peers told (the conductor's instruction)

@@ -7,9 +7,12 @@
 use insta::assert_snapshot;
 use shuyi_core::Pos;
 use shuyi_platform::harness::Harness;
-use shuyi_ui::grid::{GridSkin, MapScene, MapUnit};
+use shuyi_ui::frame::glyph_buffer::{GlyphBuffer, Layer, Overlay, Rect};
+use shuyi_ui::frame::{Cell, EngineColor};
+use shuyi_ui::grid::{Grid, GridSkin, MapScene, MapUnit, RangeName, UnitPainter};
 use shuyi_ui::settings::Motion;
-use shuyi_ui::toy::grid::{AREA, Field, GLYPH, MOVE, Piece, SPRITE_WALK};
+use shuyi_ui::toy::grid::grove::{Grove, Growth};
+use shuyi_ui::toy::grid::{AREA, Field, GLYPH, Kit, MOVE, Piece, SPRITE_WALK};
 use shuyi_ui::toy::{self, Toy};
 use shuyi_ui::{Game, GameHooks, IdleMotion};
 
@@ -208,4 +211,104 @@ fn tall_field_snapshot() {
         assert_eq!(s.clip.intersect(&feet), None, "{s:?}");
     }
     assert_snapshot!(h.snapshot());
+}
+
+/// The toy game showing the grove: trees on the ground, leaves over all.
+fn grove(screen: impl FnOnce(&toy::ToyCtx) -> Grove) -> Harness<Toy> {
+    let ctx = toy::ctx();
+    let screen = screen(&ctx);
+    let mut h = Harness::new(Game::new(ctx, Box::new(screen), GameHooks::default()));
+    // Pick your piece up: its range lies open over a tree's lower half.
+    h.keys("f");
+    h
+}
+
+/// What is over the whole map is read from the scene, and two scenes that
+/// differ only in it differ.
+#[test]
+fn the_groves_scene_says_what_is_over_its_map() {
+    let h = grove(|_| Grove::glyphs());
+    let screen = h.screen::<Grove>().expect("the grove");
+    let scene = screen.scene();
+    assert_eq!(scene.map.trees, [p(4, 4), p(7, 3)]);
+    assert!(scene.tinted(MOVE).contains(&p(4, 4)));
+    let later = screen.field.scene().with_map(Growth::at(400));
+    assert_ne!(scene, later);
+    // Half a tile on.
+    assert_eq!(later.map.leaves[0].0, scene.map.leaves[0].0 + 8);
+    assert_eq!(later.with_map(()), screen.field.scene());
+    assert!(format!("{scene:?}").contains("leaves: ["), "{scene:?}");
+}
+
+/// The grove under the glyph skin.
+#[test]
+fn glyph_grove_snapshot() {
+    assert_snapshot!(grove(|_| Grove::glyphs()).snapshot());
+}
+
+/// The same under the sprite skin.
+#[test]
+fn sprite_grove_snapshot() {
+    assert_snapshot!(grove(Grove::pictures).snapshot());
+}
+
+/// A game's own marks: eyes in the dark.
+const EYES: RangeName = RangeName("eyes");
+
+/// The field's own painter, and two pixels of eyes on each tile marked
+/// [`EYES`], which no skin of the kit paints.
+struct Watched<'a>(&'a dyn UnitPainter<Piece>);
+
+impl UnitPainter<Piece> for Watched<'_> {
+    fn paint(&self, scene: &MapScene<Piece>, grid: &Grid, buf: &mut GlyphBuffer) {
+        self.0.paint(scene, grid, buf);
+    }
+
+    fn paint_over(&self, scene: &MapScene<Piece>, grid: &Grid, buf: &mut GlyphBuffer) {
+        let eyes = scene.marks.iter().filter(|layer| layer.kind == EYES);
+        for tile in eyes.flat_map(|layer| &layer.tiles) {
+            let Some(at) = grid.rect(*tile) else { continue };
+            for x in [at.x + 6, at.x + 10] {
+                let eye = Rect::new(x, at.y + 6, 2, 2);
+                let color = Kit::new().palette.engine(EngineColor::Highlight);
+                buf.add_overlay(Overlay::new(eye, color, Layer::Over));
+            }
+        }
+    }
+}
+
+/// The field of `h` as it is shown, its six right-hand columns in
+/// dusk's light, and eyes on two of the dark tiles.
+fn half_dark(h: &Harness<Toy>) -> String {
+    let (kit, field) = (Kit::new(), field(h));
+    let mut scene = field.scene();
+    for pos in (0..8).flat_map(|y| (4..10).map(move |x| p(x, y))) {
+        scene.light_tile(pos, "dusk");
+    }
+    scene.mark([p(8, 1), p(7, 6), p(99, 99)], EYES);
+    let c = |color| kit.palette.engine(color);
+    let blank = Cell::new(' ', c(EngineColor::Text), c(EngineColor::Background));
+    let mut buf = GlyphBuffer::new(40, 20, blank);
+    let painter = Watched(field.painter.as_ref());
+    field
+        .skin
+        .paint(&kit.looks(), &scene, AREA, &painter, &mut buf);
+    buf.to_snapshot(&kit.palette)
+}
+
+/// Your piece's range and path reaching into a dark region, under the glyph
+/// skin: the range reads dark there too.
+#[test]
+fn glyph_dark_region_snapshot() {
+    let mut h = glyphs();
+    steered(&mut h);
+    assert_snapshot!(half_dark(&h));
+}
+
+/// The same under the sprite skin: the ground's pictures are shaded.
+#[test]
+fn sprite_dark_region_snapshot() {
+    let mut h = pictures();
+    steered(&mut h);
+    assert_snapshot!(half_dark(&h));
 }

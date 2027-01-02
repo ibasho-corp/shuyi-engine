@@ -37,7 +37,7 @@ pub const GRID: Channel = Channel::new("grid", "Grid layout");
 /// Everything lies inside the view and the frame ([`Gizmos::frame`]); a
 /// cell the frame cuts is outlined where it is cut. Nothing is built while
 /// the channel is off.
-pub fn layout_gizmos<U: MapUnit>(scene: &MapScene<U>, grid: &Grid, out: &mut Gizmos) {
+pub fn layout_gizmos<U: MapUnit>(scene: &MapScene<U, impl Sized>, grid: &Grid, out: &mut Gizmos) {
     if !out.channel_on(GRID) {
         return;
     }

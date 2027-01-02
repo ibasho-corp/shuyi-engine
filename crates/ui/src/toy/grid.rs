@@ -3,7 +3,8 @@
 //! the sprite skin, both skins, a painter of the pieces for each, and a
 //! stage: a 10 × 8 [`Field`] with two pieces, yours to move and one in the
 //! way, whose picture the scene camera shows (`Field::camera`, with the
-//! `cinematic` feature).
+//! `cinematic` feature). The [`grove`] is that stage with a look of its own
+//! over the whole map.
 
 use crate::prelude::*;
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -38,6 +39,8 @@ use crate::grid::sprite::SpriteSkin;
 use crate::grid::{Viewport, steer, walk};
 use crate::screen::{FrameInput, Screen, Transition};
 use shuyi_assets::keymap::{ActionSet, UiAction};
+
+pub mod grove;
 
 /// Grass: every piece walks it.
 pub const GRASS: TerrainId = TerrainId(0);
@@ -326,8 +329,8 @@ impl MapUnit for Piece {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Letters;
 
-impl UnitPainter<Piece> for Letters {
-    fn paint(&self, scene: &MapScene<Piece>, grid: &Grid, buf: &mut GlyphBuffer) {
+impl<M> UnitPainter<Piece, M> for Letters {
+    fn paint(&self, scene: &MapScene<Piece, M>, grid: &Grid, buf: &mut GlyphBuffer) {
         for piece in &scene.units {
             let (Some((x, y)), Some(tile)) =
                 (glyph::cell_of(grid, piece.pos), grid.rect(piece.pos))
@@ -428,8 +431,8 @@ impl Tall {
     }
 }
 
-impl UnitPainter<Piece> for Tall {
-    fn paint(&self, scene: &MapScene<Piece>, grid: &Grid, buf: &mut GlyphBuffer) {
+impl<M> UnitPainter<Piece, M> for Tall {
+    fn paint(&self, scene: &MapScene<Piece, M>, grid: &Grid, buf: &mut GlyphBuffer) {
         let look =
             |piece: &Piece| PieceLook::new(piece.pos, self.picture).with_outline(Some(PIECE));
         let looks: Vec<PieceLook> = scene.units.iter().map(look).collect();

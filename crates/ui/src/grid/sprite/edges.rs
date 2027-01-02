@@ -51,7 +51,7 @@ impl EdgeMarks {
 pub(super) fn paint<U>(
     marks: &EdgeMarks,
     foot_px: i32,
-    scene: &MapScene<U>,
+    scene: &MapScene<U, impl Sized>,
     grid: &Grid,
     buf: &mut GlyphBuffer,
 ) {
