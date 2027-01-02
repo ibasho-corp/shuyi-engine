@@ -167,20 +167,15 @@ fn a_frame_copied_again_keeps_its_memory() {
 }
 
 #[test]
-fn a_picture_put_in_again_at_the_same_revision_is_still_copied() {
-    let mut source = GlyphBuffer::new(4, 2, Cell::new(' ', WHITE, BLACK));
-    source
-        .pictures_mut()
-        .insert(PICTURES[0], Painted::rgba(2, 2));
-    let mut copy = source.clone();
-    source.pictures_mut().remove(PICTURES[0]);
-    let mut again = Painted::rgba(2, 2);
-    again.pixels_mut().fill(5);
-    source.pictures_mut().insert(PICTURES[0], again);
-    // The copy's picture moves once too: the two revisions meet again.
-    if let Some(picture) = copy.pictures_mut().get_mut(PICTURES[0]) {
-        picture.pixels_mut()[0] = 1;
-    }
+fn two_tables_pictures_of_the_same_revision_are_still_copied() {
+    // Each table counts its own revisions: two pictures painted once meet.
+    let of = |byte: u8| {
+        let mut buf = GlyphBuffer::new(4, 2, Cell::new(' ', WHITE, BLACK));
+        let picture = buf.pictures_mut().insert(PICTURES[0], Painted::rgba(2, 2));
+        picture.pixels_mut().fill(byte);
+        buf
+    };
+    let (source, mut copy) = (of(5), of(1));
     assert_eq!(
         copy.pictures().get(PICTURES[0]).map(Painted::revision),
         source.pictures().get(PICTURES[0]).map(Painted::revision),

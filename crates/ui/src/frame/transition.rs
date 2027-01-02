@@ -45,12 +45,14 @@
 //! ```
 
 use crate::prelude::*;
+use alloc::collections::BTreeSet;
 
 use shuyi_core::ease::{Ease, Easing, ONE};
 
 use crate::frame::color::Rgb;
-use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect, TransitionNote, Veil};
+use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Item, Rect, TransitionNote, Veil};
 use crate::frame::onebit::BAYER;
+use crate::frame::painted::{HeldPictures, PaintedId};
 
 /// How a change of screen is painted. Plain data: a screen builds one
 /// with [`fade`](Self::fade), [`wipe`](Self::wipe) or
@@ -225,10 +227,28 @@ pub fn progress(elapsed_ms: u32, ms: u16) -> u16 {
 ///
 /// A cell copied from `from` comes with the parts of `from`'s items over
 /// it, and `to`'s items there are cut. A see-through cell copied from
-/// `from` shows `to`'s backdrop. `to` keeps its own painted pictures
-/// (with those `from` shows), widths and key caps: it is the buffer the
-/// screens draw into again.
+/// `from` shows `to`'s backdrop. `to` keeps its own widths and key caps,
+/// and its painted pictures but for these, which are `from`'s: in a fade's
+/// first half, each one `from` shows that `to` lacks or has painted
+/// otherwise; in a wipe or a dissolve, each one a cell copied shows that
+/// `to` lacks. `to`'s own are gone then: [`Game`](crate::Game), which
+/// draws into `to` again, holds them and gives them back before the
+/// screens draw (ADR-0078 §3).
 pub fn compose(look: TransitionLook, from: &GlyphBuffer, to: &mut GlyphBuffer, permille: u16) {
+    compose_holding(look, from, to, permille, &mut HeldPictures::default());
+}
+
+/// [`compose`], with `to`'s own pictures put in `held` where it shows
+/// `from`'s: the caller gives them back
+/// ([`give_back`](HeldPictures::give_back)) before `to` is drawn into
+/// again. `held` is one look's, from its first frame to its last.
+pub(crate) fn compose_holding(
+    look: TransitionLook,
+    from: &GlyphBuffer,
+    to: &mut GlyphBuffer,
+    permille: u16,
+    held: &mut HeldPictures,
+) {
     if look.is_cut() || from.spec() != to.spec() {
         return;
     }
@@ -237,7 +257,7 @@ pub fn compose(look: TransitionLook, from: &GlyphBuffer, to: &mut GlyphBuffer, p
         TransitionLook::Cut => {}
         TransitionLook::Fade { through, .. } => {
             let alpha = if permille < 500 {
-                to.show_frame_of(from);
+                to.show_frame_of(from, held);
                 u32::from(permille) * 255 / 500
             } else {
                 u32::from(1000 - permille) * 255 / 500
@@ -247,16 +267,16 @@ pub fn compose(look: TransitionLook, from: &GlyphBuffer, to: &mut GlyphBuffer, p
         }
         TransitionLook::Wipe { through, .. } | TransitionLook::Dissolve { through, .. } => {
             match through {
-                None => keep_old(look, from, to, permille),
+                None => keep_old(look, from, to, permille, held),
                 Some(color) => {
                     let blank = Cell::new(' ', color, color);
                     if permille < 500 {
                         // The new frame is the blank one, in this half.
                         to.fill_rect(to.bounds(), blank);
-                        keep_old(look, from, to, permille * 2);
+                        keep_old(look, from, to, permille * 2, held);
                     } else {
                         let blank = GlyphBuffer::with_spec(to.spec(), blank);
-                        keep_old(look, &blank, to, (permille - 500) * 2);
+                        keep_old(look, &blank, to, (permille - 500) * 2, held);
                     }
                 }
             }
@@ -266,10 +286,28 @@ pub fn compose(look: TransitionLook, from: &GlyphBuffer, to: &mut GlyphBuffer, p
 }
 
 /// Copies into `new` the cells of `old` a wipe or a dissolve still shows
-/// `permille` thousandths of the way through it, in one copy.
-fn keep_old(look: TransitionLook, old: &GlyphBuffer, new: &mut GlyphBuffer, permille: u16) {
+/// `permille` thousandths of the way through it, in one copy, and notes
+/// in `held` the pictures they brought.
+fn keep_old(
+    look: TransitionLook,
+    old: &GlyphBuffer,
+    new: &mut GlyphBuffer,
+    permille: u16,
+    held: &mut HeldPictures,
+) {
     let kept = old_cells(look, new.width(), new.height(), permille);
+    let lacked: BTreeSet<PaintedId> = old
+        .items()
+        .iter()
+        .filter_map(|item| match item {
+            Item::Painted(p) if new.pictures().get(p.picture).is_none() => Some(p.picture),
+            _ => None,
+        })
+        .collect();
     new.copy_cells_from(old, &kept);
+    for id in lacked {
+        held.added(new.pictures_mut(), id);
+    }
 }
 
 /// The cells of a `cols × rows` frame that still show the old frame

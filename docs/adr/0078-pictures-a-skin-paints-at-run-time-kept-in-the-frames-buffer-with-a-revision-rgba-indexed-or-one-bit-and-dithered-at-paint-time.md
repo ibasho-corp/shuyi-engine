@@ -63,7 +63,11 @@ Facts that shape the choice:
    are borrowed for writing (`pixels_mut`, `palette_mut`, `mask_mut`),
    whether or not they change. A picture put in the table over another
    of its id (`insert`) takes a revision past the old one's, so an id's
-   revision never comes back while its table lives. A skin borrows the
+   revision never comes back while its table lives. Taking a picture out
+   (`remove`) raises the table's floor past its revision, and a picture
+   put in where there is none starts at the floor or at its own revision,
+   the larger (ticket 4183). The floor is 0 until a picture is taken
+   out, and no part of the table's equality. A skin borrows the
    pixels only in a frame that changes them; one that can't tell
    compares first.
 3. **Pictures come along with their items.** `blit` copies the
@@ -74,7 +78,14 @@ Facts that shape the choice:
    Every painter looks a painted item up in the **frame's** table, the
    top buffer's, also for an item of a backdrop's scene. So a sub-buffer
    or a scene made afresh each frame costs an upload only when its
-   picture changed. One id names one picture in a frame.
+   picture changed. One id names one picture in a frame. The old frame a
+   screen transition shows (ADR-0230) brings its pictures too, but only
+   lends them (ticket 4183): `Game` holds the screens' own picture of
+   that id, or that they had none, and gives it back before the screens
+   draw again, so a picture written once during a look is there after
+   it. Over one look the old picture is shown at one revision, and the
+   screens' own comes back past it: one upload each. A picture a module
+   wrote over the look stays the module's.
 4. **Three kinds of pixels** (`PaintedKind`, `#[non_exhaustive]`):
    - `Rgba`: four bytes a pixel, row-major, alpha blended as a sprite's
      is (`Painted::rgba(w, h)`, all clear);

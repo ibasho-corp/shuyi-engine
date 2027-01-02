@@ -6,8 +6,9 @@
 
 use crate::prelude::*;
 
-use super::{GlyphBuffer, LostText};
+use super::{GlyphBuffer, Item, LostText};
 use crate::frame::color::Rgb;
+use crate::frame::painted::HeldPictures;
 
 /// One colour over the whole frame, drawn last: over the backdrop, the
 /// cells and every item, and never cut by cells. A screen transition's
@@ -196,16 +197,25 @@ impl GlyphBuffer {
     }
 
     /// Shows all of `other` in place of this frame (its cells, items,
-    /// backdrop, veil, note and shake), keeping this frame's painted pictures
-    /// (with those `other` shows), widths and key caps: a frame kept from
-    /// before, shown again in the buffer its owner draws into.
-    pub(crate) fn show_frame_of(&mut self, other: &GlyphBuffer) {
+    /// backdrop, veil, note and shake), keeping this frame's painted pictures,
+    /// widths and key caps: a frame kept from before, shown again in the
+    /// buffer its owner draws into. Where `other`, or its backdrop's scene,
+    /// shows a picture this frame lacks or has painted otherwise,
+    /// `other`'s is shown, and this frame's waits in `held`.
+    pub(crate) fn show_frame_of(&mut self, other: &GlyphBuffer, held: &mut HeldPictures) {
         let pictures = core::mem::take(&mut self.pictures);
         let widths = self.widths.clone();
         let key_caps = self.key_caps.take();
         self.clone_from(other);
         self.pictures = pictures;
-        self.absorb_pictures(other);
+        let scene = other.backdrop().map(|backdrop| backdrop.scene().items());
+        for item in other.items().iter().chain(scene.into_iter().flatten()) {
+            if let Item::Painted(p) = item
+                && let Some(old) = other.pictures.get(p.picture)
+            {
+                held.show(&mut self.pictures, p.picture, old);
+            }
+        }
         self.widths = widths;
         self.key_caps = key_caps;
     }
