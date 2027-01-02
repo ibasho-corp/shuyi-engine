@@ -209,8 +209,6 @@ mod tests {
     use std::cell::Cell;
     use std::rc::Rc;
 
-    use shuyi::platform::SystemEvent;
-
     use super::*;
 
     /// A stage that counts how often it is told to save.

@@ -868,6 +868,12 @@ impl<const N: u8> Screen<Toy> for Bare<N> {
     fn draw(&self, _: &ToyCtx, _: &mut GlyphBuffer) {}
 }
 
+/// Puts `screen` on top of the game `app` runs.
+fn push(app: &mut App<Toy>, screen: impl Screen<Toy> + 'static) {
+    let game = app.game_mut().unwrap_or_else(|| panic!("no game"));
+    game.push(Box::new(screen));
+}
+
 /// Ticket 3295: a lost focus over a screen of a type named opens the
 /// engine's pause menu over it, once; over any other screen, the menu
 /// itself included, nothing opens.
@@ -880,10 +886,6 @@ fn a_lost_focus_over_a_screen_of_a_named_type_opens_the_pause_menu_once() {
         let _ = app.frame(p, Millis(at + 17));
         running(app).screens()
     };
-    fn push(app: &mut App<Toy>, screen: impl Screen<Toy> + 'static) {
-        let game = app.game_mut().unwrap_or_else(|| panic!("no game"));
-        game.push(Box::new(screen));
-    }
     let mut p = HeadlessPlatform::new();
     let named = || {
         let mut app = App::running(toy::lobby());

@@ -216,8 +216,8 @@ Breaking: shuyi-platform: Start::pause_on_focus_lost: takes the screen's type, n
 ```migration
 since: 0.1.1
 what: The pause on focus loss names its screen by type.
-old: Start::pause_on_focus_lost(screen: &'static str)
-new: Start::pause_on_focus_lost::<S: Screen<G>>()
+old: "Start::pause_on_focus_lost(screen: &'static str)"
+new: "Start::pause_on_focus_lost::<S: Screen<G>>()"
 before: |
   let start = start.pause_on_focus_lost("stage");
 after: |
@@ -228,8 +228,8 @@ Breaking: shuyi-platform: BasicGame::pause_on_focus_lost: takes the screen's typ
 ```migration
 since: 0.1.1
 what: The short path's pause on focus loss names its screen by type; a screen that holds the stage forwards Screen::is_type.
-old: BasicGame::pause_on_focus_lost(screen: &'static str)
-new: BasicGame::pause_on_focus_lost::<S: Screen<G>>()
+old: "BasicGame::pause_on_focus_lost(screen: &'static str)"
+new: "BasicGame::pause_on_focus_lost::<S: Screen<G>>()"
 before: |
   game().pause_on_focus_lost("stage")
 after: |
@@ -245,8 +245,8 @@ Breaking: shuyi-platform: App::set_pause_on_focus_lost: takes the screen's type,
 ```migration
 since: 0.1.1
 what: App's pause on focus loss names its screen by type.
-old: App::set_pause_on_focus_lost(screen: &'static str)
-new: App::set_pause_on_focus_lost::<S: Screen<G>>()
+old: "App::set_pause_on_focus_lost(screen: &'static str)"
+new: "App::set_pause_on_focus_lost::<S: Screen<G>>()"
 before: |
   app.set_pause_on_focus_lost("stage");
 after: |
@@ -257,8 +257,8 @@ Breaking: shuyi-platform: Harness::with_pause_on_focus_lost: takes the screen's 
 ```migration
 since: 0.1.1
 what: The Harness's pause on focus loss names its screen by type.
-old: Harness::with_pause_on_focus_lost(screen: &'static str)
-new: Harness::with_pause_on_focus_lost::<S: Screen<G>>()
+old: "Harness::with_pause_on_focus_lost(screen: &'static str)"
+new: "Harness::with_pause_on_focus_lost::<S: Screen<G>>()"
 before: |
   let h = h.with_pause_on_focus_lost("stage");
 after: |

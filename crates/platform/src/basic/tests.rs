@@ -495,7 +495,10 @@ fn a_game_pauses_over_eight_types_of_screen_and_says_so_past_them() {
     h.system(crate::SystemEvent::FocusLost);
     assert_eq!(h.screens().last(), Some(&"pause"));
 
-    let errors = eight.pause_on_focus_lost::<Numbered<9>>().data().unwrap_err();
+    let errors = eight
+        .pause_on_focus_lost::<Numbered<9>>()
+        .data()
+        .unwrap_err();
     assert_eq!(
         errors[0].to_string(),
         "files: the game names more than 8 types in BasicGame::pause_on_focus_lost"
