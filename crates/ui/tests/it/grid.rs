@@ -188,3 +188,24 @@ fn sprite_field_snapshot() {
     steered(&mut h);
     assert_snapshot!(h.snapshot());
 }
+
+/// Ticket 3250: two pictures taller than their tile in one column. The
+/// lower one's head is cut at its tile's top, never over the upper one's
+/// feet.
+#[test]
+fn tall_field_snapshot() {
+    let ctx = toy::ctx();
+    let field = Field::tall(&ctx);
+    let h = Harness::new(Game::new(ctx, Box::new(field), GameHooks::default()));
+    let drawn = h.game().buffer().sprites();
+    let tall: Vec<_> = drawn.into_iter().filter(|s| s.src.h == 24).collect();
+    let (upper, lower) = tall.split_at(5);
+    let feet = upper[4].base.expect("a tile");
+    assert_eq!(upper[4].dest.h, 24);
+    assert_eq!(upper[4].clip, upper[4].dest);
+    assert_eq!(lower.len(), 5);
+    for s in lower {
+        assert_eq!(s.clip.intersect(&feet), None, "{s:?}");
+    }
+    assert_snapshot!(h.snapshot());
+}

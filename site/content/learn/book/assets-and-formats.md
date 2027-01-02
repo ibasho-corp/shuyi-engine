@@ -51,7 +51,6 @@ sounds, in `files/sfx/`, and turns on their switch, `sfx`:
 )
 ```
 
-Change `hz` and the note is higher or lower; change `hold_ms` and it lasts longer.
 `cargo shuyi check` reports a number out of its range, with its line.
 
 `cargo shuyi sfx coin --out
@@ -161,6 +160,22 @@ type instead: it keeps the id as `Lost`, and is the crop again if a later versio
 it. `with_changes(&set, || ...)` reads as `with_names` does, and also gives what was
 renamed or lost, to tell the player.
 
+## Files checked against each other
+
+A market's prices are read after the crops, and checked against them. Give each file a
+function, whose arguments after the bundle are the values it reads:
+
+{{ snippet(file="src/assets.rs", anchor="parts") }}
+
+`ContentParts` finds the order. When the crops are broken, the prices aren't checked, so
+you see no false errors. `load` reads everything at once; `start` reads a
+part a step, for a [loading card](@/learn/book/targets-and-export.md#size-and-speed).
+
+`loaded.get::<Prices>()` hands out a value. Keep `loaded` too, and a module's `reloaded`
+hook can call `loaded.reload(bundle, changed)`, which reads again only what a changed
+file touches, and keeps every old value if anything is wrong. For a file
+alone, [`Hot<T>`](#reloading-while-the-game-runs) is enough.
+
 ## Decimal numbers
 
 `Dec<2>` reads `23.45` as 2345, never rounded (quote it in JSON). A `62%` unit
@@ -265,8 +280,7 @@ cargo shuyi font-atlas --wide files-src/my-16x16.bdf files-src/ter-u16n.bdf crat
 ```
 
 The atlas then keeps the wide font's glyphs of every character the text uses that the
-narrow font lacks, and of the characters `shuyi.ron`'s `font_atlas.wide_glyphs` names
-(a name entry's letters, say).
+narrow font lacks, and of the characters `shuyi.ron`'s `font_atlas.wide_glyphs` names.
 
 Japanese and Chinese write many of the same characters with one code point but each in
 its own shape (直, 骨, 角). A game in both gives a wide font for each, as a named
@@ -277,7 +291,7 @@ cargo shuyi font-atlas --wide ja=files-src/ja-16.bdf --wide zh-Hans=files-src/zh
 ```
 
 Each language pack names the set it draws from in its `lang.ron`, and a Chinese one says
-its quotes, ellipsis and dash (`“ ” ‘ ’ … —`) are wide, as Chinese writes them:
+its quotes, ellipsis and dash (`“ ” ‘ ’ … —`) are wide:
 
 ```ron
 (name: "简体中文", made_by: Machine, wide_font: Some("zh-Hans"), wide_punctuation: true)
@@ -354,30 +368,29 @@ form by form: each wording of a `{device, select, …}` must fit the box.
 
 A picture with words in it, a shop sign or a title logo, can differ by language. A
 language's folder may hold `files/`, its copy of any of the game's files at the same
-path: `lang/ja/files/title/end.png` is the Japanese `title/end.png`. Nothing reads them
-as text, and they bake into the pack like any other file. A screen asks for the path
+path: `lang/ja/files/title/end.png` is the Japanese `title/end.png`. They
+bake into the pack like any other file. A screen asks for the path
 each time it draws, `ctx.localized("lang", "title/end.png", |p| images.id(p).is_some())`,
 so a change of language shows the right picture at once. It looks along the language's chain (`pt-BR`, then `pt`) for the first copy
 the game has, and gives the plain path when there is none. A target that needs its own
 copy of a language's picture puts it at the same path in its folder
 (`assets@playdate/lang/ja/files/title/end.png`); without one, the language's copy wins
-over the target's plain one, since the words matter more.
+over the target's plain one.
 
 ## Voices
 
 A language's voice clips sit in its voice folder, one per dialogue line, listed in its
 manifest (`voice::from_source`), and its cast says which voice says each speaker's lines
-(`voice::cast_from_source`). Whatever makes the clips, a speech program or an actor in a
-booth, is the game's own tool, and the engine tells that tool what to do:
-`voice::plan::plan` takes the dialogue, the scenes to voice, the cast and the manifest's
+(`voice::cast_from_source`). The game's own tool makes the clips, and the engine tells it
+what to do: `voice::plan::plan` takes the dialogue, the scenes to voice, the cast and the manifest's
 clips, with three answers only the game knows: which clips a line needs (one, one per
 variant, or none for a reply nobody says aloud), the words a clip says, and whether a
-generated clip's voice changed (its sample was redone, say). It gives back every clip
+generated clip's voice changed. It gives back every clip
 wanted, with the line before it, and which to make and why (`Why::Missing`, `Words`,
 `Direction`, `Recast`, or the tool's own reason), which a person must record again, which
 to delete, and which lines no voice is cast to say. A clip of a scene that isn't voiced is
 kept while its line is there. `voice::plan::recording_script(&plan, "guide")` lists one
-voice's lines in script order, for a recording session.
+voice's lines in script order.
 
 The engine has one such tool: `shuyi voice make` runs Qwen3-TTS, a speech model, as a
 separate program on your machine, copying each voice from a sample. A cast for it is a
@@ -397,8 +410,7 @@ is silent.
 A game's walls, robots and props can be Blender scripts: Python files in the game's
 repository that build a model and export it as glTF 2.0. `cargo shuyi blender run
 art/robot.py` runs one in Blender, headless, with its factory settings and a fixed seed,
-and reads what it wrote. The scripts are the game's, and the import-art skill describes
-the calls they make.
+and reads what it wrote. The import-art skill describes the calls they make.
 
 The script reads its output folder and seed after `--` in `sys.argv` (`--out <dir> --seed
 <n>`; the script's folder and 0 unless given), and promises each file it writes with a
@@ -407,8 +419,7 @@ it wrote with its size and SHA-256, so the same script run twice shows the same 
 a traceback comes back at the script's line, and a promised file it didn't write is an
 error (`SH3025`). Blender is the one `shuyi.ron`'s `blender:` names, else the one on
 `PATH`, else one in the usual install folders, and `cargo shuyi doctor` says which. A
-`.glb` is checked for glTF 2.0 for now: loading it as meshes comes with the engine's 3D
-slice.
+`.glb` is checked for glTF 2.0; loading its meshes comes with the 3D slice.
 
 ## Layers
 
@@ -418,20 +429,16 @@ it has. A player's **mod**, a change a player makes to a game, is such a layer; 
 desktop, `shuyi::app::read_folder` reads a folder on disk into one, and
 `read_folder_keeping` reads one leaving out the files a function of their path refuses
 (a `README.md`, an editor's backups), at the read and each time a debug build looks at
-the folder again. On the web, where
-there are no folders, `shuyi::app::page::page_layer` reads the text files the game's
-page hands it (a page that edits the game's data beside it, and runs it again, as the
-[playground](@/learn/playground.md) does with Hello, Grid), and `page::report` tells the
+the folder again. On the web, `shuyi::app::page::page_layer` reads the text files the game's
+page hands it (as the [playground](@/learn/playground.md) does with Hello, Grid), and `page::report` tells the
 page what was wrong with them: load your data with the layer laid first, and lay it only
-if that works. A game started with `run_game`, as the project's is, does all that with no
-code of its own, which is how each step of the project plays in its own page's
-playground.
+if that works. A game started with `run_game` does all that with no code of its own.
 
 {{ snippet(file="src/assets.rs", anchor="layers") }}
 
 {% newcomer(to="rust", topic="`BTreeMap` and bytes") %}
 `BTreeMap` is a list of values looked up by a key. `b"..."` is text as raw
-bytes, which is what a file holds, and `.to_vec()` makes it a list you own.
+bytes, and `.to_vec()` makes it a list you own.
 `.to_owned()` does the same for a `&str`.
 {% end %}
 
@@ -505,8 +512,7 @@ A broken file never stops the game: the old value stays, and `note_reload` shows
 error, with its file and line, at the top of the frame until the next good save. A
 reload is no input and is in no record, and a build that ships never looks at the disk,
 but at a folder the game reads with `shuyi::app::read_watched_folder`: a program you hand
-to a writer or an artist, built optimized, which plays the files they save in that one
-folder. It isn't on the web, which rebuilds the page instead, or on a console.
+to a writer or an artist, which plays the files they save there. It isn't on the web, which rebuilds the page instead, or on a console.
 
 ## The pack
 
