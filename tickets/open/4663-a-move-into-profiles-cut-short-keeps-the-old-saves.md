@@ -60,7 +60,7 @@ None.
 - **Either order with 4330:** if 4330 is done, an old key whose read
   answers `StorageError::Damaged` is skipped and left where it is, and the
   move finishes without it: else one damaged file would refuse new
-  profiles for good. If not, 4330 does this.
+  profiles for good. If not, 4330 makes the skip when it adds `Damaged`.
 
 **Out (do not do):**
 - Any change to the `Storage` trait.

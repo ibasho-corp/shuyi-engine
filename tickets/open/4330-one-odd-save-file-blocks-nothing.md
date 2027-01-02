@@ -88,6 +88,9 @@ None.
   and the next change is saved), not as a failed read. Without this, a
   settings file that isn't UTF-8 and has no backup is never saved again
   until it is deleted by hand.
+- **Either order with 4663:** if 4663 is done, make a move into profiles
+  (`copy_old_keys`) skip an old key whose read answers `Damaged` and leave
+  it where it is; if not, 4663 does that.
 - **From 3254 (done):** the profiles screen's export
   (`ProfilesScreen::export`) writes a `SaveBundle` of
   `ProfileStore::of(…).entries(…)`: move it to `export` and have its
