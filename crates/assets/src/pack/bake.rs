@@ -18,6 +18,7 @@ use super::{Content, MAX_FIRST, PackInfo, Packed, folder, write_first};
 use crate::bundle::Bundle;
 use crate::error::{ContentError, codes};
 use crate::format::{AssetKind, Encode, Formats, RegisterError, read_now};
+use crate::lang::LangCode;
 
 /// A kind that can be baked: it has a binary form (serde, both ways), and
 /// two of it can be compared, for [`Bake::check`].

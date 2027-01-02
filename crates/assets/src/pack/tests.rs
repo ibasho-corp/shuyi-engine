@@ -523,8 +523,14 @@ fn a_pack_of_another_version_or_stamp_is_refused_with_a_message_to_bake_again() 
     );
     assert_eq!(
         PackError::Version { found: 0 }.to_string(),
-        "the pack is of pack format version 0 and this engine reads version 35: bake it again \
+        "the pack is of pack format version 0 and this engine reads version 36: bake it again \
          with `shuyi bake`"
+    );
+    // The version before, which had no language in its info.
+    old[8..12].copy_from_slice(&(VERSION - 1).to_le_bytes());
+    assert_eq!(
+        Pack::open(&old, STAMP),
+        Err(PackError::Version { found: VERSION - 1 })
     );
     let error = Pack::open(&bytes, "test 2").unwrap_err();
     assert_eq!(
@@ -816,8 +822,9 @@ proptest! {
         stamp in "[ -~]{0,20}",
         target in proptest::option::of("[a-z]{1,10}"),
         content in proptest::num::u64::ANY,
+        lang in proptest::option::of("[a-z]{2}"),
     ) {
-        let info = PackInfo { stamp: stamp.clone(), target, content: ContentHash(content) };
+        let info = PackInfo { stamp: stamp.clone(), target, content: ContentHash(content), lang };
         let bytes = raw_pack(&info, &files);
         let pack = Pack::open(&bytes, &stamp).unwrap();
         prop_assert_eq!(pack.info(), &info);
@@ -1230,11 +1237,40 @@ fn a_raw_pack_holds_at_most_max_files() {
 }
 
 #[test]
+fn a_packs_language_is_read_back_and_its_layer_says_it() {
+    let files = [("a.txt".to_owned(), b"a".to_vec())];
+    let mut info = test_info();
+    info.lang = Some("pt-BR".to_owned());
+    let bytes = raw_pack(&info, &files);
+    let pack = Pack::open(&bytes, STAMP).unwrap();
+    let code = LangCode::new("pt-BR").unwrap();
+    assert_eq!(pack.info().lang_code(), Some(code.clone()));
+    let lazy = Pack::open_lazy(bytes.clone().leak(), STAMP).unwrap();
+    let source: &'static InMemory = Box::leak(Box::new(InMemory::new(bytes.clone().leak())));
+    let index = Index::read(&bytes, STAMP).unwrap();
+    for layer in [
+        pack.into_owned().into_layer("whole"),
+        lazy.into_layer("lazy"),
+        index.into_layer("source", source),
+    ] {
+        assert_eq!(layer.lang, Some("pt-BR"), "{}", layer.name);
+        assert_eq!(Bundle::new(vec![layer]).language(), Some(code.clone()));
+    }
+    // A pack baked for no one language says none.
+    let bytes = raw_pack(&test_info(), &files);
+    let pack = Pack::open(&bytes, STAMP).unwrap();
+    assert_eq!((pack.info().lang_code(), &pack.info().lang), (None, &None));
+    let layer = pack.into_owned().into_layer("whole");
+    assert_eq!(Bundle::new(vec![layer]).language(), None);
+}
+
+#[test]
 fn the_constructor_builds_what_a_literal_built() {
     let literal = PackInfo {
         stamp: "game 1".to_owned(),
         target: Some("playdate".to_owned()),
         content: ContentHash(7),
+        lang: None,
     };
     let built = PackInfo::new("game 1", Some("playdate".to_owned()), ContentHash(7));
     assert_eq!(built, literal);
