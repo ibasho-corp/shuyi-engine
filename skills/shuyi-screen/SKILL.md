@@ -62,7 +62,8 @@ look can change, or be another device's, without touching the logic.
    `run` answers with the top screen, the screens on the stack and the
    frame as text. Look at the picture `frame-png` draws.
 6. **Test it** through the Harness, reading its view, and run the gates
-   (`shuyi-gates`).
+   (`shuyi-gates`). With a `screen_skin` part in `shuyi.ron`, `lint`
+   (`SH2105`) fails a `draw` that does more than paint its view.
 
 ## The Screen trait
 
@@ -401,8 +402,9 @@ Before writing one, look for it here:
   and `size()` its room. `text`, `cut` and `right` (ends at a column)
   take a `PenRole` (`Text`, `Highlight`, `Hint`, `Warning`, `Off`,
   `Game(color)`), never a color; `meter`, `rule` and `focus_row(y,
-  enabled, |pen| …)` have theirs. `rect` and `buffer` are the way out,
-  for a picture.
+  enabled, |pen| …)` have theirs. `columns(y, rows, &TextColumnsView)`
+  lines up a list under headings, its focus a `Menu`'s. `rect` and
+  `buffer` are the way out, for a picture.
 - **A bar** (health, progress, a timer) is no widget: a skin draws it in
   cells with `buf.meter(rect, filled, of, full, empty)`, `full` and
   `empty` being the two `Cell`s. From two cells

@@ -147,8 +147,13 @@ impl Session for Played {
     fn play(&mut self, script: &Script) -> Result<(), String> {
         for step in &script.steps {
             self.frames += 1;
-            if let Step::Act(action) = step {
-                self.act(action);
+            match step {
+                Step::Act(action) => self.act(action),
+                // A click anywhere chooses, as the title's one row does.
+                Step::Click { .. } | Step::ClickText { .. } | Step::ClickHit { .. } => {
+                    self.act("Confirm");
+                }
+                _ => {}
             }
         }
         Ok(())
@@ -485,7 +490,7 @@ fn a_file_refused_in_play_fails_each_part_that_plays_to_it() {
 }
 
 #[test]
-fn the_menus_are_worked_by_actions_with_a_confirm() {
+fn the_menus_are_worked_by_actions_and_clicks() {
     let with = |steps: &str| PLAY.replace("play: [act(\"Confirm\")]", &format!("play: [{steps}]"));
     let why = |shape: Shape, steps: &str| {
         let output = complete("menus", shape, &with(steps), &Ok(()));
@@ -494,12 +499,20 @@ fn the_menus_are_worked_by_actions_with_a_confirm() {
     assert_eq!(
         why(SHIPPED, "keys(\"Enter\")"),
         "ship.play's step 1 is Keys(\"Enter\"): the menus are worked with the player's actions \
-         (act(\"Confirm\")), never their keys"
+         (act(\"Confirm\")) or clicks, never their keys"
     );
     assert_eq!(
         why(SHIPPED, "act(\"Down\")"),
-        "ship.play has no act(\"Confirm\"): a menu is chosen by Confirm"
+        "ship.play has no act(\"Confirm\") and no click: a menu is chosen by one"
     );
+    // By clicks alone, with no Confirm.
+    for clicks in [
+        "click(x: 8, y: 16)",
+        "click_text(text: \"Play\"), wait(0.1)",
+        "click_hit(widget: 0, item: 0)",
+    ] {
+        assert_eq!(why(SHIPPED, clicks), "", "{clicks}");
+    }
     // Into the stage and back out: the new game's Cancel goes back.
     assert_eq!(
         why(NEW_GAME, "act(\"Confirm\"), act(\"Cancel\")"),

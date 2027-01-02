@@ -315,3 +315,46 @@ fn a_wait_of_the_longest_is_planned() {
     let frames = most.frames(&keymap()).unwrap();
     assert_eq!(frames.len(), 36_000);
 }
+
+#[test]
+fn held_steps_take_their_frames_and_what_is_left_down_is_let_go() {
+    let right = chord("Right");
+    assert_eq!(
+        frames(r#"down("Right"), wait(0.05), up("Right"), hold(keys: "f", seconds: 0.0)"#),
+        [
+            with(vec![RawInputEvent::Down(right)]),
+            idle(),
+            idle(),
+            with(vec![
+                RawInputEvent::Up(right.key),
+                RawInputEvent::Down(chord("f"))
+            ]),
+            with(vec![RawInputEvent::Up(Key::F)]),
+        ]
+    );
+    let planned = frames(r#"act_down("Confirm"), wait(0.05), capture("held")"#);
+    assert_eq!(planned.len(), 4);
+    assert_eq!(planned[2].capture.as_deref(), Some("held"));
+    assert_eq!(planned[3], with(vec![RawInputEvent::Up(Key::F)]));
+    // Every step that joins no frame of its own counts none.
+    refused(r#"down("Right"), capture("a")"#, "no frame comes before it");
+    assert_eq!(
+        plan(
+            r#"point(x: 1, y: 1), wheel(1), pointer_down, pointer_up, leave_pointer,
+               click(x: 1, y: 1), click(x: 1, y: 1, double: true), capture("a")"#
+        )
+        .map(|p| p.steps().len()),
+        Ok(8)
+    );
+    refused(r#"hold(keys: "f", seconds: 601)"#, "hold: at most");
+    assert!(plan(r#"hold(keys: "f", seconds: 600), capture("a")"#).is_ok());
+    for step in [r#"click_text(text: "a")"#, "click_hit(widget: 0, item: 0)"] {
+        refused(step, "not in a capture plan yet");
+    }
+    let error = plan(r#"up("Right")"#)
+        .unwrap()
+        .frames(&keymap())
+        .unwrap_err();
+    assert!(error.contains("isn't down"), "{error}");
+    assert!(plan(r#"act_down("Confirm")"#).unwrap().presses_actions());
+}

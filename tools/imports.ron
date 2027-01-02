@@ -52,6 +52,11 @@
             ],
             why: "`cargo shuyi app-info` writes these files and checks them equal: a new spelling there would mark every game's file out of date, and the targets chapter says what it writes",
         ),
+        (
+            path: "shuyi::platform::script",
+            in: ["examples/hello-grid/tests/it/playthrough.rs"],
+            why: "the contract's script, which a game writes as data (`play.ron`); only the test that plays a step as `run` does names its types",
+        ),
         // The backend and the targets' entry points.
         (
             path: "shuyi::app",

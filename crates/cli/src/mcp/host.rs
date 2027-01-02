@@ -319,6 +319,7 @@ fn step(live: &mut Live, root: &Path, input: &StepInput) -> Answer<StepOutput> {
         until
     });
     let (output, mut limits) = run::run_output(game);
+    limits.extend(frame_png::held_limit(&script));
     if played.is_err() {
         limits.insert(0, run::stopped_on(game.frame_count()));
     }

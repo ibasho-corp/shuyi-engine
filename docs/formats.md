@@ -979,13 +979,20 @@ A control character Excel wrote as `_x000D_` stays as it is written.
 `Ron::<T>::templated(lists)` (the id `ron-templated`, of `.ron` files) and
 `ron::parse_ron_templated` read a RON file in which an item of a list
 written `Over(<list>, <row>)` stands for one copy of `<row>` per entry of
-`<list>`, where the item stood (`shuyi_assets::ron_template`):
+`<list>`, where the item stood (`shuyi_assets::ron_template`). A map's
+entry whose key is written `Over(<list>, <key>)` is one entry per entry of
+`<list>`, its key and value each filled as a row is:
 
 ```ron
-[
-    (id: "stone", name: "Stone"),
-    Over(["iron", "copper"], (id: "lump_{m}", name: "{M} lump")),
-]
+(
+    items: [
+        (id: "stone", name: "Stone"),
+        Over(["iron", "copper"], (id: "lump_{m}", name: "{M} lump")),
+    ],
+    text: {
+        Over(["iron", "copper"], "lump_{m}"): "{M} lump",
+    },
+)
 ```
 
 - `<list>` is written in place, ids (`["iron"]`) or entries with string
@@ -996,11 +1003,13 @@ written `Over(<list>, <row>)` stands for one copy of `<row>` per entry of
 - In the row's strings, map keys among them, `{m}` is the entry's id, `{M}`
   its display text (without one, the id with its first letter in capitals)
   and `{m.<field>}` a field. `{{` and `}}` write a brace.
-- An `Over` inside a row is an error, as are a list that is neither, an
+- An `Over` inside a row, a key or a value is an error, as are a list that is neither, an
   entry of another shape and an id a list has twice. An empty list makes no
   copy. The copies of a file may take `ron_template::MAX_EXPANDED` bytes.
 - `Over` is reserved there: a game's own enum variant of that name can't
-  be an item of a list.
+  be an item of a list or a key of a map.
+- Two entries with one key, copies or written by hand, are a key written
+  twice (`SH2009`).
 - A problem is at the line and column the author wrote, and names the entry
   (`(in the copy for "copper")`). A field a row leaves out is at the row's
   first line. A file with no template reads as `Ron` reads it.

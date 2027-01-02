@@ -1956,11 +1956,14 @@ fn every_job_with_the_private_files_caches_no_build_and_uploads_none() {
 /// print to the public log: neither run through `scripts/gate.sh` nor one
 /// of those that quote no private file (ADR-0282).
 fn steps_printing_the_private_files(ci: &str) -> Vec<String> {
-    const QUOTE_NOTHING: [&str; 4] = [
+    const QUOTE_NOTHING: [&str; 5] = [
         "cargo fmt ",
         "cargo clippy ",
         "cargo shuyi check-leaks",
         "cargo shuyi skills --check",
+        // Pin files, their branches and commits, which the public
+        // repository names already: what is wrong is all it says.
+        "cargo shuyi private-assets --check ",
     ];
     let workflow = Workflow::parse("", "ci.yml", ci.as_bytes());
     let mut printing = Vec::new();

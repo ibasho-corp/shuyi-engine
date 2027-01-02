@@ -6,6 +6,7 @@ use core::time::Duration;
 use shuyi_assets::bundle::Layer;
 use shuyi_assets::keymap::CrankDef;
 use shuyi_core::WallTime;
+use shuyi_ui::frame::WidgetKey;
 use shuyi_ui::input::pad::PadKind;
 use shuyi_ui::{GameData, RawInputEvent};
 
@@ -102,6 +103,18 @@ pub trait Scripts {
     /// [`Harness::type_text`].
     fn type_text(&mut self, text: &str) -> &mut Self {
         self.harness().type_text(text);
+        self
+    }
+
+    /// [`Harness::down`].
+    fn down(&mut self, chord: &str) -> &mut Self {
+        self.harness().down(chord);
+        self
+    }
+
+    /// [`Harness::up`].
+    fn up(&mut self, chord: &str) -> &mut Self {
+        self.harness().up(chord);
         self
     }
 
@@ -216,6 +229,18 @@ pub trait Scripts {
     /// [`Harness::click`].
     fn click(&mut self, x: i32, y: i32) -> &mut Self {
         self.harness().click(x, y);
+        self
+    }
+
+    /// [`Harness::point_hit`].
+    fn point_hit(&mut self, widget: WidgetKey, item: u32) -> &mut Self {
+        self.harness().point_hit(widget, item);
+        self
+    }
+
+    /// [`Harness::click_hit`].
+    fn click_hit(&mut self, widget: WidgetKey, item: u32) -> &mut Self {
+        self.harness().click_hit(widget, item);
         self
     }
 

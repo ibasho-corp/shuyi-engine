@@ -43,6 +43,7 @@ use shuyi_assets::format::{AssetPath, DecodeCx, Formats};
 use shuyi_assets::image::{ImageTable, PNG_SIGNATURE};
 use shuyi_assets::target::{Color, TargetProfile};
 use shuyi_platform::harness::{MAX_FRAMES, MAX_WAIT};
+use shuyi_platform::script::still_down;
 use shuyi_platform::script::{FRAME_DT, check_waits};
 pub use shuyi_platform::script::{Script, Step};
 use shuyi_ui::frame::raster;
@@ -209,6 +210,7 @@ steps (each may repeat):
   --crank -30        wind the crank that many degrees in one frame
                      (backwards is negative)
   --drop a.txt       drop that file, from the game's folder, on the window
+{STEPS_HELP}
 
 options:
   --scale N            whole-number scale, 1 to {MAX_SCALE} (the game says what by default)
@@ -257,6 +259,139 @@ action instead, and presses whatever the player's keymap binds to it.",
         out.push_str(notes);
     }
     out
+}
+
+/// The usage lines of the held, pointer and wheel steps' flags, which every
+/// command that takes a script's steps prints.
+pub(crate) const STEPS_HELP: &str = "\
+  --down Right         hold keys from here; --up Right lets go (also
+                       --pad-down/--pad-up, --act-down/--act-up)
+  --hold Right:0.5     down that long, then up (pad:South:0.5, act:Jump:0.5)
+  --point X,Y          move the pointer to a console pixel; --click X,Y clicks
+  --click-text Start   click the words shown (not over the link)
+  --click-hit W:I      click widget W's item I, for what has no text
+  --right, --double    after a click: the right button, or twice
+  --pointer-down       press and hold, to drag; --pointer-up lets go
+  --leave-pointer      the pointer leaves the frame
+  --wheel N            turn the wheel N notches
+                       What is still down at the end is let go in one more frame.";
+
+/// The limit an answer gives a script that leaves something down: what was
+/// let go, or `None` when nothing was.
+pub(crate) fn held_limit(script: &Script) -> Option<String> {
+    let down = still_down(&script.steps);
+    (!down.is_empty()).then(|| {
+        format!(
+            "still down at the script's end, and let go in one more frame: {}",
+            down.join(", ")
+        )
+    })
+}
+
+/// Reads the flag `flag` of a held, pointer or wheel step into `steps`,
+/// taking its value from `value`; `false` if it is none of them. `--right`
+/// and `--double` change the click before them.
+pub(crate) fn more_step(
+    steps: &mut Vec<Step>,
+    flag: &str,
+    value: &mut dyn FnMut() -> Result<String, String>,
+) -> Result<bool, String> {
+    let step = match flag {
+        "--down" => Step::Down(value()?),
+        "--up" => Step::Up(value()?),
+        "--pad-down" => Step::PadDown(value()?),
+        "--pad-up" => Step::PadUp(value()?),
+        "--act-down" => Step::ActDown(value()?),
+        "--act-up" => Step::ActUp(value()?),
+        "--hold" => hold_flag(&value()?)?,
+        "--point" => {
+            let (x, y) = place(flag, &value()?)?;
+            Step::Point { x, y }
+        }
+        "--click" => {
+            let (x, y) = place(flag, &value()?)?;
+            Step::Click {
+                x,
+                y,
+                right: false,
+                double: false,
+            }
+        }
+        "--click-text" => Step::ClickText {
+            text: value()?,
+            right: false,
+            double: false,
+        },
+        "--click-hit" => {
+            let text = value()?;
+            let parsed = text
+                .split_once(':')
+                .and_then(|(w, i)| Some((w.parse().ok()?, i.parse().ok()?)));
+            let (widget, item) = parsed.ok_or_else(|| {
+                format!("--click-hit: write WIDGET:ITEM, two numbers (0:2), not {text}")
+            })?;
+            Step::ClickHit {
+                widget,
+                item,
+                right: false,
+                double: false,
+            }
+        }
+        "--wheel" => {
+            let text = value()?;
+            Step::Wheel(
+                text.parse()
+                    .map_err(|_| format!("--wheel: a whole number of notches, not {text}"))?,
+            )
+        }
+        "--pointer-down" => Step::PointerDown,
+        "--pointer-up" => Step::PointerUp,
+        "--leave-pointer" => Step::LeavePointer,
+        "--right" | "--double" => {
+            let Some(
+                Step::Click { right, double, .. }
+                | Step::ClickText { right, double, .. }
+                | Step::ClickHit { right, double, .. },
+            ) = steps.last_mut()
+            else {
+                return Err(format!("{flag}: write it right after a click flag"));
+            };
+            *(if flag == "--right" { right } else { double }) = true;
+            return Ok(true);
+        }
+        _ => return Ok(false),
+    };
+    step.check().map_err(|e| format!("--{e}"))?;
+    steps.push(step);
+    Ok(true)
+}
+
+/// `--hold`'s value: `[keys:|pad:|act:]NAME:SECONDS`, keys unless it says.
+fn hold_flag(text: &str) -> Result<Step, String> {
+    let wrong = || format!("--hold: write NAME:SECONDS (Right:0.5, act:Jump:0.5), not {text}");
+    let (name, seconds) = text.rsplit_once(':').ok_or_else(wrong)?;
+    let seconds = seconds.parse::<f32>().map_err(|_| wrong())?;
+    let (kind, name) = name.split_once(':').unwrap_or(("keys", name));
+    let (mut keys, mut pad, mut act) = (String::new(), String::new(), String::new());
+    match kind {
+        "keys" => name.clone_into(&mut keys),
+        "pad" => name.clone_into(&mut pad),
+        "act" => name.clone_into(&mut act),
+        _ => return Err(wrong()),
+    }
+    Ok(Step::Hold {
+        keys,
+        pad,
+        act,
+        seconds,
+    })
+}
+
+/// `X,Y`, a console pixel.
+fn place(flag: &str, text: &str) -> Result<(i32, i32), String> {
+    text.split_once(',')
+        .and_then(|(x, y)| Some((x.trim().parse().ok()?, y.trim().parse().ok()?)))
+        .ok_or_else(|| format!("{flag}: write X,Y, two console pixels (8,16), not {text}"))
 }
 
 /// Reads the script flag `flag` with its value `value`, if it is one:
@@ -519,6 +654,7 @@ pub fn parse_args(args: &[String], options: &[GameOption]) -> Result<Options, St
                         })?,
                 );
             }
+            flag if more_step(steps, flag, &mut value)? => {}
             "--target" => parsed.target = Some(value()?),
             "--debug" => debug.push(value()?),
             flag if capture.read(flag, &mut value)? => {}
@@ -598,7 +734,12 @@ pub fn run(
         let png = encode_png(shot.image.width, shot.image.height, &shot.image.rgba)?;
         write(root, &options.out, &png)?;
         let shown = format!("{} → {}", shot.shows, options.out.display());
-        return Ok(summary(&shown, &shot.image, shot.warning.as_deref()));
+        let warning = [shot.warning, held_limit(script)]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>();
+        let warning = (!warning.is_empty()).then(|| warning.join("; "));
+        return Ok(summary(&shown, &shot.image, warning.as_deref()));
     };
     let shots = match one_bit {
         // A one-bit target's frames are painted one by one, as the default

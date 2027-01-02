@@ -226,9 +226,10 @@ jobs:
       - name: The doctests
         if: ${{ !cancelled() && steps.tests.outcome != 'skipped' && startsWith(matrix.partition, '1/') }}
         run: cargo test --workspace --exclude xtask --locked --doc --no-fail-fast
-      # A debug build's heap counter, against the system's allocator in the
-      # same run (ADR-0263): threads that allocate at once must not wait for
-      # each other. After the tests, so nothing else runs beside it. Not on
+      # A debug build's heap counter adds at most a share of what the
+      # system's allocator takes in the same run (ADR-0325): threads that
+      # allocate at once must not wait for each other, and the design whose
+      # threads did must still be over. After the tests, so nothing else runs beside it. Not on
       # macOS, where the benchmark can't read the process's CPU time.
       - name: The heap counter's cost is in its budget
         if: ${{ matrix.os != 'macos-latest' && !cancelled() && steps.tests.outcome != 'skipped' && startsWith(matrix.partition, '1/') }}

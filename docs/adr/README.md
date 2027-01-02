@@ -225,7 +225,7 @@ newer ADR's forward line.
 | [0193](0193-a-linux-package-starts-through-a-launcher.md) | A Linux package starts through a launcher that names a missing library | Accepted |
 | [0194](0194-a-local-run-reads-a-ticket-branch-by-its-diff.md) | A local run with no title reads a `t<NNNN>-` branch by its diff too | Accepted |
 | [0195](0195-every-exhaustive-type-moved-or-argued-before-release.md) | Before a crate's first release, every exhaustive type is under ADR-0039 or argued, and no rename keeps an alias | Accepted; extended by ADR-0209 §1 (an argued type's `//` reason is held by `cargo xtask api`) |
-| [0196](0196-a-frame-keeps-its-items-in-draw-order-by-sort-key.md) | A frame keeps its items in draw order, by a sort key on each sprite and rectangle | Accepted; amended by ADR-0242 §2 (items are pushed and put in draw order at a seal, not inserted in it); amended by ADR-0245 §1 (a painted picture carries a key of its own; the bands have names) |
+| [0196](0196-a-frame-keeps-its-items-in-draw-order-by-sort-key.md) | A frame keeps its items in draw order, by a sort key on each sprite and rectangle | Accepted; amended by ADR-0242 §2 (items are pushed and put in draw order at a seal, not inserted in it); amended by ADR-0245 §1 (a painted picture carries a key of its own; the bands have names); extended by ADR-0301 §2 (`items()` stays the draw order; a painter may exchange items that share no pixel) |
 | [0197](0197-llms-full-txt-lists-the-pages-read-by-name-and-warns-near-its-budget.md) | llms-full.txt lists the pages read by name, the problem codes, and warns within a margin of its budget | Accepted; amended by ADR-0291 §2 (inside the margin or over the budget, the branch that grew Learn fails and any other is warned); amended by ADR-0292 §1 (a page read by name has its line in its section's twin, not in `llms.txt`); superseded by ADR-0292 §2 (the margin), §3 (the budget of `llms-full.txt`) |
 | [0198](0198-one-type-per-concept-picture-rects-clip-clock-fractions.md) | One type per concept before 1.0: `ImageRect` for a picture's pixels, `PxRect` an alias of the frame's `Rect`, `Ctx::clock_ms` for a clip, and `Fixed<16>` for a fraction | Accepted |
 | [0199](0199-fx-products-and-directions-that-round-toward-zero.md) | `Fx` products that round toward zero beside the floor, directions that mirror, and `F` held at 30 or less | Accepted |
@@ -290,7 +290,7 @@ newer ADR's forward line.
 | [0260](0260-the-sound-gate-records-only-what-needs-a-device.md) | The sound gate checks with no device what gives the same answer every time, and records only what needs one | Accepted |
 | [0261](0261-a-game-on-the-engine-from-crates-io.md) | A `shuyi` knows which build it is, a new game names that engine, and the front door's package carries the module catalog | Accepted |
 | [0262](0262-a-releases-text-says-what-it-is.md) | A Release's text says what it is, the first one lists no ticket, and the months before it keep their posts | Accepted |
-| [0263](0263-the-heap-counter-counts-in-a-lane-for-each-thread.md) | The heap counter counts in a lane for each thread, summed when read | Accepted |
+| [0263](0263-the-heap-counter-counts-in-a-lane-for-each-thread.md) | The heap counter counts in a lane for each thread, summed when read | Accepted; amended by ADR-0325 §7 (what the budget is measured against, its two bounds, and a check that it still tells) |
 | [0264](0264-a-new-feature-is-a-minor-release.md) | Before 1.0 a new feature makes a minor release, and a patch holds bug fixes alone | Accepted |
 | [0265](0265-release-api-checked-against-crates-io.md) | Each release checked against the last version on crates.io | Accepted |
 | [0266](0266-one-contract-for-every-widget.md) | One contract for every widget: measure, input, kept directions and paint, the same for the engine's and a game's own | Accepted; extended by ADR-0272 §1 (who calls `measure`, and with what room; a widget may measure in pixels); amended by ADR-0276 §7 (an open pop-up is no longer the only widget with a hit outside its rectangle); extended by ADR-0289 (`PaintCtx` carries the look); amended by ADR-0294 §3 (a yes/no shows its no) |
@@ -328,13 +328,16 @@ newer ADR's forward line.
 | [0298](0298-dependents-hear-after-the-deploy.md) | Dependents hear of a push to main after the site's deploy, from Pages | Accepted |
 | [0299](0299-a-playtests-part-leaves-its-job-as-a-report.md) | A playtest split over jobs is cut by tries, and a part's report may leave a job with the private files | Accepted |
 | [0300](0300-decimals-without-floats.md) | Decimal text is read into a scaled integer, never through a float | Accepted |
+| [0301](0301-a-painter-may-exchange-items-that-dont-overlap.md) | The window may draw an item earlier, with a batch like it, when nothing between them overlaps it | Accepted |
 | [0302](0302-numbers-by-language.md) | A language's numbers come from its `numbers.ron`, written by one integer formatter that cuts | Accepted |
 | [0303](0303-the-sound-bank-loads-while-the-game-runs.md) | The sound bank loads while the game runs: a thread decodes, or a share of each frame does | Accepted; §11's check is now `boot --max-frame 50`, which times the game's frames and not the gaps between them (ticket 4751) |
 | [0308](0308-the-time-a-running-game-missed.md) | The time a running game missed: added up by `App` beside the capped steps, told once to the screen on top, and later to a covered one | Accepted |
-| [0309](0309-a-ron-row-written-once-over-a-list.md) | A RON row written once over a list: `Over(<list>, <row>)`, written out on the text's tree before the typed read | Accepted |
+| [0309](0309-a-ron-row-written-once-over-a-list.md) | A RON row written once over a list: `Over(<list>, <row>)`, written out on the text's tree before the typed read | Accepted; extended by ADR-0323 (a template is a map's entry too) |
 | [0310](0310-a-planning-bots-copies-are-checked-once-a-game-in-release.md) | A planning bot's copies are checked at its first decision of a game in release, at every one in debug | Accepted |
 | [0319](0319-a-games-panels-take-the-look-too.md) | A game's own panels take the look too, painted with a pen that is told roles | Accepted |
 | [0320](0320-only-a-raise-of-the-contract-adds-a-version-line.md) | Only a raise of the contract's version adds a line to `versions.json` | Accepted |
+| [0323](0323-a-map-entry-written-once-over-a-list.md) | A map's entry written once over a list: `Over(<list>, <key>): <value>` | Accepted |
+| [0325](0325-the-heap-counters-budget-is-a-share-of-the-systems-allocator.md) | The heap counter's budget is a share of what the system's allocator takes | Accepted |
 
 <!-- /adr-index -->
 

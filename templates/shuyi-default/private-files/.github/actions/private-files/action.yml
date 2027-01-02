@@ -50,6 +50,7 @@ runs:
         # is whoever re-ran it).
         DEPENDABOT_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' }}
         OWNER: ${{ github.repository_owner }}
+        PR: ${{ github.event_name == 'pull_request' }}
         URL: "{{private_url}}"
       run: |
         set -euo pipefail
@@ -80,9 +81,21 @@ runs:
         if compgen -G "private.d/*.rev" > /dev/null; then
           pins=true
         fi
+        # CI's check of the pins' rules compares a pull request's base pin
+        # with the one it began from (HEAD^1, the branch it merges into): a
+        # moved pin needs the history too, as does a checkout too shallow
+        # to say.
+        history=$pins
+        if [ "$PR" = "true" ]; then
+          before=$(git show HEAD^1:private.rev 2> /dev/null | tr -d '[:space:]' || true)
+          if [ "$before" != "$rev" ]; then
+            history=true
+          fi
+        fi
         echo "The private repository $repository: checking out files/ at $rev (pin files: $pins)"
         {
           echo "pins=$pins"
+          echo "history=$history"
           echo "repository=$repository"
           echo "rev=$rev"
         } >> "$GITHUB_OUTPUT"
@@ -111,9 +124,9 @@ runs:
         ssh -V
     # Not actions/checkout: it lists every branch and tag it fetches and the
     # subject of the commit it checks out, and this log is public. So git
-    # fetches and checks out quietly here. Merging the pin files needs every
-    # branch's history; the files' own contents come only for what is checked
-    # out.
+    # fetches and checks out quietly here. Merging the pin files and checking
+    # a moved pin need every branch's history; the files' own contents come
+    # only for what is checked out.
     - name: Check out the private files
       if: steps.plan.outputs.rev != ''
       shell: bash
@@ -121,7 +134,7 @@ runs:
         KEY: ${{ inputs.key }}
         REPOSITORY: ${{ steps.plan.outputs.repository }}
         REV: ${{ steps.plan.outputs.rev }}
-        PINS: ${{ steps.plan.outputs.pins }}
+        HISTORY: ${{ steps.plan.outputs.history }}
       run: |
         set -euo pipefail
         key="$RUNNER_TEMP/private-files-key"
@@ -141,7 +154,7 @@ runs:
         git -C private remote add origin "git@github.com:$REPOSITORY.git"
         git -C private sparse-checkout init --cone
         git -C private sparse-checkout set files
-        if [ "$PINS" = "true" ]; then
+        if [ "$HISTORY" = "true" ]; then
           what=("+refs/heads/*:refs/remotes/origin/*" "$REV")
         else
           what=(--depth=1 "$REV")

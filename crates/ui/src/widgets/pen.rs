@@ -139,6 +139,23 @@ impl<'a, G: GameData> PanelPen<'a, G> {
     /// Prints `text` from `(x, y)`, and returns the column after it, whether
     /// or not all of it was inside.
     pub fn text(&mut self, x: i32, y: i32, role: PenRole<G::Colors>, text: &str) -> i32 {
+        let (end, from_x) = self.unmarked(x, y, role, text);
+        if from_x && matches!(role, PenRole::Off) {
+            let color = self.color(y, role);
+            self.mark_off(x, y, color);
+        }
+        end
+    }
+
+    /// [`text`](Self::text) with no mark of what is off, and whether what it
+    /// printed starts at `x`.
+    pub(super) fn unmarked(
+        &mut self,
+        x: i32,
+        y: i32,
+        role: PenRole<G::Colors>,
+        text: &str,
+    ) -> (i32, bool) {
         let (cols, rows) = self.size();
         let on_a_row = (0..rows).contains(&y);
         let mut at = i64::from(x);
@@ -157,15 +174,13 @@ impl<'a, G: GameData> PanelPen<'a, G> {
         if let Some(first) = first {
             let cell = self.rect(first, y, 1, 1);
             self.buf.print_fg(cell.x, cell.y, &shown, color);
-            if first == x && matches!(role, PenRole::Off) {
-                self.mark_off(x, y, color);
-            }
         }
         if shown.len() < text.len() {
             let cell = self.rect(x, y, 1, 1);
             self.buf.note_lost((cell.x, cell.y), text);
         }
-        i32::try_from(at).unwrap_or(i32::MAX)
+        let end = i32::try_from(at).unwrap_or(i32::MAX);
+        (end, first == Some(x))
     }
 
     /// [`text`](Self::text) in at most `w` cells, and never past the last
@@ -276,9 +291,27 @@ impl<'a, G: GameData> PanelPen<'a, G> {
         Rect::new(left.saturating_add(x), top.saturating_add(y), w, h)
     }
 
+    /// The mark of what is off for the whole of row `y`, as a focused row
+    /// that isn't enabled has it.
+    pub(super) fn mark_off_row(&mut self, y: i32) {
+        if self.row(y).is_some() {
+            let color = self.color(y, PenRole::Off);
+            self.mark_off(0, y, color);
+        }
+    }
+
+    /// `glyph` on row `y`, in the free column right of the inside.
+    pub(super) fn margin_mark(&mut self, y: i32, glyph: char) {
+        if self.row(y).is_some() {
+            let cell = self.rect(self.size().0, y, 1, 1);
+            let mark = Cell::new(glyph, self.color(y, PenRole::Text), self.background(y));
+            self.buf.set(cell.x, cell.y, mark);
+        }
+    }
+
     /// The buffer's cells of row `y` from border to border, if it is in the
     /// panel.
-    fn row(&self, y: i32) -> Option<Rect> {
+    pub(super) fn row(&self, y: i32) -> Option<Rect> {
         let w = self.panel.w.saturating_sub(2);
         let inside = w > 0 && (0..self.size().1).contains(&y);
         inside.then(|| self.rect(-1, y, w, 1))
