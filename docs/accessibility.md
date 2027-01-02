@@ -43,6 +43,6 @@ next size.
   doesn't fit, call `watch_lost_text(true)` on a `GlyphBuffer`, draw the
   screen in it, and read `lost_text()`: the text printed past an edge.
 
-`shuyi.ron`'s `text_px`, which `cargo shuyi check` holds to a target's
-smallest readable text, is the height at the smallest size offered. The
-others are taller, so they pass wherever it does.
+`shuyi.ron`'s `text_px` and `capital_px` (what `cargo shuyi check` holds to
+a target's smallest readable text) are heights at the smallest size
+offered. The others are taller, so they pass wherever it does.

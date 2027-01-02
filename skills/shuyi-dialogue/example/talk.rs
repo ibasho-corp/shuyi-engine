@@ -119,13 +119,14 @@ impl Talk {
         }
     }
 
-    /// A text box of the player's text now: revealed at once while the
-    /// replies are up, since that line was read already.
+    /// A text box of the player's text now: on its last page, revealed,
+    /// while the replies are up, since that line was read already.
     fn text_of(player: &DialoguePlayer<Plain>, ctx: &Ctx<Data>) -> TextBox {
         let text = player.current().text.unwrap_or_default();
         let mut text = TextBox::new(&text, WIDTH, LINES, ctx.widths());
+        text.set_line_spacing(ctx.line_spacing());
         if player.is_choosing() {
-            text.reveal();
+            text.to_last_page();
         }
         text
     }
@@ -140,6 +141,7 @@ impl Talk {
         let current = self.player.current();
         let mut view = TextView::new(self.text.page_lines().to_vec(), self.text.shown());
         view.narration = current.narration;
+        view.spacing = self.text.line_spacing();
         if let Some(replies) = current.choices {
             let items = replies
                 .into_iter()
@@ -210,6 +212,12 @@ impl Screen<Data> for Talk {
             if self.player.is_finished() {
                 return Transition::Pop;
             }
+        }
+        // The player may change the spacing while the box is open.
+        self.text.set_line_spacing(ctx.line_spacing());
+        if self.player.is_choosing() {
+            // The replies stand under the question's last page.
+            self.text.to_last_page();
         }
         self.text.hold(input.is_held(UiAction::Confirm), input.dt());
         self.text

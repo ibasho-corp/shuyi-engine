@@ -289,7 +289,12 @@ Refuses:
 
 Whether the game's frame at its scale fits a target's display inside its
 safe area, and its smallest text is as tall as the target asks (ADR-0008
-§1; a `fit` scale placed as the window places it, ADR-0140). With the
+§1; a `fit` scale placed as the window places it, ADR-0140). The height
+measured is `capital_px`, that of the smallest text's capital letters
+(problems of `targets."<id>".capital_px`); without it, `text_px`, the
+font's cell, and a line of `limits` says so, naming the height of the
+font atlas's capitals where the game's tools give one
+(`GameTools::font_atlas`). A `capital_px` over `text_px` is an error. With the
 game's tools, that its `scale` is the one the game draws until the player
 picks (`GameTools::scale`; a problem of `targets."<id>".scale`), unless
 both give the frame the same scale on every size of a display of fixed
@@ -1133,12 +1138,13 @@ the target's Rust triple and `shuyi.ron`'s `export.features`, and writes
 its package into `--out`: `windows` a zip, `linux` a `tar.gz`, `macos` a
 folder with one universal `.app` signed ad hoc, `web` the web build's
 folder and its zip with `index.html` at the root. `export.targets.<target>`
-replaces the package and the features for one target, and is all the
-`playdate` target reads of the part.
+replaces the package, the features and `beside` for one target, and is all the
+`playdate` target reads of the part; a `beside` there is refused, as a `.pdx`
+ships nothing beside. An edition's `beside` wins over a target's.
 
 Every package carries `NOTICES.txt`, the `windows` and `macos` ones
 `HOW-TO-OPEN.txt` for players, and each but `playdate`'s what
-`export.beside` names. A folder it ships under `web.music`'s or
+`export.beside` or its own target's `beside` names. A folder it ships under `web.music`'s or
 `web.voice`'s path is where `web` copies those files from, once. The
 desktop packages say who the game is, from
 `shuyi.ron`'s `app` part: `windows` links the icon and a version resource
@@ -3026,7 +3032,8 @@ Who the game is, its name and its id `com.example.<crate>`, is
 `shuyi.ron`'s `app`, and `crates/game/src/app_info.rs` is the file
 `cargo shuyi app-info` writes from it: its saves are kept under the id,
 so `check --target all` warns of the placeholder until the game sets its
-own. Its `window_icons` is `crates/game/icon`, and its `icon` is
+own. Its targets give the font's `capital_px`, 10, under the 12 px the
+`desktop` and `web` profiles recommend, which each warns of too. Its `window_icons` is `crates/game/icon`, and its `icon` is
 commented out: when the game sets one, `app-info` writes the window's
 icons there and `APP` carries them. A game made before the part keeps its code; when it adds the part,
 it sets `storage` to the storage name it had, so its players' saves keep

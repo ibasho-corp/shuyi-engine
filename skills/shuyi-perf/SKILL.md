@@ -235,7 +235,8 @@ named `<name>.bench.ron` anywhere in the game's folder:
 ```
 
 `start` and `script` are `run`'s; `measure` is `Every` by default, and
-the first frame is 1. Then, on Linux with Valgrind:
+the first frame is 1. `targets: ["desktop"]` plays it on those alone
+(all, by default). Then, on Linux with Valgrind:
 
 ```bash
 cargo shuyi bench

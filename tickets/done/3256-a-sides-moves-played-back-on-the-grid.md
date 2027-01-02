@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5.6 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-01
 ---
 
 # 3256 — A computer side's move played back on the grid
@@ -92,19 +92,19 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A 4-tile path with pan 0.25 s, mark 0.2 s and 8 tiles/s takes
+- [x] A 4-tile path with pan 0.25 s, mark 0.2 s and 8 tiles/s takes
       0.825 s; `marked()` is true from 0.25 s to 0.45 s only.
-- [ ] With the camera's two origins equal, that path still takes 0.825 s
+- [x] With the camera's two origins equal, that path still takes 0.825 s
       and `marked()` is true from 0 s to 0.45 s.
-- [ ] Over any split of the same total `dt`, `tiles_entered` adds up to
+- [x] Over any split of the same total `dt`, `tiles_entered` adds up to
       3 for that path, held or not.
-- [ ] With the key held, the pan plays `fast` times faster and the walk
+- [x] With the key held, the pan plays `fast` times faster and the walk
       at the held speed, and a frame that crosses the walk's start
       splits as the game's `ai_phase.rs` tests expect.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -114,4 +114,33 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+`shuyi_ui::grid::playback` (re-exported from `grid`, so in
+`shuyi::prelude::grid`): `MovePlayback` and `MovePacing`, with unit and
+property tests. Named in the `shuyi-stage-grid` and `shuyi-animate`
+skills and in the book's chapter 2.
+
+- `MovePacing::new(WalkSpeeds)` takes the walk speeds from the skin's
+  setting and sets a 0.25 s pan, a 0.2 s mark and a held speed-up of 4;
+  `with_pan`, `with_mark`, `with_fast` change those. `at_speed(speed)`
+  changes the pan, the mark and `fast` as the game's does; the walk
+  speeds, which the game's also takes, are `new`'s.
+- `HurryClock` is unchanged: a clock with no delay is a multiplication,
+  which the playback does itself.
+- Beside what the ticket lists: `entered` (the tiles themselves, which
+  the game's step touches read), `walked`, `path`, `time`, `total` and
+  `walk_start`, so a game's own walk clip (`UnitClips::gait`) and its
+  tests can use it.
+- As the game's: `walking()` stays true once the piece has arrived, and
+  the mark's window is from the pan's end up to, not at, the walk's start.
+- A clock within 0.1 ms of the end is at the end, so frames whose `f32`
+  seconds add up a little short still finish the move.
+- An empty path has no tile (`tile()` is `None`): a screen passes the
+  piece's tile alone for a piece that stays.
+- No guide changed: the ticket adds no direction, module or move of a
+  genre switch.
+- The game's `ai_phase.rs` was read on its default branch (230080d is its
+  engine pin, not a commit of the game's).
+
+Follow-ups: none
+Game: game#1417
+Coordinated: no peers told (the conductor's instruction)

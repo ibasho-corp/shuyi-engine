@@ -236,10 +236,15 @@ mod pointer;
 mod readback;
 mod recipient;
 pub mod render;
+mod repeats;
+#[cfg(not(target_arch = "wasm32"))]
+mod session_end;
 mod sessions;
 #[cfg(not(target_arch = "wasm32"))]
 mod start_check;
 pub mod storage;
+#[cfg(windows)]
+mod subclass;
 mod voice_folder;
 #[cfg(not(target_arch = "wasm32"))]
 mod watch;
@@ -603,9 +608,10 @@ pub fn open_window(window: &Window, main: impl Future<Output = ()> + 'static) {
 /// shows why it can't: a wrong command line, a broken asset), and each
 /// frame after, `App` reads the keyboard and controllers, steps the game,
 /// plays its sounds, music and voices and draws its frame. Closing the
-/// window lets the game save first. A game on the short path runs with
-/// [`run_game`] instead, which makes its `AppConfig` and its `Start` of its
-/// `BasicGame`.
+/// window lets the game save first, and so does the system as it ends the
+/// session (a sign-out, a shutdown, `SIGTERM`). A game on the short path
+/// runs with [`run_game`] instead, which makes its `AppConfig` and its
+/// `Start` of its `BasicGame`.
 ///
 /// The game's context gets this build's target's facts
 /// (`shuyi_ui::PlatformFacts`): the target is `SHUYI_TARGET` when the
@@ -650,6 +656,8 @@ pub fn run_app<G: GameData>(config: AppConfig, start: Start<G>) {
     let (conf, opened) = window_conf(&config.window, &storage_at);
     // What `#[macroquad::main]` expands to (macroquad_macro 0.1.8).
     let main = run(config, start, storage_at, opened);
+    #[cfg(windows)]
+    let main = session_end::watched(main);
     #[cfg(windows)]
     if conf.fullscreen {
         window::win32::open_composed();
@@ -774,7 +782,11 @@ async fn run<G: GameData>(
         if outcome == FrameOutcome::Quit && !cfg!(target_arch = "wasm32") {
             kept.save_at_quit(&app);
             platform.save_window();
-            last_line.0 = app.quit_cause().map(log_sink::End::from);
+            #[cfg(not(target_arch = "wasm32"))]
+            let by_system = session_end::heard();
+            #[cfg(target_arch = "wasm32")]
+            let by_system = false;
+            last_line.0 = (app.quit_cause()).map(|cause| log_sink::End::of(cause, by_system));
             break;
         }
         pace(&mut pacer, &platform, &mut app);

@@ -101,21 +101,51 @@ fn note_under_line_box_and_atop_empty_list() {
     insta::assert_snapshot!(both.join("\n"));
 }
 
-#[test]
-fn a_problem_wraps_and_its_fix_wraps_further_in() {
-    let ctx = toy::ctx();
-    let mut v = view(Tab::Problems);
+/// A problem of two lines at 40 cells, its fix of two more.
+fn long_problem() -> ProblemRow {
     let mut long = ProblemRow::new(
         "lonely.dlg".into(),
         "\"mentor\" speaks but is not on screen, nor anywhere near it".into(),
     );
     long.line = Some(2);
     long.fix = Some("place them with @left or @right first, before the line".into());
+    long
+}
+
+#[test]
+fn a_problem_wraps_and_its_fix_wraps_further_in() {
+    let ctx = toy::ctx();
+    let mut v = view(Tab::Problems);
     v.problems = vec![
-        long,
+        long_problem(),
         ProblemRow::new("all".into(), "too many scenes".into()),
     ];
     insta::assert_snapshot!(painted(&ctx, &v, 40, 10));
+}
+
+/// A problem too tall for the list with its lines apart has them together:
+/// the keys move from problem to problem, never down one.
+#[test]
+fn a_problem_only_the_spacing_makes_too_tall_is_shown_whole() {
+    let mut ctx = toy::ctx();
+    ctx.change_settings(|s| s.game.spacing = 1).unwrap();
+    let mut v = view(Tab::Problems);
+    v.problems = vec![long_problem()];
+    // The rows of the list: a tab row and an empty one above, the help below.
+    let rows = |h: u16| -> Vec<String> {
+        let shot = painted(&ctx, &v, 40, h);
+        let rows = shot.lines().take(usize::from(h) - 1).skip(2);
+        rows.map(|row| row.trim().to_owned()).collect()
+    };
+    let lines = [
+        "lonely.dlg:2: \"mentor\" speaks but is",
+        "not on screen, nor anywhere near it",
+        "place them with @left or @right",
+        "first, before the line",
+    ];
+    let [one, two, three, four] = lines;
+    assert_eq!(rows(9), [one, "", two, three, "", four], "six rows hold it");
+    assert_eq!(rows(8), [one, two, three, four, ""], "five don't");
 }
 
 #[test]

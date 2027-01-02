@@ -124,7 +124,7 @@ impl Screen<Data> for About {
   what it popped with, `None` after a plain `Pop`. The transition it
   returns is applied at once.
 - `stopping(ctx)`: save now, the game may not run again. Every screen on
-  the stack hears it, when the window closes, a web tab is hidden or
+  the stack hears it, when the window closes, the player signs out, a web tab is hidden or
   left, the device sleeps or runs low, or a screen quits. The screen with
   the run writes it to `ctx.storage` and logs a failed write. The game may
   go on, so it changes nothing else. A screen that holds others hands it
@@ -319,7 +319,6 @@ Before writing one, look for it here:
   lets the player pick bigger text once `GameData::text_sizes` offers two
   `TextSize`s: a bigger one leaves fewer cells, so lay every screen out
   from `buf.width()` and `buf.height()`, never from a constant.
-  A `BasicGame` offers one size.
   A game's own setting with a few values is
   `OptionRow::<MyGame>::choice(key, &[(value, "text.key")], get, set)`.
 - **One question, full screen** (`shuyi::ui::screens::question`):
@@ -333,8 +332,7 @@ Before writing one, look for it here:
   `Label` in `shuyi::prelude::text`): `PauseMenu` (Resume, back
   to the title; Cancel resumes) and `RunOver` (a title and the game's
   lines, as `Label`s, then play again or the title; Cancel for the
-  title). Don't write a pause menu or a game-over screen by hand: push
-  one, and read its `RunChoice` in the stage's `uncovered`
+  title). Push one, never one by hand, and read its `RunChoice` in the stage's `uncovered`
   (`result.and_then(ScreenResult::take::<RunChoice>)`). Their text keys
   go in `files/en.ron`: `pause.title`, `pause.resume`, `pause.quit`,
   `pause.help`, `over.again`, `over.title`, `over.help` (the help lines
@@ -348,10 +346,8 @@ Before writing one, look for it here:
   adds an Options row. A level's screen pops with `LevelWon(n)` when
   won, and the select opens the next level and keeps the furthest in
   the player's storage (`LevelProgress`, key `progress`, or
-  `.kept_as("key")`). Don't write a level menu or a progress save by
-  hand. Its text keys go in `files/en.ron`: `levels.title`,
-  `levels.level` (`{n}`, from 1), `levels.options`, `levels.help` (the
-  help names the keys by action, `{Cursor}`, `{Confirm}`, `{Cancel}`).
+  `.kept_as("key")`). Its text keys go in `files/en.ron`: `levels.title`,
+  `levels.level` (`{n}`, from 1), `levels.options`, `levels.help`.
 - **Save slots** (`shuyi::ui::screens::save_slots`), never a load menu
   by hand: `SaveSlotsScreen::load(3)` pops with a `SlotLoaded<F>`,
   `::save(3, save, SlotHeader::new(label, steps))` with a `SlotSaved`.
@@ -380,15 +376,15 @@ Before writing one, look for it here:
   the wrap and clamp by hand), `Ask` (a question over the screen),
   `Count` ("Sell how many turnips?": a number from 1 to a most, by keys
   or pointer; hand it each action and `point` the pointer, and add its
-  text keys `count.done` and `count.cancel` to `files/en.ron`; don't
-  step a count by hand),
+  text keys `count.done` and `count.cancel` to `files/en.ron`),
   `NameEntry` (a name typed or spelled on a letter grid: any letter the
   font draws, the grid's pages from the language's `lang.ron`,
   `name_grid`) and
   `word_wrap` (in cells, with `ctx.widths()`: Japanese breaks between
   characters, never before `。` or after `「`; Chinese never splits `……`),
   `wrap_hanging` (a marker such as `"- "` on the first line, later lines
-  hung under its text), and for columns in cells, where a Chinese
+  hung under its text; line `n` goes on row
+  `ctx.line_spacing().row_of(n)`), and for columns in cells, where a Chinese
   character is two: `column_width` (the widest), `pad_cells` and
   `pad_cells_left` (left- or right-aligned; never `format!("{name:<w$}")`,
   which counts characters) and `clip_cells` (the start that fits, no

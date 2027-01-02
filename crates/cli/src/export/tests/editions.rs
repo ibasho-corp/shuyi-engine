@@ -16,7 +16,7 @@ use super::super::live_link::{Node, refuse, unwanted};
 use super::super::{CONTENT, EditionBuild, ExportCx, desktop, find, playdate, web};
 use super::*;
 use crate::contract::export::{ExportInput, export, parse_args};
-use crate::project::{Config, Project};
+use crate::project::{Beside, Config, ExportPart, Project, TargetExport};
 
 /// The texts only the full game holds: a future map, a line of dialogue, a
 /// line of code, and a file of a pack.
@@ -271,6 +271,78 @@ fn an_edition_chooses_the_package_program_features_files_and_folder() {
         refused
             .message()
             .contains("`editions.public-demo.features`"),
+        "{refused:?}"
+    );
+    fs::remove_dir_all(&project.root).unwrap();
+}
+
+#[test]
+fn a_targets_beside_replaces_the_parts_and_an_editions_replaces_both() {
+    let mut project = game("beside-by-target");
+    write(&project.root.join("LICENSE"), b"mine\n");
+    write(&project.root.join("tools/level-editor.txt"), b"edit\n");
+    let path = |path: &str| Beside {
+        path: path.to_owned(),
+        ..Beside::default()
+    };
+    let part = project.config.export.as_mut().unwrap();
+    part.beside = vec![path("LICENSE")];
+    part.targets.insert(
+        "windows".to_owned(),
+        TargetExport::new(None, None).with_beside(vec![path("tools")]),
+    );
+    let shipped = |target: &str, exporter: &dyn Exporter, edition: Option<&str>| {
+        let cx = ExportCx::of(&project, exporter, &input(target, edition)).unwrap();
+        cx.beside
+            .iter()
+            .map(|item| item.path.clone())
+            .collect::<Vec<_>>()
+    };
+    // A target with a list of its own, and one without.
+    assert_eq!(shipped("windows", &desktop::WINDOWS, None), ["tools"]);
+    assert_eq!(shipped("web", &web::WEB, None), ["LICENSE"]);
+    // An edition with a list of its own, and one without.
+    for (target, exporter) in [
+        ("windows", &desktop::WINDOWS as &dyn Exporter),
+        ("web", &web::WEB),
+    ] {
+        let demo = shipped(target, exporter, Some("public-demo"));
+        assert_eq!(demo, ["README-demo.txt"], "{target}");
+    }
+    assert_eq!(
+        shipped("windows", &desktop::WINDOWS, Some("full")),
+        ["tools"]
+    );
+    assert_eq!(shipped("web", &web::WEB, Some("full")), ["LICENSE"]);
+    // A list of the target's own that isn't there is named by its key.
+    let part = project.config.export.as_mut().unwrap();
+    part.targets.get_mut("windows").unwrap().beside = Some(vec![path("no-such-tool")]);
+    let refused = ExportCx::of(&project, &desktop::WINDOWS, &input("windows", None)).unwrap_err();
+    assert!(
+        refused
+            .message()
+            .contains("`export.targets.windows.beside`"),
+        "{refused:?}"
+    );
+    // A target that ships nothing beside refuses a list of its own.
+    let refused = super::super::beside_of(
+        &project.root,
+        &playdate::PLAYDATE,
+        Some(&ExportPart {
+            targets: BTreeMap::from([(
+                "playdate".to_owned(),
+                TargetExport::new(None, None).with_beside(Vec::new()),
+            )]),
+            ..ExportPart::default()
+        }),
+        None,
+        None,
+    )
+    .unwrap_err();
+    assert!(
+        refused
+            .message()
+            .contains("`export.targets.playdate.beside`"),
         "{refused:?}"
     );
     fs::remove_dir_all(&project.root).unwrap();

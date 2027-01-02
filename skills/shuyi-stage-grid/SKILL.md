@@ -222,7 +222,8 @@ What it shows is plain data, and a skin paints it:
   visible part. On a map bigger than the screen, `Viewport` moves cursor
   and camera together, `cycle` picks the next tile to jump to, and
   `walk::{tile_at, arrived, entered}` follow a walk. `tile_at` under a
-  pointer needs only `MapScene::new(origin, view)`.
+  pointer needs only `MapScene::new(origin, view)`. A computer side's
+  move is shown by `MovePlayback` (`shuyi-animate`).
 - `GlyphSkin` paints a scene, two glyph cells a tile, through `Looks`
   (the palette, the game's `Terrains`, the map's lights). The game's
   `UnitPainter` paints its units between the skin's layers.

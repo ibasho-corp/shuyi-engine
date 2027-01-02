@@ -189,15 +189,15 @@ map) with a type that implements `Directive`: the parser hands it every
      test, a switch each; `parsed.text_boxes(&present, &replies)` lists
      each text box's source line and step, and `parsed.text_box_at(line,
      &present, &replies)` which one a typed line falls in. A preview
-     program reads its folder with `shuyi::app::read_watched_folder`, so
-     an optimized build plays each file the writer saves.
+     program reads its folder with `shuyi::app::read_watched_folder`, live.
    - `TextBox::new(&text, width, lines, ctx.widths())` pages and types
      a line out, wrapped in cells (a wide character is two; Japanese
      breaks between characters, never before `。` or after `「`):
      `type_on(input.dt(), ctx.settings().text_speed.chars_per_s())` each
      frame, `hold` while the key that goes on is held, and `confirm()`,
-     which answers `Revealed`, `NextPage` or `Done`. On `Done`, advance
-     the player.
+     which answers `Revealed`, `NextPage` or `Done` (then advance the
+     player). The player's `GameData::line_spacing` goes to the box each
+     update (`set_line_spacing`) and to the view's `spacing`.
    - The screen's view is a `TextView` (the page, how much is shown,
      `narration`, the replies as a `MenuView`, and a `WaitView` while a
      page waits), and `dialogue::text_box::glyph::paint` paints it in a
