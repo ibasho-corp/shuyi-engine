@@ -63,7 +63,6 @@ pub mod doubt;
 pub mod footprint;
 pub mod graph;
 mod guard;
-pub mod hosted;
 pub(crate) mod marks;
 mod moved;
 pub mod peers;

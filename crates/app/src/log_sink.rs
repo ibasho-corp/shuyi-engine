@@ -12,9 +12,9 @@
 //!   then [`LOG_FILE_ERROR_ROOM`] more of errors alone. Each line is
 //!   written whole, unbuffered, so a crash loses nothing written before it.
 //!   A run of [`run_app`](crate::run_app) ends it with a last line saying why
-//!   it ended (the game quit, the window was asked to close, or a panic),
-//!   whatever the filter and the caps say, and the next start warns once if
-//!   the run before wrote none.
+//!   it ended (the game quit, the window was asked to close, the system
+//!   ended it, or a panic), whatever the filter and the caps say, and the
+//!   next start warns once if the run before wrote none.
 //! - **stderr** on a desktop, in a debug build, or in a release build
 //!   given a filter (`SHUYI_LOG`, a developer at a terminal): a release
 //!   build on Windows has no console.
@@ -78,6 +78,8 @@ pub(crate) enum End {
     Game,
     /// The window was asked to close.
     Window,
+    /// The system ended the session or the program.
+    System,
     /// A panic ended it.
     Panic,
 }
@@ -87,14 +89,16 @@ impl End {
         match self {
             Self::Game => "the game quit",
             Self::Window => "the window was asked to close",
+            Self::System => "the system ended it (a sign-out, a shutdown or a signal)",
             Self::Panic => "a panic",
         }
     }
-}
 
-impl From<QuitCause> for End {
-    fn from(cause: QuitCause) -> Self {
+    /// The end of a game that quit for `cause`; `by_system` when the quit it
+    /// heard was the system's word and no closed window.
+    pub(crate) fn of(cause: QuitCause, by_system: bool) -> Self {
         match cause {
+            QuitCause::Window if by_system => Self::System,
             QuitCause::Window => Self::Window,
             _ => Self::Game,
         }
