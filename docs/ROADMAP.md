@@ -1984,6 +1984,13 @@ nothing else waits for them:
 | 4822 | Parked: Shuyi export android puts the web build in a native Android app, signed and ready for Google Play |
 | 4823 | Parked: A game asks the system for a notification at a later time and for a light tap of the phone's motor, and permission is asked at the first use |
 
+And on 2027-01-02, from a playtest of its web build on an iPad:
+
+| Ticket | What |
+| --- | --- |
+| 4825 | A web game's sound comes back after the device's screen was off |
+| 4826 | A web game can ask for the screen to stay on while it is played |
+
 ### Requests from the game
 
 The engine parts of the game's open tickets, split off by game ticket
