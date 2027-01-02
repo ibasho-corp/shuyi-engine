@@ -20,7 +20,7 @@ use crate::error::ContentError;
 use crate::font::CellWidths;
 use crate::lang::text_width;
 use crate::names::{Literals, Names, is_name_id, name_token};
-use crate::text::word_wrap;
+use crate::text::{Filling, most_lines};
 
 /// The `{tokens}` a game fills in itself, besides the names table's
 /// (`{n:<id>}`, [`Names`]): a player-named hero's name, say.
@@ -266,20 +266,40 @@ fn token_cells(
     longest_name: Option<usize>,
     widths: &CellWidths,
 ) -> usize {
+    filled_cells(token, tokens, longest_name).unwrap_or(text_width(token, widths) + 2)
+}
+
+/// The most cells of what `{token}` is filled in with; `None` for one left
+/// as written.
+fn filled_cells(token: &str, tokens: &dyn Tokens, longest_name: Option<usize>) -> Option<usize> {
     match (name_token(token), longest_name) {
-        (Some(_), Some(longest)) => longest,
-        _ => tokens
-            .longest(token)
-            .unwrap_or(text_width(token, widths) + 2),
+        (Some(_), Some(longest)) => Some(longest),
+        _ => tokens.longest(token),
     }
 }
 
-/// Lines `text` takes in a box `width` cells wide ([`word_wrap`], a wide
-/// character of `widths` two cells) once every token is filled in as its
-/// longest: each token is written out as that many `W`s, with the tokens
-/// and names counted as in [`longest_width`]. A token is so a Latin run
-/// that is never broken, the worst case (a typed name of that length).
-/// A line that fits the box here fits it with any player's name.
+/// The most lines `text` takes in a box `width` cells wide ([`word_wrap`],
+/// a wide character of `widths` two cells), whatever its tokens are filled
+/// in with: each with any text no wider than [`longest_width`] counts it.
+/// So a line that fits the box here fits it with any player's name of up
+/// to `longest_name` cells. Unknown tokens, and name tokens without a
+/// table, count as written.
+///
+/// While every word fits the box, the worst is a name as long as the
+/// longest that never breaks. In Japanese text it stays with the character
+/// before it too, as a name that starts with `ー` or a small kana does.
+///
+/// A word wider than the box, its token filled in, is cut, and there a
+/// name that breaks can take more lines: in 9 cells, `{n:a}cb.` takes two
+/// with a name of nine letters and three with `x yyyxyxy` (`x`,
+/// `yyyxyxycb`, `.`). The count is the most of all names.
+///
+/// It is exact for one token: some text of that width takes as many lines.
+/// Two tokens count each at its own worst, one name or not. Left out is a
+/// text that ends with an opening bracket or a no-break space, which no
+/// name does.
+///
+/// [`word_wrap`]: crate::text::word_wrap
 pub fn lines_at_longest(
     text: &str,
     tokens: &dyn Tokens,
@@ -287,16 +307,17 @@ pub fn lines_at_longest(
     width: usize,
     widths: &CellWidths,
 ) -> usize {
-    let mut filled = String::new();
+    let mut parts = Vec::new();
     for part in split_tokens(text) {
         match part {
-            Part::Text(t) | Part::Unclosed(t) => filled.push_str(t),
-            Part::Token(t) => {
-                filled.push_str(&"W".repeat(token_cells(t, tokens, longest_name, widths)));
-            }
+            Part::Text(t) | Part::Unclosed(t) => parts.push(Filling::Text(t)),
+            Part::Token(t) => match filled_cells(t, tokens, longest_name) {
+                Some(cells) => parts.push(Filling::Any(cells)),
+                None => parts.extend(["{", t, "}"].map(Filling::Text)),
+            },
         }
     }
-    word_wrap(&filled, width, widths).len()
+    most_lines(&parts, width, widths)
 }
 
 /// How a speech or narration line fits the text box ([`box_fit`]).

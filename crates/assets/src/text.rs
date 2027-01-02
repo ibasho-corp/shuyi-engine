@@ -16,6 +16,10 @@
 //! right-aligned), [`clip_cells`] (the start that fits) and
 //! [`column_width`] (the widest of a column).
 
+mod most;
+
+pub(crate) use most::{Filling, most_lines};
+
 use crate::font::CellWidths;
 use crate::lang::text_width;
 use crate::prelude::*;

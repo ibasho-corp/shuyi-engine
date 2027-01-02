@@ -9,7 +9,7 @@ use shuyi_assets::names::Names;
 
 use shuyi_assets::dialogue::{
     CharacterId, ChoiceOption, DialogueLimits, Directive, LineId, MusicLine, NoDirective, NoTokens,
-    Parsed, Present, Scene, SceneRules, Side, Step, check_scene, parse_dlg,
+    Parsed, Present, Scene, SceneRules, Side, Step, check_scene, parse_dlg, token_problems,
 };
 
 use super::*;
@@ -635,6 +635,47 @@ fn named_fills_name_tokens_and_leaves_the_rest_as_written() {
     assert_eq!(hooks.fill("{N:smith} waves."), "Ada brook waves.");
     assert_eq!(hooks.fill("{n:nobody} {hero}"), "{n:nobody} {hero}");
     assert_eq!(Plain.fill("{n:smith}"), "{n:smith}");
+}
+
+/// Texts of words, braces, name tokens (of an id a table of
+/// [`arb_names`] may have, or of none) and other tokens.
+fn arb_tokened() -> impl Strategy<Value = String> {
+    let part = proptest::prop_oneof![
+        3 => "[a-zあ ,.:}]{1,6}",
+        4 => "\\{[nN]:[ab]\\}",
+        1 => "\\{[nN]:[a-c.A ]{0,2}\\}?",
+        1 => proptest::sample::select(vec!["{hero}", "{", "{n", "{{n:a}"]).prop_map(str::to_owned),
+    ];
+    proptest::collection::vec(part, 0..6).prop_map(|parts| parts.concat())
+}
+
+/// Tables with a name for `a`, `b`, both or neither; no name has a brace,
+/// as a names file is checked to have none.
+fn arb_names() -> impl Strategy<Value = Names> {
+    proptest::collection::btree_map("[ab]", "[a-zßあ:]{1,5}( [A-Zn:]{1,4})?", 0..=2)
+        .prop_map(Names::new)
+}
+
+proptest::proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: 1024,
+        // Most texts have a token the check refuses.
+        max_global_rejects: 16_384,
+        ..ProptestConfig::default()
+    })]
+
+    /// The check and the player agree on what a name token is: no token
+    /// the check passes is shown as written.
+    #[test]
+    fn a_text_the_check_passes_is_shown_with_no_name_token_left(
+        text in arb_tokened(),
+        names in arb_names(),
+    ) {
+        proptest::prop_assume!(token_problems(&text, &NoTokens, Some(&names)).is_empty());
+        let hooks = Named::new(Arc::new(names));
+        let shown = hooks.fill(&text);
+        proptest::prop_assert!(!shown.contains("{n:") && !shown.contains("{N:"), "{shown}");
+    }
 }
 
 const NAMED: &str = "\

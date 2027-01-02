@@ -712,6 +712,11 @@ impl CellWidths {
         self.punctuation
     }
 
+    /// Whether any character takes two cells.
+    pub(crate) fn any_wide(&self) -> bool {
+        self.wide.is_some() || self.punctuation
+    }
+
     /// Whether `c` takes two cells.
     pub fn is_wide(&self, c: char) -> bool {
         (c >= self.first_wide && self.wide.as_ref().is_some_and(|wide| wide.contains(&c)))

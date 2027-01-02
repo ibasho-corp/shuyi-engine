@@ -1881,6 +1881,7 @@ fn a_new_table_is_the_literal_read_from_no_file() {
     );
 }
 
+mod longest;
 mod story;
 mod walk;
 mod write;
