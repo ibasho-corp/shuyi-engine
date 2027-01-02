@@ -276,6 +276,8 @@ changes.
 
 Behaviour: shuyi-cli: `verify --complete` fails `settings` with `SH2214` for a game that waives `rebinding` in `ship.not_ours` and doesn't say `BasicGame::pointer_only` (or `GameData::is_pointer_only`)
 
+Size: 946 counted lines, past the split at 900: the `check --target` rule was finished and tested, and is what the statement is for
+
 Guides: `docs/guides/idle.md` says how a game states it.
 
 Coordinated: no peers told (the conductor's instruction)
