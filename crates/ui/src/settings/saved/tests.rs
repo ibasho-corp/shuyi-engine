@@ -74,7 +74,10 @@ fn all_changed<S: GameSettings>(theme: S::Theme, game: S) -> Settings<S> {
 }
 
 fn prefs(speed: u8) -> Prefs {
-    Prefs { speed }
+    Prefs {
+        speed,
+        ..Prefs::default()
+    }
 }
 
 #[test]

@@ -9,7 +9,7 @@ pub mod glyph;
 use crate::prelude::*;
 
 use crate::hurry::{HURRY_DELAY, HURRY_FACTOR, HurryClock};
-use crate::text::StyledText;
+use crate::text::{LineSpacing, StyledText};
 use crate::widgets::menu::MenuView;
 use crate::widgets::word_wrap;
 use shuyi_assets::font::CellWidths;
@@ -31,8 +31,10 @@ pub const BLINK_S: f32 = 0.5;
 pub struct TextBox {
     /// The text, word-wrapped.
     lines: Vec<String>,
-    /// Lines per page; longer text pages.
-    per_page: usize,
+    /// The rows the box has for its text; longer text pages.
+    rows: usize,
+    /// The empty rows between two lines.
+    spacing: LineSpacing,
     /// Which page of `lines` is shown.
     page: usize,
     /// Characters of the page revealed so far (fractional between frames).
@@ -56,11 +58,14 @@ fn page_len(lines: &[String]) -> f32 {
 impl TextBox {
     /// `text` wrapped at `width` cells ([`word_wrap`], a wide character of
     /// `widths` two cells: [`Ctx::widths`](crate::Ctx::widths)), `per_page`
-    /// lines a page, on its first page with nothing revealed yet.
+    /// lines a page, on its first page with nothing revealed yet. With
+    /// [lines spaced](Self::set_line_spacing), `per_page` is the rows of
+    /// the box, and a page has the lines that fit them.
     pub fn new(text: &str, width: usize, per_page: usize, widths: &CellWidths) -> Self {
         Self {
             lines: word_wrap(text, width, widths),
-            per_page: per_page.max(1),
+            rows: per_page.max(1),
+            spacing: LineSpacing::default(),
             page: 0,
             shown: 0.0,
             hurry: HurryClock::default(),
@@ -68,10 +73,44 @@ impl TextBox {
         }
     }
 
+    /// The empty rows between the lines ([`set_line_spacing`](Self::set_line_spacing)):
+    /// what [`TextView::spacing`] takes.
+    pub fn line_spacing(&self) -> LineSpacing {
+        self.spacing
+    }
+
+    /// Spaces the lines `spacing` apart from now: a screen calls it each
+    /// update with [`Ctx::line_spacing`](crate::Ctx::line_spacing). A page
+    /// then has the lines its rows hold. On a change the pages are worked
+    /// out again, and the box shows the page with the line its old page
+    /// started with: all of it if the old one was revealed, else revealed
+    /// as far as the old one was.
+    pub fn set_line_spacing(&mut self, spacing: LineSpacing) {
+        if spacing == self.spacing {
+            return;
+        }
+        let revealed = self.is_revealed() && !self.lines.is_empty();
+        let first = self.page * self.per_page();
+        self.spacing = spacing;
+        self.page = first / self.per_page();
+        if revealed {
+            self.reveal();
+        } else if self.shown > 0.0 {
+            let start = (self.page * self.per_page()).min(first);
+            self.shown += page_len(&self.lines[start..first.min(self.lines.len())]);
+            self.shown = self.shown.min(page_len(self.page_lines()));
+        }
+    }
+
+    /// Lines per page: at least one, however far apart.
+    fn per_page(&self) -> usize {
+        self.spacing.lines_in(self.rows).max(1)
+    }
+
     /// The lines of the page on screen, in full.
     pub fn page_lines(&self) -> &[String] {
-        let start = (self.page * self.per_page).min(self.lines.len());
-        let end = (start + self.per_page).min(self.lines.len());
+        let start = (self.page * self.per_page()).min(self.lines.len());
+        let end = (start + self.per_page()).min(self.lines.len());
         &self.lines[start..end]
     }
 
@@ -115,7 +154,7 @@ impl TextBox {
     /// Whether the page on screen is the last: [`next_page`](Self::next_page)
     /// has none to turn to.
     pub fn is_last_page(&self) -> bool {
-        (self.page + 1) * self.per_page >= self.lines.len()
+        (self.page + 1) * self.per_page() >= self.lines.len()
     }
 
     /// What the key that goes on does: reveals the page being typed
@@ -135,7 +174,7 @@ impl TextBox {
 
     /// Shows the last page, all of it revealed (the line a choice answers).
     pub fn to_last_page(&mut self) {
-        self.page = self.lines.len().saturating_sub(1) / self.per_page;
+        self.page = self.lines.len().saturating_sub(1) / self.per_page();
         self.reveal();
     }
 
@@ -208,6 +247,9 @@ pub struct TextView {
     /// The page on screen, word-wrapped, in full. At a choice, the last
     /// page of the line being answered.
     pub lines: Vec<String>,
+    /// The empty rows between two of [`lines`](Self::lines)
+    /// ([`TextBox::line_spacing`]): none by default.
+    pub spacing: LineSpacing,
     /// How many of the page's characters are revealed, from its start.
     pub shown: usize,
     /// The replies, while a choice is open.
@@ -220,12 +262,13 @@ pub struct TextView {
 }
 
 impl TextView {
-    /// The page `lines`, its first `shown` characters revealed: not
-    /// narration, with no replies, no skip question and not waiting.
+    /// The page `lines`, its first `shown` characters revealed: the lines
+    /// on rows with none between, not narration, with no replies, no skip question and not waiting.
     pub fn new(lines: Vec<String>, shown: usize) -> Self {
         Self {
             narration: false,
             lines,
+            spacing: LineSpacing::default(),
             shown,
             choices: None,
             skip: None,

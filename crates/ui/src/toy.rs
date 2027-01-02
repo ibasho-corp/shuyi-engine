@@ -57,6 +57,7 @@ use crate::screens::layout_picker::{self, LayoutPickerScreen, LegendKeys};
 use crate::screens::options::{self, OptionRow, RowAction, RowValue};
 use crate::settings::{FirstLanguage, GameSettings, Settings};
 use crate::storage::Storage;
+use crate::text::LineSpacing;
 use shuyi_assets::dialogue::{Present, Side};
 
 pub use crate::input::sample::{Action, LEFT_HANDED, RIGHT_HANDED};
@@ -111,6 +112,19 @@ pub enum Theme {
 pub struct Prefs {
     /// How fast something of the toy's goes.
     pub speed: u8,
+    /// The wide set the player picked ([`GameData::wide_font`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wide: Option<String>,
+    /// The empty rows the player picked between lines
+    /// ([`GameData::line_spacing`]).
+    #[serde(skip_serializing_if = "is_zero")]
+    pub spacing: u8,
+}
+
+/// Whether `n` is 0: what a saved setting leaves out.
+#[expect(clippy::trivially_copy_pass_by_ref, reason = "serde asks by reference")]
+fn is_zero(n: &u8) -> bool {
+    *n == 0
 }
 
 impl GameSettings for Prefs {
@@ -949,6 +963,14 @@ impl GameData for Toy {
         self.controller
     }
 
+    fn wide_font<'a>(&'a self, settings: &'a Settings<Prefs>, _: &LangCode) -> Option<&'a str> {
+        settings.game.wide.as_deref()
+    }
+
+    fn line_spacing(&self, settings: &Settings<Prefs>) -> LineSpacing {
+        LineSpacing::new(settings.game.spacing)
+    }
+
     fn takes_pointer(&self) -> bool {
         self.pointer
     }
@@ -1252,7 +1274,9 @@ impl Talk {
 
     fn text_of(player: &DialoguePlayer<Plain>, ctx: &ToyCtx) -> TextBox {
         let text = player.current().text.unwrap_or_default();
-        TextBox::new(&text, Self::WIDTH, Self::LINES, ctx.widths())
+        let mut text = TextBox::new(&text, Self::WIDTH, Self::LINES, ctx.widths());
+        text.set_line_spacing(ctx.line_spacing());
+        text
     }
 
     /// What its text box shows.
@@ -1265,6 +1289,7 @@ impl Talk {
         TextView {
             narration: self.player.current().narration,
             lines: self.text.page_lines().to_vec(),
+            spacing: self.text.line_spacing(),
             shown: self.text.shown(),
             choices: None,
             skip: None,
@@ -1301,6 +1326,8 @@ impl Screen<Toy> for Talk {
                 _ => {}
             }
         }
+        // The player may change the spacing while the box is open.
+        self.text.set_line_spacing(ctx.line_spacing());
         self.text.hold(input.is_held(Action::Confirm), input.dt());
         self.text
             .type_on(input.dt(), ctx.settings().text_speed.chars_per_s());
