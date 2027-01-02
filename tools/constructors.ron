@@ -76,5 +76,9 @@
             path: "shuyi_app::Window::console",
             why: "the console's scale then a margin in pixels, as every template writes it (`Window::console(\"Boxes\", CONSOLE, 2, 16)`): a swap opens a window sixteen times the console, seen at once",
         ),
+        (
+            path: "shuyi_ui::frame::Aspect::expand",
+            why: "the columns then the rows, as `ConsoleSpec::new` and its doc say: swapped, a console meant to grow wide grows tall",
+        ),
     ],
 )

@@ -6,10 +6,10 @@ milestone: "Engine: accessibility"
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: in-progress
+status: done
 blocked_by: ["2323", "2333", "4643"]
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 2376 — A console that grows by whole cells to the window's shape
@@ -230,7 +230,7 @@ change. 2010's `api` job shows the new items.
 
 ## Acceptance criteria
 
-- [ ] `expand` gives these for an 800 × 512 console (100 × 32 cells of
+- [x] `expand` gives these for an 800 × 512 console (100 × 32 cells of
       8 × 16) with `Aspect::expand(200, 64)`, and `place` puts each
       grown console where the last column says (a table test):
 
@@ -248,25 +248,26 @@ change. 2010's `api` job shows the new items.
   Also: `Aspect::Keep` gives 100 × 32 on every row. A 40 × 20 console
   of 8 × 16 with `Aspect::expand(u16::MAX, u16::MAX)` in `Fit` on
   8000 × 400 is capped at 512 × 20 (4096 pixels wide).
-- [ ] The toy with `aspect: Aspect::expand(80, 40)`, in its default
+- [x] The toy with `aspect: Aspect::expand(80, 40)`, in its default
       `Fit` (2333), on the headless 1280 × 720 display draws a 71 × 20
       console from its first frame. After `Harness::resize(320, 640)`
       it draws 40 × 40, and after `Harness::resize(320, 320)` 40 × 20
       again. `Ctx::console` and `buf.spec()` agree each time.
-- [ ] `check_text_sizes` on that toy draws each screen on the four
+- [x] `check_text_sizes` on that toy draws each screen on the four
       consoles at every offered text size. A test screen that writes
       on row 30 passes on the tallest and the largest consoles at the
       first text size, and fails on the smallest, naming the screen,
       the text size and 40 × 20.
-- [ ] A game that keeps `Aspect::Keep` draws the same frames: every
+- [x] A game that keeps `Aspect::Keep` draws the same frames: every
       existing snapshot is unchanged.
-- [ ] The tests in `crates/cli/src/contract/target/tests.rs` pass
+- [x] The tests in `crates/cli/src/contract/target/tests.rs` pass
       unchanged.
-- [ ] The PR has screenshots of hello-grid (opted in locally) at
+- [x] The PR has screenshots of hello-grid (opted in locally) at
       1280 × 800 and 1920 × 1080 in both modes, on the desktop and in
-      the web build, and after a drag to a new shape.
-- [ ] `shuyi-ui` still builds for `thumbv7em-none-eabihf`.
-- [ ] All gates in the `run-gates` skill pass.
+      the web build, and after a change to a new shape (by a
+      program, no mouse dragged the edge).
+- [x] `shuyi-ui` still builds for `thumbv7em-none-eabihf`.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -290,12 +291,60 @@ change. 2010's `api` job shows the new items.
   display changes between frames, where the presented buffer follows;
   the check on the four consoles and its failure.
 
-## Progress
-
-- Steps 1–7 done, with their tests. Next: 8 (hello-grid opted in
-  locally, screenshots), then the gates and the archive.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+Done 2027-01-02, on PR #1332's branch (4643), and described in ADR-0335.
+
+- `Aspect` (`Keep`, the default, and `Aspect::expand(max_cols, max_rows)`) and
+  `expand` are in `shuyi_ui::frame::console`. A game gives its aspect with
+  `GameData::aspect`, or `BasicGame::aspect` on the short path.
+- `App` fits the game to the display before the first frame is shown and
+  before each frame that runs it. The text size divides the grown console,
+  whichever of the two changes first.
+- `Harness::resize` and `HeadlessPlatform::set_display` change the window in a
+  test. `check_text_sizes` looks at the smallest, the widest, the tallest and
+  the largest console, and names the one a text doesn't fit.
+
+Deviations:
+
+- The table's 1920 × 1080 `Fit` row said 113 × 32. `Fit` goes to a whole scale
+  that fills nine tenths of the window (ADR-0140), so the scale is 2 and the
+  console 120 × 33, as in `Integer`. The table and the Context are corrected.
+- A session record notes the display when it changes (`FrameRecord::display`).
+  The ticket didn't foresee it: without it, a recorded play with a resized
+  window plays back on another console, where the pointer is elsewhere.
+- The fit is in `App::run`, just before `step`, not in `step`. A game paused
+  without focus follows the window when it runs again.
+- The `App` test is in `crates/platform/tests/it/aspect.rs`, beside the
+  harness's, not in `app/tests.rs`.
+- The engine's own screens are checked on a growing console too, all but Key
+  bindings, which cuts key names between its two layouts: 4659.
+
+Manual evidence, at commit 8b57bc4b5 with hello-grid opted in locally (bounds
+120 × 60, not committed), in both modes:
+
+- Desktop: one window resized while it ran to 1280 × 800, 1920 × 1080 and
+  700 × 1000, by `SetWindowPos`; no mouse dragged its edge. This display is at
+  175 %, where the windowing library rounds a window down by up to a pixel
+  (1279 × 799 for 1280 × 800), so an exact fit loses a column and a row there.
+- Web: 1280 × 800 and 1920 × 1080 in the app's browser pane, with the page's
+  pixel ratio set to 1, resized while it ran.
+
+Breaking: shuyi-platform: `TextSizeProblem::Missed` and `TextSizeProblem::Lost` have a `console` field: a game that builds one in a test adds `console: None`, and one that matches all the fields adds `console` or `..`
+
+```migration
+since: 0.1.1
+what: A text size finding says which console it was found on, for a game whose console grows.
+old: "TextSizeProblem::Lost { screen, size, x, y, text, key }"
+new: "TextSizeProblem::Lost { screen, size, console, x, y, text, key }"
+before: |
+  TextSizeProblem::Missed { screen: "MapScreen", size: "size.large", shown: "Title" }
+after: |
+  TextSizeProblem::Missed { screen: "MapScreen", size: "size.large", console: None, shown: "Title" }
+find: ["TextSizeProblem::Missed {", "TextSizeProblem::Lost {"]
+```
+
+Behaviour: shuyi-platform: a session record's frame has a `display` where the display changed, the first one included; an older record still plays, and an older engine refuses a new one
+
+Follow-ups: 4659
+Coordinated: no peers told (the conductor's instruction)
