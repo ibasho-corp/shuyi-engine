@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: medium
-status: in-progress
+status: done
 blocked_by: ["4630"]
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 4631 — The frame-rate line shows how long the graphics chip took, in any desktop build
@@ -95,22 +95,22 @@ timer gives it, and 2382 puts its own in its place.
 
 ## Acceptance criteria
 
-- [ ] With a fake timer giving 2,300 µs, the line reads
+- [x] With a fake timer giving 2,300 µs, the line reads
       `60 fps  gpu 2.3 ms`; with none, `60 fps`.
-- [ ] With the setting off, no query is made (a test counts the fake's
+- [x] With the setting off, no query is made (a test counts the fake's
       calls).
-- [ ] A result that comes 3 frames late, and one that never comes, stop
+- [x] A result that comes 3 frames late, and one that never comes, stop
       nothing.
-- [ ] On a context older than 3.3 without the extension, no GL query
+- [x] On a context older than 3.3 without the extension, no GL query
       function is called.
-- [ ] In CI's `render` job a run of its own with the timer on (not one whose
+- [x] In CI's `render` job a run of its own with the timer on (not one whose
       pictures are compared, since the time varies) reports either a time
       above 0 or none, and no error of GL.
-- [ ] A session record holds at most one report a second for it.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A session record holds at most one report a second for it.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
