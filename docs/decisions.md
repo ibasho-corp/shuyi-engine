@@ -4979,7 +4979,7 @@ so they cost Nick nothing. The order is in [`ROADMAP.md`](ROADMAP.md).
 Source: Nick, in chat, on the same list: "steam probably joins 0.3.0"; and no
 objection to touch controls in phones' browsers in 0.3.0.
 
-**Rule:** `D-2027-01-02.2` (releases, platforms) Steam's achievements, stats
+**Rule:** `D-2027-01-02.2` (releases, targets) Steam's achievements, stats
 and cloud saves (3036, 3037) and a release that publishes to Steam (3321) are
 planned for 0.3.0. A phone's browser is a way to play a web build (2407).
 
