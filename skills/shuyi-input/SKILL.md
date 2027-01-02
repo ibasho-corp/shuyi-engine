@@ -298,6 +298,27 @@ never reach the game: no wait for a key ends, nothing is picked and no hand
 shows. `check --target` fails a touch-screen target with neither a keyboard
 nor a table of buttons.
 
+## A game played with the pointer alone
+
+A game whose every screen is played by clicking or tapping says
+`.pointer_only()` on its `BasicGame`, or
+`fn is_pointer_only(&self) -> bool { true }` in its own `GameData`. Then:
+
+- no action needs a key: the keymap file still lists each, and may bind it
+  to `[]`. The Key bindings screen can always be left, and a player's saved
+  keys are kept with an action unbound;
+- it takes no controller: don't say `.no_controller()` too. Beside
+  `.no_pointer()` it is refused;
+- `check --target` asks only for a pointer or a touch screen, so a phone
+  passes;
+- `play.ron` may waive `rebinding` in `ship.not_ours`, which no other game
+  may (`SH2214`).
+
+Word the help lines without keys: the engine's own name them
+(`{Confirm}`), in the game's language file. A game with its own
+`GameTools::controls` passes each of these statements to its
+`GameControls` (`with_controller`, `with_pointer`, `with_pointer_only`).
+
 ## Tests
 
 - A screen's unit tests feed it a `FrameInput` of actions

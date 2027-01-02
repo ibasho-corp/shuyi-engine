@@ -437,6 +437,31 @@ impl Screen<BasicData<UiAction, (), Filled>> for Blank {
     fn draw(&self, _: &Ctx<BasicData<UiAction, (), Filled>>, _: &mut GlyphBuffer) {}
 }
 
+/// ADR-0332: nothing would play a game for the pointer alone that takes no
+/// pointer, so its data doesn't load, whichever it said first.
+#[test]
+fn a_game_says_pointer_only_or_no_pointer_never_both() {
+    let game: BasicGame<UiAction, (), Filled> =
+        BasicGame::new(DEMO, Layer::table("files", GOOD), |_| Box::new(Blank));
+    let data = game
+        .pointer_only()
+        .data()
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    assert!(data.is_pointer_only() && data.takes_pointer());
+    for both in [
+        game.pointer_only().no_pointer(),
+        game.no_pointer().pointer_only(),
+    ] {
+        let errors = both.data().unwrap_err();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert_eq!(
+            errors[0].to_string(),
+            "files: the game says BasicGame::pointer_only and BasicGame::no_pointer: nothing \
+             would play it; keep one"
+        );
+    }
+}
+
 #[test]
 fn a_game_says_its_scale_in_its_settings_or_in_its_builder_never_in_both() {
     use ScaleMode::{Fit, Integer};

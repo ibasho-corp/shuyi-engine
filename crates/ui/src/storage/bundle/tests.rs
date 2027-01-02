@@ -839,6 +839,25 @@ fn the_engines_keys_read_as_this_build_writes_them() {
     assert_eq!(checks.check("garden", "()"), Verdict::Unknown);
 }
 
+/// ADR-0332: saved keys that leave a required action unbound read in a game
+/// played with the pointer alone, and in no other.
+#[test]
+fn a_pointer_only_games_keys_read_with_an_action_unbound() {
+    use crate::ctx::GameData;
+    let mut c = crate::toy::ctx();
+    let layout = c.layout().unwrap();
+    let mut keys = c.layout_bindings(layout);
+    keys.clear(crate::toy::Action::Confirm, 0);
+    c.set_layout_bindings(layout, keys).unwrap();
+    let text = c.player_keys().to_ron();
+    let verdict = |checks: Checks| checks.check("keybindings", &text);
+    assert_eq!(verdict(engine_checks_of(&c.game)), Verdict::Unreadable);
+    c.game.pointer_only = true;
+    assert_eq!(verdict(engine_checks_of(&c.game)), Verdict::Ready);
+    let by_keymap = engine_checks(c.game.keymap_def());
+    assert_eq!(verdict(by_keymap), Verdict::Unreadable);
+}
+
 #[test]
 fn the_engines_keys_of_another_version_or_broken_are_told_apart() {
     use crate::ctx::GameData;

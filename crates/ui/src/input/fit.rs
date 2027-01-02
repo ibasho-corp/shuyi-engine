@@ -35,6 +35,11 @@
 //! [`GameControls::with_pointer`]) is refused a touch-screen target that has
 //! no keyboard and no table of buttons ([`FitRule::TouchOnly`], ADR-0288).
 //!
+//! **A game played with the pointer alone** ([`GameData::is_pointer_only`],
+//! said with [`GameControls::with_pointer_only`]) needs no key and no
+//! button: a target with a pointer or a touch screen passes, and one with
+//! neither is refused ([`FitRule::NoPointer`], ADR-0332).
+//!
 //! [`Screen::actions`]: crate::screen::Screen::actions
 
 use crate::prelude::*;
@@ -124,6 +129,10 @@ pub enum FitRule {
     /// The game takes no pointer, and the target is a touch screen with no
     /// keyboard and no table of buttons: nothing there plays it.
     TouchOnly,
+    /// The game is played with the pointer alone, and the target has
+    /// neither a pointer nor a touch screen, or the game says it takes no
+    /// pointer: nothing there plays it.
+    NoPointer,
 }
 
 impl FitRule {
@@ -311,6 +320,14 @@ pub trait Controls {
     fn listed(&self) -> Vec<ScreenKeys> {
         Vec::new()
     }
+
+    /// Whether the game is played with the pointer alone
+    /// ([`GameControls::is_pointer_only`]): `shuyi verify --complete` lets
+    /// only such a game go without a screen that rebinds its keys. `false`,
+    /// the default, when the controls don't say.
+    fn is_pointer_only(&self) -> bool {
+        false
+    }
 }
 
 /// One screen's actions and their default keys and buttons, for a play
@@ -377,6 +394,8 @@ pub struct GameControls<A: ActionSet> {
     controller: bool,
     /// Whether the game takes a pointer.
     pointer: bool,
+    /// Whether the game is played with the pointer alone.
+    pointer_only: bool,
 }
 
 impl<A: ActionSet> GameControls<A> {
@@ -388,6 +407,7 @@ impl<A: ActionSet> GameControls<A> {
             screens: Vec::new(),
             controller: true,
             pointer: true,
+            pointer_only: false,
         }
     }
 
@@ -419,6 +439,21 @@ impl<A: ActionSet> GameControls<A> {
     /// [`with_pointer`](Self::with_pointer) says otherwise).
     pub fn takes_pointer(&self) -> bool {
         self.pointer
+    }
+
+    /// The same, played with the pointer alone or not: what the game's data
+    /// says ([`GameData::is_pointer_only`]). Such a game is checked on the
+    /// target's pointer alone ([`fit`](Self::fit)).
+    #[must_use]
+    pub fn with_pointer_only(mut self, only: bool) -> Self {
+        self.pointer_only = only;
+        self
+    }
+
+    /// Whether the game is played with the pointer alone (it isn't, until
+    /// [`with_pointer_only`](Self::with_pointer_only) says so).
+    pub fn is_pointer_only(&self) -> bool {
+        self.pointer_only
     }
 
     /// The same, with `screen` too. Every screen the game can show is
@@ -486,9 +521,18 @@ impl<A: ActionSet> GameControls<A> {
     /// a target with a keyboard passes, and one without fails
     /// ([`FitRule::NoKeyboard`]). For a game that takes no pointer
     /// ([`with_pointer`](Self::with_pointer)) a touch-screen target without
-    /// a table or a keyboard fails by [`FitRule::TouchOnly`].
+    /// a table or a keyboard fails by [`FitRule::TouchOnly`]. For a game
+    /// played with the pointer alone
+    /// ([`with_pointer_only`](Self::with_pointer_only)) no key or button is
+    /// checked, nor what a screen declares: a target with a pointer or a
+    /// touch screen passes, and one with neither fails
+    /// ([`FitRule::NoPointer`]), as every target does if the game also says
+    /// it takes no pointer.
     pub fn fit(&self, profile: &TargetProfile) -> Vec<FitProblem> {
         let target = profile.id.as_str();
+        if self.pointer_only {
+            return self.pointer_fit(profile).into_iter().collect();
+        }
         let mut out: Vec<FitProblem> = self
             .screens
             .iter()
@@ -547,6 +591,31 @@ impl<A: ActionSet> GameControls<A> {
         }
         out
     }
+
+    /// Why nothing on `profile`'s target plays a game played with the
+    /// pointer alone, if nothing does.
+    fn pointer_fit(&self, profile: &TargetProfile) -> Option<FitProblem> {
+        let target = profile.id.as_str();
+        let message = if !self.pointer {
+            "the game says it is played with the pointer alone (GameData::is_pointer_only) and \
+             that it takes no pointer (GameData::takes_pointer): nothing plays it; keep one"
+                .to_owned()
+        } else if profile.input.pointer || profile.input.touch {
+            return None;
+        } else {
+            format!(
+                "the game is played with the pointer alone, and {target} has neither a pointer \
+                 nor a touch screen: nothing there plays it"
+            )
+        };
+        Some(FitProblem {
+            rule: FitRule::NoPointer,
+            screen: None,
+            actions: Vec::new(),
+            inputs: Vec::new(),
+            message,
+        })
+    }
 }
 
 impl<A: ActionSet> Controls for GameControls<A> {
@@ -556,6 +625,10 @@ impl<A: ActionSet> Controls for GameControls<A> {
 
     fn listed(&self) -> Vec<ScreenKeys> {
         GameControls::listed(self)
+    }
+
+    fn is_pointer_only(&self) -> bool {
+        self.pointer_only
     }
 }
 

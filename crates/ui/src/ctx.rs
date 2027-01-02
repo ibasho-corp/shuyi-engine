@@ -222,6 +222,21 @@ pub trait GameData: Debug + Sized + 'static {
         true
     }
 
+    /// Whether the game is played with the pointer alone (a mouse, or a
+    /// finger on a touch screen): `false` by default. A game whose every
+    /// screen is played by clicking answers `true` (on the short path,
+    /// `BasicGame::pointer_only` says it). No action then needs a key: the
+    /// keymap file may bind each to `[]`, the Key bindings screen can be left
+    /// with any of them unbound, and a player's saved keys are kept so. It
+    /// takes no controller either, whatever
+    /// [`takes_controller`](Self::takes_controller) says. `shuyi check
+    /// --target` asks the target for a pointer or a touch screen, and for no
+    /// key or button. A key the keymap file still binds keeps acting, and so
+    /// do the fixed ones (ADR-0332).
+    fn is_pointer_only(&self) -> bool {
+        false
+    }
+
     /// How the frame fills the window while the player hasn't picked
     /// ([`Settings::scale`] is `None`): by default the settings'
     /// [`GameSettings::DEFAULT_SCALE`]. A game whose settings aren't its own
@@ -1745,13 +1760,15 @@ impl<G: GameData> Ctx<G> {
 
     /// Whether the engine shows controller buttons and asks for them: not
     /// for a game that takes no controller
-    /// ([`GameData::takes_controller`]) on a platform with a keyboard.
+    /// ([`GameData::takes_controller`]), or is played with the pointer alone
+    /// ([`GameData::is_pointer_only`]), on a platform with a keyboard.
     /// With no keyboard ([`Keyboard::Absent`]) the buttons are all the
     /// player has, so they are shown whatever the game says. While it is
     /// `false`, [`Game`](crate::Game) keeps [`device`](Self::device) on
     /// the keyboard, so every help line names keys.
     pub fn shows_controller(&self) -> bool {
-        self.game.takes_controller() || self.platform.keyboard == Keyboard::Absent
+        let takes = self.game.takes_controller() && !self.game.is_pointer_only();
+        takes || self.platform.keyboard == Keyboard::Absent
     }
 
     /// What help text names keys from: the active bindings on the device
@@ -2014,7 +2031,10 @@ impl<G: GameData> Ctx<G> {
     /// must, with a warning per fix) and re-applies the layout in use.
     fn load_player_keys(&mut self) {
         let (keys, warnings) = match self.storage.read(KEYBINDINGS_KEY) {
-            Ok(Some(text)) => PlayerKeys::from_ron(&text, self.game.keymap_def()),
+            Ok(Some(text)) => {
+                let pointer_only = self.game.is_pointer_only();
+                PlayerKeys::from_ron_of(&text, self.game.keymap_def(), pointer_only)
+            }
             Ok(None) => (PlayerKeys::default(), Vec::new()),
             Err(e) => (
                 PlayerKeys::default(),

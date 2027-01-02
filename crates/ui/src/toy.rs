@@ -423,6 +423,10 @@ pub type VoiceLangHook = fn(&Settings<Prefs>, &LangCode) -> Option<LangCode>;
 
 /// The toy's game data and state.
 #[derive(Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is its own answer of the game's, which a test flips alone"
+)]
 pub struct Toy {
     lang: Lang,
     keymap: KeymapDef<Action>,
@@ -453,6 +457,9 @@ pub struct Toy {
     /// Whether it takes a pointer ([`GameData::takes_pointer`]): it does,
     /// until a test says otherwise.
     pub pointer: bool,
+    /// Whether it is played with the pointer alone
+    /// ([`GameData::is_pointer_only`]): it isn't, until a test says so.
+    pub pointer_only: bool,
     /// The images: [`CARD`] and the grid map's tiles ([`grid::TILES`]).
     pub images: ImageTable,
     /// The text fonts ([`GameData::fonts`]): none, until a test adds one.
@@ -774,6 +781,7 @@ impl Toy {
             default_layout: None,
             controller: true,
             pointer: true,
+            pointer_only: false,
             images: ImageTable::new([(CARD, CARD_SIZE), (grid::TILES, grid::TILES_SIZE)].into()),
             fonts: FontTable::new(),
             lights: grid::lights(),
@@ -973,6 +981,10 @@ impl GameData for Toy {
 
     fn takes_pointer(&self) -> bool {
         self.pointer
+    }
+
+    fn is_pointer_only(&self) -> bool {
+        self.pointer_only
     }
 
     fn fonts(&self) -> &FontTable {

@@ -1314,6 +1314,45 @@ mod tests {
         assert!(!text(out).contains("takes no pointer"), "{}", text(out));
     }
 
+    /// ADR-0332: a game played with the pointer alone passes a touch screen
+    /// and a desktop, and is refused a target with neither a pointer nor a
+    /// touch screen, about the target itself.
+    #[test]
+    fn a_pointer_only_game_is_refused_a_target_with_no_pointer() {
+        let config = crate::project::Config::parse(
+            r#"(targets: {
+    "playdate": (frame: (400, 240), scale: integer, text_px: 16),
+    "android": (frame: (400, 240), scale: integer, text_px: 16),
+    "desktop": (frame: (400, 240), scale: integer, text_px: 16),
+})"#,
+        )
+        .unwrap();
+        let root = Path::new(".");
+        let game = Fake {
+            controls: Some(Ok(())),
+            pointer_only: true,
+            ..Fake::default()
+        };
+        for target in ["android", "desktop"] {
+            let passed = targets(&config, root, &on(target), Some(&game));
+            assert!(passed.ok, "{:?}", passed.result);
+        }
+        let refused = targets(&config, root, &on("playdate"), Some(&game));
+        assert!(!refused.ok);
+        assert_eq!(refused.code, None, "not SH3027: it needs no keyboard");
+        let out = refused.result.as_ref().unwrap();
+        let error = out.targets[0].problems.last().unwrap();
+        assert_eq!(
+            (error.level, error.check, error.setting.as_str()),
+            (Level::Error, TargetCheck::Controls, "targets.\"playdate\"")
+        );
+        assert!(
+            text(out).contains("playdate has neither a pointer nor a touch screen"),
+            "{}",
+            text(out)
+        );
+    }
+
     /// ADR-0246: a game that takes no controller is refused a target with
     /// no keyboard, by a code of its own; a target with one passes.
     #[test]

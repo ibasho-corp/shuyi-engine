@@ -1188,6 +1188,37 @@ fn a_game_that_takes_no_controller_opens_on_the_keys_unless_there_are_none() {
     assert_eq!(s.view(&c).switch, None);
 }
 
+/// ADR-0332: in a game played with the pointer alone no action needs a
+/// key, so none blocks leaving, and the keys show alone: it takes no
+/// controller. The same bindings hold any other game's player.
+#[test]
+fn in_a_pointer_only_game_an_unbound_action_never_blocks_leaving() {
+    let mut c = ctx();
+    c.game.pointer_only = true;
+    assert!(!c.shows_controller());
+    let mut none = c.layout_bindings(c.layout().unwrap());
+    for &(action, ..) in &KEY_ROWS {
+        for slot in 0..SLOTS {
+            none.clear(action, slot);
+        }
+    }
+    let mut s = screen(&c).with_bindings(none.clone());
+    assert!(s.is_keyboard_only());
+    let row = s.view(&c).row(Cancel).cloned().unwrap();
+    assert!(row.unmapped && !row.blocks_leaving);
+    let t = s.update(&mut c, &act(&[Cancel]));
+    assert_eq!(format!("{t:?}"), "Pop");
+    assert_eq!(s.message(), None);
+    assert_eq!(c.layout_bindings(c.layout().unwrap()), none);
+    // The same screen of a game with keys.
+    let mut c = ctx();
+    let mut s = screen(&c).with_bindings(none);
+    assert!(s.view(&c).row(Cancel).unwrap().blocks_leaving);
+    let t = s.update(&mut c, &act(&[Cancel]));
+    assert_eq!(format!("{t:?}"), "None");
+    assert_eq!(s.message(), Some("Give Cursor up a key first"));
+}
+
 /// Ticket 1045: a game's own painter paints the same view instead.
 #[test]
 fn a_game_may_paint_the_view_its_own_way() {
@@ -1880,15 +1911,21 @@ impl ActionSet for Mixed {
 #[test]
 fn all_lists_the_labelled_rebindable_actions_the_required_first() {
     assert_eq!(
-        all_rows::<Mixed>(),
+        all_rows::<Mixed>(false),
         [
             (Mixed::Jump, "jump", RowGroup::Required),
             (Mixed::Map, "map", RowGroup::Optional),
             (Mixed::Pause, "pause", RowGroup::Optional),
         ]
     );
+    // Played with the pointer alone, none must keep a key.
+    let groups: Vec<_> = all_rows::<Mixed>(true).iter().map(|r| (r.0, r.2)).collect();
+    assert_eq!(
+        groups,
+        [Mixed::Map, Mixed::Jump, Mixed::Pause].map(|a| (a, RowGroup::Optional))
+    );
     // A set written by hand labels nothing, so `all` lists none of it.
-    assert_eq!(all_rows::<Action>(), []);
+    assert_eq!(all_rows::<Action>(false), []);
     let c = ctx();
     assert_eq!(KeyBindingsScreen::all(&c).view(&c).groups, []);
 }

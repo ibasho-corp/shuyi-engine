@@ -181,7 +181,8 @@ profiles, layout picker, a question, the letter grid): the row or cell under it 
 focus, a click or tap does what Confirm does there, and a click on a value's `◄` or `►`
 does Left or Right. It is no key, so nothing binds it, and it is never the only way: a
 menu still takes keys, and a target with no pointer (the Playdate) loses nothing.
-`.no_pointer()` turns clicks off. A screen of your own hands its menu the frame's pointer
+`.no_pointer()` turns clicks off; `.pointer_only()` says clicks play it all, so no
+action needs a key. A screen of your own hands its menu the frame's pointer
 beside its actions, with `menu.point_with_sound(input.pointer(), &mut ctx.audio)`; a
 question takes it with `ask.point(input.pointer(), &mut ctx.audio)`. The wheel scrolls a
 menu with more rows than it shows, and a list of your own with

@@ -46,7 +46,7 @@ use super::{Storage, StorageError, is_valid_key};
 mod engine;
 mod layout;
 
-pub use engine::engine_checks;
+pub use engine::{engine_checks, engine_checks_of};
 
 /// The version of the bundle format this build reads and writes.
 pub const SAVE_BUNDLE_VERSION: u32 = 2;

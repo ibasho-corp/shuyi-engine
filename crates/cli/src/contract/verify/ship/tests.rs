@@ -23,6 +23,10 @@ use crate::game::{GameArg, GameBake, GameLang, GameOption};
 
 /// What a fixture game has and does.
 #[derive(Debug, Clone)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is its own fact of a made-up game, which a test flips alone"
+)]
 struct Shape {
     /// Whether Cancel in play opens the pause menu (else it goes back to
     /// the title, as the grid template's stage does).
@@ -44,6 +48,8 @@ struct Shape {
     levels: u32,
     /// A table of its own the stage reads as it opens, dropping the error.
     table: &'static str,
+    /// Whether it says it is played with the pointer alone.
+    pointer_only: bool,
 }
 
 /// A game with every part of the bar.
@@ -69,6 +75,7 @@ const SHIPPED: Shape = Shape {
     levels: 3,
     table: "{}",
     manifest: "audio.ron",
+    pointer_only: false,
 };
 
 /// A game shaped like `shuyi new`'s grid game: no pause, no settings, no
@@ -88,6 +95,7 @@ const NEW_GAME: Shape = Shape {
     levels: 1,
     table: "{}",
     manifest: "audio.ron",
+    pointer_only: false,
 };
 
 /// The fixture game: a title whose Confirm opens the stage; in the stage,
@@ -243,7 +251,8 @@ impl GameTools for Game {
     }
 
     fn controls(&self) -> Option<Result<Box<dyn Controls>, String>> {
-        let mut controls = GameControls::<UiAction>::new(KeymapDef::default());
+        let mut controls = GameControls::<UiAction>::new(KeymapDef::default())
+            .with_pointer_only(self.0.pointer_only);
         for &screen in self.0.screens {
             controls = controls.with(ScreenActions::undeclared(screen));
         }
@@ -702,6 +711,7 @@ fn a_waiver_skips_only_the_parts_it_names() {
 fn a_game_without_rebinding_needs_only_the_settings_screen() {
     let pointer = Shape {
         screens: &["title", "stage", "pause", "options", "credits"],
+        pointer_only: true,
         ..SHIPPED
     };
     let why = "played with the pointer alone";
@@ -735,6 +745,23 @@ fn a_game_without_rebinding_needs_only_the_settings_screen() {
         why.starts_with("the game has no screen \"options\" (ship.settings);"),
         "{why}"
     );
+}
+
+/// ADR-0332: only a game that says it is played with the pointer alone may
+/// go without a screen that rebinds its keys.
+#[test]
+fn a_game_with_keys_cant_waive_rebinding() {
+    let play = PLAY.replace("ship: (", "ship: (not_ours: { rebinding: \"a few keys\" },");
+    let output = complete("keyswaived", SHIPPED, &play, &Ok(()));
+    assert_eq!(failed(&output), [("settings", "SH2214")]);
+    let settings = verdict(&output, "settings");
+    assert_eq!(settings.waived, []);
+    let why = settings.why.as_deref().unwrap();
+    assert!(
+        why.starts_with("ship.not_ours waives rebinding, but the game doesn't say"),
+        "{why}"
+    );
+    assert!(why.contains("BasicGame::pointer_only"), "{why}");
 }
 
 #[test]

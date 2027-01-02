@@ -944,3 +944,45 @@ fn a_file_saved_before_input_was_generic_round_trips_byte_for_byte() {
     assert_eq!(pad.slots(Info)[1], Some(Button::RightStickPress.into()));
     assert_eq!(keys.to_ron(), saved);
 }
+
+/// ADR-0332: an action must keep a key only if its set says so and the game
+/// isn't played with the pointer alone.
+#[test]
+fn a_key_is_required_by_the_action_unless_the_game_is_pointer_only() {
+    assert!(Confirm.is_required() && !Action::Menu.is_required());
+    assert!(keys_required(Confirm, false));
+    assert!(!keys_required(Confirm, true));
+    assert!(!keys_required(Action::Menu, false));
+    assert!(!keys_required(Action::Menu, true));
+}
+
+/// ADR-0332: keys and buttons saved with a required action unbound are kept
+/// as saved in a game played with the pointer alone, and go back to their
+/// defaults in any other.
+#[test]
+fn a_pointer_only_games_saved_keys_are_kept_with_an_action_unbound() {
+    let def = def();
+    let mut keys = PlayerKeys::default();
+    let mut bindings = right();
+    bindings.clear(Confirm, 0);
+    assert_eq!(bindings.unmapped_required(), [Confirm]);
+    keys.set(&def, RIGHT_HANDED, bindings.clone());
+    let mut buttons = pad();
+    buttons.clear(Confirm, 0);
+    keys.set_pad(&def, buttons.clone());
+    let text = keys.to_ron();
+    let (kept, warnings) = PlayerKeys::from_ron_of(&text, &def, true);
+    assert_eq!(warnings, Vec::<String>::new());
+    assert_eq!(kept.bindings(&def, RIGHT_HANDED), bindings);
+    assert_eq!(kept.pad_bindings(&def), buttons);
+    let (reset, warnings) = PlayerKeys::from_ron(&text, &def);
+    assert_eq!(reset.bindings(&def, RIGHT_HANDED), right());
+    assert_eq!(reset.pad_bindings(&def), pad());
+    assert_eq!(
+        warnings,
+        [
+            "RightHanded: Confirm would have no key, using the default keys",
+            "controller: Confirm would have no button, using the default buttons"
+        ]
+    );
+}

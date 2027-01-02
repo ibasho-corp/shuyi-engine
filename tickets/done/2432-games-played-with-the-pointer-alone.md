@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.6 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2027-01-02
 ---
 
 # 2432 — A game may be played with the pointer alone
@@ -81,7 +81,7 @@ None.
 
 ## Open questions
 
-- Q1 [technical] Where does the statement live, and in what form? | default: a `GameData` constant `POINTER_ONLY: bool = false`, beside 2429's `CONTROLLER` | settled by agent: Scope, *Settled when written*
+- Q1 [technical] Where does the statement live, and in what form? | default: a provided method `GameData::is_pointer_only`, with the builders `BasicData::pointer_only` and `BasicGame::pointer_only` | settled by agent: Scope, *Settled when worked*
 - Q2 [technical] Does the statement change `ActionSet::is_required`? | default: no; the engine asks a helper that reads both | settled by agent: Scope, *Settled when written*
 - Q3 [fact] Does the keymap loader refuse a required action listed with no key? | default: no, `[]` leaves it unbound; only an action missing from a complete file is refused | settled by doc: `crates/assets/src/keymap.rs`, about line 1452
 - Q4 [technical] (needs Q1) What does `check --target` read? | default: the profile's `input.pointer` or `input.touch` | settled by agent: Scope, *Settled when written*
@@ -159,6 +159,14 @@ None.
   its `FitRule::NoKey` (a required action with no key in a layout) under
   the statement; if not, nothing to do (2427 skips it).
 
+- **Settled when worked** (ADR-0332; it wins over `POINTER_ONLY` and
+  `G::POINTER_ONLY` in the text above and below):
+  - The statement is the provided method `GameData::is_pointer_only(&self)
+    -> bool`, `false` by default, as *From 2429* asks: a game on the short
+    path says `BasicGame::pointer_only()`.
+  - The helper takes the statement, not the game:
+    `keys_required(action, pointer_only)`.
+
 - **Settled when written:**
   - The statement is a `GameData` constant, as 2429 settled for
     `CONTROLLER`: explicit, read by the engine screens through `Ctx`'s
@@ -216,15 +224,15 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A game with `POINTER_ONLY = true` and a keymap binding the six moves to `[]` loads, runs, and leaves its Key bindings screen (a Harness test).
-- [ ] The same game with `POINTER_ONLY = false` is held on the Key bindings screen by its first unbound required action, as now.
-- [ ] A saved layout of such a game with an action unbound is kept as saved, not reset to its defaults.
-- [ ] `shuyi check --target android` on a pointer-only game passes the controls (the profile has touch), and on a target whose profile has neither pointer nor touch it fails with `NoPointer`.
-- [ ] `shuyi check --target` on a game without the statement gives the same problems as before (the existing tests pass unchanged).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] A game with the statement and a keymap binding the six moves to `[]` loads, runs, and leaves its Key bindings screen (a Harness test).
+- [x] The same game without it is held on the Key bindings screen by its first unbound required action, as now.
+- [x] A saved layout of such a game with an action unbound is kept as saved, not reset to its defaults.
+- [x] `shuyi check --target android` on a pointer-only game passes the controls (the profile has touch), and on a target whose profile has neither pointer nor touch it fails with `NoPointer`.
+- [x] `shuyi check --target` on a game without the statement gives the same problems as before (the existing tests pass unchanged).
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -235,6 +243,43 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+- **The statement:** `GameData::is_pointer_only`, said on the short path
+  with `BasicGame::pointer_only()` (`BasicData::pointer_only()`).
+- **No key needed:** `keys_required` is asked by the Key bindings screen
+  (leaving, each row's mark, and `KeyBindingsScreen::all`, which lists
+  every action as optional), the repair of saved keys and buttons, and the
+  crank hint. `Ctx::shows_controller` is `false` for such a game on a
+  platform with a keyboard.
+- **`check --target`:** `GameControls::with_pointer_only` and
+  `FitRule::NoPointer`, about `targets."<id>"`, with no problem code of its
+  own, as `TouchOnly` has none.
+- **Both statements (2438):** `BasicGame` with `pointer_only` and
+  `no_pointer` doesn't load, so `check` names both; `GameControls::fit`
+  refuses every target for a game with its own `GameData`.
+- **4051 (done):** `Controls::is_pointer_only`; `verify --complete` fails
+  `settings` with `SH2214` when a game that doesn't say it waives
+  `rebinding`. `check` can't: it reads `play.ron` without the game.
+
+Deviations:
+
+- `ScreenActions::required` and `controls_fit` are unchanged: `fit` returns
+  before them, so nothing there reads the statement.
+- Added: `bundle::engine_checks_of(&game)`. The check of a file of saves
+  repairs saved keys as loading does, and would have called such a game's
+  keys unreadable. `engine_checks(&keymap)` knows no game and is unchanged.
+- The methods are `is_pointer_only`, not `pointer_only`, so that the
+  reader and the builder on `BasicData` don't share a name.
+
+The engine's first game: searched its code for `not_ours` and
+`engine_checks`, with no hit, and it states nothing new: nothing in it
+changes.
+
+Behaviour: shuyi-cli: `verify --complete` fails `settings` with `SH2214` for a game that waives `rebinding` in `ship.not_ours` and doesn't say `BasicGame::pointer_only` (or `GameData::is_pointer_only`)
+
+Size: 946 counted lines, past the split at 900: the `check --target` rule was finished and tested, and is what the statement is for
+
+Guides: `docs/guides/idle.md` says how a game states it.
+
+Coordinated: no peers told (the conductor's instruction)
+
+Follow-ups: none

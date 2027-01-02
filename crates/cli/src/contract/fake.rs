@@ -263,6 +263,10 @@ impl shuyi_core::TurnRules for Brittle {
 }
 
 /// A game whose tools answer what the test sets.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is its own fact of a made-up game, which a test flips alone"
+)]
 pub struct Fake {
     /// `check`'s answer.
     pub check: Result<Vec<ContentError>, String>,
@@ -303,6 +307,9 @@ pub struct Fake {
     /// Whether that game takes no pointer (`GameData::takes_pointer` is
     /// `false`); it takes one by default.
     pub no_pointer: bool,
+    /// Whether that game is played with the pointer alone
+    /// (`GameData::is_pointer_only` is `true`); it isn't by default.
+    pub pointer_only: bool,
     /// Its one-bit skin, or why it doesn't load; `None`: it doesn't offer
     /// one.
     pub one_bit: Option<Result<OneBitSkin, String>>,
@@ -343,6 +350,7 @@ impl Default for Fake {
             scale: None,
             no_controller: false,
             no_pointer: false,
+            pointer_only: false,
             one_bit: None,
             lang: Ok(Lang::default()),
             font_atlas: Some(Ok(FontAtlasDef::default())),
@@ -678,7 +686,8 @@ impl GameTools for Fake {
         let game = GameControls::new(KeymapDef::default())
             .with(title)
             .with_controller(!self.no_controller)
-            .with_pointer(!self.no_pointer);
+            .with_pointer(!self.no_pointer)
+            .with_pointer_only(self.pointer_only);
         Some(Ok(Box::new(game)))
     }
 

@@ -463,7 +463,8 @@ pub(crate) fn cell_limit(ids: &[&str], atlas: Option<&FontAtlasDef>) -> String {
 /// target problems: errors, but for a screen that doesn't declare its
 /// actions, a warning. Each is about the keymap file's table for the
 /// target, but a screen's declaration and, for a game that takes no
-/// controller, the target itself, which `shuyi.ron` lists.
+/// controller or is played with the pointer alone, the target itself, which
+/// `shuyi.ron` lists.
 pub fn controls(id: &str, found: Vec<FitProblem>) -> Vec<TargetProblem> {
     found
         .into_iter()
@@ -475,7 +476,7 @@ pub fn controls(id: &str, found: Vec<FitProblem>) -> Vec<TargetProblem> {
             };
             let setting = match (p.rule, p.screen) {
                 (FitRule::Undeclared, Some(screen)) => format!("screen \"{screen}\""),
-                (FitRule::NoKeyboard, _) => format!("targets.\"{id}\""),
+                (FitRule::NoKeyboard | FitRule::NoPointer, _) => format!("targets.\"{id}\""),
                 _ => format!("keymap targets.\"{id}\""),
             };
             TargetProblem {
