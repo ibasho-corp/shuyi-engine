@@ -44,7 +44,7 @@ dropped release is lost too: a rule that fires on release never fires.
 2614's notes record the rule (a third press or release is dropped); this
 ticket changes it, because releases use up the places meant for presses.
 It is easiest to hit where a client reads input at 60 a second for a room
-of 15, as 2790 plans.
+of 15, as trails does (2790, done).
 
 Trails reads presses alone, so only the second hole shows there. The first
 breaks any room game that reads `is_held`: walking, thrust, charging a

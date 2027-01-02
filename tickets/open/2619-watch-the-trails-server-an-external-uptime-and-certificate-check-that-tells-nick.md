@@ -55,8 +55,8 @@ None.
     and `issues: write`, nothing else.
   - Every action is pinned by SHA, so zizmor passes with no new ignore.
 - **`scripts/server-watch.sh`**, which the workflow runs:
-  - It reads the address from `site/static/trails/server.ron` (2618),
-    with `wss://<ip>/play` giving `https://<ip>`.
+  - It reads the address from `site/static/trails/server.ron` (2618;
+    one line, `(server: "wss://<ip>/play")`, as 2790 reads it), with `wss://<ip>/play` giving `https://<ip>`.
   - **Health:** `GET https://<ip>/healthz` within 10 s has three
     results: `ok` (200), `refusing` (any other answer, its status and
     body kept) and `unreachable` (no answer, a TLS failure or a
