@@ -22,6 +22,11 @@ feature-depth = 1
 [advisories]
 db-path = "$CARGO_HOME/advisory-dbs"
 db-urls = ["https://github.com/rustsec/advisory-db"]
+# Both at any depth: cargo-deny's default, `workspace`, lets a crate
+# deeper in the tree pass in silence (`cargo xtask check-pins` holds the
+# two lines).
+unsound = "all"
+unmaintained = "all"
 # Every RUSTSEC advisory is denied unless it is ignored here with a
 # reason. Known advisories in macroquad's own dependency tree, with no
 # fixed version upstream; revisit whenever upgrading macroquad. The

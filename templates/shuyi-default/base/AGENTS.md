@@ -65,6 +65,8 @@ CI (`.github/workflows/ci.yml`) runs the full list on every pull
 request: the workspace's clippy and tests, `verify`, `check`, `check
 --target all` (read its warnings too), `check-keys` and `lint`. Never
 weaken a gate to pass it: fix the code (`shuyi-gates`).
+A branch rule requires `ci-result`, which stands for every job of that
+workflow. `security.yml`'s checks (cargo-deny, typos, zizmor) are apart.
 
 ## Looking things up
 
