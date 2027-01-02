@@ -107,6 +107,18 @@ fn a_selection_is_typed_over_and_an_arrow_goes_to_its_end() {
 }
 
 #[test]
+fn a_field_made_end_only_goes_to_its_end_and_forgets_where_it_was() {
+    let mut c = ctx();
+    let mut f = free("ab");
+    edits(&mut f, &mut c, &[EditKey::Home { select: true }]);
+    let mut f = f.end_only();
+    assert_eq!((f.caret(), f.selection()), (2, None));
+    edits(&mut f, &mut c, &[EditKey::Undo]);
+    assert_eq!(f.insert("X", &mut c), FieldEvent::Open);
+    assert_eq!(f.text(), "abX");
+}
+
+#[test]
 fn words_part_at_anything_but_a_letter_or_a_digit() {
     let mut c = ctx();
     let mut f = free("go to O'Neil-7b, ok");
