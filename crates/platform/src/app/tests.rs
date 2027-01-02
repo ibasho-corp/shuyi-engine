@@ -1107,8 +1107,6 @@ fn the_backends_report_of_its_pacing_confirms_a_request_for_a_cap() {
 /// the frame rate line on.
 #[test]
 fn a_frame_asks_for_the_graphics_chips_time_while_the_line_is_on() {
-    use std::cell::RefCell;
-    use std::rc::Rc;
     let mut app = App::running(toy::game());
     let mut p = HeadlessPlatform::new();
     let asked = Rc::new(RefCell::new(Vec::new()));

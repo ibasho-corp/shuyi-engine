@@ -1,4 +1,4 @@
-//! How long the graphics chip takes to draw a frame (ticket 4631), for the
+//! How long the graphics chip takes to draw a frame, for the
 //! line the player turns on (`Settings::show_frame_rate`): the mean of each
 //! second's frames, which [`run_app`](crate::run_app)'s loop reports in
 //! `Pacing::gpu_us`. Native only: a browser rounds these times or refuses
