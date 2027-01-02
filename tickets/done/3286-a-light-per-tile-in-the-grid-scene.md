@@ -202,6 +202,7 @@ every scene text is as before: no snapshot changed.
   line for each layer of marks under the rows (`mark eyes (3,4)`).
 - Marks are `RangeLayer`s, as the ticket offers: no second type for the
   same data.
+- The book page was at its word cap, so other sentences of it are shorter.
 - No guide changed: this adds no direction, module or move.
 - 4639 changes the same scene and skins on its own branch, and isn't
   merged. Whichever lands second carries `marks` in its
